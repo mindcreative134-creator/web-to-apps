@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="about" formatted="false">के बारे में</string>
-    <string name="about_app_description" formatted="false">WebToApp एक ऐसा टूल है जिसे मैंने स्वतंत्र रूप से विकसित किया है जो वेबसाइटों, छवियों और वीडियो को जल्दी से स्वतंत्र Android अनुप्रयोगों में बदल सकता है।\n\nयदि आपके कोई प्रश्न, सुझाव या विचार हैं, तो कृपया बेझिझक मुझसे संपर्क करें!</string>
+    <string name="about_app_description" formatted="false">WebToApp Pro एक शक्तिशाली उपयोगिता है जिसे वेबसाइटों, छवियों और वीडियो को उच्च-प्रदर्शन, स्टैंडअलोन Android अनुप्रयोगों में बदलने के लिए डिज़ाइन किया गया है। यह उन्नत सुविधाओं और AI एकीकरण के साथ ऐप निर्माण प्रक्रिया को सरल बनाता है।</string>
     <string name="about_file_reference" formatted="false">फ़ाइल संदर्भ के बारे में</string>
     <string name="about_this_app" formatted="false">इस ऐप के बारे में</string>
     <string name="accent_color" formatted="false">एक्सेंट रंग</string>
@@ -22,6 +22,7 @@
     <string name="ad_splash" formatted="false">स्पलैश विज्ञापन</string>
     <string name="ad_type" formatted="false">विज्ञापन प्रकार</string>
     <string name="ad_unit_id" formatted="false">विज्ञापन यूनिट ID</string>
+
     <string name="add" formatted="false">जोड़ें</string>
     <string name="add_activation_code" formatted="false">सक्रियण कोड जोड़ें</string>
     <string name="add_module" formatted="false">मॉड्यूल जोड़ें</string>
@@ -60,8 +61,8 @@
     <string name="announcement_title_label" formatted="false">घोषणा शीर्षक</string>
     <string name="announcement_url" formatted="false">घोषणा URL</string>
     <string name="app_config" formatted="false">ऐप कॉन्फ़िगरेशन</string>
-    <string name="app_description" formatted="false">किसी भी वेबसाइट को स्टैंडअलोन ऐप में बदलें</string>
-    <string name="app_name" formatted="false">WebToApp</string>
+    <string name="app_description" formatted="false">किसी भी वेबसाइट को स्टैंडअलोन ऐप प्रो में बदलें</string>
+    <string name="app_name" formatted="false">WebToApp Pro: ऐप बिल्डर</string>
     <string name="appearance" formatted="false">दिखावट (Appearance)</string>
     <string name="author" formatted="false">लेखक</string>
     <string name="auto_detect" formatted="false">ऑटो डिटेक्ट</string>
@@ -121,7 +122,7 @@
     <string name="close" formatted="false">बंद करें</string>
     <string name="collapse" formatted="false">समेटें (Collapse)</string>
     <string name="common_about" formatted="false">के बारे में</string>
-    <string name="common_about_app_description" formatted="false">WebToApp एक ऐसा टूल है जिसे मैंने स्वतंत्र रूप से विकसित किया है जो वेबसाइटों, छवियों और वीडियो को जल्दी से स्वतंत्र Android अनुप्रयोगों में बदल सकता है।\n\nयदि आपके कोई प्रश्न, सुझाव या विचार हैं, तो कृपया बेझिझक मुझसे संपर्क करें!</string>
+    <string name="common_about_app_description" formatted="false">WebToApp Pro एक शक्तिशाली उपयोगिता है जिसे वेबसाइटों, छवियों और वीडियो को उच्च-प्रदर्शन, स्टैंडअलोन Android अनुप्रयोगों में बदलने के लिए डिज़ाइन किया गया है। यह उन्नत सुविधाओं और AI एकीकरण के साथ ऐप निर्माण प्रक्रिया को सरल बनाता है।</string>
     <string name="common_about_this_app" formatted="false">इस ऐप के बारे में</string>
     <string name="common_activated" formatted="false">सक्रिय</string>
     <string name="common_activation_expired" formatted="false">सक्रियण समाप्त हो गया</string>
@@ -674,4 +675,8 @@
     <string name="webview_ssl_error" formatted="false">SSL सुरक्षा त्रुटि</string>
     <string name="yes" formatted="false">हाँ</string>
     <string name="your_name" formatted="false">आपका नाम</string>
+    <string name="legal_disclaimer" formatted="false">कानूनी अस्वीकरण</string>
+    <string name="legal_disclaimer_content" formatted="false">यह एप्लिकेशन बिना किसी वारंटी के \"जैसा है\" प्रदान किया गया है। उपयोगकर्ता जेनरेट किए गए अनुप्रयोगों की सामग्री के लिए जिम्मेदार है और उसे परिवर्तित की जा रही वेबसाइटों की सेवा की शर्तों का पालन करना चाहिए। हम बाहरी वेब सामग्री को होस्ट या नियंत्रित नहीं करते हैं।</string>
+    <string name="terms_conditions" formatted="false">नियम एवं शर्तें</string>
+    <string name="terms_conditions_content" formatted="false">WebToApp Pro का उपयोग करके, आप इसे केवल वैध उद्देश्यों के लिए उपयोग करने के लिए सहमत हैं। आपको इस टूल का उपयोग ऐसे एप्लिकेशन बनाने के लिए नहीं करना चाहिए जो कॉपीराइट, ट्रेडमार्क या किसी स्थानीय या अंतर्राष्ट्रीय कानूनों का उल्लंघन करते हों। हम किसी भी समय एप्लिकेशन और उसकी विशेषताओं को अपडेट करने का अधिकार सुरक्षित रखते हैं।</string>
 </resources>

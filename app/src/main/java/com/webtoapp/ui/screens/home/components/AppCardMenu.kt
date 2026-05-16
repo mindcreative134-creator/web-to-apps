@@ -9,6 +9,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Shop
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -29,6 +30,7 @@ fun AppCardMenu(
     onEditCore: () -> Unit,
     onCreateShortcut: () -> Unit,
     onBuildApk: () -> Unit,
+    onBuildAab: () -> Unit,
     onShareApk: () -> Unit,
     onExport: () -> Unit,
     onMoveToCategory: () -> Unit,
@@ -83,6 +85,14 @@ fun AppCardMenu(
             leadingIcon = { Icon(Icons.Outlined.InstallMobile, null) }
         )
         DropdownMenuItem(
+            text = { Text("Build AAB (Google Play)") },
+            onClick = {
+                onDismiss()
+                onBuildAab()
+            },
+            leadingIcon = { Icon(Icons.Outlined.Shop, null) }
+        )
+        DropdownMenuItem(
             text = { Text(AppStringsProvider.current().shareApk) },
             onClick = {
                 onDismiss()
@@ -123,5 +133,3 @@ fun AppCardMenu(
         )
     }
 }
-
-

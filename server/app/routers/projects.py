@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
-from app.models.project import Project
+from app.models.project import Project, ProjectVersion
 from app.schemas.project import ProjectCreate, ProjectUpdate, ProjectResponse, ProjectCodeResponse, ProjectVersionResponse
 from app.schemas.common import ApiResponse
 from app.dependencies import get_current_user

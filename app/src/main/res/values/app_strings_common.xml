@@ -398,4 +398,7 @@
     <string name="appstr_common_video_tutorial" formatted="false">Video Tutorial</string>
     <string name="appstr_common_video_tutorial_label" formatted="false">Video Tutorial</string>
     <string name="appstr_common_web_auto_translate" formatted="false">Web Auto-translate: Automatically translate web content</string>
+    <string name="appstr_common_privacy_policy" formatted="false">Privacy Policy</string>
+    <string name="appstr_common_terms_of_service" formatted="false">Terms of Service</string>
+    <string name="appstr_common_legal_info" formatted="false">Legal Information</string>
 </resources>

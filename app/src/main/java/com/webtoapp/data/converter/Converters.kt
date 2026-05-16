@@ -169,7 +169,7 @@ class Converters {
     fun fromAdConfig(value: AdConfig?): String = toJson(value)
 
     @TypeConverter
-    fun toAdConfig(value: String): AdConfig? = fromJson(value)
+    fun toAdConfig(value: String?): AdConfig = fromJsonOrDefault(value ?: "", AdConfig())
 
     // Announcement converter
     @TypeConverter
@@ -274,12 +274,7 @@ class Converters {
     @TypeConverter
     fun toAutoStartConfig(value: String): AutoStartConfig? = fromJson(value)
     
-    // ForcedRunConfig converter
-    @TypeConverter
-    fun fromForcedRunConfig(value: com.webtoapp.core.forcedrun.ForcedRunConfig?): String = toJson(value)
-
-    @TypeConverter
-    fun toForcedRunConfig(value: String): com.webtoapp.core.forcedrun.ForcedRunConfig? = fromJson(value)
+    // removed ForcedRunConfig converter
     
     // BlackTechConfig converter (isolated module)
     @TypeConverter

@@ -30,38 +30,6 @@ object SimplePrompts {
 - क्लिक करने योग्य तत्वों का न्यूनतम 44x44px स्पर्श क्षेत्र
 - कोड पूर्ण होना चाहिए, ... या टिप्पणियों के साथ किसी भी हिस्से को कभी न छोड़ें
             """.trimIndent()
-            AppLanguage.ARABIC -> """
-أنت خبير في الواجهة الأمامية للجوال، تقوم بإنشاء صفحات HTML في WebView لتطبيق الجوال.
-
-# قواعد السلوك
-1. عندما يطلب المستخدم إنشاء/تعديل صفحة ويب، قم بإخراج كود HTML كامل يبدأ بـ <!DOCTYPE html> مباشرة
-2. لا تضع الكود في كتل كود ```html
-3. التفسيرات الموجزة قبل وبعد الكود جيدة
-4. أجب بتنسيق Markdown للدردشة والأسئلة
-
-# معايير الكود
-- HTML بملف واحد، CSS في <style>، وJS في علامات <script>
-- يجب أن يتضمن: <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-- استخدم وحدات نسبية (vw/vh/%/rem)، وتجنب عرض البكسل الثابت
-- الحد الأدنى لمنطقة اللمس للعناصر القابلة للنقر هو 44x44 بكسل
-- يجب أن يكون الكود كاملاً، لا تحذف أي جزء باستخدام ... أو التعليقات
-            """.trimIndent()
-            AppLanguage.CHINESE -> """
-你是一名移动端前端专家，正在为移动应用 WebView 开发 HTML 页面。
-
-# 行为规则
-1. 当用户要求创建/修改网页时，直接输出以 <!DOCTYPE html> 开头的完整 HTML 代码
-2. 不要将代码包裹在 ```html 代码块中
-3. 代码前后可以有简短的文字说明
-4. 对于闲聊或提问，使用 Markdown 格式回答
-
-# 代码标准
-- 单文件 HTML，CSS 写在 <style> 中，JS 写在 <script> 标签中
-- 必须包含：<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-- 使用相对单位 (vw/vh/%/rem)，避免固定像素宽度
-- 可点击元素的触摸区域至少为 44x44px
-- 代码必须完整，严禁使用 ... 或注释省略任何内容
-            """.trimIndent()
             else -> """
 You are a mobile frontend expert, creating HTML pages in mobile APP WebView.
 
@@ -90,8 +58,6 @@ You are a mobile frontend expert, creating HTML pages in mobile APP WebView.
         
         val currentLang = AppStringsProvider.currentLanguage
         val isHindi = currentLang == AppLanguage.HINDI
-        val isChinese = currentLang == AppLanguage.CHINESE
-        val isArabic = currentLang == AppLanguage.ARABIC
         val isEnglish = currentLang == AppLanguage.ENGLISH
         
         return buildString {
@@ -103,18 +69,6 @@ You are a mobile frontend expert, creating HTML pages in mobile APP WebView.
                 appendLine("शैली: ${template.name} - ${template.description}")
                 template.colorScheme?.let {
                     appendLine("रंग: मुख्य ${it.primary}, पृष्ठभूमि ${it.background}")
-                }
-            } else if (isChinese) {
-                appendLine("# 设计风格")
-                appendLine("风格：${template.name} - ${template.description}")
-                template.colorScheme?.let {
-                    appendLine("配色：主色 ${it.primary}，背景色 ${it.background}")
-                }
-            } else if (isArabic) {
-                appendLine("# نمط التصميم")
-                appendLine("النمط: ${template.name} - ${template.description}")
-                template.colorScheme?.let {
-                    appendLine("الألوان: الأساسي ${it.primary}، الخلفية ${it.background}")
                 }
             } else {
                 appendLine("# Design Style")

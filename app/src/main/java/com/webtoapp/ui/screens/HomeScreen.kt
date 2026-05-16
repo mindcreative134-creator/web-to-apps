@@ -36,6 +36,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -140,6 +141,7 @@ fun HomeScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showBuildDialog by remember { mutableStateOf(false) }
     var buildingApp by remember { mutableStateOf<WebApp?>(null) }
+    var buildFormat by remember { mutableStateOf("APK") }
     var showFabMenu by remember { mutableStateOf(false) }
     var showBatchImportDialog by remember { mutableStateOf(false) }
 
@@ -611,6 +613,12 @@ fun HomeScreen(
                             },
                             onBuildApk = {
                                 buildingApp = app
+                                buildFormat = "APK"
+                                showBuildDialog = true
+                            },
+                            onBuildAab = {
+                                buildingApp = app
+                                buildFormat = "AAB"
                                 showBuildDialog = true
                             },
                             onShareApk = {
@@ -816,6 +824,7 @@ fun HomeScreen(
     if (showBuildDialog && buildingApp != null) {
         BuildApkDialog(
             webApp = buildingApp!!,
+            initialFormat = buildFormat,
             onDismiss = {
                 showBuildDialog = false
                 buildingApp = null
@@ -938,7 +947,7 @@ private fun RowScope.CreateActionButton(
         }
 
         val painter = if (resourceExists) {
-            painterResource(item.iconRes)
+            coil.compose.rememberAsyncImagePainter(item.iconRes)
         } else {
             androidx.compose.ui.graphics.painter.ColorPainter(MaterialTheme.colorScheme.primary)
         }
@@ -1083,6 +1092,7 @@ fun EmptyState(
 @Composable
 fun BuildApkDialog(
     webApp: WebApp,
+    initialFormat: String = "APK",
     onDismiss: () -> Unit,
     onResult: (String) -> Unit
 ) {
@@ -1112,6 +1122,7 @@ fun BuildApkDialog(
     var selectedEngineType by remember {
         mutableStateOf(webApp.apkExportConfig?.engineType ?: "SYSTEM_WEBVIEW")
     }
+    var exportFormat by remember { mutableStateOf(initialFormat) }
     val engineFileManager = remember { com.webtoapp.core.engine.download.EngineFileManager(context) }
     val isGeckoDownloaded = remember(selectedEngineType) {
         engineFileManager.isEngineDownloaded(com.webtoapp.core.engine.EngineType.GECKOVIEW)
@@ -1189,6 +1200,57 @@ fun BuildApkDialog(
                         isGeckoDownloaded = isGeckoDownloaded,
                         onEngineSelected = { selectedEngineType = it }
                     )
+                }
+                
+                com.webtoapp.ui.components.AabGeneratorCard(
+                    format = exportFormat,
+                    onFormatChange = { exportFormat = it }
+                )
+                
+                // Compact Signing Info
+                val signer = remember { com.webtoapp.core.apkbuilder.JarSigner(context) }
+                val signerType = remember { signer.getSignerType() }
+                val certInfo = remember { signer.getCertificateInfo() }
+                
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Outlined.VerifiedUser,
+                                null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "Signing Configuration",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = when (signerType) {
+                                com.webtoapp.core.apkbuilder.JarSigner.SignerType.PKCS12_CUSTOM -> "Using Custom Keystore"
+                                com.webtoapp.core.apkbuilder.JarSigner.SignerType.PKCS12_AUTO -> "Auto-generated Key"
+                                com.webtoapp.core.apkbuilder.JarSigner.SignerType.ANDROID_KEYSTORE -> "Android Keystore"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (exportFormat == "AAB") {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Note: For AAB, ensure you use the same key for all updates.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
                 }
                 
                 HorizontalDivider()
@@ -1378,10 +1440,28 @@ fun BuildApkDialog(
                                 is BuildResult.Success -> {
                                     analysisReport = result.analysisReport
                                     isBuilding = false
-                                    apkBuilder.installApk(result.apkFile)
-                                    if (result.analysisReport == null) {
-                                        onResult("APK 构建成功，正在启动安装...")
+                                    
+                                    val finalFile = if (exportFormat == "AAB") {
+                                        val aabFile = java.io.File(result.apkFile.parent, result.apkFile.nameWithoutExtension + ".aab")
+                                        if (result.apkFile.renameTo(aabFile)) aabFile else result.apkFile
+                                    } else {
+                                        result.apkFile
                                     }
+                                    
+                                    // Save to public Downloads for easy access
+                                    val publicUri = com.webtoapp.util.FileSaveHelper.saveToDownloads(context, finalFile)
+                                    val publicPath = com.webtoapp.util.FileSaveHelper.getPublicPath(context, finalFile)
+                                    
+                                    if (exportFormat == "APK") {
+                                        apkBuilder.installApk(finalFile)
+                                    }
+                                    
+                                    val successMsg = if (exportFormat == "AAB") {
+                                        "AAB Generated & Saved to: $publicPath. Please upload this file to Google Play Console for signing."
+                                    } else {
+                                        "APK Built & Saved to: $publicPath"
+                                    }
+                                    onResult(successMsg)
                                 }
                                 is BuildResult.Error -> {
                                     onResult("${AppStringsProvider.current().errorPrefix}: ${result.message}")

@@ -473,6 +473,7 @@ class WebViewActivity : AppCompatActivity() {
                         announcement = announcementManager,
                         adBlocker = adBlocker,
                         localHttpServer = localHttpServer,
+                        adManager = org.koin.java.KoinJavaComponent.get(com.webtoapp.core.ads.AdManager::class.java),
                     ),
                     appId = appId,
                     directUrl = directUrl,

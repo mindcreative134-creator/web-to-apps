@@ -14,6 +14,7 @@ import com.webtoapp.core.i18n.AppStringsProvider
 import com.webtoapp.core.shell.ShellConfig
 import com.webtoapp.core.webview.LongPressHandler
 import com.webtoapp.core.webview.WebViewCallbacks
+import com.webtoapp.core.shell.ShellRuntimeServices
 
 /**
  * create Shell mode WebView
@@ -74,6 +75,11 @@ fun createShellWebViewCallbacks(
             webViewRefProvider()?.let {
                 updateNavigation(it.canGoBack(), it.canGoForward())
                 
+                // Trigger Interstitial Ad
+                if (config.adsEnabled && config.adConfig.interstitialEnabled) {
+                    ShellRuntimeServices.ads.showInterstitialAd(context as? android.app.Activity ?: return@let)
+                }
+
                 // Inject
                 if (config.translateEnabled) {
                     injectTranslateScript(it, config.translateTargetLanguage, config.translateShowButton)

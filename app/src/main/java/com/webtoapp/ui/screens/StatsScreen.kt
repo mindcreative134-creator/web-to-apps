@@ -662,7 +662,7 @@ private fun AppIconSmall(app: WebApp) {
                 AppType.MULTI_WEB -> R.drawable.ic_type_web
             }
             Icon(
-                painterResource(defaultIconRes), null,
+                coil.compose.rememberAsyncImagePainter(defaultIconRes), null,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(8.dp),

@@ -389,4 +389,14 @@
     <string name="appstr_create_wp_site_title" formatted="false">साइट शीर्षक</string>
     <string name="appstr_create_wp_site_title_hint" formatted="false">शीर्षक दर्ज करें</string>
     <string name="appstr_create_wp_starting_server" formatted="false">PHP सर्वर शुरू हो रहा है...</string>
+    <string name="appstr_create_admob_settings" formatted="false">AdMob सेटिंग्स</string>
+    <string name="appstr_create_admob_app_id" formatted="false">AdMob ऐप ID</string>
+    <string name="appstr_create_admob_banner_id" formatted="false">बैनर विज्ञापन यूनिट ID</string>
+    <string name="appstr_create_admob_interstitial_id" formatted="false">इंटरस्टिशियल विज्ञापन यूनिट ID</string>
+    <string name="appstr_create_admob_splash_id" formatted="false">ऐप ओपन (स्पलैश) विज्ञापन यूनिट ID</string>
+    <string name="appstr_create_admob_splash_duration" formatted="false">स्पलैश विज्ञापन अवधि (सेकंड)</string>
+    <string name="appstr_create_admob_hint" formatted="false">अपने एप्लिकेशन से कमाई करने के लिए Google AdMob को कॉन्फ़िगर करें। वास्तविक विज्ञापनों के लिए उत्पादन ID आवश्यक हैं।</string>
+    <string name="appstr_create_enable_banner_ads" formatted="false">बैनर विज्ञापन सक्षम करें</string>
+    <string name="appstr_create_enable_interstitial_ads" formatted="false">इंटरस्टिशियल विज्ञापन सक्षम करें</string>
+    <string name="appstr_create_enable_splash_ads" formatted="false">ऐप ओपन (स्पलैश) विज्ञापन सक्षम करें</string>
 </resources>

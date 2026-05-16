@@ -39,7 +39,7 @@ fun ModuleIcon(
             }
             if (resId != 0) {
                 Icon(
-                    painter = painterResource(id = resId),
+                    painter = coil.compose.rememberAsyncImagePainter(resId),
                     contentDescription = contentDescription,
                     modifier = modifier,
                     tint = Color.Unspecified  // , tint

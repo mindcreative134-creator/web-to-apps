@@ -5,7 +5,7 @@ import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
-import com.webtoapp.core.forcedrun.ForcedRunManager
+
 import com.webtoapp.core.i18n.AppStringsProvider
 import com.webtoapp.core.logging.AppLogger
 import com.webtoapp.core.shell.ShellConfig
@@ -47,42 +47,7 @@ object ShellActivityInit {
         }
     }
 
-    /**
-     * initializeforce- runmanager
-     */
-    fun initForcedRunManager(
-        activity: AppCompatActivity,
-        config: ShellConfig,
-        forcedRunManager: ForcedRunManager,
-        onStateChanged: (Boolean, com.webtoapp.core.forcedrun.ForcedRunConfig?) -> Unit
-    ) {
-        // settingshardware Activity
-        try {
-            val hardwareController = com.webtoapp.core.forcedrun.ForcedRunHardwareController.getInstance(activity)
-            hardwareController.setTargetActivity(activity)
-            com.webtoapp.core.shell.ShellLogger.d("ShellActivity", "硬件控制器初始化成功")
-        } catch (e: Exception) {
-            com.webtoapp.core.shell.ShellLogger.e("ShellActivity", "硬件控制器初始化失败", e)
-        }
-
-        // initializeforce- runmanager
-        if (config.forcedRunConfig?.enabled == true) {
-            try {
-                forcedRunManager.setTargetActivity(
-                    packageName = activity.packageName,
-                    activityClass = activity::class.java.name
-                )
-                forcedRunManager.setOnStateChangedCallback { active, forcedConfig ->
-                    activity.runOnUiThread {
-                        onStateChanged(active, forcedConfig)
-                    }
-                }
-                com.webtoapp.core.shell.ShellLogger.i("ShellActivity", "强制运行管理器初始化成功")
-            } catch (e: Exception) {
-                com.webtoapp.core.shell.ShellLogger.e("ShellActivity", "强制运行管理器初始化失败", e)
-            }
-        }
-    }
+    // removed initForcedRunManager
 
     /**
      * register config
@@ -144,6 +109,7 @@ object ShellActivityInit {
         if (config.backgroundRunEnabled) {
             try {
                 val bgConfig = config.backgroundRunConfig
+                /*
                 com.webtoapp.core.background.BackgroundRunService.start(
                     context = activity,
                     appName = config.appName,
@@ -152,6 +118,7 @@ object ShellActivityInit {
                     showNotification = bgConfig?.showNotification ?: true,
                     keepCpuAwake = bgConfig?.keepCpuAwake ?: true
                 )
+                */
                 AppLogger.d("ShellActivity", "后台运行服务已启动")
                 com.webtoapp.core.shell.ShellLogger.i("ShellActivity", "后台运行服务已启动")
             } catch (e: Exception) {
@@ -177,17 +144,14 @@ object ShellActivityInit {
      */
     fun createBackPressedCallback(
         activity: AppCompatActivity,
-        forcedRunManager: ForcedRunManager,
+
         getCustomView: () -> android.view.View?,
         getWebView: () -> WebView?,
         hideCustomView: () -> Unit
     ): OnBackPressedCallback {
         return object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (forcedRunManager.handleKeyEvent(KeyEvent.KEYCODE_BACK)) {
-                    Toast.makeText(activity, AppStringsProvider.current().cannotExitDuringForcedRun, Toast.LENGTH_SHORT).show()
-                    return
-                }
+
                 when {
                     getCustomView() != null -> hideCustomView()
                     else -> {

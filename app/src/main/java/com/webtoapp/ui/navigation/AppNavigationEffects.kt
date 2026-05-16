@@ -48,7 +48,7 @@ internal fun AppNavigationEffects() {
     var autoUpdateInfo by remember { mutableStateOf<AppUpdateChecker.UpdateInfo?>(null) }
     var showAutoUpdateDialog by remember { mutableStateOf(false) }
     var isAutoDownloading by remember { mutableStateOf(false) }
-    var autoDownloadId by remember { mutableStateOf(-1L) }
+    // Removed autoDownloadId and related BroadcastReceiver for Play Store compliance
 
     LaunchedEffect(Unit) {
         if (AppUpdateChecker.shouldAutoCheck(context)) {
@@ -64,31 +64,6 @@ internal fun AppNavigationEffects() {
                 }
             } catch (_: Exception) {
                 // Ignore failures silently so the user is not disturbed
-            }
-        }
-    }
-
-    DisposableEffect(autoDownloadId) {
-        if (autoDownloadId == -1L) return@DisposableEffect onDispose {}
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(ctx: Context?, intent: Intent?) {
-                val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
-                if (id == autoDownloadId) {
-                    isAutoDownloading = false
-                    AppUpdateChecker.installApk(context, autoDownloadId)
-                }
-            }
-        }
-        ContextCompat.registerReceiver(
-            context,
-            receiver,
-            IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-        onDispose {
-            try {
-                context.unregisterReceiver(receiver)
-            } catch (_: Exception) {
             }
         }
     }
@@ -161,18 +136,8 @@ internal fun AppNavigationEffects() {
             confirmButton = {
                 Button(
                     onClick = {
-                        if (info.downloadUrl.isNotEmpty()) {
-                            isAutoDownloading = true
-                            autoDownloadId = AppUpdateChecker.downloadApk(
-                                context = context,
-                                downloadUrl = info.downloadUrl,
-                                versionName = info.versionName
-                            )
-                            if (autoDownloadId == -1L) {
-                                isAutoDownloading = false
-                            }
-                            showAutoUpdateDialog = false
-                        }
+                        AppUpdateChecker.openPlayStore(context)
+                        showAutoUpdateDialog = false
                     },
                     enabled = !isAutoDownloading
                 ) {

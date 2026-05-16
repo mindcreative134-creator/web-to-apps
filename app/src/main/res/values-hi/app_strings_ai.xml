@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
 <resources>
     <string name="appstr_ai_chat_entry" formatted="false">AI चैट</string>
-    <string name="appstr_ai_coding_entry" formatted="false">AI कोडिंग</string>
+    <string name="appstr_ai_ai_coding_nav_entry" formatted="false">AI कोडिंग</string>
     <string name="appstr_ai_image_entry" formatted="false">AI छवि</string>
     <string name="appstr_ai_model_entry" formatted="false">AI मॉडल</string>
     <string name="appstr_ai_settings_entry" formatted="false">AI सेटिंग्स</string>
@@ -122,20 +122,21 @@
     <string name="appstr_ai_code_modified_hint" formatted="false">Code modified; the updated version will be used on save</string>
     <string name="appstr_ai_code_template" formatted="false">Code Template</string>
     <string name="appstr_ai_codes_count" formatted="false">%d snippet(s)</string>
-    <string name="appstr_ai_coding_type_frontend" formatted="false">Frontend Project</string>
-    <string name="appstr_ai_coding_type_frontend_desc" formatted="false">React/Vue/Next.js frontend projects</string>
+    <string name="appstr_ai_coding_type_frontend" formatted="false">फ्रंटेंड प्रोजेक्ट</string>
+    <string name="appstr_ai_coding_type_frontend_desc" formatted="false">React/Vue/Next.js फ्रंटेंड प्रोजेक्ट</string>
     <string name="appstr_ai_coding_type_go" formatted="false">Go</string>
-    <string name="appstr_ai_coding_type_go_desc" formatted="false">Go web services and API development</string>
+    <string name="appstr_ai_coding_type_go_desc" formatted="false">Go वेब सेवाएं और API विकास</string>
     <string name="appstr_ai_coding_type_html" formatted="false">HTML</string>
-    <string name="appstr_ai_coding_type_html_desc" formatted="false">HTML/CSS/JS web applications</string>
+    <string name="appstr_ai_coding_type_html_desc" formatted="false">HTML/CSS/JS वेब एप्लिकेशन</string>
     <string name="appstr_ai_coding_type_nodejs" formatted="false">Node.js</string>
-    <string name="appstr_ai_coding_type_nodejs_desc" formatted="false">Express/Koa/Fastify backend services</string>
+    <string name="appstr_ai_coding_type_nodejs_desc" formatted="false">Express/Koa/Fastify बैकएंड सेवाएं</string>
     <string name="appstr_ai_coding_type_php" formatted="false">PHP</string>
-    <string name="appstr_ai_coding_type_php_desc" formatted="false">PHP backend application development</string>
+    <string name="appstr_ai_coding_type_php_desc" formatted="false">PHP बैकएंड एप्लिकेशन विकास</string>
     <string name="appstr_ai_coding_type_python" formatted="false">Python</string>
-    <string name="appstr_ai_coding_type_python_desc" formatted="false">Flask/Django/FastAPI applications</string>
+    <string name="appstr_ai_coding_type_python_desc" formatted="false">Flask/Django/FastAPI एप्लिकेशन</string>
     <string name="appstr_ai_coding_type_wordpress" formatted="false">WordPress</string>
-    <string name="appstr_ai_coding_type_wordpress_desc" formatted="false">WordPress theme and plugin development</string>
+    <string name="appstr_ai_coding_type_wordpress_desc" formatted="false">WordPress थीम और प्लगइन विकास</string>
+
     <string name="appstr_ai_colors_apple" formatted="false">White, Space Gray, Silver, Gold</string>
     <string name="appstr_ai_colors_art_deco" formatted="false">Gold, Black, Emerald Green, Deep Blue</string>
     <string name="appstr_ai_colors_ghibli" formatted="false">Sky Blue, Grass Green, Earth Brown, Sunset Orange</string>

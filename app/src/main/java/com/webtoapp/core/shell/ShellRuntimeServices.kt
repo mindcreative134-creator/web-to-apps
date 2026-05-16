@@ -3,6 +3,7 @@ package com.webtoapp.core.shell
 import com.webtoapp.core.activation.ActivationManager
 import com.webtoapp.core.adblock.AdBlocker
 import com.webtoapp.core.announcement.AnnouncementManager
+import com.webtoapp.core.ads.AdManager
 
 /**
  * runtime entry service.
@@ -16,17 +17,20 @@ object ShellRuntimeServices {
     private var activationManager: ActivationManager? = null
     private var announcementManager: AnnouncementManager? = null
     private var adBlocker: AdBlocker? = null
+    private var adManager: AdManager? = null
 
     fun initialize(
         shellModeManager: ShellModeManager,
         activationManager: ActivationManager,
         announcementManager: AnnouncementManager,
         adBlocker: AdBlocker,
+        adManager: AdManager,
     ) {
         this.shellModeManager = shellModeManager
         this.activationManager = activationManager
         this.announcementManager = announcementManager
         this.adBlocker = adBlocker
+        this.adManager = adManager
     }
 
     fun reset() {
@@ -34,6 +38,7 @@ object ShellRuntimeServices {
         activationManager = null
         announcementManager = null
         adBlocker = null
+        adManager = null
     }
 
     fun isInitialized(): Boolean {
@@ -51,6 +56,9 @@ object ShellRuntimeServices {
 
     val adBlock: AdBlocker
         get() = requireNotNull(adBlocker) { "ShellRuntimeServices: adBlock not initialized" }
+
+    val ads: AdManager
+        get() = requireNotNull(adManager) { "ShellRuntimeServices: ads not initialized" }
 }
 
 

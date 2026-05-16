@@ -51,6 +51,8 @@ import com.webtoapp.ui.components.EnhancedElevatedCard
 import com.webtoapp.core.pwa.PwaAnalysisResult
 import com.webtoapp.core.pwa.PwaAnalysisState
 import com.webtoapp.core.pwa.PwaDataSource
+import com.webtoapp.ui.screens.create.webview.cards.system.AdMobCard
+
 
 private val PACKAGE_NAME_REGEX = AppConstants.PACKAGE_NAME_REGEX
 @OptIn(ExperimentalMaterial3Api::class)
@@ -217,9 +219,12 @@ fun CreateAppScreen(
                 onAnnouncementChange = { viewModel.updateEditState { copy(announcement = it) } }
             )
             
-            if (hasConfiguredLegacyAds(editState)) {
-                LegacyAdCapabilityWarningCard()
-            }
+            AdMobCard(
+                editState = editState,
+                onEnabledChange = { viewModel.updateEditState { copy(adsEnabled = it) } },
+                onConfigChange = { viewModel.updateEditState { copy(adConfig = it) } }
+            )
+
 
             AdBlockCard(
                 editState = editState,
@@ -393,11 +398,7 @@ fun CreateAppScreen(
                 onConfigChange = { viewModel.updateEditState { copy(autoStartConfig = it) } }
             )
             
-            com.webtoapp.ui.components.ForcedRunConfigCard(
-                config = editState.forcedRunConfig,
-                onConfigChange = { viewModel.updateEditState { copy(forcedRunConfig = it) } }
-            )
-            
+
             com.webtoapp.ui.components.BlackTechConfigCard(
                 config = editState.blackTechConfig,
                 onConfigChange = { viewModel.updateEditState { copy(blackTechConfig = it) } }
@@ -487,13 +488,7 @@ fun CreateAppScreen(
     }
 }
 
-private fun hasConfiguredLegacyAds(editState: EditState): Boolean {
-    val config = editState.adConfig
-    return editState.adsEnabled ||
-        config.bannerId.isNotBlank() ||
-        config.interstitialId.isNotBlank() ||
-        config.splashId.isNotBlank()
-}
+
 
 
 

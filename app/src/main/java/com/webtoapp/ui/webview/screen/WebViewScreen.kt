@@ -234,13 +234,31 @@ fun WebViewScreen(
                 activity.keyboardAdjustMode = app.webViewConfig.keyboardAdjustMode
             }
 
+            // Initialize AdMob
+            if (app.adsEnabled) {
+                app.adConfig?.let { adConfig ->
+                    AppLogger.d("WebViewScreen", "Ads enabled, initializing AdMob...")
+                    dependencies.adManager.initialize(adConfig)
+                    
+                    // Show Splash Ad (if enabled and app is activated)
+                    if (app.splashEnabled && adConfig.splashEnabled && isActivated) {
+                        AppLogger.d("WebViewScreen", "Splash ad enabled, showing...")
+                        dependencies.adManager.showSplashAd(activity, activity.window.decorView as ViewGroup, {
+                            // onFinished - Splash Overlay will handle its own closing
+                        }, {
+                            // onSkipped
+                        })
+                    } else {
+                        AppLogger.d("WebViewScreen", "Splash ad skipped: splash=${app.splashEnabled}, cfg=${adConfig.splashEnabled}, activated=$isActivated")
+                    }
+                }
+            } else {
+                AppLogger.d("WebViewScreen", "Ads are disabled for this app")
+            }
+
             if (!adCapabilityNoticeShown && hasConfiguredAds(app)) {
                 adCapabilityNoticeShown = true
-                AppLogger.w(
-                    "WebViewActivity",
-                    "Ad config detected for appId=${app.id}, but AdManager is placeholder-only and no ad SDK is integrated"
-                )
-                Toast.makeText(context, AppStringsProvider.current().adSdkNotIntegrated, Toast.LENGTH_LONG).show()
+                // Notice removed as we have integrated the SDK
             }
         }
     }
@@ -681,6 +699,12 @@ fun WebViewScreen(
                     }
                 }
                 scheduleStrictHostFallbackProbe(url, "page_finished", 1200L)
+                
+                // Show Interstitial Ad on page finish (optional, based on config)
+                if (webApp?.adsEnabled == true && webApp?.adConfig?.interstitialEnabled == true) {
+                    AppLogger.d("WebViewScreen", "Page finished, triggering interstitial ad...")
+                    dependencies.adManager.showInterstitialAd(activity) {}
+                }
             }
 
             override fun onProgressChanged(progress: Int) {
@@ -1282,6 +1306,18 @@ fun WebViewScreen(
                                 }
                             },
                             onClose = { showConsole = false }
+                        )
+                    }
+                    
+                    // Ad Banner
+                    if (webApp?.adsEnabled == true && webApp?.adConfig?.bannerEnabled == true) {
+                        AndroidView(
+                            factory = { ctx ->
+                                val frameLayout = android.widget.FrameLayout(ctx)
+                                dependencies.adManager.showBannerAd(frameLayout)
+                                frameLayout
+                            },
+                            modifier = Modifier.fillMaxWidth().wrapContentHeight()
                         )
                     }
                 }

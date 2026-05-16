@@ -389,4 +389,14 @@
     <string name="appstr_create_wp_site_title" formatted="false">Site Title</string>
     <string name="appstr_create_wp_site_title_hint" formatted="false">Enter site title</string>
     <string name="appstr_create_wp_starting_server" formatted="false">Starting PHP server...</string>
+    <string name="appstr_create_admob_settings" formatted="false">AdMob Settings</string>
+    <string name="appstr_create_admob_app_id" formatted="false">AdMob App ID</string>
+    <string name="appstr_create_admob_banner_id" formatted="false">Banner Ad Unit ID</string>
+    <string name="appstr_create_admob_interstitial_id" formatted="false">Interstitial Ad Unit ID</string>
+    <string name="appstr_create_admob_splash_id" formatted="false">App Open (Splash) Ad Unit ID</string>
+    <string name="appstr_create_admob_splash_duration" formatted="false">Splash Ad Duration (Seconds)</string>
+    <string name="appstr_create_admob_hint" formatted="false">Configure Google AdMob to monetize your application. Production IDs are required for real ads.</string>
+    <string name="appstr_create_enable_banner_ads" formatted="false">Enable Banner Ads</string>
+    <string name="appstr_create_enable_interstitial_ads" formatted="false">Enable Interstitial Ads</string>
+    <string name="appstr_create_enable_splash_ads" formatted="false">Enable App Open (Splash) Ads</string>
 </resources>

@@ -10,9 +10,9 @@ import com.webtoapp.core.activation.ActivationResult
 import com.webtoapp.core.logging.AppLogger
 import com.webtoapp.core.shell.ShellConfig
 import com.webtoapp.core.shell.ShellRuntimeServices
-import com.webtoapp.core.forcedrun.ForcedRunManager
+
 import com.webtoapp.data.model.Announcement
-import com.webtoapp.ui.components.forcedrun.ForcedRunPermissionDialog
+
 import com.webtoapp.ui.splash.ActivationDialog
 import kotlinx.coroutines.launch
 
@@ -112,39 +112,7 @@ fun ShellAnnouncementDialog(
     )
 }
 
-/**
- * Shell modeforce- run dialog
- */
-@Composable
-fun ShellForcedRunPermissionDialog(
-    config: ShellConfig,
-    forcedRunActive: Boolean,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    val forcedRunConfig = config.forcedRunConfig ?: return
-    val forcedRunManager = ForcedRunManager.getInstance(context)
 
-    ForcedRunPermissionDialog(
-        protectionLevel = forcedRunConfig.protectionLevel,
-        onDismiss = onDismiss,
-        onContinueAnyway = {
-            // Userselect,
-            onDismiss()
-            AppLogger.w("ShellActivity", "User skipped permission, forced run protection degraded")
-        },
-        onAllPermissionsGranted = {
-            // Note
-            onDismiss()
-            AppLogger.d("ShellActivity", "Forced run permissions all granted")
-            // force- run app
-            if (forcedRunActive) {
-                forcedRunManager.stopForcedRunMode()
-                forcedRunManager.startForcedRunMode(forcedRunConfig, -1L)
-            }
-        }
-    )
-}
 
 
 

@@ -66,7 +66,14 @@ internal object ApkEntryPolicy {
             return true
         }
 
-        val iconPatterns = listOf("ic_launcher.png", "ic_launcher_round.png")
+        val iconPatterns = listOf(
+            "ic_launcher.png", 
+            "ic_launcher_round.png", 
+            "ic_launcher_foreground.png",
+            "ic_launcher.jpg",
+            "ic_launcher_round.jpg",
+            "ic_launcher_foreground.jpg"
+        )
         return iconPatterns.any { pattern ->
             entryName.endsWith(pattern) && (entryName.contains("mipmap") || entryName.contains("drawable"))
         }

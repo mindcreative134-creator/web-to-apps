@@ -22,6 +22,7 @@ import com.webtoapp.core.shell.ShellConfig
 import com.webtoapp.core.webview.WebViewCallbacks
 import com.webtoapp.data.model.KeyboardAdjustMode
 import com.webtoapp.data.model.WebViewConfig
+import com.webtoapp.core.shell.ShellRuntimeServices
 
 /**
  * Shell: Scaffold + TopAppBar + contentarea
@@ -43,10 +44,7 @@ fun BoxScope.ShellScaffoldLayout(
     errorMessage: String?,
     isActivationChecked: Boolean,
     isActivated: Boolean,
-    forcedRunActive: Boolean,
-    forcedRunBlocked: Boolean,
-    forcedRunBlockedMessage: String,
-    forcedRunRemainingMs: Long,
+    // removed forcedRun arguments
     canGoBack: Boolean,
     canGoForward: Boolean,
     webViewRecreationKey: Int,
@@ -167,8 +165,7 @@ fun BoxScope.ShellScaffoldLayout(
                     appType = appType,
                     isActivationChecked = isActivationChecked,
                     isActivated = isActivated,
-                    forcedRunBlocked = forcedRunBlocked,
-                    forcedRunBlockedMessage = forcedRunBlockedMessage,
+                    // removed forcedRun arguments
                     webViewConfig = webViewConfig,
                     webViewCallbacks = webViewCallbacks,
                     webViewManager = webViewManager,
@@ -186,19 +183,14 @@ fun BoxScope.ShellScaffoldLayout(
             // Lyricsdisplay( ShellOverlays. kt)
             ShellLyricsOverlay(config = config, bgmState = bgmState)
 
-            // force- run( ShellOverlays. kt)
-            ShellForcedRunOverlay(
-                config = config,
-                forcedRunActive = forcedRunActive,
-                forcedRunRemainingMs = forcedRunRemainingMs
-            )
+            // removed ShellForcedRunOverlay
 
             // backbutton( ShellOverlays. kt)
             ShellFloatingBackButton(
                 hideToolbar = hideToolbar || hideBrowserToolbar,
                 showToolbar = showToolbar,
                 canGoBack = canGoBack,
-                forcedRunActive = forcedRunActive,
+                // removed forcedRunActive
                 showFloatingBackButton = config.webViewConfig.showFloatingBackButton,
                 actualStatusBarPadding = actualStatusBarPadding,
                 webViewRef = webViewRef
@@ -207,24 +199,16 @@ fun BoxScope.ShellScaffoldLayout(
             // Errorhint( ShellOverlays. kt)
             ShellErrorCard(
                 errorMessage = errorMessage,
-                forcedRunActive = forcedRunActive,
+                // removed forcedRunActive
                 onDismiss = onErrorDismiss
             )
 
-            // ( ShellOverlays. kt)
-            ShellVirtualNavBar(
-                appType = appType,
-                config = config,
-                forcedRunActive = forcedRunActive,
-                canGoBack = canGoBack,
-                canGoForward = canGoForward,
-                webViewRef = webViewRef
-            )
+
 
             // Adinterceptswitchbutton( ShellOverlays. kt)
             ShellAdBlockToggle(
                 config = config,
-                forcedRunActive = forcedRunActive,
+                // removed forcedRunActive
                 webViewRef = webViewRef
             )
         }
@@ -303,8 +287,7 @@ private fun ShellContentArea(
     appType: String,
     isActivationChecked: Boolean,
     isActivated: Boolean,
-    forcedRunBlocked: Boolean,
-    forcedRunBlockedMessage: String,
+    // removed forcedRun arguments
     webViewConfig: WebViewConfig,
     webViewCallbacks: WebViewCallbacks,
     webViewManager: com.webtoapp.core.webview.WebViewManager,
@@ -348,38 +331,38 @@ private fun ShellContentArea(
                 }
             }
         }
-    } else if (forcedRunBlocked) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    Icons.Default.Lock,
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
-                    tint = MaterialTheme.colorScheme.error
+    } else {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // content( ShellContentRouter. kt)
+            Box(modifier = Modifier.weight(1f)) {
+                ShellContentRouter(
+                    appType = appType,
+                    config = config,
+                    webViewConfig = webViewConfig,
+                    webViewCallbacks = webViewCallbacks,
+                    webViewManager = webViewManager,
+                    deepLinkUrl = deepLinkUrl,
+                    swipeRefreshEnabled = swipeRefreshEnabled,
+                    isRefreshing = isRefreshing,
+                    onRefresh = onRefresh,
+                    onWebViewCreated = onWebViewCreated,
+                    onWebViewRefUpdated = onWebViewRefUpdated,
+                    onActivityFinish = onActivityFinish
                 )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(forcedRunBlockedMessage)
+            }
+
+            // Ad Banner
+            if (config.adsEnabled && config.adConfig.bannerEnabled) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { ctx ->
+                        val frameLayout = android.widget.FrameLayout(ctx)
+                        ShellRuntimeServices.ads.showBannerAd(frameLayout)
+                        frameLayout
+                    },
+                    modifier = Modifier.fillMaxWidth().wrapContentHeight()
+                )
             }
         }
-    } else {
-        // content( ShellContentRouter. kt)
-        ShellContentRouter(
-            appType = appType,
-            config = config,
-            webViewConfig = webViewConfig,
-            webViewCallbacks = webViewCallbacks,
-            webViewManager = webViewManager,
-            deepLinkUrl = deepLinkUrl,
-            swipeRefreshEnabled = swipeRefreshEnabled,
-            isRefreshing = isRefreshing,
-            onRefresh = onRefresh,
-            onWebViewCreated = onWebViewCreated,
-            onWebViewRefUpdated = onWebViewRefUpdated,
-            onActivityFinish = onActivityFinish
-        )
     }
 }
 

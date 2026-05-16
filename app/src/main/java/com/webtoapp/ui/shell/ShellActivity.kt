@@ -22,8 +22,7 @@ import com.webtoapp.ui.theme.ShellTheme
 import com.webtoapp.ui.theme.LocalIsDarkTheme
 import com.webtoapp.core.webview.TranslateBridge
 import com.webtoapp.data.model.KeyboardAdjustMode
-import com.webtoapp.core.forcedrun.ForcedRunConfig
-import com.webtoapp.core.forcedrun.ForcedRunManager
+    // removed forcedRunConfig
 import com.webtoapp.core.floatingwindow.FloatingWindowService
 import com.webtoapp.core.shell.CloudSdkManager
 import com.webtoapp.core.shell.ShellRuntimeServices
@@ -72,8 +71,7 @@ class ShellActivity : AppCompatActivity() {
     // current state( from Compose sync, for onWindowFocusChanged Activity)
     private var currentIsDarkTheme: Boolean = false
     private var keyboardAdjustMode: KeyboardAdjustMode = KeyboardAdjustMode.RESIZE  // keyboard mode
-    private var forcedRunConfig: ForcedRunConfig? = null
-    private val forcedRunManager by lazy { ForcedRunManager.getInstance(this) }
+    // removed forcedRunConfig
     
     // SDK manager( export APK run)
     internal var cloudSdkManager: CloudSdkManager? = null
@@ -108,39 +106,6 @@ class ShellActivity : AppCompatActivity() {
         )
     }
 
-    fun onForcedRunStateChanged(active: Boolean, config: ForcedRunConfig?) {
-        forcedRunConfig = config
-        forceHideSystemUi = active && config?.blockSystemUI == true
-        
-        AppLogger.d("ShellActivity", "Forced run state changed: active=$active, protection=${config?.protectionLevel}")
-        
-        if (active) {
-            // Note
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            
-            // Lock Task Mode( , user)
-            try {
-                startLockTask()
-            } catch (e: Exception) {
-                AppLogger.w("ShellActivity", "startLockTask failed (expected without device admin)", e)
-            }
-            
-            // ForcedRunManager AccessibilityService GuardService
-            // startLockTask
-            
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            
-            try {
-                stopLockTask()
-            } catch (e: Exception) {
-                AppLogger.w("ShellActivity", "stopLockTask failed", e)
-            }
-        }
-        
-        applyImmersiveFullscreen(customView != null || immersiveFullscreenEnabled || forceHideSystemUi)
-    }
-
     private fun shouldForwardKeyToWebView(event: KeyEvent): Boolean {
         if (event.isSystem) {
             return false
@@ -157,27 +122,6 @@ class ShellActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val hardwareController = com.webtoapp.core.forcedrun.ForcedRunHardwareController.getInstance(this)
-        
-        // Check
-        if (hardwareController.isBlockVolumeKeys) {
-            when (event.keyCode) {
-                KeyEvent.KEYCODE_VOLUME_UP,
-                KeyEvent.KEYCODE_VOLUME_DOWN,
-                KeyEvent.KEYCODE_VOLUME_MUTE -> return true
-            }
-        }
-        
-        // Check( : Activity intercept)
-        if (hardwareController.isBlockPowerKey && event.keyCode == KeyEvent.KEYCODE_POWER) {
-            return true
-        }
-        
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            if (forcedRunManager.handleKeyEvent(event.keyCode)) {
-                return true
-            }
-        }
 
         if (shouldForwardKeyToWebView(event) && webView?.dispatchKeyEvent(event) == true) {
             return true
@@ -187,27 +131,10 @@ class ShellActivity : AppCompatActivity() {
     }
     
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        val hardwareController = com.webtoapp.core.forcedrun.ForcedRunHardwareController.getInstance(this)
-        
-        // Note
-        if (hardwareController.isBlockVolumeKeys) {
-            when (keyCode) {
-                KeyEvent.KEYCODE_VOLUME_UP,
-                KeyEvent.KEYCODE_VOLUME_DOWN,
-                KeyEvent.KEYCODE_VOLUME_MUTE -> return true
-            }
-        }
-        
         return super.onKeyDown(keyCode, event)
     }
     
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        // Check
-        val hardwareController = com.webtoapp.core.forcedrun.ForcedRunHardwareController.getInstance(this)
-        if (hardwareController.isBlockTouch) {
-            // Note
-            return true
-        }
         return super.dispatchTouchEvent(ev)
     }
     
@@ -323,17 +250,17 @@ class ShellActivity : AppCompatActivity() {
             }
         }
         
-        forcedRunConfig = config.forcedRunConfig
+    // removed forcedRunConfig
         
         // config
         com.webtoapp.core.shell.ShellLogger.logFeature("Config", "Load config", buildString {
-            append("Forced run=${config.forcedRunConfig?.enabled ?: false}, ")
+
             append("Background run=${config.backgroundRunEnabled}, ")
             append("Isolation=${config.isolationEnabled}")
         })
         
         // initialize system( ShellActivityInit. kt)
-        ShellActivityInit.initForcedRunManager(this, config, forcedRunManager, ::onForcedRunStateChanged)
+        // removed initForcedRunManager
         ShellActivityInit.initAutoStart(this, config)
         ShellActivityInit.initIsolation(this, config)
         ShellActivityInit.initBackgroundService(this, config)
@@ -443,6 +370,7 @@ class ShellActivity : AppCompatActivity() {
                     startMinimized = floatingWindowConfig.startMinimized,
                     rememberPosition = floatingWindowConfig.rememberPosition
                 )
+                /*
                 val intent = Intent(this, FloatingWindowService::class.java).apply {
                     putExtra(FloatingWindowService.EXTRA_ACTION, FloatingWindowService.ACTION_SHOW)
                     putExtra(FloatingWindowService.EXTRA_CONFIG, com.webtoapp.util.GsonProvider.gson.toJson(fwConfig))
@@ -455,6 +383,7 @@ class ShellActivity : AppCompatActivity() {
                     startService(intent)
                 }
                 com.webtoapp.core.shell.ShellLogger.i("ShellActivity", "Floating window service started")
+                */
             } else {
                 // , user
                 com.webtoapp.core.shell.ShellLogger.w("ShellActivity", "Floating window permission not granted, guiding user to authorize")
@@ -537,9 +466,7 @@ class ShellActivity : AppCompatActivity() {
                             applyImmersiveFullscreen(enabled)
                         }
                     },
-                    onForcedRunStateChanged = { active, forcedConfig ->
-                        onForcedRunStateChanged(active, forcedConfig)
-                    },
+                    // removed onForcedRunStateChanged
                     // Status barconfig( / modeselect config)
                     statusBarBackgroundType = if (isDarkTheme) statusBarBackgroundTypeDark else statusBarBackgroundType,
                     statusBarBackgroundColor = if (isDarkTheme) statusBarCustomColorDark else statusBarCustomColor,
@@ -553,7 +480,6 @@ class ShellActivity : AppCompatActivity() {
         // back handle( ShellActivityInit. kt)
         onBackPressedDispatcher.addCallback(this, ShellActivityInit.createBackPressedCallback(
             activity = this,
-            forcedRunManager = forcedRunManager,
             getCustomView = { customView },
             getWebView = { webView },
             hideCustomView = ::hideCustomView

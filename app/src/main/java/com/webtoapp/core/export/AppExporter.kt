@@ -372,9 +372,10 @@ class AppExporter(private val context: Context) {
         // Note: brief English comment.
         webApp.iconPath?.let { path ->
             try {
-                val uri = Uri.parse(path)
+                val uri = if (path.startsWith("/")) Uri.fromFile(File(path)) else Uri.parse(path)
+                val extension = if (path.lowercase().endsWith(".png")) "png" else "jpg"
                 context.contentResolver.openInputStream(uri)?.use { input ->
-                    File(appDir, "res/mipmap-xxxhdpi/ic_launcher.png").outputStream().buffered(BUFFER_SIZE).use { output ->
+                    File(appDir, "res/mipmap-xxxhdpi/ic_launcher.$extension").outputStream().buffered(BUFFER_SIZE).use { output ->
                         input.copyTo(output, BUFFER_SIZE)
                     }
                 }

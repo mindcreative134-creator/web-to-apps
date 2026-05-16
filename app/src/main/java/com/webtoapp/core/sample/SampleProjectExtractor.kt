@@ -73,12 +73,12 @@ object SampleProjectExtractor {
             if (!forceRefresh && outputDir.exists() && cachedVersion == currentVersion) {
                 // Note: brief English comment.
                 if (outputDir.listFiles()?.any { it.name != ".version" } == true) {
-                    AppLogger.d(TAG, "示例项目已存在且版本匹配: ${outputDir.absolutePath}")
+                    AppLogger.d(TAG, "Sample project already exists and version matches: ${outputDir.absolutePath}")
                     return Result.success(outputDir.absolutePath)
                 }
             }
             
-            AppLogger.i(TAG, "解压示例项目: $projectId (版本: $cachedVersion -> $currentVersion)")
+            AppLogger.i(TAG, "Extracting sample project: $projectId (Version: $cachedVersion -> $currentVersion)")
             
             outputDir.deleteRecursively()
             outputDir.mkdirs()
@@ -88,11 +88,11 @@ object SampleProjectExtractor {
             
             versionFile.writeText(currentVersion.toString())
             
-            AppLogger.i(TAG, "示例项目已解压: ${outputDir.absolutePath}")
+            AppLogger.i(TAG, "Sample project extracted: ${outputDir.absolutePath}")
             Result.success(outputDir.absolutePath)
             
         } catch (e: Exception) {
-            AppLogger.e(TAG, "解压示例项目失败: $projectId", e)
+            AppLogger.e(TAG, "Failed to extract sample project: $projectId", e)
             Result.failure(e)
         }
     }
@@ -140,7 +140,7 @@ object SampleProjectExtractor {
                 }
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "复制文件失败: $assetPath", e)
+            AppLogger.w(TAG, "Failed to copy file: $assetPath", e)
         }
     }
     

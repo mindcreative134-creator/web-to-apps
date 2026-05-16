@@ -21,7 +21,7 @@ import com.webtoapp.core.shell.ShellRuntimeServices
 import com.webtoapp.core.webview.LongPressHandler
 import com.webtoapp.core.i18n.AppStringsProvider
 import com.webtoapp.data.model.Announcement
-import com.webtoapp.core.forcedrun.ForcedRunConfig
+
 import com.webtoapp.util.TvUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -44,7 +44,6 @@ fun ShellScreen(
     onShowCustomView: (View, WebChromeClient.CustomViewCallback?) -> Unit,
     onHideCustomView: () -> Unit,
     onFullscreenModeChanged: (Boolean) -> Unit,
-    onForcedRunStateChanged: (Boolean, ForcedRunConfig?) -> Unit,
     // Status barconfig
     statusBarBackgroundType: String = "COLOR",
     statusBarBackgroundColor: String? = null,
@@ -58,12 +57,7 @@ fun ShellScreen(
     val activation = ShellRuntimeServices.activation
     val announcement = ShellRuntimeServices.announcement
     val adBlocker = ShellRuntimeServices.adBlock
-    // force- runstatemanagement( ShellForcedRunState. kt)
-    val forcedRunState = rememberForcedRunState(context)
-    val forcedRunActive = forcedRunState.forcedRunActive
-    val forcedRunRemainingMs = forcedRunState.forcedRunRemainingMs
-    val forcedRunBlocked = forcedRunState.forcedRunBlocked
-    val forcedRunBlockedMessage = forcedRunState.forcedRunBlockedMessage
+    // removed forcedRunState
 
     // Normalize appType (avoid case/whitespace issues)
     val appType = config.appType.trim().uppercase()
@@ -249,16 +243,20 @@ fun ShellScreen(
         // Start syncinitialize handle
         AppLogger.d("ShellActivity", "LaunchedEffect: showSplash=$showSplash, splashCountdown=$splashCountdown")
         
+        // Initialize AdMob
+        if (config.adsEnabled) {
+            val ads = ShellRuntimeServices.ads
+            ads.updateConfig(config.adConfig.toAdConfig())
+            ads.initialize(context)
+            
+            // Show Splash Ad if enabled
+            if (config.adConfig.splashEnabled) {
+                ads.showSplashAd(activity)
+            }
+        }
     }
 
-    // force- run management( ShellForcedRunState. kt)
-    ForcedRunEffects(
-        state = forcedRunState,
-        config = config.forcedRunConfig,
-        isActivated = isActivated,
-        context = context,
-        onForcedRunStateChanged = onForcedRunStateChanged
-    )
+    // removed ForcedRunEffects
 
     // Start( onlyfor type, type)
     LaunchedEffect(showSplash, splashCountdown) {
@@ -351,10 +349,7 @@ fun ShellScreen(
         errorMessage = errorMessage,
         isActivationChecked = isActivationChecked,
         isActivated = isActivated,
-        forcedRunActive = forcedRunActive,
-        forcedRunBlocked = forcedRunBlocked,
-        forcedRunBlockedMessage = forcedRunBlockedMessage,
-        forcedRunRemainingMs = forcedRunRemainingMs,
+
         canGoBack = canGoBack,
         canGoForward = canGoForward,
         webViewRecreationKey = webViewRecreationKey,
@@ -407,14 +402,7 @@ fun ShellScreen(
         )
     }
     
-    // force- run dialog( ShellDialogs. kt)
-    if (forcedRunState.showForcedRunPermissionDialog && config.forcedRunConfig != null) {
-        ShellForcedRunPermissionDialog(
-            config = config,
-            forcedRunActive = forcedRunActive,
-            onDismiss = { forcedRunState.showForcedRunPermissionDialog = false }
-        )
-    }
+    // removed force- run dialog
 
     // Start( Box, Scaffold)
     AnimatedVisibility(

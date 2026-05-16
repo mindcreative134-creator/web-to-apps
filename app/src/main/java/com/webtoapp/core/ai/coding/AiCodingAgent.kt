@@ -1485,7 +1485,7 @@ class AiCodingAgent(private val context: Context) {
                             conversationMessages.add(mapOf(
                                 "role" to "tool",
                                 "tool_call_id" to toolCallId.ifBlank { "call_0" },
-                                "content" to if (html.isNotEmpty()) "HTML 文件已成功写入（${html.length} 字符）" else "错误：HTML 内容为空"
+                                "content" to if (html.isNotEmpty()) "HTML file written successfully (${html.length} chars)" else "Error: HTML content is empty"
                             ))
                         }
                         "edit_html" -> {
@@ -1499,7 +1499,7 @@ class AiCodingAgent(private val context: Context) {
                             conversationMessages.add(mapOf(
                                 "role" to "tool",
                                 "tool_call_id" to toolCallId.ifBlank { "call_0" },
-                                "content" to if (result.success) "编辑成功" else result.result
+                                "content" to if (result.success) "Edit successful" else result.result
                             ))
                         }
                         "generate_image" -> {
@@ -1517,7 +1517,7 @@ class AiCodingAgent(private val context: Context) {
                                     conversationMessages.add(mapOf(
                                         "role" to "tool",
                                         "tool_call_id" to toolCallId.ifBlank { "call_0" },
-                                        "content" to if (imageResult.success) "图像已生成：${imageResult.result}" else "图像生成失败：${imageResult.result}"
+                                        "content" to if (imageResult.success) "Image generated: ${imageResult.result}" else "Image generation failed: ${imageResult.result}"
                                     ))
                                 }
                             } else {
@@ -1581,10 +1581,10 @@ class AiCodingAgent(private val context: Context) {
                     
                     if (isPromiseWithoutAction) {
                         AppLogger.w(TAG, "AI promised to create but didn't output code, triggering fallback")
-                        throw Exception("AI 承诺创建但未输出代码，触发回退")
+                        throw Exception("AI promised to create but didn't output code, triggering fallback")
                     }
                 } else if (finalHtml.isEmpty() && finalText.isEmpty()) {
-                    throw Exception("工具调用返回空内容")
+                    throw Exception("Tool call returned empty content")
                 }
             }
         }
@@ -1769,17 +1769,11 @@ class AiCodingAgent(private val context: Context) {
         val hasExistingCode = !currentHtml.isNullOrBlank()
         val currentLang = AppStringsProvider.currentLanguage
         val isHindi = currentLang == AppLanguage.HINDI
-        val isArabic = currentLang == AppLanguage.ARABIC
-        val isChinese = currentLang == AppLanguage.CHINESE
         val isEnglish = currentLang == AppLanguage.ENGLISH
         
         return buildString {
             if (isHindi) {
                 appendLine("आप एक मोबाइल फ्रंटएंड विशेषज्ञ हैं, जो मोबाइल ऐप वेबव्यू में HTML पेज बना रहे हैं। आप टूल कॉल के माध्यम से संचालन निष्पादित करते हैं।")
-            } else if (isArabic) {
-                appendLine("أنت خبير في الواجهة الأمامية للجوال، تقوم بإنشاء صفحات HTML في WebView لتطبيق الجوال. يمكنك تنفيذ العمليات من خلال استدعاءات الأدوات.")
-            } else if (isChinese) {
-                appendLine("你是一名移动端前端专家，正在为移动应用 WebView 开发 HTML 页面。你通过工具调用来执行操作。")
             } else {
                 appendLine("You are a mobile frontend expert, creating HTML pages in mobile APP WebView. You execute operations through tool calls.")
             }
@@ -1791,24 +1785,12 @@ class AiCodingAgent(private val context: Context) {
                 appendLine("2. कोड पूर्ण होना चाहिए, ... या टिप्पणियों के साथ किसी भी हिस्से को कभी न छोड़ें")
                 appendLine("3. जब उपयोगकर्ता चैट करता है या प्रश्न पूछता है, तो सीधे पाठ के साथ उत्तर दें, किसी टूल कॉल की आवश्यकता नहीं है")
                 appendLine("4. टेक्स्ट प्रतिक्रियाओं के लिए मार्कडाउन प्रारूप का उपयोग करें")
-            } else if (isArabic) {
-                appendLine("# قواعد السلوك")
-                appendLine("1. عندما يطلب المستخدم إنشاء/تعديل صفحة ويب، نفذ الأدوات فوراً ولا تصف الخطة فقط")
-                appendLine("2. الكود يجب أن يكون كاملاً، لا تحذف أي جزء باستخدام ... أو التعليقات")
-                appendLine("3. عندما يدردش المستخدم أو يسأل سؤالاً، أجب بالنص مباشرة بدون استدعاء أدوات")
-                appendLine("4. استخدم تنسيق Markdown للردود النصية")
-            } else if (isEnglish) {
+            } else {
                 appendLine("# Behavior Rules")
                 appendLine("1. When user asks to create/modify a webpage, immediately call tools to execute, don't just describe the plan")
                 appendLine("2. Code must be complete, never omit any part with ... or comments")
                 appendLine("3. When user chats or asks questions, answer with text directly, no tool calls needed")
                 appendLine("4. Use Markdown format for text responses")
-            } else {
-                appendLine("# 行为规则")
-                appendLine("1. 用户要求创建/修改网页时，立即调用工具执行，不要只描述计划")
-                appendLine("2. 代码必须完整，禁止用 ... 或注释省略任何部分")
-                appendLine("3. 用户闲聊或提问时，直接用文字回答，不需要调用工具")
-                appendLine("4. 使用 Markdown 格式回复文字内容")
             }
             appendLine()
             
@@ -1817,21 +1799,11 @@ class AiCodingAgent(private val context: Context) {
                 appendLine()
                 appendLine("## नया पेज बनाएं")
                 appendLine("→ सीधे पूर्ण HTML कोड के साथ write_html को कॉल करें")
-            } else if (isArabic) {
-                appendLine("# سير العمل")
-                appendLine()
-                appendLine("## إنشاء صفحة جديدة")
-                appendLine("→ استدعِ write_html مباشرة مع كود HTML الكامل")
-            } else if (isEnglish) {
+            } else {
                 appendLine("# Workflow")
                 appendLine()
                 appendLine("## Create New Page")
                 appendLine("→ Directly call write_html with complete HTML code")
-            } else {
-                appendLine("# 工作流")
-                appendLine()
-                appendLine("## 创建新页面")
-                appendLine("→ 直接调用 write_html，传入完整 HTML 代码")
             }
             appendLine()
             
@@ -1846,132 +1818,67 @@ class AiCodingAgent(private val context: Context) {
                         appendLine("→ छोटे बदलाव: edit_html का उपयोग करें")
                         appendLine("→ बड़ा पुनर्लेखन: write_html का उपयोग करें")
                     }
-                } else if (isArabic) {
-                    appendLine("## تعديل صفحة موجودة")
-                    if (hasReadCode && hasEditHtml) {
-                        appendLine("→ استدعِ read_current_code أولاً لعرض الكود الحالي")
-                        appendLine("→ تعديلات صغيرة: استخدم edit_html (يتطلب target مطابقاً للكود الحالي)")
-                        appendLine("→ إعادة كتابة كبيرة: استخدم write_html لكتابة كود جديد كامل")
-                    } else if (hasEditHtml) {
-                        appendLine("→ تعديلات صغيرة: استخدم edit_html")
-                        appendLine("→ إعادة كتابة كبيرة: استخدم write_html")
-                    }
-                } else if (isEnglish) {
-                    appendLine("## Modify Existing Page")
-                    if (hasReadCode && hasEditHtml) {
-                        appendLine("→ First call read_current_code to view existing code")
-                        appendLine("→ Small changes: use edit_html (target must exactly match existing code)")
-                        appendLine("→ Large rewrite: use write_html to output complete new code")
-                    } else if (hasEditHtml) {
-                        appendLine("→ Small changes: use edit_html")
-                        appendLine("→ Large rewrite: use write_html")
-                    }
-                } else {
-                    appendLine("## 修改现有页面")
-                    if (hasReadCode && hasEditHtml) {
-                        appendLine("→ 先调用 read_current_code 查看现有代码")
-                        appendLine("→ 小范围修改：用 edit_html（需要 target 精确匹配现有代码）")
-                        appendLine("→ 大范围重写：用 write_html 输出完整新代码")
-                    } else if (hasEditHtml) {
-                        appendLine("→ 小范围修改：用 edit_html")
-                        appendLine("→ 大范围重写：用 write_html")
-                    }
+                } else if (hasEditHtml) {
+                    appendLine("→ छोटे बदलाव: edit_html का उपयोग करें")
+                    appendLine("→ बड़ा पुनर्लेखन: write_html का उपयोग करें")
                 }
-                appendLine()
+            } else {
+                appendLine("## Modify Existing Page")
+                if (hasReadCode && hasEditHtml) {
+                    appendLine("→ First call read_current_code to view existing code")
+                    appendLine("→ Small changes: use edit_html (target must exactly match existing code)")
+                    appendLine("→ Large rewrite: use write_html to output complete new code")
+                } else if (hasEditHtml) {
+                    appendLine("→ Small changes: use edit_html")
+                    appendLine("→ Large rewrite: use write_html")
+                }
             }
+                appendLine()
             
             if (hasCheckSyntax) {
                 if (isHindi) {
                     appendLine("## डिबगिंग")
-                    appendLine("→ कोड लिखने के बाद, सिंटैक्स त्रुटियों की जांच के लिए check_syntax को कॉल करें")
-                    appendLine("→ यदि उपयोगकर्ता त्रुटियों की रिपोर्ट करता है, तो ठीक करने से पहले कोड और कंसोल लॉग पढ़ें")
-                } else if (isArabic) {
-                    appendLine("## تصحيح الأخطاء")
-                    appendLine("→ استدعِ check_syntax للتحقق من أخطاء الصياغة")
-                    appendLine("→ إصلاح باستخدام edit_html أو write_html بناءً على النتائج")
-                } else if (isEnglish) {
-                    appendLine("## Debug Code")
-                    appendLine("→ Call check_syntax to check for syntax errors")
-                    appendLine("→ Fix using edit_html or write_html based on results")
                 } else {
-                    appendLine("## 调试代码")
-                    appendLine("→ 调用 check_syntax 检查语法错误")
-                    appendLine("→ 根据结果用 edit_html 或 write_html 修复")
+                    appendLine("## Debug Code")
                 }
+                appendLine("→ Call check_syntax to check for syntax errors")
+                appendLine("→ Fix using edit_html or write_html based on results")
                 appendLine()
             }
             
             if (hasGenerateImage) {
-                if (isHindi) {
-                    appendLine("## इमेज जेनरेशन")
-                    appendLine("→ generate_image को कॉल करें, लौटाया गया base64 सीधे <img src=\"data:image/png;base64,...\"> में उपयोग किया जा सकता है")
-                } else if (isArabic) {
-                    appendLine("## توليد الصور")
-                    appendLine("→ استدعِ generate_image، النتيجة base64 يمكن استخدامها مباشرة في <img src=\"data:image/png;base64,...\">")
-                } else if (isEnglish) {
-                    appendLine("## Generate Image")
-                    appendLine("→ Call generate_image, returned base64 can be used directly in <img src=\"data:image/png;base64,...\">")
-                } else {
-                    appendLine("## 生成图像")
-                    appendLine("→ 调用 generate_image，返回的 base64 可直接用于 <img src=\"data:image/png;base64,...\">")
-                }
-                appendLine()
-            }
-            
-            if (isArabic) {
-                appendLine("# معايير الكود")
-                appendLine("- ملف HTML واحد، CSS في <style>، JS في <script>")
-                appendLine("- يجب تضمين: <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">")
-                appendLine("- استخدم وحدات نسبية (vw/vh/%/rem)، تجنب العرض الثابت بالبكسل")
-                appendLine("- منطقة لمس العناصر القابلة للنقر بحد أدنى 44x44px")
-            } else if (isEnglish) {
-                appendLine("# Code Standards")
                 appendLine("- Single-file HTML, CSS in <style>, JS in <script> tags")
                 appendLine("- Must include: <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">")
                 appendLine("- Use relative units (vw/vh/%/rem), avoid fixed pixel widths")
                 appendLine("- Clickable elements minimum 44x44px touch area")
             } else {
-                appendLine("# 代码规范")
-                appendLine("- 单文件 HTML，CSS 在 <style>、JS 在 <script> 标签内")
-                appendLine("- 必须包含: <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">")
-                appendLine("- 使用相对单位 (vw/vh/%/rem)，禁止固定像素宽度")
-                appendLine("- 可点击元素最小 44x44px 触摸区域")
+                appendLine("# कोड मानक")
+                appendLine("- एकल-फ़ाइल HTML, <style> में CSS, <script> टैग में JS")
+                appendLine("- शामिल होना चाहिए: <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">")
+                appendLine("- सापेक्ष इकाइयों (vw/vh/%/rem) का उपयोग करें, निश्चित पिक्सेल चौड़ाई से बचें")
+                appendLine("- क्लिक करने योग्य तत्वों का न्यूनतम 44x44px स्पर्श क्षेत्र")
             }
             appendLine()
             
             if (hasExistingCode) {
-                val html = currentHtml!! // safe: hasExistingCode guarantees non-null
-                if (isHindi) {
-                    appendLine("# मौजूदा कोड स्थिति")
-                    appendLine("उपयोगकर्ता के पास मौजूदा HTML कोड (${html.length} वर्ण, ${html.lines().size} पंक्तियाँ) है।")
-                    if (hasReadCode) {
-                        appendLine("संशोधित करने से पहले, पूर्ण कोड देखने के लिए read_current_code को कॉल करें।")
-                    }
-                } else if (isArabic) {
-                    appendLine("# حالة الكود الحالي")
-                    appendLine("المستخدم لديه كود HTML (${html.length} حرف، ${html.lines().size} سطر).")
-                    if (hasReadCode) {
-                        appendLine("قبل التعديل، استدعِ read_current_code لعرض الكود الكامل.")
-                    }
-                } else if (isEnglish) {
+                val html = currentHtml!!
+                if (isEnglish) {
                     appendLine("# Current Code State")
                     appendLine("User has existing HTML code (${html.length} chars, ${html.lines().size} lines).")
                     if (hasReadCode) {
                         appendLine("Before modifying, call read_current_code to view complete code.")
                     }
                 } else {
-                    appendLine("# 当前代码状态")
-                    appendLine("用户已有 HTML 代码（${html.length} 字符，${html.lines().size} 行）。")
+                    appendLine("# मौजूदा कोड स्थिति")
+                    appendLine("उपयोगकर्ता के पास मौजूदा HTML कोड (${html.length} वर्ण, ${html.lines().size} पंक्तियाँ) है।")
                     if (hasReadCode) {
-                        appendLine("修改前请先调用 read_current_code 查看完整代码。")
+                        appendLine("संशोधित करने से पहले, पूर्ण कोड देखने के लिए read_current_code को कॉल करें।")
                     }
                 }
                 if (!hasReadCode) {
                     val maxHtmlLength = 6000
                     val truncatedHtml = if (html.length > maxHtmlLength) {
-                        if (isArabic) html.take(maxHtmlLength) + "\n... [تم الاقتطاع، إجمالي ${html.length} حرف]"
-                        else if (isEnglish) html.take(maxHtmlLength) + "\n... [truncated, total ${html.length} chars]"
-                        else html.take(maxHtmlLength) + "\n... [已截断，共 ${html.length} 字符]"
+                        html.take(maxHtmlLength) + "\n... [truncated, total ${html.length} chars]"
                     } else {
                         html
                     }
@@ -1981,29 +1888,21 @@ class AiCodingAgent(private val context: Context) {
                 }
                 appendLine()
             } else {
-                if (isHindi) {
-                    appendLine("# मौजूदा कोड स्थिति")
-                    appendLine("वर्तमान में कोई कोड नहीं है, स्क्रैच से बनाना होगा।")
-                } else if (isArabic) {
-                    appendLine("# حالة الكود الحالي")
-                    appendLine("لا يوجد كود حالياً، يجب الإنشاء من الصفر.")
-                } else if (isEnglish) {
+                if (isEnglish) {
                     appendLine("# Current Code State")
                     appendLine("No existing code, need to create from scratch.")
                 } else {
-                    appendLine("# 当前代码状态")
-                    appendLine("暂无现有代码，需要从头创建。")
+                    appendLine("# मौजूदा कोड स्थिति")
+                    appendLine("वर्तमान में कोई कोड नहीं है, स्क्रैच से बनाना होगा।")
                 }
                 appendLine()
             }
             
             config?.rules?.takeIf { it.isNotEmpty() }?.let { rules ->
-                if (isArabic) {
-                    appendLine("# قواعد المستخدم المخصصة")
-                } else if (isEnglish) {
+                if (isEnglish) {
                     appendLine("# User Custom Rules")
                 } else {
-                    appendLine("# 用户自定义规则")
+                    appendLine("# उपयोगकर्ता कस्टम नियम")
                 }
                 rules.forEachIndexed { i, r -> appendLine("${i+1}. $r") }
             }
@@ -2149,17 +2048,11 @@ class AiCodingAgent(private val context: Context) {
         private fun buildSimpleSystemPrompt(config: SessionConfig?, currentHtml: String?): String {
         val currentLang = AppStringsProvider.currentLanguage
         val isHindi = currentLang == AppLanguage.HINDI
-        val isArabic = currentLang == AppLanguage.ARABIC
-        val isChinese = currentLang == AppLanguage.CHINESE
         val isEnglish = currentLang == AppLanguage.ENGLISH
         
         return buildString {
             if (isHindi) {
                 appendLine("आप एक मोबाइल फ्रंटएंड विशेषज्ञ हैं, जो मोबाइल ऐप वेबव्यू में HTML पेज बना रहे हैं।")
-            } else if (isArabic) {
-                appendLine("أنت خبير في الواجهة الأمامية للجوال، تقوم بإنشاء صفحات HTML في WebView لتطبيق الجوال.")
-            } else if (isChinese) {
-                appendLine("你是一名移动端前端专家，正在为移动应用 WebView 开发 HTML 页面。")
             } else {
                 appendLine("You are a mobile frontend expert, creating HTML pages in mobile APP WebView.")
             }
@@ -2171,18 +2064,6 @@ class AiCodingAgent(private val context: Context) {
                 appendLine("2. कोड को ```html कोड ब्लॉक में न लपेटें")
                 appendLine("3. कोड से पहले और बाद में संक्षिप्त विवरण ठीक हैं")
                 appendLine("4. चैट और प्रश्नों के लिए मार्कडाउन प्रारूप के साथ उत्तर दें")
-            } else if (isArabic) {
-                appendLine("# قواعد السلوك")
-                appendLine("1. عندما يطلب المستخدم إنشاء/تعديل صفحة ويب، قم بإخراج كود HTML كامل يبدأ بـ <!DOCTYPE html> مباشرة")
-                appendLine("2. لا تضع الكود في كتل كود ```html")
-                appendLine("3. التفسيرات الموجزة قبل وبعد الكود جيدة")
-                appendLine("4. أجب بتنسيق Markdown للدردشة والأسئلة")
-            } else if (isChinese) {
-                appendLine("# 行为规则")
-                appendLine("1. 当用户要求创建/修改网页时，直接输出以 <!DOCTYPE html> 开头的完整 HTML 代码")
-                appendLine("2. 不要将代码包裹在 ```html 代码块中")
-                appendLine("3. 代码前后可以有简短的文字说明")
-                appendLine("4. 对于闲聊或提问，使用 Markdown 格式回答")
             } else {
                 appendLine("# Behavior Rules")
                 appendLine("1. When user asks to create/modify a webpage, directly output complete HTML code starting with <!DOCTYPE html>")
@@ -2199,20 +2080,6 @@ class AiCodingAgent(private val context: Context) {
                 appendLine("- सापेक्ष इकाइयों (vw/vh/%/rem) का उपयोग करें, निश्चित पिक्सेल चौड़ाई से बचें")
                 appendLine("- क्लिक करने योग्य तत्वों का न्यूनतम 44x44px स्पर्श क्षेत्र")
                 appendLine("- कोड पूर्ण होना चाहिए, ... या टिप्पणियों के साथ किसी भी हिस्से को कभी न छोड़ें")
-            } else if (isArabic) {
-                appendLine("# معايير الكود")
-                appendLine("- HTML بملف واحد، CSS في <style>، وJS في علامات <script>")
-                appendLine("- يجب أن يتضمن: <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">")
-                appendLine("- استخدم وحدات نسبية (vw/vh/%/rem)، وتجنب عرض البكسل الثابت")
-                appendLine("- الحد الأدنى لمنطقة اللمس للعناصر القابلة للنقر هو 44x44 بكسل")
-                appendLine("- يجب أن يكون الكود كاملاً، لا تحذف أي جزء باستخدام ... أو التعليقات")
-            } else if (isChinese) {
-                appendLine("# 代码标准")
-                appendLine("- 单文件 HTML，CSS 写在 <style> 中，JS 写在 <script> 标签中")
-                appendLine("- 必须包含：<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no\">")
-                appendLine("- 使用相对单位 (vw/vh/%/rem)，避免固定像素宽度")
-                appendLine("- 可点击元素的触摸区域至少为 44x44px")
-                appendLine("- 代码必须完整，严禁使用 ... 或注释省略任何内容")
             } else {
                 appendLine("# Code Standards")
                 appendLine("- Single-file HTML, CSS in <style>, JS in <script> tags")
@@ -2226,30 +2093,25 @@ class AiCodingAgent(private val context: Context) {
             if (!currentHtml.isNullOrBlank()) {
                 val maxHtmlLength = 6000
                 val truncatedHtml = if (currentHtml.length > maxHtmlLength) {
-                    if (isArabic) currentHtml.take(maxHtmlLength) + "\n... [تم الاقتطاع، إجمالي ${currentHtml.length} حرف]"
-                    else if (isEnglish) currentHtml.take(maxHtmlLength) + "\n... [truncated, total ${currentHtml.length} chars]"
-                    else currentHtml.take(maxHtmlLength) + "\n... [已截断，共 ${currentHtml.length} 字符]"
+                    if (isEnglish) currentHtml.take(maxHtmlLength) + "\n... [truncated, total ${currentHtml.length} chars]"
+                    else currentHtml.take(maxHtmlLength) + "\n... [truncated, total ${currentHtml.length} chars]"
                 } else {
                     currentHtml
                 }
-                if (isArabic) {
-                    appendLine("# الكود الحالي")
-                    appendLine("المستخدم لديه الكود التالي (${currentHtml.length} حرف)، قم بالتعديل على أساسه:")
-                } else if (isEnglish) {
+                if (isEnglish) {
                     appendLine("# Current Code")
                     appendLine("User has the following code (${currentHtml.length} chars), modify based on it:")
                 } else {
-                    appendLine("# 当前代码")
-                    appendLine("用户已有以下代码（${currentHtml.length} 字符），修改时在此基础上：")
+                    appendLine("# वर्तमान कोड")
+                    appendLine("उपयोगकर्ता के पास निम्नलिखित कोड (${currentHtml.length} वर्ण) है, इसके आधार पर संशोधित करें:")
                 }
                 appendLine(truncatedHtml)
                 appendLine()
             }
             
             config?.rules?.takeIf { it.isNotEmpty() }?.let { rules ->
-                if (isArabic) appendLine("# قواعد المستخدم المخصصة")
-                else if (isEnglish) appendLine("# User Custom Rules")
-                else appendLine("# 用户自定义规则")
+                if (isEnglish) appendLine("# User Custom Rules")
+                else appendLine("# उपयोगकर्ता कस्टम नियम")
                 rules.forEachIndexed { i, r -> appendLine("${i+1}. $r") }
             }
         }.trimEnd()

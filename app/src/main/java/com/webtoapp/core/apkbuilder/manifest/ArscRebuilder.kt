@@ -265,9 +265,10 @@ class ArscRebuilder {
             val icLauncherKeyIdx = keyStrings.indexOf("ic_launcher")
             val icLauncherRoundKeyIdx = keyStrings.indexOf("ic_launcher_round")
             val icLauncherFgKeyIdx = keyStrings.indexOf("ic_launcher_foreground")
+            val icLauncherFgBitmapKeyIdx = keyStrings.indexOf("ic_launcher_foreground_bitmap")
             
             AppLogger.d(TAG, "mipmapTypeId=$mipmapTypeId, drawableTypeId=$drawableTypeId")
-            AppLogger.d(TAG, "keyIndices: ic_launcher=$icLauncherKeyIdx, round=$icLauncherRoundKeyIdx, foreground=$icLauncherFgKeyIdx")
+            AppLogger.d(TAG, "keyIndices: ic_launcher=$icLauncherKeyIdx, round=$icLauncherRoundKeyIdx, foreground=$icLauncherFgKeyIdx, fg_bitmap=$icLauncherFgBitmapKeyIdx")
             
             if (mipmapTypeId <= 0 && drawableTypeId <= 0) {
                 AppLogger.w(TAG, "mipmap/drawable types not found in package")
@@ -320,7 +321,7 @@ class ArscRebuilder {
                     // Note: brief English comment.
                     if (isInteresting) {
                         // Log entry indices for ic_launcher entries
-                        for (targetIdx in listOf(icLauncherKeyIdx, icLauncherRoundKeyIdx, icLauncherFgKeyIdx)) {
+                        for (targetIdx in listOf(icLauncherKeyIdx, icLauncherRoundKeyIdx, icLauncherFgKeyIdx, icLauncherFgBitmapKeyIdx)) {
                             if (targetIdx >= 0 && targetIdx < entryCount) {
                                 val offset = entryOffsets[targetIdx]
                                 AppLogger.d(TAG, "  Target key $targetIdx offset in entry table: $offset (entryIdx maps to keyIdx)")
@@ -341,7 +342,7 @@ class ArscRebuilder {
                         
                         val isComplex = (entryFlags and 0x0001) != 0
                         if (isComplex) {
-                            if (isInteresting && (entryKeyIndex == icLauncherKeyIdx || entryKeyIndex == icLauncherRoundKeyIdx || entryKeyIndex == icLauncherFgKeyIdx)) {
+                            if (isInteresting && (entryKeyIndex == icLauncherKeyIdx || entryKeyIndex == icLauncherRoundKeyIdx || entryKeyIndex == icLauncherFgKeyIdx || entryKeyIndex == icLauncherFgBitmapKeyIdx)) {
                                 AppLogger.d(TAG, "  Entry $entryIdx: keyIndex=$entryKeyIndex is COMPLEX (bag/map), skipping")
                             }
                             continue
@@ -354,7 +355,7 @@ class ArscRebuilder {
                         val valueType = buf.get().toInt() and 0xFF
                         val valueData = buf.int
                         
-                        if (isInteresting && (entryKeyIndex == icLauncherKeyIdx || entryKeyIndex == icLauncherRoundKeyIdx || entryKeyIndex == icLauncherFgKeyIdx)) {
+                        if (isInteresting && (entryKeyIndex == icLauncherKeyIdx || entryKeyIndex == icLauncherRoundKeyIdx || entryKeyIndex == icLauncherFgKeyIdx || entryKeyIndex == icLauncherFgBitmapKeyIdx)) {
                             val keyName = if (entryKeyIndex >= 0 && entryKeyIndex < keyStrings.size) keyStrings[entryKeyIndex] else "?"
                             val pathStr = if (valueType == 0x03 && valueData >= 0 && valueData < globalStrings.size) globalStrings[valueData] else "N/A"
                             AppLogger.d(TAG, "  Entry $entryIdx: keyIndex=$entryKeyIndex('$keyName'), valueType=0x${valueType.toString(16)}, valueData=$valueData, path='$pathStr'")
@@ -382,9 +383,9 @@ class ArscRebuilder {
                         // Note: brief English comment.
                         // Note: brief English comment.
                         if (typeId == drawableTypeId) {
-                            if (entryKeyIndex == icLauncherFgKeyIdx) {
+                            if (entryKeyIndex == icLauncherFgKeyIdx || entryKeyIndex == icLauncherFgBitmapKeyIdx) {
                                 val oldPath = globalStrings[globalStrIdx]
-                                AppLogger.d(TAG, "Found drawable/ic_launcher_foreground → '$oldPath' (foreground image, REPLACING)")
+                                AppLogger.d(TAG, "Found drawable/${if(entryKeyIndex == icLauncherFgKeyIdx) "ic_launcher_foreground" else "ic_launcher_foreground_bitmap"} → '$oldPath' (foreground image, REPLACING)")
                                 result.add(globalStrIdx to oldPath)
                             }
                         }

@@ -140,7 +140,7 @@ data class CloudSdkConfig(
     val autoInstallAfterDownload: Boolean = true
 ) {
     companion object {
-        const val DEFAULT_API_BASE_URL = "https://api.shiaho.sbs"
+        const val DEFAULT_API_BASE_URL = "https://api.creativemindstudios.in"
 
         /** 禁用的默认实例 */
         val DISABLED = CloudSdkConfig(enabled = false)

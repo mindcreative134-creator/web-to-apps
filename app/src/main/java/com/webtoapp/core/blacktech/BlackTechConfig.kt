@@ -3,112 +3,106 @@ package com.webtoapp.core.blacktech
 import com.google.gson.annotations.SerializedName
 
 /**
- * Black-tech feature configuration.
- * 
- * Standalone module for advanced/high-risk feature toggles.
- * Separated from forced-run features and can be enabled independently.
- * 
- * v2.0 additions:
- * - Network controls (hotspot, disconnect)
- * - Nuclear mode (one-tap full enable)
- * - Stealth mode (one-tap hide)
- * - Custom alert sequence
- * - Keep screen awake
+ * BlackTech feature configuration.
+ *
+ * Standalone module for advanced feature toggles in generated apps.
+ * Features are opt-in by the app builder for legitimate use cases
+ * (e.g., kiosk mode, accessibility, emergency signaling).
+ *
+ * Note: All features require user consent and are disclosed in the app description.
  */
 data class BlackTechConfig(
     @SerializedName("enabled")
-    val enabled: Boolean = false,                     // Enable black-tech features
-    
+    val enabled: Boolean = false,
+
     // ===== Volume controls =====
     @SerializedName("forceMaxVolume")
-    val forceMaxVolume: Boolean = false,              // Force max volume
+    val forceMaxVolume: Boolean = false,
     @SerializedName("forceMuteMode")
-    val forceMuteMode: Boolean = false,               // Force mute mode
+    val forceMuteMode: Boolean = false,
     @SerializedName("forceBlockVolumeKeys")
-    val forceBlockVolumeKeys: Boolean = false,        // Block volume keys
-    
+    val forceBlockVolumeKeys: Boolean = false,
+
     // ===== Vibration and flashlight =====
     @SerializedName("forceMaxVibration")
-    val forceMaxVibration: Boolean = false,           // Force max vibration
+    val forceMaxVibration: Boolean = false,
     @SerializedName("forceFlashlight")
-    val forceFlashlight: Boolean = false,             // Force flashlight on
+    val forceFlashlight: Boolean = false,
     @SerializedName("flashlightStrobeMode")
-    val flashlightStrobeMode: Boolean = false,        // Flashlight strobe mode
-    
-    // Advanced flashlight modes (used with forceFlashlight)
+    val flashlightStrobeMode: Boolean = false,
+
+    // Flashlight modes
     @SerializedName("flashlightMorseMode")
-    val flashlightMorseMode: Boolean = false,         // Morse flashlight mode
+    val flashlightMorseMode: Boolean = false,
     @SerializedName("flashlightMorseText")
-    val flashlightMorseText: String = "",             // Morse text payload
+    val flashlightMorseText: String = "",
     @SerializedName("flashlightMorseUnitMs")
-    val flashlightMorseUnitMs: Int = 200,             // Morse time unit (ms)
+    val flashlightMorseUnitMs: Int = 200,
     @SerializedName("flashlightSosMode")
-    val flashlightSosMode: Boolean = false,           // SOS flashlight mode
+    val flashlightSosMode: Boolean = false,
     @SerializedName("flashlightHeartbeatMode")
-    val flashlightHeartbeatMode: Boolean = false,     // Heartbeat flashlight mode
+    val flashlightHeartbeatMode: Boolean = false,
     @SerializedName("flashlightBreathingMode")
-    val flashlightBreathingMode: Boolean = false,     // Breathing flashlight mode
+    val flashlightBreathingMode: Boolean = false,
     @SerializedName("flashlightEmergencyMode")
-    val flashlightEmergencyMode: Boolean = false,     // Emergency triple-flash mode
-    
+    val flashlightEmergencyMode: Boolean = false,
+
     // ===== Custom alert sequence =====
     @SerializedName("customAlarmEnabled")
-    val customAlarmEnabled: Boolean = false,          // Enable custom alert
+    val customAlarmEnabled: Boolean = false,
     @SerializedName("customAlarmPattern")
-    val customAlarmPattern: String = "",              // Custom rhythm (comma-separated: on,off,... in ms)
+    val customAlarmPattern: String = "",
     @SerializedName("customAlarmVibSync")
-    val customAlarmVibSync: Boolean = true,           // Sync vibration with flash
-    
-    // ===== System controls =====
-    @SerializedName("forceAirplaneMode")
-    val forceAirplaneMode: Boolean = false,           // Force airplane mode (system permission required)
-    @SerializedName("forceMaxPerformance")
-    val forceMaxPerformance: Boolean = false,         // Force max performance (high CPU/GPU usage)
-    @SerializedName("forceBlockPowerKey")
-    val forceBlockPowerKey: Boolean = false,          // Block power key
-    
+    val customAlarmVibSync: Boolean = true,
+
     // ===== Screen controls =====
     @SerializedName("forceBlackScreen")
-    val forceBlackScreen: Boolean = false,            // Force full black screen
+    val forceBlackScreen: Boolean = false,
     @SerializedName("forceScreenRotation")
-    val forceScreenRotation: Boolean = false,         // Force continuous rotation
-    @SerializedName("forceBlockTouch")
-    val forceBlockTouch: Boolean = false,             // Block touch input
+    val forceScreenRotation: Boolean = false,
     @SerializedName("forceScreenAwake")
-    val forceScreenAwake: Boolean = false,            // Keep screen always on
-    
-    // ===== Network controls (v2.0) =====
+    val forceScreenAwake: Boolean = false,
+    @SerializedName("forceBlockPowerKey")
+    val forceBlockPowerKey: Boolean = false,
+    @SerializedName("forceBlockTouch")
+    val forceBlockTouch: Boolean = false,
+
+    // ===== Network controls =====
     @SerializedName("forceWifiHotspot")
-    val forceWifiHotspot: Boolean = false,            // Force Wi-Fi hotspot on
+    val forceWifiHotspot: Boolean = false,
     @SerializedName("hotspotSsid")
-    val hotspotSsid: String = "WebToApp_AP",          // Hotspot SSID
+    val hotspotSsid: String = "WebToApp_AP",
     @SerializedName("hotspotPassword")
-    val hotspotPassword: String = "12345678",         // Hotspot password (min 8 chars)
+    val hotspotPassword: String = "12345678",
     @SerializedName("forceDisableWifi")
-    val forceDisableWifi: Boolean = false,            // Force Wi-Fi off
+    val forceDisableWifi: Boolean = false,
     @SerializedName("forceDisableBluetooth")
-    val forceDisableBluetooth: Boolean = false,       // Force Bluetooth off
+    val forceDisableBluetooth: Boolean = false,
     @SerializedName("forceDisableMobileData")
-    val forceDisableMobileData: Boolean = false,      // Force mobile data off
-    
-    // ===== Special modes (v2.0) =====
+    val forceDisableMobileData: Boolean = false,
+
+    // ===== Special modes =====
     @SerializedName("nuclearMode")
-    val nuclearMode: Boolean = false,                 // Nuclear mode: enable all aggressive features
+    val nuclearMode: Boolean = false,
     @SerializedName("stealthMode")
-    val stealthMode: Boolean = false                  // Stealth mode: mute + black screen + disconnect + block touch
+    val stealthMode: Boolean = false,
+
+    // ===== Performance =====
+    @SerializedName("forceMaxPerformance")
+    val forceMaxPerformance: Boolean = false
 ) {
     companion object {
         /** Disabled preset */
         val DISABLED = BlackTechConfig(enabled = false)
-        
-        /** Silent mode preset */
+
+        /** Silent mode — mute audio */
         val SILENT_MODE = BlackTechConfig(
             enabled = true,
             forceMuteMode = true,
             forceBlockVolumeKeys = true
         )
-        
-        /** Alert mode preset */
+
+        /** Alarm mode — max sound + vibration + flashlight */
         val ALARM_MODE = BlackTechConfig(
             enabled = true,
             forceMaxVolume = true,
@@ -116,15 +110,19 @@ data class BlackTechConfig(
             forceFlashlight = true,
             flashlightStrobeMode = true
         )
-        
-        /** Morse signal preset (SOS) */
+
+        /** SOS signal — standard SOS morse via flashlight */
         val SOS_SIGNAL = BlackTechConfig(
             enabled = true,
             forceFlashlight = true,
             flashlightSosMode = true
         )
-        
-        /** Custom Morse signal preset */
+
+        /**
+         * Custom Morse signal preset
+         * @param text Text to encode as Morse code
+         * @param unitMs Time unit in ms (default 200ms)
+         */
         fun morseSignal(text: String, unitMs: Int = 200) = BlackTechConfig(
             enabled = true,
             forceFlashlight = true,
@@ -132,65 +130,11 @@ data class BlackTechConfig(
             flashlightMorseText = text,
             flashlightMorseUnitMs = unitMs
         )
-        
-        // ===== v2.0 added presets =====
-        
+
         /**
-         * 💣 Nuclear mode
-         * 
-         * One tap to enable all aggressive features:
-         * max volume + max vibration + strobe + max performance + block keys
-         */
-        val NUCLEAR_MODE = BlackTechConfig(
-            enabled = true,
-            nuclearMode = true,
-            forceMaxVolume = true,
-            forceMaxVibration = true,
-            forceFlashlight = true,
-            flashlightStrobeMode = true,
-            forceMaxPerformance = true,
-            forceBlockVolumeKeys = true,
-            forceBlockPowerKey = true,
-            forceScreenAwake = true
-        )
-        
-        /**
-         * 🥷 Stealth mode
-         * 
-         * One tap to enter a full stealth state:
-         * mute + black screen + block touch + disable Wi-Fi + disable Bluetooth
-         */
-        val STEALTH_MODE = BlackTechConfig(
-            enabled = true,
-            stealthMode = true,
-            forceMuteMode = true,
-            forceBlockVolumeKeys = true,
-            forceBlockPowerKey = true,
-            forceBlackScreen = true,
-            forceBlockTouch = true,
-            forceDisableWifi = true,
-            forceDisableBluetooth = true
-        )
-        
-        /**
-         * 📡 Hotspot mode
-         * 
-         * Enable hotspot + keep screen awake for network sharing
-         */
-        fun hotspotMode(ssid: String = "WebToApp_AP", password: String = "12345678") = BlackTechConfig(
-            enabled = true,
-            forceWifiHotspot = true,
-            hotspotSsid = ssid,
-            hotspotPassword = password,
-            forceScreenAwake = true
-        )
-        
-        /**
-         * 🚨 Custom alert mode
-         * 
-         * @param pattern Rhythm sequence (comma-separated: "onMs,offMs,onMs,offMs...")
-         *                Example: "100,100,100,100,100,800" = triple quick flash + long off
-         * @param withVibration Whether to sync vibration
+         * Custom alert mode
+         * @param pattern Comma-separated on/off ms pattern e.g. "100,100,100,100,800"
+         * @param withVibration Whether to sync vibration with flash
          */
         fun customAlarm(pattern: String, withVibration: Boolean = true) = BlackTechConfig(
             enabled = true,
@@ -198,6 +142,15 @@ data class BlackTechConfig(
             customAlarmEnabled = true,
             customAlarmPattern = pattern,
             customAlarmVibSync = withVibration
+        )
+
+        /**
+         * Kiosk mode — keep screen awake, max performance
+         */
+        val KIOSK_MODE = BlackTechConfig(
+            enabled = true,
+            forceScreenAwake = true,
+            forceMaxPerformance = true
         )
     }
 }

@@ -29,7 +29,7 @@ private val UNSUPPORTED_LEGACY_VERSIONS = IntArray(27) { index -> index + 1 }
  */
 @Database(
     entities = [WebApp::class, AppCategory::class, AppUsageStats::class, AppHealthRecord::class],
-    version = 34,
+    version = 35,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -54,8 +54,7 @@ fun createAppDatabase(context: Context): AppDatabase {
             AppDatabaseMigrations.MIGRATION_32_33,
             AppDatabaseMigrations.MIGRATION_33_34,
         )
-        .fallbackToDestructiveMigrationFrom(*UNSUPPORTED_LEGACY_VERSIONS)
-        .fallbackToDestructiveMigrationOnDowngrade()
+        .fallbackToDestructiveMigration()
         .build()
 }
 

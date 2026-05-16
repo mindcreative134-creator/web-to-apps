@@ -22,7 +22,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
 
     companion object {
         // API URL
-        const val BASE_URL = "https://api.shiaho.sbs"
+        const val BASE_URL = "https://api.creativemindstudios.in"
         private const val TAG = "AuthApiClient"
     }
 

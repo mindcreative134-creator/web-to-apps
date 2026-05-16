@@ -59,7 +59,7 @@ class ApkBuilder(private val context: Context) {
     private val outputDir = File(context.getExternalFilesDir(null), "built_apks").apply { mkdirs() }
     private val tempDir = File(context.cacheDir, "apk_build_temp").apply { mkdirs() }
     
-    private val originalPackageName = "com.webtoapp"
+    private val originalPackageName = context.packageName
     
     /**
      * Clean temp directory
@@ -654,7 +654,8 @@ class ApkBuilder(private val context: Context) {
                                 config.versionName,
                                 aliasCount,
                                 config.appName,
-                                config.deepLinkHosts
+                                config.deepLinkHosts,
+                                config.adMobAppId
                             )
                             writeEntryDeflated(zipOut, entry.name, modifiedData)
                             if (aliasCount > 0) {
@@ -2237,8 +2238,7 @@ fun WebApp.toApkConfig(packageName: String): ApkConfig {
         scheduledStartEnabled = autoStartConfig?.scheduledStartEnabled ?: false,
         scheduledTime = autoStartConfig?.scheduledTime ?: "08:00",
         scheduledDays = autoStartConfig?.scheduledDays ?: listOf(1, 2, 3, 4, 5, 6, 7),
-        // Forced run config
-        forcedRunConfig = forcedRunConfig,
+        // removed forcedRunConfig
         // Isolation/multi-instance config
         isolationEnabled = apkExportConfig?.isolationConfig?.enabled ?: false,
         isolationConfig = apkExportConfig?.isolationConfig,
@@ -2323,7 +2323,18 @@ fun WebApp.toApkConfig(packageName: String): ApkConfig {
         multiWebLandscapeMode = multiWebConfig?.landscapeMode ?: false,
         
         // Note: brief English comment.
-        cloudSdkConfig = cloudConfig?.toCloudSdkConfig() ?: com.webtoapp.core.shell.CloudSdkConfig()
+        cloudSdkConfig = cloudConfig?.toCloudSdkConfig() ?: com.webtoapp.core.shell.CloudSdkConfig(),
+        
+        // AdMob config
+        adsEnabled = adsEnabled,
+        adMobAppId = adConfig?.appId ?: "",
+        adMobBannerEnabled = adConfig?.bannerEnabled ?: false,
+        adMobBannerId = adConfig?.bannerId ?: "",
+        adMobInterstitialEnabled = adConfig?.interstitialEnabled ?: false,
+        adMobInterstitialId = adConfig?.interstitialId ?: "",
+        adMobSplashEnabled = adConfig?.splashEnabled ?: false,
+        adMobSplashId = adConfig?.splashId ?: "",
+        adMobSplashDuration = adConfig?.splashDuration ?: 3
     )
 }
 

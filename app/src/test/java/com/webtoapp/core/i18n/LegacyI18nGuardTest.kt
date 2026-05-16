@@ -8,11 +8,11 @@ import java.io.File
 class LegacyI18nGuardTest {
 
     private val inlineLanguageBranchPattern = Regex(
-        "AppLanguage\\.(CHINESE|ENGLISH|ARABIC)\\s*->\\s*\""
+        "AppLanguage\\.(ENGLISH|HINDI)\\s*->\\s*\""
     )
 
     private val inlineCurrentLanguagePattern = Regex(
-        "AppStringsProvider\\.currentLanguage\\s*==\\s*(?:AppLanguage|com\\.webtoapp\\.core\\.i18n\\.AppLanguage)\\.(CHINESE|ENGLISH|ARABIC)\\s*\\)\\s*\""
+        "AppStringsProvider\\.currentLanguage\\s*==\\s*(?:AppLanguage|com\\.webtoapp\\.core\\.i18n\\.AppLanguage)\\.(ENGLISH|HINDI)\\s*\\)\\s*\""
     )
 
     private val legacyFacadeUsagePattern = Regex("\\bStrings\\.")

@@ -215,10 +215,12 @@
     <string name="appstr_store_mgmt_target_version" formatted="false">Target Version</string>
     <string name="appstr_store_mgmt_source_app" formatted="false">Source App</string>
     <string name="appstr_store_mgmt_no_update_config" formatted="false">No update push configured</string>
+    <string name="appstr_store_mgmt_template" formatted="false">Template</string>
 
     <string name="appstr_store_mgmt_loading_users" formatted="false">Loading users…</string>
     <string name="appstr_store_mgmt_total_users" formatted="false">Total Users</string>
     <string name="appstr_store_mgmt_active_users" formatted="false">Active</string>
+    <string name="appstr_store_mgmt_countries" formatted="false">Countries/Regions</string>
     <string name="appstr_store_mgmt_geo_dist" formatted="false">🌍 Geo Distribution</string>
     <string name="appstr_store_mgmt_user_list" formatted="false">👤 User List</string>
     <string name="appstr_store_mgmt_no_user_data" formatted="false">No user data yet</string>

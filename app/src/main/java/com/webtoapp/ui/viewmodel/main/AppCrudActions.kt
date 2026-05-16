@@ -53,7 +53,7 @@ class AppCrudActions {
             extensionModuleIds = state.extensionModuleIds.toList(),
             extensionFabIcon = state.extensionFabIcon.ifBlank { null },
             autoStartConfig = state.autoStartConfig,
-            forcedRunConfig = state.forcedRunConfig,
+            // removed forcedRunConfig
             blackTechConfig = state.blackTechConfig,
             disguiseConfig = state.disguiseConfig,
             browserDisguiseConfig = state.browserDisguiseConfig,
@@ -91,7 +91,7 @@ class AppCrudActions {
                 extensionModuleIds = state.extensionModuleIds.toList(),
                 extensionFabIcon = state.extensionFabIcon.ifBlank { null },
                 autoStartConfig = state.autoStartConfig,
-                forcedRunConfig = state.forcedRunConfig,
+                // removed forcedRunConfig
                 blackTechConfig = state.blackTechConfig,
                 disguiseConfig = state.disguiseConfig,
                 browserDisguiseConfig = state.browserDisguiseConfig,

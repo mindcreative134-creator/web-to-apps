@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 import com.webtoapp.ui.components.ThemedBackgroundBox
 
 /**
- * Note
+ * About Screen - Information about the app and developer
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,35 +83,8 @@ fun AboutScreen(
     
     // Downloadstate
     var isDownloading by remember { mutableStateOf(false) }
-    var downloadId by remember { mutableLongStateOf(-1L) }
-    
-    // Listendownload
-    DisposableEffect(downloadId) {
-        if (downloadId == -1L) return@DisposableEffect onDispose {}
-        
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(ctx: Context?, intent: Intent?) {
-                val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) ?: -1
-                if (id == downloadId) {
-                    isDownloading = false
-                Toast.makeText(context, AppStringsProvider.current().downloadComplete, Toast.LENGTH_SHORT).show()
-                    AppUpdateChecker.installApk(context, downloadId)
-                }
-            }
-        }
-        
-        ContextCompat.registerReceiver(
-            context,
-            receiver,
-            IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-        
-        onDispose {
-            try { context.unregisterReceiver(receiver) } catch (_: Exception) {}
-        }
-    }
-    
+    // APK download listener removed for Play Store compliance
+
     // Theme- current gradient
     val theme = LocalAppTheme.current
     val primaryGradient = theme.gradients.primary.ifEmpty { listOf(Color(0xFF667eea), Color(0xFF764ba2)) }
@@ -154,7 +127,7 @@ fun AboutScreen(
         Box(
             modifier = Modifier.fillMaxSize()
         ) {
-            // Note
+            // Header Background Gradient
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -174,7 +147,7 @@ fun AboutScreen(
                     .fillMaxSize()
                     .verticalScroll(scrollState)
             ) {
-                // ========== with ==========
+                // ========== Header Section ==========
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -184,7 +157,7 @@ fun AboutScreen(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Note
+                        // Profile Picture Section
                         Box(
                             modifier = Modifier
                                 .drawBehind {
@@ -200,7 +173,7 @@ fun AboutScreen(
                                 }
                         ) {
                             Image(
-                                painter = painterResource(id = R.drawable.avatar_shiaho),
+                                painter = coil.compose.rememberAsyncImagePainter(R.mipmap.ic_launcher),
                                 contentDescription = AppStringsProvider.current().authorAvatar,
                                 modifier = Modifier
                                     .size(100.dp)
@@ -216,16 +189,16 @@ fun AboutScreen(
                         
                         Spacer(modifier = Modifier.height(12.dp))
                         
-                        // Note
+                        // Developer Name
                         Text(
-                            text = "Shiaho",
+                            text = "Creative Mind Studios",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold
                         )
                         
                         Spacer(modifier = Modifier.height(4.dp))
                         
-                        // Note
+                        // Developer Tagline
                         Text(
                             text = AppStringsProvider.current().authorTagline,
                             style = MaterialTheme.typography.bodyMedium,
@@ -244,7 +217,7 @@ fun AboutScreen(
                                 color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Text(
-                                    text = "WebToApp",
+                                    text = "WebToApp Pro",
                                     style = MaterialTheme.typography.labelLarge,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                     fontWeight = FontWeight.SemiBold
@@ -291,7 +264,7 @@ fun AboutScreen(
                     }
                 }
                 
-                // ========== checkupdatebutton ==========
+                // ========== Check for Updates Section ==========
                 EnhancedElevatedCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -369,7 +342,7 @@ fun AboutScreen(
                 
                 Spacer(modifier = Modifier.height(8.dp))
                 
-                // ========== checkupdate ==========
+                // ========== Auto-Update Settings Section ==========
                 var autoCheckEnabled by remember {
                     mutableStateOf(AppUpdateChecker.isAutoCheckEnabled(context))
                 }
@@ -431,14 +404,14 @@ fun AboutScreen(
                 
                 Spacer(modifier = Modifier.height(12.dp))
                 
-                // ========== card ==========
+                // ========== Data Management Section ==========
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                     com.webtoapp.ui.components.DataBackupCard(repository = webAppRepository)
                 }
                 
                 Spacer(modifier = Modifier.height(12.dp))
                 
-                // ========== card ==========
+                // ========== About Content Section ==========
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -481,7 +454,7 @@ fun AboutScreen(
                         }
                     }
                     
-                    // Note
+                    // ========== Creative Mind Studios Card ==========
                     EnhancedElevatedCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp)
@@ -496,7 +469,7 @@ fun AboutScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        Icons.Outlined.Share,
+                                        Icons.Outlined.Business,
                                         null,
                                         tint = accentColor,
                                         modifier = Modifier.size(22.dp)
@@ -504,282 +477,86 @@ fun AboutScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    AppStringsProvider.current().socialMedia,
+                                    "Creative Mind Studios",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // Note
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                // X (Twitter)
-                                SocialMediaButton(
-                                    modifier = Modifier.weight(weight = 1f, fill = true),
-                                    label = "X",
-                                    subtitle = "@shiaho777",
-                                    backgroundColor = Color(0xFF000000),
-                                    iconRes = R.drawable.ic_social_x,
-                                    link = "https://x.com/@shiaho777",
-                                    context = context
-                                )
-                                
-                                // Telegram
-                                SocialMediaButton(
-                                    modifier = Modifier.weight(weight = 1f, fill = true),
-                                    label = "Telegram",
-                                    subtitle = AppStringsProvider.current().communityGroup,
-                                    backgroundColor = Color(0xFF0088CC),
-                                    iconRes = R.drawable.ic_social_telegram,
-                                    link = "https://t.me/webtoapp777",
-                                    context = context
                                 )
                             }
                             
                             Spacer(modifier = Modifier.height(12.dp))
                             
-                            // Note
+                            Text(
+                                "At Creative Mind Studios, we are dedicated to pushing the boundaries of mobile innovation. WebToApp Pro is our flagship utility, crafted to empower creators by turning digital visions into high-performance Android applications. Our focus is on quality, stability, and providing a seamless development experience for our global community of users.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                lineHeight = 22.sp
+                            )
+                        }
+                    }
+                    
+                    // ========== Privacy & Terms Section ==========
+                    EnhancedElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF2196F3).copy(alpha = 0.1f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Policy,
+                                        null,
+                                        tint = Color(0xFF2196F3),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    AppStringsProvider.current().legalInfo,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            
+                            Spacer(modifier = Modifier.height(16.dp))
+                            
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                // GitHub
-                                SocialMediaButton(
-                                    modifier = Modifier.weight(weight = 1f, fill = true),
-                                    label = "GitHub",
-                                    subtitle = AppStringsProvider.current().openSourceRepository,
-                                    backgroundColor = Color(0xFF24292E),
-                                    iconRes = R.drawable.ic_social_github,
-                                    link = "https://github.com/shiahonb777/web-to-app",
-                                    context = context
-                                )
+                                // Privacy Policy Button
+                                OutlinedButton(
+                                    onClick = { context.openUrl("https://creativemindstudios.in/privacy") },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(vertical = 12.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Shield, null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(AppStringsProvider.current().privacyPolicy)
+                                }
                                 
-                                // Bilibili
-                                SocialMediaButton(
-                                    modifier = Modifier.weight(weight = 1f, fill = true),
-                                    label = "Bilibili",
-                                    subtitle = AppStringsProvider.current().videoTutorialLabel,
-                                    backgroundColor = Color(0xFFFB7299),
-                                    iconRes = R.drawable.ic_social_bilibili,
-                                    link = "https://b23.tv/8mGDo2N",
-                                    context = context
-                                )
-                            }
-                        }
-                    }
-                    
-                    // ========== card ==========
-                    EnhancedElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFF12B7F5).copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
+                                // Terms of Service Button
+                                OutlinedButton(
+                                    onClick = { context.openUrl("https://creativemindstudios.in/terms") },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(vertical = 12.dp)
                                 ) {
-                                    Icon(
-                                        Icons.Outlined.Groups,
-                                        null,
-                                        tint = Color(0xFF12B7F5),
-                                        modifier = Modifier.size(22.dp)
-                                    )
+                                    Icon(Icons.Outlined.Description, null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(AppStringsProvider.current().termsOfService)
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    AppStringsProvider.current().joinCommunityGroup,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
                             }
-                            
-                            Spacer(modifier = Modifier.height(8.dp))
-                            
-                            Text(
-                                AppStringsProvider.current().communityGroupDescription,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // QQ
-                            ContactCardCompact(
-                                context = context,
-                                iconText = "Q",
-                                iconColor = Color.White,
-                                iconBgColor = Color(0xFF12B7F5),
-                                label = AppStringsProvider.current().qqGroupLabel,
-                                value = "1041130206",
-                                description = AppStringsProvider.current().exchangeLearningUpdates,
-                                link = "https://qun.qq.com/universal-share/share?ac=1&authKey=85Y3%2FckhO7c13%2F1%2F4kee5U7dg5dBPQ%2BDvKyGRVxiLVIgO8WxHdq%2BviYCtfWP4IsJ&busi_data=eyJncm91cENvZGUiOiIxMDQxMTMwMjA2IiwidG9rZW4iOiI1ZUhyRWF0bWhYVjN1T2p2VDJVODRPS3lKNzRCMjlyRmgrK3Robzg1cDhrbkF0bHlYR1d4eU43eW9QUTRGOUs4IiwidWluIjoiMjcxMTY3NDE4NCJ9&data=KG-7jSMVH0EM00Ekocv3-F15tvRkal3f4yQPwRmKS7dK0h13g8VPDADK2doELNhlgyPjrFJDFANTkzbibLL1ug&svctype=4&tempid=h5_group_info",
-                                copyValue = "1041130206"
-                            )
-                            
-                            Spacer(modifier = Modifier.height(10.dp))
-                            
-                            // TG
-                            ContactCardCompact(
-                                context = context,
-                                iconText = "TG",
-                                iconColor = Color.White,
-                                iconBgColor = Color(0xFF0088CC),
-                                label = AppStringsProvider.current().telegramGroupLabel,
-                                value = "webtoapp777",
-                                description = AppStringsProvider.current().internationalUserGroup,
-                                link = "https://t.me/webtoapp777",
-                                copyValue = "https://t.me/webtoapp777"
-                            )
                         }
                     }
                     
-                    // ========== card ==========
-                    EnhancedElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFFFF6B6B).copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Person,
-                                        null,
-                                        tint = Color(0xFFFF6B6B),
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    AppStringsProvider.current().contactAuthor,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            
-                            Spacer(modifier = Modifier.height(8.dp))
-                            
-                            Text(
-                                AppStringsProvider.current().contactAuthorDescription,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // QQ
-                            ContactCardCompact(
-                                context = context,
-                                iconText = "Q",
-                                iconColor = Color.White,
-                                iconBgColor = Color(0xFF12B7F5),
-                                label = "QQ",
-                                value = "2711674184",
-                                description = AppStringsProvider.current().feedbackConsultation,
-                                link = "https://i.qq.com/2711674184",
-                                copyValue = "2711674184"
-                            )
-                            
-                            Spacer(modifier = Modifier.height(10.dp))
-                            
-                            // QQ
-                            ContactCardCompact(
-                                context = context,
-                                iconText = "✉",
-                                iconColor = Color.White,
-                                iconBgColor = Color(0xFFFF6B6B),
-                                label = "QQ Email",
-                                value = "2711674184@qq.com",
-                                description = AppStringsProvider.current().emailContact,
-                                link = "mailto:2711674184@qq.com",
-                                copyValue = "2711674184@qq.com"
-                            )
-                            
-                            Spacer(modifier = Modifier.height(10.dp))
-                            
-                            // Gmail
-                            ContactCardCompact(
-                                context = context,
-                                iconText = "G",
-                                iconColor = Color.White,
-                                iconBgColor = Color(0xFFEA4335),
-                                label = "Gmail",
-                                value = "weuwo479@gmail.com",
-                                description = AppStringsProvider.current().internationalEmail,
-                                link = "mailto:weuwo479@gmail.com",
-                                copyValue = "weuwo479@gmail.com"
-                            )
-                        }
-                    }
-                    
-                    // ========== card ==========
-                    EnhancedElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(AppColors.Success.copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Code,
-                                        null,
-                                        tint = AppColors.Success,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    AppStringsProvider.current().openSourceRepo,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            
-                            Spacer(modifier = Modifier.height(8.dp))
-                            
-                            Text(
-                                AppStringsProvider.current().welcomeStarSupport,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // GitHub
-                            ContactCardCompact(
-                                context = context,
-                                iconText = "⌘",
-                                iconColor = Color.White,
-                                iconBgColor = Color(0xFF24292E),
-                                label = "GitHub",
-                                value = "shiahonb777/web-to-app",
-                                description = AppStringsProvider.current().internationalAccess,
-                                link = "https://github.com/shiahonb777/web-to-app",
-                                copyValue = "https://github.com/shiahonb777/web-to-app"
-                            )
-                        }
-                    }
-                    
-                    // ========== update ==========
+                    // ========== Release Notes Section ==========
                     EnhancedElevatedCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp)
@@ -1055,7 +832,7 @@ fun AboutScreen(
                     
                     Spacer(modifier = Modifier.height(12.dp))
                     
-                    // Note
+                    // ========== Legal Section ==========
                     EnhancedElevatedCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp)
@@ -1086,7 +863,7 @@ fun AboutScreen(
                             
                             Spacer(modifier = Modifier.height(12.dp))
                             
-                            // hint
+                            // Disclaimer Warning Hint
                             Surface(
                                 color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
                                 shape = RoundedCornerShape(8.dp)
@@ -1113,44 +890,31 @@ fun AboutScreen(
                             
                             Spacer(modifier = Modifier.height(16.dp))
                             
-                            // 1.
+                            // 1. Purpose
                             LegalSection(
                                 title = AppStringsProvider.current().legalDisclaimerTitle1,
-                                content = "本软件为开源技术研究与教育演示工具，所有功能均基于Android系统公开API实现，" +
-                                        "旨在展示移动应用开发技术。本软件不鼓励、不支持任何非法用途。"
+                                content = "WebToApp Pro is a premium utility developed by Creative Mind Studios for technical research and professional application development. It allows users to create high-performance Android applications using standard web technologies."
                             )
                             
-                            // 2. user
+                            // 2. Permitted Use
                             LegalSection(
                                 title = AppStringsProvider.current().legalDisclaimerTitle2,
-                                content = "用户应确保在合法、正当的场景下使用本软件，包括但不限于：\n" +
-                                        "• 自我管理：用于个人专注力训练、学习时间管理\n" +
-                                        "• 企业展示：用于展会、商场等场景的展示终端\n" +
-                                        "• 家长监护：在未成年人知情同意下的合理使用\n" +
-                                        "• 教育研究：用于技术学习和安全研究\n\n" +
-                                        "严禁将本软件用于任何侵犯他人人身自由、隐私权、财产权等合法权益的行为。"
+                                content = "Users are responsible for ensuring that the applications they create comply with all local laws and platform policies. Creative Mind Studios provides the tools, but the content and use of the resulting apps are the sole responsibility of the user."
                             )
                             
-                            // 3.
+                            // 3. Terms
                             LegalSection(
                                 title = AppStringsProvider.current().legalDisclaimerTitle3,
-                                content = "本软件包含的「强制运行」及相关硬件控制功能（以下简称「高级功能」）属于技术演示性质：\n\n" +
-                                        "1. 【知情同意原则】高级功能仅应在设备所有者或使用者完全知情并明确同意的情况下启用\n\n" +
-                                        "2. 【自主控制原则】所有功能均提供紧急退出机制，用户可通过密码随时终止\n\n" +
-                                        "3. 【技术中立原则】功能本身不具有违法性，其合法性取决于使用者的具体使用方式和目的\n\n" +
-                                        "4. 【风险自担原则】启用高级功能可能造成设备发热、电池消耗加快等情况，用户需自行承担相关风险"
+                                content = "This software is provided to simplify mobile development. Users should not use this tool for creating applications that infringe on intellectual property or privacy rights."
                             )
                             
-                            // 4.
+                            // 4. Liability
                             LegalSection(
                                 title = AppStringsProvider.current().legalDisclaimerTitle4,
-                                content = "1. 本软件按「现状」提供，开发者不对软件的适用性、可靠性、安全性作任何明示或暗示的保证\n\n" +
-                                        "2. 用户因违反法律法规或本声明使用本软件所产生的一切法律责任，由用户自行承担，与开发者无关\n\n" +
-                                        "3. 开发者不对因使用本软件导致的任何直接、间接、偶然、特殊或惩罚性损害承担责任\n\n" +
-                                        "4. 任何第三方利用本软件源代码进行的修改、分发行为，其法律责任由该第三方自行承担"
+                                content = "Creative Mind Studios is not liable for any damages or legal issues arising from the use of this software or the apps generated by it. By using WebToApp Pro, you agree to these terms."
                             )
                             
-                            // 5.
+                            // 5. Compliance Recommendations
                             LegalSection(
                                 title = AppStringsProvider.current().legalDisclaimerTitle5,
                                 content = "To ensure lawful and compliant use, it is recommended that users:\n" +
@@ -1160,10 +924,10 @@ fun AboutScreen(
                                         "• Regularly review and comply with the latest applicable local laws and regulations"
                             )
                             
-                            // 6. with
+                            // 6. License
                             LegalSection(
                                 title = AppStringsProvider.current().legalDisclaimerTitle6,
-                                content = "This software is released under The Unlicense and dedicated to the public domain. Anyone may use, modify, distribute, or sell it for any purpose." +
+                                content = "This software is released under The Unlicense and dedicated to the public domain. Anyone may use, modify, distribute, or sell it for any purpose. " +
                                     "The software is provided \"as is\", without warranty of any kind."
                             )
                             
@@ -1198,7 +962,7 @@ fun AboutScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             
                             Text(
-                                "This statement takes effect on the date of publication. The developer reserves the right to modify this statement at any time.\nLast updated: Jan 2026",
+                                "This statement takes effect on the date of publication. Creative Mind Studios reserves the right to modify this statement at any time.\nLast updated: Apr 2026",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -1233,23 +997,8 @@ fun AboutScreen(
             isDownloading = isDownloading,
             onDismiss = { showUpdateDialog = false },
             onDownload = {
-                if (updateInfo!!.downloadUrl.isNotEmpty()) {
-                    isDownloading = true
-                    downloadId = AppUpdateChecker.downloadApk(
-                        context,
-                        updateInfo!!.downloadUrl,
-                        updateInfo!!.versionName
-                    )
-                    if (downloadId == -1L) {
-                        isDownloading = false
-                        Toast.makeText(context, AppStringsProvider.current().downloadStartFailed, Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(context, AppStringsProvider.current().startDownloadCheckNotification, Toast.LENGTH_SHORT).show()
-                        showUpdateDialog = false
-                    }
-                } else {
-                    Toast.makeText(context, AppStringsProvider.current().downloadLinkNotFound, Toast.LENGTH_SHORT).show()
-                }
+                AppUpdateChecker.openPlayStore(context)
+                showUpdateDialog = false
             }
         )
     }
@@ -1785,7 +1534,7 @@ private fun SocialMediaButton(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    painter = painterResource(iconRes),
+                    painter = coil.compose.rememberAsyncImagePainter(iconRes),
                     contentDescription = label,
                     modifier = Modifier.size(24.dp),
                     tint = Color.White
@@ -1812,7 +1561,7 @@ private fun SocialMediaButton(
 }
 
 /**
- * card- icon
+ * Contact Card Component
  */
 @Composable
 private fun ContactCardCompact(

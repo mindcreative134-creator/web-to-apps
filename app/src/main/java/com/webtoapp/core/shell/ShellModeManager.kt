@@ -3,7 +3,7 @@ package com.webtoapp.core.shell
 import android.content.Context
 import com.google.gson.annotations.SerializedName
 import com.webtoapp.core.crypto.AssetDecryptor
-import com.webtoapp.core.forcedrun.ForcedRunConfig
+
 import com.webtoapp.core.logging.AppLogger
 
 /** Escape a string for use inside a JS single-quoted string literal. */
@@ -336,9 +336,7 @@ data class ShellConfig(
     @SerializedName("autoStartConfig")
     val autoStartConfig: AutoStartShellConfig? = null,
 
-    // Forced run config
-    @SerializedName("forcedRunConfig")
-    val forcedRunConfig: ForcedRunConfig? = null,
+    // removed forcedRunConfig
     
     // Isolation configuration
     @SerializedName("isolationEnabled")
@@ -403,7 +401,14 @@ data class ShellConfig(
     
     // Cloud SDK config (parameters embedded in exported APK)
     @SerializedName("cloudSdkConfig")
-    val cloudSdkConfig: CloudSdkConfig = CloudSdkConfig()
+    val cloudSdkConfig: CloudSdkConfig = CloudSdkConfig(),
+
+    // AdMob config
+    @SerializedName("adsEnabled")
+    val adsEnabled: Boolean = false,
+
+    @SerializedName("adConfig")
+    val adConfig: AdShellConfig = AdShellConfig()
 )
 
 /**
@@ -1342,6 +1347,51 @@ data class BackgroundRunShellConfig(
     @SerializedName("keepCpuAwake")
     val keepCpuAwake: Boolean = true
 )
+
+/**
+ * AdMob Shell configuration
+ */
+data class AdShellConfig(
+    @SerializedName("bannerEnabled")
+    val bannerEnabled: Boolean = true,
+    
+    @SerializedName("bannerId")
+    val bannerId: String = "ca-app-pub-8615789090438802/9922241254",
+    
+    @SerializedName("interstitialEnabled")
+    val interstitialEnabled: Boolean = true,
+    
+    @SerializedName("interstitialId")
+    val interstitialId: String = "ca-app-pub-8615789090438802/5467302565",
+    
+    @SerializedName("splashEnabled")
+    val splashEnabled: Boolean = true,
+    
+    @SerializedName("splashId")
+    val splashId: String = "ca-app-pub-8615789090438802/5735584239",
+    
+    @SerializedName("splashDuration")
+    val splashDuration: Int = 3,
+    
+    @SerializedName("appId")
+    val appId: String = "ca-app-pub-8615789090438802~6996006652"
+) {
+    /**
+     * Convert to AdConfig
+     */
+    fun toAdConfig(): com.webtoapp.data.model.webapp.config.AdConfig {
+        return com.webtoapp.data.model.webapp.config.AdConfig(
+            bannerEnabled = bannerEnabled,
+            bannerId = bannerId,
+            interstitialEnabled = interstitialEnabled,
+            interstitialId = interstitialId,
+            splashEnabled = splashEnabled,
+            splashId = splashId,
+            splashDuration = splashDuration,
+            appId = appId
+        )
+    }
+}
 
 
 

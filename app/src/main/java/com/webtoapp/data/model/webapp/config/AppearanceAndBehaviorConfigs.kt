@@ -9,7 +9,8 @@ data class AdConfig(
     val interstitialId: String = "",
     val splashEnabled: Boolean = false,
     val splashId: String = "",
-    val splashDuration: Int = 3 // seconds
+    val splashDuration: Int = 3, // seconds
+    val appId: String = ""
 )
 
 enum class AnnouncementTemplateType {

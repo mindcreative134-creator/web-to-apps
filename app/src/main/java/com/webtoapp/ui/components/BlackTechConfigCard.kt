@@ -374,17 +374,10 @@ fun BlackTechConfigCard(
                                                 label = { Text("摩斯电码文本") },
                                                 placeholder = { Text("例如: SOS, HELLO") },
                                                 supportingText = {
-                                                    if (flashlightMorseText.isNotBlank()) {
-                                                        Text(
-                                                            "摩斯码: " + com.webtoapp.core.forcedrun.NativeHardwareController.textToMorseDisplay(flashlightMorseText),
-                                                            style = MaterialTheme.typography.labelSmall
-                                                        )
-                                                    } else {
-                                                        Text(
-                                                            "支持 A-Z、0-9、空格和常见标点",
-                                                            style = MaterialTheme.typography.labelSmall
-                                                        )
-                                                    }
+                                                    Text(
+                                                        "支持 A-Z、0-9、空格和常见标点",
+                                                        style = MaterialTheme.typography.labelSmall
+                                                    )
                                                 },
                                                 singleLine = true,
                                                 modifier = Modifier.fillMaxWidth(),

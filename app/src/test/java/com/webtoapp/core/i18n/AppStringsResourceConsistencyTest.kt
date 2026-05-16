@@ -12,7 +12,7 @@ class AppStringsResourceConsistencyTest {
     fun `grouped app strings stay aligned across locales`() {
         val resDir = resolveExistingDir("app/src/main/res", "src/main/res")
         val defaultDir = File(resDir, "values")
-        val localeDirs = listOf("values-zh", "values-en", "values-ar")
+        val localeDirs = listOf("values-en", "values-hi")
         val defaultFiles = defaultDir.listFiles { file ->
             file.isFile && file.name.startsWith("app_strings_") && file.name.endsWith(".xml")
         }?.sortedBy { it.name }.orEmpty()

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="appstr_ai_chat_entry" formatted="false">AI Chat</string>
-    <string name="appstr_ai_coding_entry" formatted="false">AI Coding</string>
+    <string name="appstr_ai_ai_coding_nav_entry" formatted="false">AI Coding</string>
     <string name="appstr_ai_image_entry" formatted="false">AI Image</string>
     <string name="appstr_ai_model_entry" formatted="false">AI Model</string>
     <string name="appstr_ai_settings_entry" formatted="false">AI Settings</string>
@@ -136,6 +136,7 @@
     <string name="appstr_ai_coding_type_python_desc" formatted="false">Flask/Django/FastAPI applications</string>
     <string name="appstr_ai_coding_type_wordpress" formatted="false">WordPress</string>
     <string name="appstr_ai_coding_type_wordpress_desc" formatted="false">WordPress theme and plugin development</string>
+
     <string name="appstr_ai_colors_apple" formatted="false">White, Space Gray, Silver, Gold</string>
     <string name="appstr_ai_colors_art_deco" formatted="false">Gold, Black, Emerald Green, Deep Blue</string>
     <string name="appstr_ai_colors_ghibli" formatted="false">Sky Blue, Grass Green, Earth Brown, Sunset Orange</string>

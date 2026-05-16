@@ -66,6 +66,7 @@ fun AppCard(
     onCreateShortcut: () -> Unit = {},
     onExport: () -> Unit = {},
     onBuildApk: () -> Unit = {},
+    onBuildAab: () -> Unit = {},
     onShareApk: () -> Unit = {},
     onMoveToCategory: () -> Unit = {},
     healthStatus: HealthStatus? = null,
@@ -149,6 +150,7 @@ fun AppCard(
                     onEditCore = onEditCore,
                     onCreateShortcut = onCreateShortcut,
                     onBuildApk = onBuildApk,
+                    onBuildAab = onBuildAab,
                     onShareApk = onShareApk,
                     onExport = onExport,
                     onMoveToCategory = onMoveToCategory,
@@ -184,7 +186,7 @@ private fun AppCardIcon(
                 )
             } else {
                 Icon(
-                    painter = painterResource(defaultAppTypeIconRes(app.appType)),
+                    painter = coil.compose.rememberAsyncImagePainter(defaultAppTypeIconRes(app.appType)),
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
@@ -274,7 +276,7 @@ private fun AppCardPreview(
                     }
                     else -> {
                         Icon(
-                            painter = painterResource(defaultAppTypeIconRes(app.appType)),
+                            painter = coil.compose.rememberAsyncImagePainter(defaultAppTypeIconRes(app.appType)),
                             contentDescription = AppStringsProvider.current().btnPreview,
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant

@@ -23,9 +23,7 @@ import androidx.compose.ui.unit.sp
 import com.webtoapp.core.shell.ShellConfig
 import com.webtoapp.core.shell.ShellRuntimeServices
 import com.webtoapp.core.i18n.AppStringsProvider
-import com.webtoapp.ui.components.ForcedRunCountdownOverlay
 import com.webtoapp.ui.components.VirtualNavigationBar
-import com.webtoapp.core.forcedrun.ForcedRunManager
 import kotlinx.coroutines.delay
 
 /**
@@ -72,31 +70,7 @@ fun BoxScope.ShellLyricsOverlay(
     }
 }
 
-/**
- * force- run
- */
-@Composable
-fun BoxScope.ShellForcedRunOverlay(
-    config: ShellConfig,
-    forcedRunActive: Boolean,
-    forcedRunRemainingMs: Long
-) {
-    val context = LocalContext.current
-    val activity = context as android.app.Activity
-    val forcedRunManager = remember { ForcedRunManager.getInstance(context) }
 
-    if (forcedRunActive && config.forcedRunConfig?.showCountdown == true) {
-        ForcedRunCountdownOverlay(
-            remainingMs = forcedRunRemainingMs,
-            allowEmergencyExit = config.forcedRunConfig?.allowEmergencyExit == true,
-            emergencyPassword = config.forcedRunConfig?.emergencyPassword,
-            onEmergencyExit = {
-                forcedRunManager.stopForcedRunMode()
-                activity.finish()
-            }
-        )
-    }
-}
 
 /**
  * mode backbutton( )
@@ -106,7 +80,7 @@ fun BoxScope.ShellFloatingBackButton(
     hideToolbar: Boolean,
     showToolbar: Boolean = false,
     canGoBack: Boolean,
-    forcedRunActive: Boolean,
+
     showFloatingBackButton: Boolean = true,
     actualStatusBarPadding: Dp,
     webViewRef: WebView?
@@ -114,7 +88,7 @@ fun BoxScope.ShellFloatingBackButton(
     val context = LocalContext.current
 
     // only mode toolbar display display backbutton( user)
-    if (showFloatingBackButton && hideToolbar && !showToolbar && canGoBack && !forcedRunActive) {
+    if (showFloatingBackButton && hideToolbar && !showToolbar && canGoBack) {
         var fabAlpha by remember { mutableFloatStateOf(0.9f) }
         var fadeKey by remember { mutableIntStateOf(0) }
 
@@ -166,7 +140,7 @@ fun BoxScope.ShellFloatingBackButton(
 @Composable
 fun BoxScope.ShellErrorCard(
     errorMessage: String?,
-    forcedRunActive: Boolean,
+
     onDismiss: () -> Unit
 ) {
     errorMessage?.let { error ->
@@ -174,7 +148,7 @@ fun BoxScope.ShellErrorCard(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(16.dp)
-                .padding(bottom = if (forcedRunActive) 56.dp else 0.dp),
+                .padding(bottom = 0.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.errorContainer
             )
@@ -198,48 +172,7 @@ fun BoxScope.ShellErrorCard(
     }
 }
 
-/**
- * ( force- runmode display)
- */
-@Composable
-fun BoxScope.ShellVirtualNavBar(
-    appType: String,
-    config: ShellConfig,
-    forcedRunActive: Boolean,
-    canGoBack: Boolean,
-    canGoForward: Boolean,
-    webViewRef: WebView?
-) {
-    val context = LocalContext.current
 
-    VirtualNavigationBar(
-        visible = forcedRunActive,
-        canGoBack = canGoBack,
-        canGoForward = canGoForward,
-        onBack = {
-            webViewRef?.let { wv ->
-                val list = wv.copyBackForwardList()
-                val prev = list.getItemAtIndex(list.currentIndex - 1)?.url
-                if (prev == "about:blank") {
-                    (context as? AppCompatActivity)?.finish()
-                } else {
-                    wv.goBack()
-                }
-            }
-        },
-        onForward = { webViewRef?.goForward() },
-        onRefresh = { webViewRef?.reload() },
-        onHome = {
-            // backhome
-            val homeUrl = when {
-                appType == "HTML" || appType == "FRONTEND" -> "file:///android_asset/html/${config.htmlConfig.getValidEntryFile()}"
-                else -> config.targetUrl
-            }
-            webViewRef?.loadUrl(homeUrl)
-        },
-        modifier = Modifier.align(Alignment.BottomCenter)
-    )
-}
 
 /**
  * interceptswitchbutton
@@ -247,7 +180,7 @@ fun BoxScope.ShellVirtualNavBar(
 @Composable
 fun BoxScope.ShellAdBlockToggle(
     config: ShellConfig,
-    forcedRunActive: Boolean,
+
     webViewRef: WebView?
 ) {
     val context = LocalContext.current
@@ -269,7 +202,7 @@ fun BoxScope.ShellAdBlockToggle(
             },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = if (forcedRunActive) 72.dp else 16.dp),
+                .padding(end = 16.dp, bottom = 16.dp),
             elevation = FloatingActionButtonDefaults.elevation(
                 defaultElevation = 0.dp,
                 pressedElevation = 0.dp,

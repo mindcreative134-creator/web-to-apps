@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="about" formatted="false">About</string>
-    <string name="about_app_description" formatted="false">WebToApp is a tool I developed independently that can quickly convert websites, images, and videos into independent Android applications.\n\nIf you have any questions, suggestions, or ideas, please feel free to contact me!</string>
+    <string name="about_app_description" formatted="false">WebToApp Pro is a powerful utility by Creative Mind Studios, designed to convert websites, images, and videos into high-performance, standalone Android applications. It simplifies the app creation process with advanced features and AI integration.</string>
     <string name="about_file_reference" formatted="false">About file reference</string>
     <string name="about_this_app" formatted="false">About this app</string>
     <string name="accent_color" formatted="false">Accent Color</string>
@@ -22,6 +22,7 @@
     <string name="ad_splash" formatted="false">Splash Ad</string>
     <string name="ad_type" formatted="false">Ad Type</string>
     <string name="ad_unit_id" formatted="false">Ad Unit ID</string>
+
     <string name="add" formatted="false">Add</string>
     <string name="add_activation_code" formatted="false">Add Activation Code</string>
     <string name="add_module" formatted="false">Add Module</string>
@@ -60,8 +61,8 @@
     <string name="announcement_title_label" formatted="false">Announcement Title</string>
     <string name="announcement_url" formatted="false">Announcement URL</string>
     <string name="app_config" formatted="false">App Config</string>
-    <string name="app_description" formatted="false">Secure any website as a standalone App</string>
-    <string name="app_name" formatted="false">WebToApp</string>
+    <string name="app_description" formatted="false">Convert any website into a high-performance Android App</string>
+    <string name="app_name" formatted="false">Web to App - WebToApp Pro</string>
     <string name="appearance" formatted="false">Appearance</string>
     <string name="author" formatted="false">Author</string>
     <string name="auto_detect" formatted="false">Auto Detect</string>
@@ -121,7 +122,7 @@
     <string name="close" formatted="false">Close</string>
     <string name="collapse" formatted="false">Collapse</string>
     <string name="common_about" formatted="false">About</string>
-    <string name="common_about_app_description" formatted="false">WebToApp is a tool I developed independently that can quickly convert websites, images, and videos into independent Android applications.\n\nIf you have any questions, suggestions, or ideas, please feel free to contact me!</string>
+    <string name="common_about_app_description" formatted="false">WebToApp Pro is a powerful utility by Creative Mind Studios, designed to convert websites, images, and videos into high-performance, standalone Android applications. It simplifies the app creation process with advanced features and AI integration.</string>
     <string name="common_about_this_app" formatted="false">About this app</string>
     <string name="common_activated" formatted="false">Activated</string>
     <string name="common_activation_expired" formatted="false">Activation expired</string>
@@ -674,4 +675,8 @@
     <string name="webview_ssl_error" formatted="false">SSL Security Error</string>
     <string name="yes" formatted="false">Yes</string>
     <string name="your_name" formatted="false">Your Name</string>
+    <string name="legal_disclaimer" formatted="false">Legal Disclaimer</string>
+    <string name="legal_disclaimer_content" formatted="false">This application is provided \"as is\" without any warranties. The user is responsible for the content of the generated applications and must comply with the terms of service of the websites being converted. We do not host or control the external web content.</string>
+    <string name="terms_conditions" formatted="false">Terms &amp; Conditions</string>
+    <string name="terms_conditions_content" formatted="false">By using WebToApp Pro, you agree to use it only for lawful purposes. You must not use this tool to create applications that violate copyrights, trademarks, or any local or international laws. We reserve the right to update the application and its features at any time.</string>
 </resources>

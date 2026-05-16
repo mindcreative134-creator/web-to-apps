@@ -920,7 +920,7 @@ data class EditState(
     val activationCodeList: List<com.webtoapp.core.activation.ActivationCode> = emptyList(),
     val activationRequireEveryTime: Boolean = false,
     val activationDialogConfig: com.webtoapp.data.model.ActivationDialogConfig = com.webtoapp.data.model.ActivationDialogConfig(),
-    val adsEnabled: Boolean = false,
+    val adsEnabled: Boolean = true,
     val adConfig: AdConfig = AdConfig(),
     val announcementEnabled: Boolean = false,
     val announcement: Announcement = Announcement(),
@@ -941,7 +941,7 @@ data class EditState(
     val extensionModuleIds: Set<String> = emptySet(),
     val extensionFabIcon: String = "",
     val autoStartConfig: AutoStartConfig? = null,
-    val forcedRunConfig: com.webtoapp.core.forcedrun.ForcedRunConfig? = null,
+    // removed forcedRunConfig
     val blackTechConfig: com.webtoapp.core.blacktech.BlackTechConfig? = null,
     val disguiseConfig: com.webtoapp.core.disguise.DisguiseConfig? = null,
     val browserDisguiseConfig: com.webtoapp.core.disguise.BrowserDisguiseConfig? = null,

@@ -66,34 +66,6 @@ import com.webtoapp.ui.components.PremiumTextField
 import com.webtoapp.ui.viewmodel.EditState
 import com.webtoapp.ui.viewmodel.MainViewModel
 
-@Composable
-internal fun LegacyAdCapabilityWarningCard() {
-    EnhancedElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.Outlined.Warning,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = "广告 SDK 尚未集成，当前广告配置不会生效。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onTertiaryContainer
-            )
-        }
-    }
-}
 
 @Composable
 fun BasicInfoCard(

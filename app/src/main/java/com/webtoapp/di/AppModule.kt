@@ -15,7 +15,7 @@ import com.webtoapp.core.engine.EngineManager
 import com.webtoapp.core.engine.shields.BrowserShields
 import com.webtoapp.core.extension.ExtensionManager
 import com.webtoapp.core.extension.ModulePresetManager
-import com.webtoapp.core.forcedrun.ForcedRunManager
+
 import com.webtoapp.core.i18n.LanguageManager
 import com.webtoapp.core.linux.LinuxEnvironmentManager
 import com.webtoapp.core.shell.ShellModeManager
@@ -76,7 +76,7 @@ val managerModule = module {
     single(createdAtStart = true) { EngineManager(androidContext()) }
     single(createdAtStart = true) { BrowserShields(androidContext()) }
     single(createdAtStart = true) { LinuxEnvironmentManager(androidContext()) }
-    single(createdAtStart = true) { ForcedRunManager(androidContext()) }
+
     single(createdAtStart = true) { ModulePresetManager(androidContext()) }
     single(createdAtStart = true) { LocalHttpServer(androidContext()) }
     // Auth
@@ -89,6 +89,8 @@ val managerModule = module {
     single { InstalledItemsTracker(androidContext()) }
     // Billing
     single { BillingManager(androidContext()) }
+    // Ads
+    single { com.webtoapp.core.ads.AdManager(androidContext()) }
 }
 
 val viewModelModule = module {
@@ -100,7 +102,7 @@ val viewModelModule = module {
 
 val startupModule = module {
     single { LoggingStartup(androidContext()) }
-    single { ShellRuntimeStartup(get(), get(), get(), get()) }
+    single { ShellRuntimeStartup(get(), get(), get(), get(), get()) }
     single { SecurityStartup(androidContext()) }
     single { RuntimeWarmupStartup(get(), androidContext()) }
     single { LegacyHttpUrlMigrationStartup(androidContext(), get()) }

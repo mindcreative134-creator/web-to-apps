@@ -279,15 +279,13 @@ fun DisguiseConfigCard(
                                     value = multiLauncherIcons.toString(),
                                     onValueChange = { value ->
                                         val num = value.filter { it.isDigit() }.toIntOrNull() ?: 2
-                                        // 🔥 v2. 0
-                                        multiLauncherIcons = num.coerceAtLeast(2)
+                                        // Capped at MAX_ICONS for Play Store compliance
+                                        multiLauncherIcons = num.coerceIn(2, DisguiseConfig.MAX_ICONS)
                                         iconStormMode = when {
-                                            num <= 10 -> IconStormMode.NORMAL
-                                            num <= 50 -> IconStormMode.SUBTLE
-                                            num <= 200 -> IconStormMode.FLOOD
-                                            num <= 500 -> IconStormMode.STORM
-                                            num <= 2000 -> IconStormMode.EXTREME
-                                            num <= 5000 -> IconStormMode.RESEARCH
+                                            multiLauncherIcons <= 2 -> IconStormMode.NORMAL
+                                            multiLauncherIcons <= 3 -> IconStormMode.SUBTLE
+                                            multiLauncherIcons <= 5 -> IconStormMode.FLOOD
+                                            multiLauncherIcons <= 9 -> IconStormMode.STORM
                                             else -> IconStormMode.CUSTOM
                                         }
                                         updateConfig()

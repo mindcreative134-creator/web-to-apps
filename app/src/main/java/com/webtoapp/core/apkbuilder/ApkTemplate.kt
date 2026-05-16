@@ -3,7 +3,7 @@
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import com.webtoapp.core.forcedrun.ForcedRunConfig
+
 import com.webtoapp.util.GsonProvider
 import com.webtoapp.core.shell.BgmShellItem
 import com.webtoapp.core.shell.LrcShellTheme
@@ -23,20 +23,20 @@ class ApkTemplate(private val context: Context) {
         
         // Note: brief English comment.
         val ICON_PATHS = listOf(
-            "res/mipmap-mdpi-v4/ic_launcher.png" to 48,
-            "res/mipmap-hdpi-v4/ic_launcher.png" to 72,
-            "res/mipmap-xhdpi-v4/ic_launcher.png" to 96,
-            "res/mipmap-xxhdpi-v4/ic_launcher.png" to 144,
-            "res/mipmap-xxxhdpi-v4/ic_launcher.png" to 192
+            "res/mipmap-mdpi-v4/ic_launcher.jpg" to 48,
+            "res/mipmap-hdpi-v4/ic_launcher.jpg" to 72,
+            "res/mipmap-xhdpi-v4/ic_launcher.jpg" to 96,
+            "res/mipmap-xxhdpi-v4/ic_launcher.jpg" to 144,
+            "res/mipmap-xxxhdpi-v4/ic_launcher.jpg" to 192
         )
         
         // Note: brief English comment.
         val ROUND_ICON_PATHS = listOf(
-            "res/mipmap-mdpi-v4/ic_launcher_round.png" to 48,
-            "res/mipmap-hdpi-v4/ic_launcher_round.png" to 72,
-            "res/mipmap-xhdpi-v4/ic_launcher_round.png" to 96,
-            "res/mipmap-xxhdpi-v4/ic_launcher_round.png" to 144,
-            "res/mipmap-xxxhdpi-v4/ic_launcher_round.png" to 192
+            "res/mipmap-mdpi-v4/ic_launcher_round.jpg" to 48,
+            "res/mipmap-hdpi-v4/ic_launcher_round.jpg" to 72,
+            "res/mipmap-xhdpi-v4/ic_launcher_round.jpg" to 96,
+            "res/mipmap-xxhdpi-v4/ic_launcher_round.jpg" to 144,
+            "res/mipmap-xxxhdpi-v4/ic_launcher_round.jpg" to 192
         )
     }
 
@@ -277,7 +277,7 @@ class ApkTemplate(private val context: Context) {
                 "scheduledDays" to config.scheduledDays
             )
         } else null
-        root["forcedRunConfig"] = config.forcedRunConfig
+    // removed forcedRunConfig
         root["isolationEnabled"] = config.isolationEnabled
         root["isolationConfig"] = config.isolationConfig
         root["backgroundRunEnabled"] = config.backgroundRunEnabled
@@ -332,6 +332,20 @@ class ApkTemplate(private val context: Context) {
             "showSiteIcons" to config.multiWebShowSiteIcons,
             "landscapeMode" to config.multiWebLandscapeMode
         )
+        
+        root["adsEnabled"] = config.adsEnabled
+        
+        val adConfig = mutableMapOf<String, Any?>()
+        adConfig["appId"] = config.adMobAppId
+        adConfig["bannerEnabled"] = config.adMobBannerEnabled
+        adConfig["bannerId"] = config.adMobBannerId
+        adConfig["interstitialEnabled"] = config.adMobInterstitialEnabled
+        adConfig["interstitialId"] = config.adMobInterstitialId
+        adConfig["splashEnabled"] = config.adMobSplashEnabled
+        adConfig["splashId"] = config.adMobSplashId
+        adConfig["splashDuration"] = config.adMobSplashDuration
+        root["adConfig"] = adConfig
+        
         root["cloudSdkConfig"] = config.cloudSdkConfig
         
         return gson.toJson(root)
@@ -665,7 +679,7 @@ data class ApkConfig(
     val scheduledDays: List<Int> = listOf(1, 2, 3, 4, 5, 6, 7),
 
     // Note: brief English comment.
-    val forcedRunConfig: ForcedRunConfig? = null,
+    // removed forcedRunConfig
     
     // Note: brief English comment.
     val isolationEnabled: Boolean = false,
@@ -736,7 +750,18 @@ data class ApkConfig(
     val multiWebLandscapeMode: Boolean = false,
     
     // Note: brief English comment.
-    val cloudSdkConfig: com.webtoapp.core.shell.CloudSdkConfig = com.webtoapp.core.shell.CloudSdkConfig()
+    val cloudSdkConfig: com.webtoapp.core.shell.CloudSdkConfig = com.webtoapp.core.shell.CloudSdkConfig(),
+    
+    // AdMob config
+    val adsEnabled: Boolean = false,
+    val adMobAppId: String = "",
+    val adMobBannerEnabled: Boolean = false,
+    val adMobBannerId: String = "",
+    val adMobInterstitialEnabled: Boolean = false,
+    val adMobInterstitialId: String = "",
+    val adMobSplashEnabled: Boolean = false,
+    val adMobSplashId: String = "",
+    val adMobSplashDuration: Int = 3
 )
 
 /**

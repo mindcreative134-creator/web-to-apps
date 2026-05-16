@@ -1,104 +1,217 @@
 package com.webtoapp.core.ads
 
+import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
-import com.webtoapp.data.model.AdConfig
+import android.view.ViewGroup
+import com.google.android.gms.ads.*
+import com.google.android.gms.ads.appopen.AppOpenAd
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.webtoapp.data.model.webapp.config.AdConfig
 
 /**
- * Ad manager placeholder for wiring platform SDKs.
- *
- * Full integration needs:
- * 1. Add the SDK dependency in build.gradle
- * 2. Add the ad configuration in AndroidManifest.xml
- * 3. Implement initialization and display for each platform
- *
- * Placeholder hooks preserved for:
- * - Google AdMob
- * - Pangle (ByteDance)
- * - Tencent Ad Exchange
- * - Kuaishou Alliance
+ * Ad manager for Google AdMob integration.
  */
 class AdManager(private val context: Context) {
 
     private var isInitialized = false
     private var adConfig: AdConfig? = null
+    
+    private var interstitialAd: InterstitialAd? = null
+    private var appOpenAd: AppOpenAd? = null
+    private var isAppOpenAdLoading = false
 
     /**
-     * Initialize ad SDKs
+     * Update ad configuration
      */
-    fun initialize(config: AdConfig) {
-        if (isInitialized) return
+    fun updateConfig(config: AdConfig) {
+        val configChanged = adConfig != config
         adConfig = config
+        if (configChanged && isInitialized) {
+            Log.d(TAG, "AdConfig updated, re-initializing if necessary...")
+            if (config.interstitialEnabled) {
+                loadInterstitialAd({}, {})
+            }
+        }
+    }
 
-        // Ad SDK wiring goes here per selected platform.
-        // Example: MobileAds.initialize(context) {}
-        Log.d(TAG, "AdManager initialized with config: banner=${config.bannerEnabled}, interstitial=${config.interstitialEnabled}, splash=${config.splashEnabled}")
+    /**
+     * Initialize MobileAds SDK
+     */
+    fun initialize(context: Context) {
+        if (isInitialized) return
+        
+        Log.d(TAG, "Initializing MobileAds SDK...")
+        MobileAds.initialize(context) { status ->
+            val adapterStatus = status.adapterStatusMap
+            Log.d(TAG, "AdMob initialized. Adapter status: $adapterStatus")
+            
+            adConfig?.let { config ->
+                if (config.interstitialEnabled) {
+                    loadInterstitialAd({}, {})
+                }
+            }
+        }
 
         isInitialized = true
     }
 
     /**
+     * Initialize ad SDKs with config
+     */
+    fun initialize(config: AdConfig) {
+        updateConfig(config)
+        initialize(context)
+    }
+
+    /**
      * Show banner ad
      */
-    fun showBannerAd(container: android.view.ViewGroup) {
-        val config = adConfig ?: return
-        if (!config.bannerEnabled || config.bannerId.isBlank()) return
+    fun showBannerAd(container: ViewGroup) {
+        val config = adConfig ?: run {
+            Log.e(TAG, "Cannot show banner: AdConfig is null")
+            return
+        }
+        
+        if (!config.bannerEnabled) {
+            Log.d(TAG, "Banner ads are disabled in config")
+            return
+        }
+        
+        if (config.bannerId.isBlank()) {
+            Log.e(TAG, "Cannot show banner: Banner Ad Unit ID is blank")
+            return
+        }
 
-        // Ad SDK not integrated, skip banner display
-        // Example:
-        // val adView = AdView(context)
-        // adView.adSize = AdSize.BANNER
-        // adView.adUnitId = config.bannerId
-        // container.addView(adView)
-        // adView.loadAd(AdRequest.Builder().build())
-        Log.d(TAG, "showBannerAd called but ad SDK not integrated, bannerId=${config.bannerId}")
+        try {
+            Log.d(TAG, "Creating AdView for Banner ID: ${config.bannerId}")
+            val adView = AdView(context)
+            adView.adUnitId = config.bannerId
+            adView.setAdSize(AdSize.BANNER)
+            
+            adView.adListener = object : AdListener() {
+                override fun onAdLoaded() {
+                    Log.i(TAG, "Banner ad loaded successfully")
+                }
+
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    val errorMessage = getErrorMessage(error.code)
+                    Log.e(TAG, "Banner ad failed to load: Code ${error.code} ($errorMessage). Message: ${error.message}")
+                    Log.e(TAG, "Domain: ${error.domain}, Cause: ${error.cause}")
+                }
+
+                override fun onAdOpened() {
+                    Log.d(TAG, "Banner ad opened")
+                }
+
+                override fun onAdClicked() {
+                    Log.d(TAG, "Banner ad clicked")
+                }
+
+                override fun onAdClosed() {
+                    Log.d(TAG, "Banner ad closed")
+                }
+            }
+
+            container.removeAllViews()
+            container.addView(adView)
+            
+            val adRequest = AdRequest.Builder().build()
+            adView.loadAd(adRequest)
+            Log.d(TAG, "Banner ad request sent")
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "Error showing banner ad", e)
+        }
     }
 
     /**
      * Load interstitial ad
      */
-    fun loadInterstitialAd(onLoaded: () -> Unit, onFailed: (String) -> Unit) {
-        val config = adConfig ?: return
+    fun loadInterstitialAd(onLoaded: () -> Unit, onError: () -> Unit) {
+        val config = adConfig ?: run {
+            Log.e(TAG, "Cannot load interstitial: AdConfig is null")
+            onError()
+            return
+        }
+        
         if (!config.interstitialEnabled || config.interstitialId.isBlank()) {
-            onFailed("插屏广告未配置")
+            Log.d(TAG, "Interstitial ads disabled or ID blank")
+            onError()
             return
         }
 
-        // Ad SDK not integrated, skip loading interstitials
-        // Example:
-        // InterstitialAd.load(context, config.interstitialId, AdRequest.Builder().build(),
-        //     object : InterstitialAdLoadCallback() {
-        //         override fun onAdLoaded(ad: InterstitialAd) { onLoaded() }
-        //         override fun onAdFailedToLoad(error: LoadAdError) { onFailed(error.message) }
-        //     })
-        Log.d(TAG, "loadInterstitialAd called but ad SDK not integrated")
-        onFailed("广告 SDK 未集成")
+        Log.d(TAG, "Loading Interstitial ad for ID: ${config.interstitialId}")
+        val adRequest = AdRequest.Builder().build()
+        InterstitialAd.load(context, config.interstitialId, adRequest, object : InterstitialAdLoadCallback() {
+            override fun onAdLoaded(ad: InterstitialAd) {
+                Log.i(TAG, "Interstitial ad loaded successfully")
+                interstitialAd = ad
+                onLoaded()
+            }
+
+            override fun onAdFailedToLoad(error: LoadAdError) {
+                val errorMessage = getErrorMessage(error.code)
+                Log.e(TAG, "Interstitial ad failed to load: Code ${error.code} ($errorMessage). Message: ${error.message}")
+                interstitialAd = null
+                onError()
+            }
+        })
     }
 
     /**
      * Show interstitial ad
      */
-    fun showInterstitialAd(activity: android.app.Activity, onDismissed: () -> Unit) {
-        // Ad SDK not integrated, callback immediately
-        // Example:
-        // interstitialAd?.show(activity)
-        // interstitialAd?.fullScreenContentCallback = object : FullScreenContentCallback() {
-        //     override fun onAdDismissedFullScreenContent() { onDismissed() }
-        // }
-        Log.d(TAG, "showInterstitialAd called but ad SDK not integrated")
+    fun showInterstitialAd(activity: Activity, onFinished: () -> Unit = {}) {
+        val ad = interstitialAd
+        if (ad != null) {
+            Log.d(TAG, "Showing Interstitial ad")
+            ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                override fun onAdDismissedFullScreenContent() {
+                    Log.d(TAG, "Interstitial ad dismissed")
+                    interstitialAd = null
+                    onFinished()
+                    // Pre-load next
+                    loadInterstitialAd({}, {})
+                }
 
-        // Temporarily invoke the callback immediately
-        onDismissed()
+                override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                    Log.e(TAG, "Interstitial ad failed to show: ${error.message}")
+                    interstitialAd = null
+                    onFinished()
+                }
+
+                override fun onAdShowedFullScreenContent() {
+                    Log.d(TAG, "Interstitial ad showed full screen content")
+                }
+            }
+            ad.show(activity)
+        } else {
+            Log.w(TAG, "Interstitial ad not ready, loading and proceeding")
+            onFinished()
+            loadInterstitialAd({}, {})
+        }
+    }
+
+    private fun getErrorMessage(code: Int): String {
+        return when (code) {
+            AdRequest.ERROR_CODE_INTERNAL_ERROR -> "Internal Error"
+            AdRequest.ERROR_CODE_INVALID_REQUEST -> "Invalid Request"
+            AdRequest.ERROR_CODE_NETWORK_ERROR -> "Network Error"
+            AdRequest.ERROR_CODE_NO_FILL -> "No Fill"
+            else -> "Unknown Error"
+        }
     }
 
     /**
-     * Show splash ad
+     * Show splash ad (App Open Ad)
      */
     fun showSplashAd(
-        activity: android.app.Activity,
-        container: android.view.ViewGroup,
-        onFinished: () -> Unit,
-        onSkipped: () -> Unit
+        activity: Activity,
+        onFinished: () -> Unit = {}
     ) {
         val config = adConfig ?: run {
             onFinished()
@@ -110,18 +223,52 @@ class AdManager(private val context: Context) {
             return
         }
 
-        // Ad SDK not integrated, simulate delay before callback
-        // Splash ads typically require:
-        // 1. Create the ad container view
-        // 2. Load the ad
-        // 3. Set up a timeout
-        // 4. Handle the close callback
-        Log.d(TAG, "showSplashAd called but ad SDK not integrated, duration=${config.splashDuration}s")
+        Log.d(TAG, "Loading App Open Ad (Splash): ${config.splashId}")
+        
+        val adRequest = AdRequest.Builder().build()
+        AppOpenAd.load(context, config.splashId, adRequest,
+            object : AppOpenAd.AppOpenAdLoadCallback() {
+                override fun onAdLoaded(ad: AppOpenAd) {
+                    appOpenAd = ad
+                    ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                        override fun onAdDismissedFullScreenContent() {
+                            appOpenAd = null
+                            onFinished()
+                        }
 
-        // Simulate the delayed callback for now
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            onFinished()
+                        override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                            appOpenAd = null
+                            onFinished()
+                        }
+                    }
+                    ad.show(activity)
+                }
+
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    Log.e(TAG, "Splash ad failed to load: ${error.message}")
+                    onFinished()
+                }
+            })
+            
+        // Timeout handling based on config.splashDuration
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (appOpenAd == null) {
+                Log.d(TAG, "Splash ad timeout, continuing")
+                onFinished()
+            }
         }, (config.splashDuration * 1000).toLong())
+    }
+
+    /**
+     * Show splash ad (App Open Ad) with full params
+     */
+    fun showSplashAd(
+        activity: Activity,
+        container: ViewGroup,
+        onFinished: () -> Unit,
+        onSkipped: () -> Unit
+    ) {
+        showSplashAd(activity, onFinished)
     }
 
     /**
@@ -129,6 +276,8 @@ class AdManager(private val context: Context) {
      */
     fun destroy() {
         Log.d(TAG, "AdManager destroyed")
+        interstitialAd = null
+        appOpenAd = null
         adConfig = null
         isInitialized = false
     }
@@ -144,7 +293,7 @@ class AdManager(private val context: Context) {
         val config = adConfig ?: return false
         return when (adType) {
             AdType.BANNER -> config.bannerEnabled && config.bannerId.isNotBlank()
-            AdType.INTERSTITIAL -> config.interstitialEnabled && config.interstitialId.isNotBlank()
+            AdType.INTERSTITIAL -> config.interstitialEnabled && config.interstitialId.isNotBlank() && interstitialAd != null
             AdType.SPLASH -> config.splashEnabled && config.splashId.isNotBlank()
         }
     }
@@ -168,3 +317,4 @@ interface AdCallback {
     fun onAdClicked()
     fun onAdClosed()
 }
+

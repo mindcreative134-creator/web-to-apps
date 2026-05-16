@@ -56,7 +56,12 @@ class AppCloner(private val context: Context) {
         "res/mipmap-hdpi-v4/ic_launcher.png" to 72,
         "res/mipmap-xhdpi-v4/ic_launcher.png" to 96,
         "res/mipmap-xxhdpi-v4/ic_launcher.png" to 144,
-        "res/mipmap-xxxhdpi-v4/ic_launcher.png" to 192
+        "res/mipmap-xxxhdpi-v4/ic_launcher.png" to 192,
+        "res/mipmap-mdpi-v4/ic_launcher.jpg" to 48,
+        "res/mipmap-hdpi-v4/ic_launcher.jpg" to 72,
+        "res/mipmap-xhdpi-v4/ic_launcher.jpg" to 96,
+        "res/mipmap-xxhdpi-v4/ic_launcher.jpg" to 144,
+        "res/mipmap-xxxhdpi-v4/ic_launcher.jpg" to 192
     )
     
     private val ROUND_ICON_PATHS = listOf(
@@ -64,7 +69,12 @@ class AppCloner(private val context: Context) {
         "res/mipmap-hdpi-v4/ic_launcher_round.png" to 72,
         "res/mipmap-xhdpi-v4/ic_launcher_round.png" to 96,
         "res/mipmap-xxhdpi-v4/ic_launcher_round.png" to 144,
-        "res/mipmap-xxxhdpi-v4/ic_launcher_round.png" to 192
+        "res/mipmap-xxxhdpi-v4/ic_launcher_round.png" to 192,
+        "res/mipmap-mdpi-v4/ic_launcher_round.jpg" to 48,
+        "res/mipmap-hdpi-v4/ic_launcher_round.jpg" to 72,
+        "res/mipmap-xhdpi-v4/ic_launcher_round.jpg" to 96,
+        "res/mipmap-xxhdpi-v4/ic_launcher_round.jpg" to 144,
+        "res/mipmap-xxxhdpi-v4/ic_launcher_round.jpg" to 192
     )
 
     /**
@@ -573,7 +583,11 @@ class AppCloner(private val context: Context) {
             "ic_launcher.png",
             "ic_launcher_round.png",
             "ic_launcher_foreground.png",
-            "ic_launcher_background.png"
+            "ic_launcher_background.png",
+            "ic_launcher.jpg",
+            "ic_launcher_round.jpg",
+            "ic_launcher_foreground.jpg",
+            "ic_launcher_background.jpg"
         )
         return iconPatterns.any { pattern ->
             entryName.endsWith(pattern) && 

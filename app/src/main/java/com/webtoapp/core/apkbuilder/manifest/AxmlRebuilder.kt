@@ -47,87 +47,11 @@ class AxmlRebuilder {
          * Note: brief English comment.
          */
         private val ALL_REQUIRED_PERMISSIONS = listOf(
-            // Note: brief English comment.
             "android.permission.INTERNET",
             "android.permission.ACCESS_NETWORK_STATE",
-            // Note: brief English comment.
-            "android.permission.CAMERA",
-            "android.permission.RECORD_AUDIO",
-            "android.permission.MODIFY_AUDIO_SETTINGS",
-            // Note: brief English comment.
-            "android.permission.READ_EXTERNAL_STORAGE",
-            "android.permission.WRITE_EXTERNAL_STORAGE",
-            "android.permission.READ_MEDIA_IMAGES",
-            "android.permission.READ_MEDIA_VIDEO",
-            "android.permission.READ_MEDIA_AUDIO",
-            "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
-            // Note: brief English comment.
-            "android.permission.ACCESS_FINE_LOCATION",
-            "android.permission.ACCESS_COARSE_LOCATION",
-            "android.permission.ACCESS_BACKGROUND_LOCATION",
-            // Note: brief English comment.
-            "android.permission.BLUETOOTH",
-            "android.permission.BLUETOOTH_ADMIN",
-            "android.permission.BLUETOOTH_SCAN",
-            "android.permission.BLUETOOTH_CONNECT",
-            "android.permission.BLUETOOTH_ADVERTISE",
-            // NFC（Web NFC API）
-            "android.permission.NFC",
-            // Note: brief English comment.
-            "android.permission.NEARBY_WIFI_DEVICES",
-            "android.permission.ACCESS_WIFI_STATE",
-            "android.permission.CHANGE_WIFI_STATE",
-            "android.permission.CHANGE_NETWORK_STATE",
-            // Note: brief English comment.
-            "android.permission.BODY_SENSORS",
-            "android.permission.BODY_SENSORS_BACKGROUND",
-            "android.permission.ACTIVITY_RECOGNITION",
-            "android.permission.HIGH_SAMPLING_RATE_SENSORS",
-            // Note: brief English comment.
-            "android.permission.READ_PHONE_STATE",
-            "android.permission.CALL_PHONE",
-            "android.permission.READ_PHONE_NUMBERS",
-            "android.permission.ANSWER_PHONE_CALLS",
-            "android.permission.READ_CALL_LOG",
-            // Note: brief English comment.
-            "android.permission.READ_CONTACTS",
-            "android.permission.WRITE_CONTACTS",
-            // Note: brief English comment.
-            "android.permission.READ_CALENDAR",
-            "android.permission.WRITE_CALENDAR",
-            // SMS
-            "android.permission.SEND_SMS",
-            "android.permission.RECEIVE_SMS",
-            "android.permission.READ_SMS",
-            // Note: brief English comment.
-            "android.permission.USE_BIOMETRIC",
-            "android.permission.USE_FINGERPRINT",
-            // Note: brief English comment.
             "android.permission.POST_NOTIFICATIONS",
-            // Note: brief English comment.
-            "android.permission.SYSTEM_ALERT_WINDOW",
             "android.permission.VIBRATE",
             "android.permission.WAKE_LOCK",
-            "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-            "android.permission.ACCESS_NOTIFICATION_POLICY",
-            // Note: brief English comment.
-            "android.permission.FOREGROUND_SERVICE",
-            "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
-            "android.permission.FOREGROUND_SERVICE_LOCATION",
-            "android.permission.FOREGROUND_SERVICE_CAMERA",
-            "android.permission.FOREGROUND_SERVICE_MICROPHONE",
-            "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
-            "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-            "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
-            "android.permission.FOREGROUND_SERVICE_PHONE_CALL",
-            "android.permission.FOREGROUND_SERVICE_HEALTH",
-            "android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING",
-            "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
-            // Note: brief English comment.
-            "android.permission.RECEIVE_BOOT_COMPLETED",
-            "android.permission.SCHEDULE_EXACT_ALARM",
-            "android.permission.USE_EXACT_ALARM",
-            "android.permission.REQUEST_INSTALL_PACKAGES",
             "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION"
         )
     }
@@ -1053,7 +977,8 @@ class AxmlRebuilder {
         versionName: String,
         aliasCount: Int = 0,
         appName: String = "",
-        deepLinkHosts: List<String> = emptyList()
+        deepLinkHosts: List<String> = emptyList(),
+        adMobAppId: String = ""
     ): ByteArray {
         return try {
             val parsed = parseAxml(axmlData)
@@ -1093,6 +1018,11 @@ class AxmlRebuilder {
             if (deepLinkHosts.isNotEmpty()) {
                 addDeepLinkIntentFilter(parsed, deepLinkHosts)
                 AppLogger.d(TAG, "Added deep link intent-filter for hosts: $deepLinkHosts")
+            }
+            
+            // Modify AdMob App ID
+            if (adMobAppId.isNotEmpty()) {
+                replaceAdMobAppId(parsed, adMobAppId)
             }
             
             // Note: brief English comment.
@@ -1932,6 +1862,23 @@ class AxmlRebuilder {
         // Note: brief English comment.
         output.write(0)
         output.write(0)
+    }
+
+    /**
+     * Replace AdMob Application ID in the string pool
+     * Searches for any string matching the AdMob App ID pattern and replaces it
+     */
+    private fun replaceAdMobAppId(parsed: ParsedAxml, newAppId: String) {
+        val stringPool = parsed.stringPool
+        val appIdRegex = Regex("^ca-app-pub-[0-9]{16}~[0-9]{10}$")
+        
+        for (i in stringPool.strings.indices) {
+            val str = stringPool.strings[i]
+            if (appIdRegex.matches(str)) {
+                stringPool.strings[i] = newAppId
+                AppLogger.d(TAG, "Replaced AdMob App ID at index $i: '$str' -> '$newAppId'")
+            }
+        }
     }
 
     // Note: brief English comment.

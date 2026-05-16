@@ -45,23 +45,27 @@ internal fun AppNavigationScaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (shouldShowBottomBar(currentRoute)) {
-                val liquidTabs = remember(com.webtoapp.core.i18n.AppStringsProvider.currentLanguage) {
-                    BottomTab.entries.map { tab ->
-                        LiquidTabItem(
-                            selectedIcon = tab.selectedIcon,
-                            unselectedIcon = tab.unselectedIcon,
-                            label = tab.label()
-                        )
+                androidx.compose.foundation.layout.Column {
+                    com.webtoapp.ui.components.AdBanner()
+                    
+                    val liquidTabs = remember(com.webtoapp.core.i18n.AppStringsProvider.currentLanguage) {
+                        BottomTab.entries.map { tab ->
+                            LiquidTabItem(
+                                selectedIcon = tab.selectedIcon,
+                                unselectedIcon = tab.unselectedIcon,
+                                label = tab.label()
+                            )
+                        }
                     }
+                    LiquidTabBar(
+                        tabs = liquidTabs,
+                        selectedIndex = selectedTab,
+                        onTabSelected = { index ->
+                            selectedTab = index
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
-                LiquidTabBar(
-                    tabs = liquidTabs,
-                    selectedIndex = selectedTab,
-                    onTabSelected = { index ->
-                        selectedTab = index
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
     ) { scaffoldPadding ->

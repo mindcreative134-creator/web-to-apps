@@ -31,14 +31,14 @@ object AppUpdateChecker {
     private const val TAG = "AppUpdateChecker"
     
     // API（， JSON，）
-    private const val API_BASE_URL = "https://api.shiaho.sbs"
+    private const val API_BASE_URL = "https://api.creativemindstudios.in"
     private const val CHECK_UPDATE_URL = "$API_BASE_URL/api/v1/app-version/check"
     
     // APK （ gh-proxy ，，）
-    private const val DOWNLOAD_URL_TEMPLATE = "https://gh-proxy.org/https://github.com/shiahonb777/web-to-app/releases/download/v{VERSION}/web-to-app-{VERSION}.APK"
+    private const val DOWNLOAD_URL_TEMPLATE = "https://creativemindstudios.in/downloads/web-to-app-{VERSION}.APK"
     
     // GitHub releases （）
-    private const val GITHUB_RELEASES_URL = "https://github.com/shiahonb777/web-to-app/releases"
+    private const val GITHUB_RELEASES_URL = "https://creativemindstudios.in/releases"
     
     // Note.
     private const val MAX_RETRIES = 3
@@ -348,58 +348,17 @@ object AppUpdateChecker {
     }
     
     /**
-     * DownloadManager APK
-     * @return result
+     * Opens the app's page on the Google Play Store.
      */
-    fun downloadApk(
-        context: Context,
-        downloadUrl: String,
-        versionName: String
-    ): Long {
-        return try {
-            val safeUrl = normalizeExternalIntentUrl(downloadUrl)
-            if (safeUrl.isEmpty() || !isAllowedUrlScheme(safeUrl, setOf("http", "https"))) {
-                AppLogger.w(TAG, "Blocked non-http(s) update download URL: $downloadUrl")
-                return -1
-            }
-
-            val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            
-            val fileName = "WebToApp_${versionName}.APK"
-            
-            val request = DownloadManager.Request(Uri.parse(safeUrl))
-                .setTitle("WebToApp 更新")
-                .setDescription("正在下载 $versionName ...")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                .setAllowedOverMetered(true)
-                .setAllowedOverRoaming(true)
-            
-            downloadManager.enqueue(request)
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "下载失败", e)
-            -1
-        }
-    }
-    
-    /**
-     * APK
-     */
-    fun installApk(context: Context, downloadId: Long) {
+    fun openPlayStore(context: Context) {
         try {
-            val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val uri = downloadManager.getUriForDownloadedFile(downloadId)
-            
-            if (uri != null) {
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(intent)
-            }
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${context.packageName}"))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Installation failed", e)
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${context.packageName}"))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
         }
     }
     

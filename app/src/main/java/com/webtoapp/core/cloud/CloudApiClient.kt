@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit
 class CloudApiClient(private val tokenManager: TokenManager, context: android.content.Context? = null) {
 
     companion object {
-        const val BASE_URL = "https://api.shiaho.sbs"
+        const val BASE_URL = "https://api.creativemindstudios.in"
         private const val TAG = "CloudApiClient"
     }
 

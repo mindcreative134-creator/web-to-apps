@@ -31,14 +31,14 @@ class AiPromptManagerTest {
     @Test
     fun `module development prompt includes injected hints and native bridge api`() {
         val prompt = AiPromptManager.getModuleDevelopmentSystemPrompt(
-            language = AppLanguage.CHINESE,
-            categoryHint = "推荐分类：MEDIA",
-            existingCodeHint = "已有代码片段：console.log(1)",
+            language = AppLanguage.HINDI,
+            categoryHint = "Category: MEDIA",
+            existingCodeHint = "Code: console.log(1)",
             nativeBridgeApi = "NativeBridge.saveImage(url)"
         )
 
-        assertThat(prompt).contains("推荐分类：MEDIA")
-        assertThat(prompt).contains("已有代码片段：console.log(1)")
+        assertThat(prompt).contains("Category: MEDIA")
+        assertThat(prompt).contains("Code: console.log(1)")
         assertThat(prompt).contains("NativeBridge.saveImage(url)")
         assertThat(prompt).contains("\"js_code\"")
         assertThat(prompt).contains("\"config_items\"")

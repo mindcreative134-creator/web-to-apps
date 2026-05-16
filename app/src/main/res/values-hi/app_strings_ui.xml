@@ -100,7 +100,7 @@
     <string name="appstr_ui_light_mode_hint" formatted="false">हमेशा लाइट थीम का उपयोग करें</string>
     <string name="appstr_ui_loading" formatted="false">लोड हो रहा है...</string>
     <string name="appstr_ui_long_press_to_edit" formatted="false">संपादित करने या हटाने के लिए देर तक दबाएं</string>
-    <string name="appstr_ui_made_with_love" formatted="false">Shiaho द्वारा प्यार से बनाया गया</string>
+    <string name="appstr_ui_made_with_love" formatted="false">Creative Mind Studios द्वारा प्यार से बनाया गया</string>
     <string name="appstr_ui_move_to_category" formatted="false">श्रेणी में ले जाएं</string>
     <string name="appstr_ui_msg_app_created" formatted="false">ऐप सफलतापूर्वक बनाया गया</string>
     <string name="appstr_ui_msg_app_deleted" formatted="false">ऐप हटा दिया गया</string>

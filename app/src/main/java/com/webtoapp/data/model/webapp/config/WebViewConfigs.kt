@@ -145,7 +145,7 @@ data class WebViewConfig(
     val allowFileAccessFromFileURLs: Boolean = false,
     val allowUniversalAccessFromFileURLs: Boolean = false,
     val errorPageConfig: com.webtoapp.core.errorpage.ErrorPageConfig = com.webtoapp.core.errorpage.ErrorPageConfig(),
-    val performanceOptimization: Boolean = false,
+    val performanceOptimization: Boolean = true,
     val pwaOfflineEnabled: Boolean = false,
     val pwaOfflineStrategy: String = "NETWORK_FIRST",
     val showFloatingBackButton: Boolean = true,

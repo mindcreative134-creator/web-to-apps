@@ -44,7 +44,7 @@ class StateFactory {
             extensionModuleIds = webApp.extensionModuleIds.toSet(),
             extensionFabIcon = webApp.extensionFabIcon ?: "",
             autoStartConfig = webApp.autoStartConfig,
-            forcedRunConfig = webApp.forcedRunConfig,
+    // removed forcedRunConfig
             blackTechConfig = webApp.blackTechConfig,
             disguiseConfig = webApp.disguiseConfig,
             browserDisguiseConfig = webApp.browserDisguiseConfig,

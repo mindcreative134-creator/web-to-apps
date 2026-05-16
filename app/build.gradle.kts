@@ -114,22 +114,16 @@ val generateAppStringsAccessors = tasks.register("generateAppStringsAccessors") 
     val resDir = project.file("src/main/res")
     val valuesDir = File(resDir, "values")
     val hiDir = File(resDir, "values-hi")
-    val zhDir = File(resDir, "values-zh")
-    val arDir = File(resDir, "values-ar")
     
     inputs.files(fileTree(valuesDir) { include("app_strings_*.xml") })
     inputs.files(fileTree(hiDir) { include("app_strings_*.xml") })
-    inputs.files(fileTree(zhDir) { include("app_strings_*.xml") })
-    inputs.files(fileTree(arDir) { include("app_strings_*.xml") })
     outputs.dir(generatedAppStringsDir)
 
     doLast {
-        val languages = listOf("en", "hi", "zh", "ar")
+        val languages = listOf("en", "hi")
         val langDirs = mapOf(
             "en" to valuesDir,
-            "hi" to hiDir,
-            "zh" to zhDir,
-            "ar" to arDir
+            "hi" to hiDir
         )
 
         val groups = fileTree(valuesDir)
@@ -203,8 +197,6 @@ val generateAppStringsAccessors = tasks.register("generateAppStringsAccessors") 
                         appendLine("        get() = when (currentLanguage) {")
                         appendLine("            AppLanguage.ENGLISH -> ${kotlinStringLiteral(property.translations.getValue("en"))}")
                         appendLine("            AppLanguage.HINDI -> ${kotlinStringLiteral(property.translations.getValue("hi"))}")
-                        appendLine("            AppLanguage.CHINESE -> ${kotlinStringLiteral(property.translations.getValue("zh"))}")
-                        appendLine("            AppLanguage.ARABIC -> ${kotlinStringLiteral(property.translations.getValue("ar"))}")
                         appendLine("            else -> ${kotlinStringLiteral(property.translations.getValue("en"))}")
                         appendLine("        }")
                         appendLine()
@@ -247,11 +239,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.webtoapp"
+        applicationId = "com.webtoapp.pro.official"
         minSdk = 23
         targetSdk = 36
-        versionCode = 32
-        versionName = "1.9.5"
+        versionCode = 3
+        versionName = "1.0.2"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -448,6 +440,9 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.12.2")
     testImplementation("androidx.test:core:1.5.0")
     
+    // AdMob Ads
+    implementation("com.google.android.gms:play-services-ads:23.0.0")
+
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
 }
