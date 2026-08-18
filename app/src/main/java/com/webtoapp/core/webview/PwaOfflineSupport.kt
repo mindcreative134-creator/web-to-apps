@@ -4,36 +4,36 @@ import android.webkit.WebView
 import com.webtoapp.core.logging.AppLogger
 
 /**
- * PWA 离线支持
+ * PWA 
  * 
- * 通过向网页注入 Service Worker 缓存层，使包装的网站 App 支持离线访问。
+ * Web Service Worker ，Website App 。
  * 
- * 工作原理：
- * 1. 在页面加载完成后注入 Service Worker 注册脚本
- * 2. Service Worker 使用 Cache API 缓存关键资源（HTML、CSS、JS、图片）
- * 3. 离线时从缓存返回资源，显示缓存版本而非错误页
- * 4. 支持三种缓存策略：Cache First / Network First / Stale While Revalidate
+ * ：
+ * 1.  Service Worker Register
+ * 2. Service Worker  Cache API （HTML、CSS、JS、）
+ * 3. Back，VersionError
+ * 4. ：Cache First / Network First / Stale While Revalidate
  * 
- * 注意：Android WebView 从 Chrome 40+ 开始支持 Service Worker
+ * ：Android WebView  Chrome 40+  Service Worker
  */
 object PwaOfflineSupport {
     
     private const val TAG = "PwaOfflineSupport"
     
     /**
-     * 缓存策略
+     * 
      */
     enum class CacheStrategy {
-        /** 优先从缓存读取，缓存无数据时走网络 — 最快但可能过时 */
+        /** ，None —  */
         CACHE_FIRST,
-        /** 优先走网络，网络失败时用缓存 — 保证数据最新 */
+        /** ，Failed —  */
         NETWORK_FIRST,
-        /** 立即返回缓存并在后台更新 — 平衡速度和新鲜度 */
+        /** Back —  */
         STALE_WHILE_REVALIDATE
     }
     
     /**
-     * 离线支持配置
+     * 
      */
     data class OfflineConfig(
         val enabled: Boolean = false,
@@ -52,8 +52,8 @@ object PwaOfflineSupport {
     )
     
     /**
-     * 生成 Service Worker 脚本
-     * 这个脚本会被注入到 WebView 中注册 Service Worker
+     *  Service Worker 
+     *  WebView Register Service Worker
      */
     fun generateServiceWorkerScript(config: OfflineConfig): String {
         val strategyName = when (config.strategy) {
@@ -246,8 +246,8 @@ self.addEventListener('fetch', event => {
     }
     
     /**
-     * 注入 Service Worker 到 WebView
-     * 应在 onPageFinished 后调用
+     *  Service Worker  WebView
+     *  onPageFinished 
      */
     fun injectServiceWorker(webView: WebView, config: OfflineConfig) {
         if (!config.enabled) return
@@ -260,8 +260,8 @@ self.addEventListener('fetch', event => {
     }
     
     /**
-     * 生成离线提示页面 HTML
-     * 当完全无网络且缓存也没有数据时显示
+     * Notice HTML
+     * None
      */
     fun generateOfflineFallbackHtml(): String = """
         <!DOCTYPE html>
@@ -269,7 +269,7 @@ self.addEventListener('fetch', event => {
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>离线模式</title>
+            <title></title>
             <style>
                 * { margin: 0; padding: 0; box-sizing: border-box; }
                 body {
@@ -294,9 +294,9 @@ self.addEventListener('fetch', event => {
         <body>
             <div class="container">
                 <div class="icon">📡</div>
-                <h1>当前处于离线状态</h1>
-                <p>请检查网络连接后重试。<br>部分已缓存的内容可以正常浏览。</p>
-                <button onclick="location.reload()">重新加载</button>
+                <h1>Current</h1>
+                <p>Please check your network connection and try again。<br>。</p>
+                <button onclick="location.reload()"></button>
             </div>
         </body>
         </html>

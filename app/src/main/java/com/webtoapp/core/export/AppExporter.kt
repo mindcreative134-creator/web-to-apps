@@ -83,7 +83,7 @@ class AppExporter(private val context: Context) {
                 }
             }
         } catch (e: Exception) {
-            ShortcutResult.Error("创建失败: ${e.message}")
+            ShortcutResult.Error("Failed to create: ${e.message}")
         }
     }
 
@@ -99,17 +99,17 @@ class AppExporter(private val context: Context) {
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
             // Note: brief English comment.
             return tryOpenShortcutSettings() ?: ShortcutResult.Error(
-                "当前启动器不支持创建快捷方式，请尝试更换默认桌面或手动授权"
+                "CurrentCreate，Default"
             )
         }
 
         // Note: brief English comment.
         val shortcutInfo = ShortcutInfoCompat.Builder(context, "webapp_${webApp.id}")
-            .setShortLabel(webApp.name.take(10)) // 限制长度避免截断
+            .setShortLabel(webApp.name.take(10)) // 
             .setLongLabel(webApp.name.take(25))
             .setIcon(icon)
             .setIntent(launchIntent)
-            .setAlwaysBadged() // Show应用角标
+            .setAlwaysBadged() // ShowApp
             .build()
 
         // Note: brief English comment.
@@ -150,7 +150,7 @@ class AppExporter(private val context: Context) {
         val shortcutIntent = Intent("com.android.launcher.action.INSTALL_SHORTCUT").apply {
             putExtra(Intent.EXTRA_SHORTCUT_NAME, webApp.name)
             putExtra(Intent.EXTRA_SHORTCUT_INTENT, launchIntent)
-            putExtra("duplicate", false) // 不允许重复创建
+            putExtra("duplicate", false) // Create
             
             if (iconBitmap != null) {
                 putExtra(Intent.EXTRA_SHORTCUT_ICON, iconBitmap)
@@ -168,7 +168,7 @@ class AppExporter(private val context: Context) {
         context.sendBroadcast(shortcutIntent)
         
         // Note: brief English comment.
-        return ShortcutResult.Pending("快捷方式请求已发送，请检查桌面")
+        return ShortcutResult.Pending("Send，")
     }
 
     /**
@@ -229,25 +229,25 @@ class AppExporter(private val context: Context) {
         
         val message = when {
             manufacturer.contains("xiaomi") || manufacturer.contains("redmi") -> {
-                "请在 设置 > 应用设置 > 应用管理 > WebToApp > 权限管理 中开启「桌面快捷方式」权限"
+                " Settings > AppSettings > App > WebToApp >  Enable「」"
             }
             manufacturer.contains("huawei") || manufacturer.contains("honor") -> {
-                "请在 设置 > 应用 > 应用管理 > WebToApp > 权限 中开启「创建桌面快捷方式」权限"
+                " Settings > App > App > WebToApp >  Enable「Create」"
             }
             manufacturer.contains("oppo") -> {
-                "请在 设置 > 应用管理 > WebToApp > 权限 中开启「桌面快捷方式」权限"
+                " Settings > App > WebToApp >  Enable「」"
             }
             manufacturer.contains("vivo") -> {
-                "请在 i管家 > 应用管理 > 权限管理 中开启「桌面快捷方式」权限"
+                " i > App >  Enable「」"
             }
             manufacturer.contains("meizu") -> {
-                "请在 手机管家 > 权限管理 中开启「桌面快捷方式」权限"
+                "  >  Enable「」"
             }
             manufacturer.contains("samsung") -> {
-                "请确认桌面已解锁编辑状态，或尝试长按应用图标添加到主屏幕"
+                "Edit，AppIcon"
             }
             else -> {
-                "创建快捷方式失败，请检查桌面设置或应用权限"
+                "CreateFailed，SettingsApp"
             }
         }
         
@@ -264,7 +264,7 @@ class AppExporter(private val context: Context) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-            ShortcutResult.PermissionRequired("请在应用设置中开启快捷方式权限后重试")
+            ShortcutResult.PermissionRequired("AppSettingsEnable")
         } catch (e: Exception) {
             null
         }
@@ -320,7 +320,7 @@ class AppExporter(private val context: Context) {
 
             ExportResult.Success(projectDir.absolutePath)
         } catch (e: Exception) {
-            ExportResult.Error(e.message ?: "导出模板失败")
+            ExportResult.Error(e.message ?: "ExportFailed")
         }
     }
 
@@ -476,16 +476,15 @@ dependencies {
     }
 
     private fun generateNetworkSecurityConfig(webApp: WebApp): String {
-        val allowCleartextTraffic = webApp.url.trim().startsWith("http://", ignoreCase = true)
         return """
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <base-config cleartextTrafficPermitted="$allowCleartextTraffic" />
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">localhost</domain>
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">10.0.2.2</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
 </network-security-config>
         """.trimIndent()
     }
@@ -598,27 +597,27 @@ object AppConfig {
     private fun generateReadme(webApp: WebApp): String = """
 # ${webApp.name}
 
-这是由 WebToApp 生成的Android项目模板。
+ WebToApp Android。
 
-## 配置信息
+## 
 
-- **目标网址**: ${webApp.url}
-- **激活码验证**: ${if (webApp.activationEnabled) "启用" else "禁用"}
-- **广告拦截**: ${if (webApp.adBlockEnabled) "启用" else "禁用"}
-- **弹窗公告**: ${if (webApp.announcementEnabled) "启用" else "禁用"}
+- **URL**: ${webApp.url}
+- **Activation Code**: ${if (webApp.activationEnabled) "Enable" else "Disable"}
+- **Ad**: ${if (webApp.adBlockEnabled) "Enable" else "Disable"}
+- **Announcement**: ${if (webApp.announcementEnabled) "Enable" else "Disable"}
 
-## 编译方法
+## 
 
-1. 使用 Android Studio 打开此项目
-2. 等待 Gradle 同步完成
-3. 点击 Build > Build Bundle(s) / APK(s) > Build APK(s)
-4. 生成的 APK 位于 `app/build/outputs/apk/` 目录
+1.  Android Studio 
+2.  Gradle 
+3.  Build > Build Bundle(s) / APK(s) > Build APK(s)
+4.  APK  `app/build/outputs/apk/` 
 
-## 注意事项
+## 
 
-- 需要 Android Studio Hedgehog 或更高版本
-- 需要 JDK 17 或更高版本
-- 首次编译需要下载依赖，请确保网络畅通
+-  Android Studio Hedgehog Version
+-  JDK 17 Version
+- ，
     """.trimIndent()
 
     private fun sanitizeFileName(name: String): String {

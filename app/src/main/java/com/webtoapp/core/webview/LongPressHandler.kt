@@ -63,7 +63,7 @@ class LongPressHandler(
                 if (window.__wtaLongPressEnhanced) return;
                 window.__wtaLongPressEnhanced = true;
                 
-                console.log('[WebToApp] 注入长按增强脚本');
+                console.log('[WebToApp] ');
                 
                 // contextmenu not touch.
                 // can by Save when not.
@@ -127,7 +127,7 @@ class LongPressHandler(
                 });
                 observer.observe(document.body, { childList: true, subtree: true });
                 
-                console.log('[WebToApp] 长按增强脚本注入完成');
+                console.log('[WebToApp] ');
             })();
         """.trimIndent()
         
@@ -234,7 +234,7 @@ class LongPressHandler(
                             '[class*="carousel"] img',
                             '[class*="image-container"] img',
                             '[class*="media"] img',
-                            '[data-v-] img'  // Vue 组件中的图片
+                            '[data-v-] img'  // Vue 
                         ];
                         
                         // Check before and.
@@ -397,7 +397,7 @@ class LongPressHandler(
                     else -> callback(LongPressResult.None)
                 }
             } catch (e: Exception) {
-                AppLogger.e(TAG, "解析长按结果失败", e)
+                AppLogger.e(TAG, "Failed", e)
                 callback(LongPressResult.None)
             }
         }
@@ -406,7 +406,7 @@ class LongPressHandler(
     /**
      * to.
      */
-    fun copyToClipboard(text: String, label: String = "链接") {
+    fun copyToClipboard(text: String, label: String = "Link") {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText(label, text)
         clipboard.setPrimaryClip(clip)
@@ -423,7 +423,7 @@ class LongPressHandler(
                     imageUrl.startsWith("data:") -> saveBase64Image(imageUrl)
                     imageUrl.startsWith("blob:") -> {
                         withContext(Dispatchers.Main) {
-                            onResult(false, "Blob 图片需要通过页面下载")
+                            onResult(false, "Blob ")
                         }
                         return@launch
                     }
@@ -438,9 +438,9 @@ class LongPressHandler(
                     }
                 }
             } catch (e: Exception) {
-                AppLogger.e(TAG, "保存图片失败", e)
+                AppLogger.e(TAG, "SaveFailed", e)
                 withContext(Dispatchers.Main) {
-                    onResult(false, "保存失败: ${e.message}")
+                    onResult(false, "Failed to save: ${e.message}")
                 }
             }
         }
@@ -541,7 +541,7 @@ class LongPressHandler(
      */
     fun downloadVideo(videoUrl: String, onResult: (Boolean, String) -> Unit) {
         if (videoUrl.startsWith("blob:")) {
-            onResult(false, "Blob 视频需要通过页面下载")
+            onResult(false, "Blob ")
             return
         }
         
@@ -560,10 +560,10 @@ class LongPressHandler(
             
             when (result) {
                 is MediaSaver.SaveResult.Success -> {
-                    onResult(true, "视频已保存到相册")
+                    onResult(true, "Save")
                 }
                 is MediaSaver.SaveResult.Error -> {
-                    AppLogger.e(TAG, "下载视频失败: ${result.message}")
+                    AppLogger.e(TAG, "Failed: ${result.message}")
                     onResult(false, result.message)
                 }
             }

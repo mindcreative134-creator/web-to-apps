@@ -13,7 +13,7 @@ import okhttp3.Request
 // ==================== Data Models ====================
 
 /**
- * 在线音乐曲目
+ * 
  */
 data class OnlineMusicTrack(
     val id: String,
@@ -30,7 +30,7 @@ data class OnlineMusicTrack(
 )
 
 /**
- * 搜索响应
+ * 
  */
 data class MusicSearchResponse(
     val tracks: List<OnlineMusicTrack>,
@@ -39,7 +39,7 @@ data class MusicSearchResponse(
 )
 
 /**
- * 渠道连接状态
+ * 
  */
 data class ChannelStatus(
     val channelId: String,
@@ -78,7 +78,7 @@ fun OnlineMusicTrack.toOnlineMusicData(): OnlineMusicData {
 // ==================== Channel Interface ====================
 
 /**
- * 音乐渠道抽象类
+ * 
  */
 abstract class MusicChannel {
     abstract val id: String
@@ -127,12 +127,12 @@ abstract class MusicChannel {
 // ==================== Channel: NetEase Cloud Music (oiapi.net) ====================
 
 /**
- * 网易云音乐渠道（oiapi.net 代理）
- * 搜索列表模式，返回歌曲列表
+ * （oiapi.net ）
+ * ，Back
  */
 class NetEaseChannel : MusicChannel() {
     override val id = "netease"
-    override val displayName = "网易云音乐"
+    override val displayName = ""
     override val description = "NetEase Cloud Music"
     private val baseUrl = "https://oiapi.net/api/Music_163"
 
@@ -141,10 +141,10 @@ class NetEaseChannel : MusicChannel() {
             try {
                 val encoded = java.net.URLEncoder.encode(query, "UTF-8")
                 val body = executeRequest("$baseUrl?name=$encoded")
-                    ?: return@withContext Result.failure(Exception("网络请求失败"))
+                    ?: return@withContext Result.failure(Exception("Failed"))
                 val json = JsonParser.parseString(body).asJsonObject
                 if (json.get("code")?.asInt != 0)
-                    return@withContext Result.failure(Exception(json.get("message")?.asString ?: "搜索失败"))
+                    return@withContext Result.failure(Exception(json.get("message")?.asString ?: "Failed"))
 
                 val tracks = mutableListOf<OnlineMusicTrack>()
                 val data = json.get("data")
@@ -154,7 +154,7 @@ class NetEaseChannel : MusicChannel() {
                         val songName = obj.get("name")?.asString ?: ""
                         val artistNames = obj.getAsJsonArray("singers")
                             ?.joinToString("、") { it.asJsonObject.get("name")?.asString ?: "" }
-                            ?: "未知歌手"
+                            ?: "Unknown"
                         tracks.add(OnlineMusicTrack(
                             id = obj.get("id")?.asString ?: "$idx",
                             name = songName,
@@ -171,7 +171,7 @@ class NetEaseChannel : MusicChannel() {
                     val songName = obj.get("name")?.asString ?: ""
                     val artistNames = obj.getAsJsonArray("singers")
                         ?.joinToString("、") { it.asJsonObject.get("name")?.asString ?: "" }
-                        ?: "未知歌手"
+                        ?: "Unknown"
                     tracks.add(OnlineMusicTrack(
                         id = obj.get("id")?.asString ?: "0",
                         name = songName,
@@ -184,7 +184,7 @@ class NetEaseChannel : MusicChannel() {
                     ))
                 }
 
-                // 智能排序：将与搜索关键词高度匹配的结果排在前面
+                // ：Height
                 val sortedTracks = smartSort(tracks, query)
                 Result.success(MusicSearchResponse(sortedTracks, total = sortedTracks.size))
             } catch (e: Exception) {
@@ -204,16 +204,16 @@ class NetEaseChannel : MusicChannel() {
                 }
                 AppLogger.i("NetEaseChannel", "Getting detail: $url")
                 val body = executeRequest(url)
-                    ?: return@withContext Result.failure(Exception("网络请求失败"))
+                    ?: return@withContext Result.failure(Exception("Failed"))
                 val json = JsonParser.parseString(body).asJsonObject
                 if (json.get("code")?.asInt != 0)
-                    return@withContext Result.failure(Exception("获取详情失败"))
+                    return@withContext Result.failure(Exception("Failed"))
                 val data = json.getAsJsonObject("data")
-                    ?: return@withContext Result.failure(Exception("数据为空"))
+                    ?: return@withContext Result.failure(Exception(""))
                 
                 val playUrl = data.get("url")?.asString
                 if (playUrl.isNullOrBlank()) {
-                    return@withContext Result.failure(Exception("无法获取播放链接（可能是付费歌曲）"))
+                    return@withContext Result.failure(Exception("NoneLink（）"))
                 }
                 
                 Result.success(track.copy(
@@ -237,13 +237,13 @@ class NetEaseChannel : MusicChannel() {
 // ==================== Channel: NetEase Official Search API ====================
 
 /**
- * 网易云音乐 官方搜索 API
- * 使用 music.163.com/api/search 接口，搜索准确度极高
- * 结果按热门排序，能正确找到原唱歌曲
+ *   API
+ *  music.163.com/api/search ，
+ * ，
  */
 class NetEaseOfficialChannel : MusicChannel() {
     override val id = "netease_official"
-    override val displayName = "网易云(精准)"
+    override val displayName = "()"
     override val description = "NetEase Official Search (Accurate)"
     private val searchUrl = "https://music.163.com/api/search/get/web"
     private val detailBaseUrl = "https://oiapi.net/api/Music_163"
@@ -256,11 +256,11 @@ class NetEaseOfficialChannel : MusicChannel() {
                 val url = "$searchUrl?s=$encoded&type=1&offset=$offset&limit=20"
                 val body = executeRequest(url, mapOf(
                     "Referer" to "https://music.163.com/"
-                )) ?: return@withContext Result.failure(Exception("网络请求失败"))
+                )) ?: return@withContext Result.failure(Exception("Failed"))
 
                 val json = JsonParser.parseString(body).asJsonObject
                 val result = json.getAsJsonObject("result")
-                    ?: return@withContext Result.failure(Exception("搜索无结果"))
+                    ?: return@withContext Result.failure(Exception("None"))
                 val songs = result.getAsJsonArray("songs")
                     ?: return@withContext Result.success(MusicSearchResponse(emptyList()))
 
@@ -270,7 +270,7 @@ class NetEaseOfficialChannel : MusicChannel() {
                     val songName = obj.get("name")?.asString ?: ""
                     val artists = obj.getAsJsonArray("artists")
                         ?.joinToString("、") { it.asJsonObject.get("name")?.asString ?: "" }
-                        ?: "未知歌手"
+                        ?: "Unknown"
                     val album = obj.getAsJsonObject("album")?.get("name")?.asString ?: ""
                     val songId = obj.get("id")?.asString ?: "$idx"
                     val duration = obj.get("duration")?.asLong ?: 0L
@@ -280,7 +280,7 @@ class NetEaseOfficialChannel : MusicChannel() {
                         name = songName,
                         artist = artists,
                         album = album,
-                        coverUrl = null, // 官方搜索 API 不返回封面，在详情中获取
+                        coverUrl = null, //  API Back，
                         playUrl = null,
                         duration = duration,
                         sourceChannelId = id,
@@ -303,7 +303,7 @@ class NetEaseOfficialChannel : MusicChannel() {
     override suspend fun getTrackDetail(track: OnlineMusicTrack): Result<OnlineMusicTrack> =
         withContext(Dispatchers.IO) {
             try {
-                // 通过 oiapi.net 的 id 参数获取播放链接和封面
+                //  oiapi.net  id Link
                 val url = "$detailBaseUrl?id=${track.id}"
                 AppLogger.i("NetEaseOfficialChannel", "Getting detail: $url")
                 val body = executeRequest(url)
@@ -332,22 +332,22 @@ class NetEaseOfficialChannel : MusicChannel() {
                     }
                 }
 
-                // 备用：通过搜索 name 获取
+                // ： name 
                 val fallbackQuery = "${track.name} ${track.artist.split("、").firstOrNull() ?: ""}"
                 val encoded = java.net.URLEncoder.encode(fallbackQuery.trim(), "UTF-8")
                 val fallbackUrl = "$detailBaseUrl?name=$encoded&n=1"
                 AppLogger.i("NetEaseOfficialChannel", "Fallback detail: $fallbackUrl")
                 val fallbackBody = executeRequest(fallbackUrl)
-                    ?: return@withContext Result.failure(Exception("获取详情失败"))
+                    ?: return@withContext Result.failure(Exception("Failed"))
                 val fbJson = JsonParser.parseString(fallbackBody).asJsonObject
                 if (fbJson.get("code")?.asInt != 0)
-                    return@withContext Result.failure(Exception("获取详情失败"))
+                    return@withContext Result.failure(Exception("Failed"))
                 val fbData = fbJson.getAsJsonObject("data")
-                    ?: return@withContext Result.failure(Exception("数据为空"))
+                    ?: return@withContext Result.failure(Exception(""))
 
                 val playUrl = fbData.get("url")?.asString
                 if (playUrl.isNullOrBlank()) {
-                    return@withContext Result.failure(Exception("无法获取播放链接（可能是付费/VIP歌曲）"))
+                    return@withContext Result.failure(Exception("NoneLink（/VIP）"))
                 }
 
                 Result.success(track.copy(
@@ -371,16 +371,16 @@ class NetEaseOfficialChannel : MusicChannel() {
     }
 }
 
-// ==================== Channel: QiShui Music (汽水音乐/抖音) ====================
+// ==================== Channel: QiShui Music (/) ====================
 
 /**
- * 汽水音乐渠道
- * 注意：此 API 一次只返回一首歌，需要通过 n 参数偏移获取多个结果
- * 搜索准确度较好
+ * 
+ * ： API Back， n 
+ * 
  */
 class QiShuiChannel : MusicChannel() {
     override val id = "qishui"
-    override val displayName = "汽水音乐"
+    override val displayName = ""
     override val description = "QiShui Music (Douyin)"
     private val baseUrl = "https://api.cenguigui.cn/api/qishui"
 
@@ -389,7 +389,7 @@ class QiShuiChannel : MusicChannel() {
             try {
                 val encoded = java.net.URLEncoder.encode(query, "UTF-8")
                 val tracks = mutableListOf<OnlineMusicTrack>()
-                // 获取最多 8 个结果
+                //  8 
                 val startN = (page - 1) * 8 + 1
                 val endN = startN + 7
                 for (n in startN..endN) {
@@ -401,13 +401,13 @@ class QiShuiChannel : MusicChannel() {
                         val data = json.getAsJsonObject("data") ?: continue
                         
                         val title = data.get("title")?.asString ?: continue
-                        val singer = data.get("singer")?.asString ?: "未知歌手"
+                        val singer = data.get("singer")?.asString ?: "Unknown"
                         val musicUrl = data.get("music")?.asString
                         val cover = data.get("cover")?.asString
                         val lrc = data.get("lrc")?.asString
                         val isPay = data.get("pay")?.asString == "pay"
                         
-                        // 跳过完全无关的结果（歌名或歌手不包含任何搜索词字符）
+                        // None（）
                         if (!isRelevant(title, singer, query)) {
                             AppLogger.d("QiShuiChannel", "Skipping irrelevant: $title - $singer (query=$query)")
                             continue
@@ -415,7 +415,7 @@ class QiShuiChannel : MusicChannel() {
                         
                         tracks.add(OnlineMusicTrack(
                             id = "qishui_${n}_${title.hashCode()}",
-                            name = title + if (isPay) " (替换源)" else "",
+                            name = title + if (isPay) " ()" else "",
                             artist = singer,
                             coverUrl = cover,
                             playUrl = musicUrl,
@@ -430,7 +430,7 @@ class QiShuiChannel : MusicChannel() {
                 }
                 
                 if (tracks.isEmpty()) {
-                    return@withContext Result.failure(Exception("未找到相关歌曲"))
+                    return@withContext Result.failure(Exception(""))
                 }
                 Result.success(MusicSearchResponse(tracks, total = tracks.size))
             } catch (e: Exception) {
@@ -443,19 +443,19 @@ class QiShuiChannel : MusicChannel() {
         
         return withContext(Dispatchers.IO) {
             try {
-                val query = track.searchQuery ?: return@withContext Result.failure(Exception("无搜索关键词"))
+                val query = track.searchQuery ?: return@withContext Result.failure(Exception("None"))
                 val encoded = java.net.URLEncoder.encode(query, "UTF-8")
                 val body = executeRequest("$baseUrl/?msg=$encoded&type=json&n=${track.resultIndex}")
-                    ?: return@withContext Result.failure(Exception("网络请求失败"))
+                    ?: return@withContext Result.failure(Exception("Failed"))
                 val json = JsonParser.parseString(body).asJsonObject
                 if (json.get("code")?.asInt != 200)
-                    return@withContext Result.failure(Exception("获取详情失败"))
+                    return@withContext Result.failure(Exception("Failed"))
                 val data = json.getAsJsonObject("data")
-                    ?: return@withContext Result.failure(Exception("数据为空"))
+                    ?: return@withContext Result.failure(Exception(""))
                 
                 val musicUrl = data.get("music")?.asString
                 if (musicUrl.isNullOrBlank()) {
-                    return@withContext Result.failure(Exception("无法获取播放链接"))
+                    return@withContext Result.failure(Exception("NoneLink"))
                 }
                 
                 Result.success(track.copy(
@@ -481,8 +481,8 @@ class QiShuiChannel : MusicChannel() {
 // ==================== Channel: iTunes Search ====================
 
 /**
- * iTunes 搜索渠道
- * 搜索精准度极高（Apple 官方），但仅提供 30 秒预览
+ * iTunes 
+ * （Apple ）， 30 
  */
 class ITunesChannel : MusicChannel() {
     override val id = "itunes"
@@ -495,7 +495,7 @@ class ITunesChannel : MusicChannel() {
             try {
                 val encoded = java.net.URLEncoder.encode(query, "UTF-8")
                 val body = executeRequest("$baseUrl?term=$encoded&media=music&limit=20")
-                    ?: return@withContext Result.failure(Exception("网络请求失败"))
+                    ?: return@withContext Result.failure(Exception("Failed"))
                 val json = JsonParser.parseString(body).asJsonObject
                 val results = json.getAsJsonArray("results") ?: return@withContext Result.success(
                     MusicSearchResponse(emptyList())
@@ -521,7 +521,7 @@ class ITunesChannel : MusicChannel() {
         }
 
     override suspend fun getTrackDetail(track: OnlineMusicTrack): Result<OnlineMusicTrack> {
-        // iTunes 的 previewUrl 在搜索结果中就已经有了
+        // iTunes  previewUrl 
         return Result.success(track)
     }
 
@@ -538,8 +538,8 @@ class ITunesChannel : MusicChannel() {
 // ==================== Utility: Smart Sorting & Relevance ====================
 
 /**
- * 智能排序搜索结果
- * 优先排列：歌名完全匹配 > 歌名包含搜索词 > 歌手包含搜索词 > 其他
+ * 
+ * ： >  >  > 
  */
 private fun smartSort(tracks: List<OnlineMusicTrack>, query: String): List<OnlineMusicTrack> {
     val queryLower = query.lowercase().trim()
@@ -550,26 +550,26 @@ private fun smartSort(tracks: List<OnlineMusicTrack>, query: String): List<Onlin
         val artistLower = track.artist.lowercase()
         var score = 0
 
-        // 歌名完全匹配
+        // Note
         if (nameLower == queryLower) score += 1000
 
-        // 歌名以搜索词开头
+        // Note
         if (nameLower.startsWith(queryLower)) score += 500
 
-        // 歌名包含搜索词
+        // Note
         if (nameLower.contains(queryLower)) score += 200
 
-        // 歌手名完全匹配
+        // Note
         if (artistLower == queryLower || artistLower.contains(queryLower)) score += 100
 
-        // 多关键词部分匹配
+        // Note
         queryParts.forEach { part ->
             if (nameLower.contains(part)) score += 50
             if (artistLower.contains(part)) score += 30
         }
 
-        // 惩罚翻唱/Cover 版本（降低排序）
-        val coverKeywords = listOf("cover", "翻唱", "女声版", "男声版", "dj版", "remix", "live", "钢琴版", "吉他版")
+        // /Cover Version（）
+        val coverKeywords = listOf("cover", "", "", "", "dj", "remix", "live", "", "")
         if (coverKeywords.any { nameLower.contains(it) }) {
             score -= 80
         }
@@ -579,19 +579,19 @@ private fun smartSort(tracks: List<OnlineMusicTrack>, query: String): List<Onlin
 }
 
 /**
- * 检查搜索结果是否与查询词相关
- * 避免 API 返回完全无关的歌曲
+ * 
+ *  API BackNone
  */
 private fun isRelevant(songName: String, artist: String, query: String): Boolean {
     val q = query.lowercase().trim()
     val name = songName.lowercase()
     val art = artist.lowercase()
 
-    // 如果歌名或歌手名包含查询词的任一字符（中文场景），认为相关
-    // 对于中文搜索，只要有一个字符匹配就可能相关
+    // （），
+    // ，
     val queryChars = q.toSet()
 
-    // 至少 30% 的查询字符出现在歌名或歌手名中
+    //  30% 
     val matchCount = queryChars.count { c -> name.contains(c) || art.contains(c) }
     val matchRatio = if (queryChars.isNotEmpty()) matchCount.toFloat() / queryChars.size else 0f
 
@@ -601,24 +601,24 @@ private fun isRelevant(songName: String, artist: String, query: String): Boolean
 // ==================== API Manager ====================
 
 /**
- * 在线音乐 API 管理器
- * 支持多渠道搜索、播放、下载
+ *  API 
+ * 、、
  * 
- * V2 改进：
- * - 移除不可靠的 cenguigui kuwo/kugou/netease_alt 渠道（搜索结果完全随机）
- * - 新增网易云官方搜索 API 渠道（搜索极精准，按热度排序）
- * - 智能排序：自动将最匹配的歌曲排到前面
- * - 相关性过滤：自动过滤与搜索词完全无关的结果
+ * V2 ：
+ * -  cenguigui kuwo/kugou/netease_alt （）
+ * -  API （，）
+ * - ：
+ * - ：None
  */
 object OnlineMusicApi {
 
     private const val TAG = "OnlineMusicApi"
 
     val channels: List<MusicChannel> = listOf(
-        NetEaseOfficialChannel(),   // 精准搜索（推荐）
-        QiShuiChannel(),            // 汽水音乐
-        NetEaseChannel(),           // 网易云音乐（oiapi 代理）
-        ITunesChannel()             // iTunes（30秒预览）
+        NetEaseOfficialChannel(),   // （）
+        QiShuiChannel(),            // 
+        NetEaseChannel(),           // （oiapi ）
+        ITunesChannel()             // iTunes（30）
     )
 
     private val channelMap: Map<String, MusicChannel> = channels.associateBy { it.id }
@@ -627,7 +627,7 @@ object OnlineMusicApi {
     fun getChannel(channelId: String): MusicChannel? = channelMap[channelId]
 
     /**
-     * 测试所有渠道连接
+     * 
      */
     suspend fun testAllChannels(): Map<String, ChannelStatus> {
         val results = mutableMapOf<String, ChannelStatus>()
@@ -647,36 +647,36 @@ object OnlineMusicApi {
     }
 
     /**
-     * 测试单个渠道
+     * 
      */
     suspend fun testChannel(channelId: String): ChannelStatus {
         val channel = channelMap[channelId]
-            ?: return ChannelStatus(channelId, false, 0, "渠道不存在")
+            ?: return ChannelStatus(channelId, false, 0, "")
         val status = channel.testConnection()
         channelStatusCache[channelId] = status
         return status
     }
 
     /**
-     * 获取缓存的渠道状态
+     * 
      */
     fun getCachedStatus(channelId: String): ChannelStatus? = channelStatusCache[channelId]
 
     /**
-     * 搜索音乐
+     * 
      */
     suspend fun search(channelId: String, query: String, page: Int = 1): Result<MusicSearchResponse> {
         val channel = channelMap[channelId]
-            ?: return Result.failure(Exception("渠道不存在: $channelId"))
+            ?: return Result.failure(Exception(": $channelId"))
         return channel.search(query, page)
     }
 
     /**
-     * 获取曲目详情（含播放链接）
+     * （Link）
      */
     suspend fun getTrackDetail(track: OnlineMusicTrack): Result<OnlineMusicTrack> {
         val channel = channelMap[track.sourceChannelId]
-            ?: return Result.failure(Exception("渠道不存在: ${track.sourceChannelId}"))
+            ?: return Result.failure(Exception(": ${track.sourceChannelId}"))
         return channel.getTrackDetail(track)
     }
 }

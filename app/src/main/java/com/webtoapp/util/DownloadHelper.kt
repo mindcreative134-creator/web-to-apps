@@ -364,7 +364,7 @@ object DownloadHelper {
                     setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 }
                 setTitle(fileName)
-                setDescription("正在下载...")
+                setDescription("Downloading...")
                 
                 // SetDownload
                 setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)

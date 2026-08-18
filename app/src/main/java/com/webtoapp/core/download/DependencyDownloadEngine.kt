@@ -17,53 +17,53 @@ import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 统一依赖下载引擎
  * 
- * 提供：
- * - 暂停/继续（AtomicBoolean 标志位软暂停 + 断点续传硬恢复）
- * - 实时速度计算（3 秒滑动窗口采样）
- * - ETA 倒计时
- * - 丰富的下载状态（URL、文件名、大小、速度、ETA、开始时间）
- * - 系统通知栏实时进度
+ * 
+ * ：
+ * - /（AtomicBoolean  + ）
+ * - （3 ）
+ * - ETA 
+ * - （URL、、、、ETA、）
+ * - 
  */
 object DependencyDownloadEngine {
     
     private const val TAG = "DependencyDownloadEngine"
     
-    /** 速度采样窗口（毫秒） */
+    /** （） */
     private const val SPEED_WINDOW_MS = 3000L
     
-    /** 通知 / StateFlow 更新节流间隔（毫秒） */
+    /**  / StateFlow （） */
     private const val THROTTLE_MS = 500L
     
-    /** 暂停循环时的检查间隔（毫秒） */
+    /** Loop（） */
     private const val PAUSE_CHECK_MS = 200L
     
-    // ==================== 下载状态 ====================
+    // ====================  ====================
     
     sealed class State {
         object Idle : State()
         
         data class Downloading(
-            /** 当前下载 URL */
+            /** Current URL */
             val url: String,
-            /** 显示名称（如 "PHP 8.4 (arm64-v8a)"） */
+            /** （ "PHP 8.4 (arm64-v8a)"） */
             val displayName: String,
-            /** 原始文件名 */
+            /**  */
             val fileName: String,
-            /** 已下载字节数 */
+            /**  */
             val bytesDownloaded: Long,
-            /** 文件总字节数（-1 表示未知） */
+            /** （-1 Unknown） */
             val totalBytes: Long,
-            /** 百分比进度 0..1 */
+            /**  0..1 */
             val progress: Float,
-            /** 实时下载速度（字节/秒） */
+            /** （/） */
             val speedBytesPerSec: Long,
-            /** 预计剩余秒数（-1 表示未知） */
+            /** （-1 Unknown） */
             val etaSeconds: Long,
-            /** 下载开始时间戳（System.currentTimeMillis） */
+            /** （System.currentTimeMillis） */
             val startTimeMillis: Long,
-            /** 是否暂停中 */
+            /**  */
             val isPaused: Boolean
         ) : State()
         
@@ -72,7 +72,7 @@ object DependencyDownloadEngine {
         object Complete : State()
         data class Error(val message: String, val retryable: Boolean = true) : State()
         
-        /** 暂停态 — 保留暂停前的快照 */
+        /**  —  */
         data class Paused(
             val url: String,
             val displayName: String,
@@ -87,15 +87,15 @@ object DependencyDownloadEngine {
     val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state
     
-    /** 暂停标志位 */
+    /**  */
     private val _paused = AtomicBoolean(false)
     
-    /** 当前是否有下载在进行 */
+    /** Current */
     val isActive: Boolean get() = _state.value is State.Downloading || _state.value is State.Paused
     
-    // ==================== OkHttp 客户端 ====================
+    // ==================== OkHttp  ====================
     
-    /** 下载用 User-Agent（wordpress.org 等服务器会拦截 OkHttp 默认 UA） */
+    /**  User-Agent（wordpress.org  OkHttp Default UA） */
     private const val USER_AGENT = "WebToApp/1.0 (Android; DependencyDownloadEngine)"
     
     private val httpClient: OkHttpClient by lazy {
@@ -110,15 +110,15 @@ object DependencyDownloadEngine {
         }
     }
     
-    // ==================== 速度计算 ====================
+    // ====================  ====================
     
-    /** 采样点：(timestamp, cumulative bytes) */
+    /** ：(timestamp, cumulative bytes) */
     private val speedSamples = mutableListOf<Pair<Long, Long>>()
     
     private fun recordSample(totalDownloaded: Long) {
         val now = System.currentTimeMillis()
         speedSamples.add(now to totalDownloaded)
-        // 清理超过窗口外的旧采样
+        // Note
         speedSamples.removeAll { now - it.first > SPEED_WINDOW_MS }
     }
     
@@ -137,10 +137,10 @@ object DependencyDownloadEngine {
         return remaining / speed
     }
     
-    // ==================== 公开 API ====================
+    // ====================  API ====================
     
     /**
-     * 暂停当前下载
+     * Current
      */
     fun pause() {
         if (_state.value is State.Downloading) {
@@ -155,20 +155,20 @@ object DependencyDownloadEngine {
                 progress = dl.progress,
                 startTimeMillis = dl.startTimeMillis
             )
-            AppLogger.i(TAG, "下载已暂停: ${dl.displayName}")
+            AppLogger.i(TAG, ": ${dl.displayName}")
         }
     }
     
     /**
-     * 继续下载（取消暂停标志，下载循环会自动恢复）
+     * （Cancel，Loop）
      */
     fun resume() {
         _paused.set(false)
-        AppLogger.i(TAG, "下载已继续")
+        AppLogger.i(TAG, "")
     }
     
     /**
-     * 重置为空闲状态
+     * 
      */
     fun reset() {
         _paused.set(false)
@@ -177,16 +177,16 @@ object DependencyDownloadEngine {
     }
     
     /**
-     * 下载文件（核心方法）
+     * （）
      * 
-     * 支持断点续传、暂停/继续、实时速度/ETA。
-     * 通知栏更新由调用方通过 collect [state] 后转发给 DependencyDownloadNotification。
+     * 、/、/ETA。
+     *  collect [state]  DependencyDownloadNotification。
      * 
-     * @param url 下载地址
-     * @param destFile 最终保存文件
-     * @param displayName 界面显示名
-     * @param context 用于通知（可选）
-     * @return true 下载成功
+     * @param url 
+     * @param destFile Save
+     * @param displayName 
+     * @param context （）
+     * @return true Download succeeded
      */
     suspend fun downloadFile(
         url: String,
@@ -203,7 +203,7 @@ object DependencyDownloadEngine {
         _paused.set(false)
         
         try {
-            // 检查已有的临时文件（断点续传）
+            // （）
             if (tempFile.exists()) {
                 downloadedBytes = tempFile.length()
             }
@@ -211,13 +211,13 @@ object DependencyDownloadEngine {
             val requestBuilder = Request.Builder().url(url)
             if (downloadedBytes > 0) {
                 requestBuilder.addHeader("Range", "bytes=$downloadedBytes-")
-                AppLogger.i(TAG, "断点续传: 从 $downloadedBytes 字节继续 ($displayName)")
+                AppLogger.i(TAG, ":  $downloadedBytes  ($displayName)")
             }
             
             val response = httpClient.newCall(requestBuilder.build()).execute()
             
             if (!response.isSuccessful && response.code != 206) {
-                AppLogger.e(TAG, "下载失败: HTTP ${response.code} - $url")
+                AppLogger.e(TAG, "Download failed: HTTP ${response.code} - $url")
                 _state.value = State.Error(AppStringsProvider.current().downloadFailedHttp.replace("%d", response.code.toString()))
                 response.close()
                 return@withContext false
@@ -237,7 +237,7 @@ object DependencyDownloadEngine {
             }
             
             val outputStream = if (response.code == 206) {
-                FileOutputStream(tempFile, true) // 追加
+                FileOutputStream(tempFile, true) // 
             } else {
                 downloadedBytes = 0
                 FileOutputStream(tempFile)
@@ -251,7 +251,7 @@ object DependencyDownloadEngine {
                 var bytesRead: Int
                 
                 while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                    // 暂停检查 — 循环等待直到取消暂停
+                    //  — LoopCancel
                     while (_paused.get()) {
                         delay(PAUSE_CHECK_MS)
                         if (!isActive) return@withContext false
@@ -260,10 +260,10 @@ object DependencyDownloadEngine {
                     fos.write(buffer, 0, bytesRead)
                     downloadedBytes += bytesRead
                     
-                    // 记录采样
+                    // Note
                     recordSample(downloadedBytes)
                     
-                    // 节流更新状态
+                    // Note
                     val now = System.currentTimeMillis()
                     if (now - lastThrottleTime >= THROTTLE_MS) {
                         lastThrottleTime = now
@@ -291,19 +291,19 @@ object DependencyDownloadEngine {
                 }
             }
             
-            // 下载完成，重命名临时文件
+            // Download complete，
             tempFile.renameTo(destFile)
-            AppLogger.i(TAG, "$displayName 下载完成: ${destFile.length()} 字节")
+            AppLogger.i(TAG, "$displayName Download complete: ${destFile.length()} ")
             true
             
         } catch (e: Exception) {
-            AppLogger.e(TAG, "下载 $displayName 失败", e)
+            AppLogger.e(TAG, " $displayName Failed", e)
             _state.value = State.Error(AppStringsProvider.current().downloadNameFailed.replaceFirst("%s", displayName).replaceFirst("%s", e.message ?: ""))
             false
         }
     }
     
-    // ==================== 格式化工具 ====================
+    // ====================  ====================
     
     fun formatSpeed(bytesPerSec: Long): String {
         return when {

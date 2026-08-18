@@ -3,27 +3,27 @@ package com.webtoapp.core.engine.shields
 import android.net.Uri
 
 /**
- * TrackerBlocker — 跟踪器专项拦截引擎
+ * TrackerBlocker — 
  *
- * 与 AdBlocker 分开管理，专注于隐私跟踪类请求：
- * - Analytics（数据分析）
- * - Social（社交追踪）
- * - Fingerprinting（指纹采集）
- * - Cryptomining（加密挖矿）
- * - Ad Networks（广告网络跟踪）
- * - CNAME Cloaking（一方伪装跟踪）
+ *  AdBlocker ，：
+ * - Analytics（）
+ * - Social（）
+ * - Fingerprinting（）
+ * - Cryptomining（）
+ * - Ad Networks（Ad）
+ * - CNAME Cloaking（Disguise）
  *
- * 匹配方式：
- * 1. O(1) HashSet 域名查找 + 父域名遍历
- * 2. URL 路径模式匹配（host+path 捕获隐藏在一方域名下的跟踪端点）
- * 3. 查询参数名称匹配（常见跟踪参数如 fbclid、gclid 等标记但不拦截）
+ * ：
+ * 1. O(1) HashSet  + 
+ * 2. URL （host+path ）
+ * 3. （ fbclid、gclid ）
  */
 class TrackerBlocker {
 
     companion object {
         private const val TAG = "TrackerBlocker"
 
-        // ==================== Analytics 跟踪器 ====================
+        // ==================== Analytics  ====================
         private val ANALYTICS_TRACKERS = setOf(
             // Google Analytics & Tag Manager
             "google-analytics.com", "googletagmanager.com", "googletagservices.com",
@@ -95,7 +95,7 @@ class TrackerBlocker {
             "analytiks.co", "clickagy.com"
         )
 
-        // ==================== Social 跟踪器 ====================
+        // ==================== Social  ====================
         private val SOCIAL_TRACKERS = setOf(
             // Facebook / Meta
             "graph.facebook.com", "pixel.facebook.com",
@@ -133,7 +133,7 @@ class TrackerBlocker {
             "joinmastodon.org/apps"
         )
 
-        // ==================== Fingerprinting 指纹采集 ====================
+        // ==================== Fingerprinting  ====================
         private val FINGERPRINTING_TRACKERS = setOf(
             // FingerprintJS
             "fpjs.io", "fingerprint.com", "api.fpjs.io", "cdn.fpjs.io",
@@ -160,7 +160,7 @@ class TrackerBlocker {
             // "hcaptcha.com", "newassets.hcaptcha.com"
         )
 
-        // ==================== Cryptomining 加密挖矿 ====================
+        // ==================== Cryptomining  ====================
         private val CRYPTOMINING_TRACKERS = setOf(
             "coinhive.com", "coin-hive.com",
             "jsecoin.com", "cryptoloot.pro",
@@ -178,7 +178,7 @@ class TrackerBlocker {
             "perfekt.cc", "reasedoper.pw"
         )
 
-        // ==================== 广告网络跟踪 ====================
+        // ==================== Ad ====================
         private val AD_NETWORK_TRACKERS = setOf(
             // Google
             "doubleclick.net", "googlesyndication.com",
@@ -231,7 +231,7 @@ class TrackerBlocker {
             "adcreative.naver.com"
         )
 
-        // ==================== CNAME Cloaking / 一方伪装跟踪 ====================
+        // ==================== CNAME Cloaking / Disguise ====================
         private val CNAME_TRACKERS = setOf(
             "smetrics.att.com", "smetrics.bestbuy.com",
             "data.pendo.io", "metrics.mzstatic.com",
@@ -346,8 +346,8 @@ class TrackerBlocker {
         }
     }
 
-    // ★ 路径模式按 hostSuffix 建索引，实现 O(1) 查找
-    // hostSuffix 为空的模式（通配符）保留在单独列表中线性扫描
+    // ★  hostSuffix ， O(1) 
+    // hostSuffix （）
     private val hostPathPatternIndex: Map<String, List<PathPattern>> by lazy {
         PATH_PATTERNS.filter { it.hostSuffix.isNotEmpty() }.groupBy { it.hostSuffix }
     }
@@ -382,10 +382,10 @@ class TrackerBlocker {
     )
 
     /**
-     * 检查 URL 是否为跟踪器请求
+     *  URL 
      *
-     * @param url 请求 URL
-     * @return 跟踪器分类，如果不是跟踪器则返回 null
+     * @param url  URL
+     * @return ，Back null
      */
     fun checkTracker(url: String): TrackerCategory? {
         // ★ Zero-allocation host extraction via NativePerfEngine (replaces Uri.parse())
@@ -411,8 +411,8 @@ class TrackerBlocker {
     }
 
     /**
-     * 检查域名是否匹配跟踪器列表
-     * 使用父域名遍历：a.b.tracker.com → b.tracker.com → tracker.com
+     * 
+     * ：a.b.tracker.com → b.tracker.com → tracker.com
      */
     private fun matchTrackerDomain(host: String): TrackerCategory? {
         var domain = host
@@ -424,13 +424,13 @@ class TrackerBlocker {
     }
 
     /**
-     * ★ 优化后的 host+path 匹配
-     * 1. 先用 HashMap 按 hostSuffix 查找（O(1)），检查 host 是否 endsWith
-     * 2. 再扫描通配符规则（hostSuffix 为空的，数量极少，约 7 条）
+     * ★  host+path 
+     * 1.  HashMap  hostSuffix （O(1)）， host  endsWith
+     * 2. （hostSuffix ，， 7 ）
      */
     private fun matchPathPattern(host: String, path: String): TrackerCategory? {
-        // ★ 快速路径：用 hostSuffix 索引做 O(1) 查找
-        // 遍历 host 的后缀：host=sub.facebook.com → 查 sub.facebook.com, facebook.com, com
+        // ★ ： hostSuffix  O(1) 
+        //  host ：host=sub.facebook.com →  sub.facebook.com, facebook.com, com
         var suffix = host
         while (suffix.contains('.')) {
             hostPathPatternIndex[suffix]?.let { patterns ->
@@ -440,14 +440,14 @@ class TrackerBlocker {
             }
             suffix = suffix.substringAfter('.')
         }
-        // 完全匹配最后一段（几乎不会命中，但逻辑完整）
+        // （，）
         hostPathPatternIndex[suffix]?.let { patterns ->
             for (p in patterns) {
                 if (path.startsWith(p.pathPrefix)) return p.category
             }
         }
 
-        // ★ 通配符模式：hostSuffix 为空 → 匹配所有域名，仅检查 path
+        // ★ ：hostSuffix  → ， path
         for (p in wildcardPathPatterns) {
             if (path.startsWith(p.pathPrefix)) return p.category
         }
@@ -456,15 +456,15 @@ class TrackerBlocker {
     }
 
     /**
-     * 检查 URL 是否应该被拦截（任意分类）
+     *  URL （）
      */
     fun shouldBlock(url: String): Boolean {
         return checkTracker(url) != null
     }
 
     /**
-     * 从 URL 中剥离已知跟踪查询参数
-     * @return 清理后的 URL，如果无变化则返回 null
+     *  URL 
+     * @return  URL，NoneBack null
      */
     fun stripTrackingParams(url: String): String? {
         val uri = try { Uri.parse(url) } catch (_: Exception) { return null }
@@ -484,12 +484,12 @@ class TrackerBlocker {
     }
 
     /**
-     * 获取规则总数
+     * 
      */
     fun getRuleCount(): Int = allTrackerDomains.size + PATH_PATTERNS.size
 
     /**
-     * 获取各分类规则数
+     * 
      */
     fun getCategoryStats(): Map<TrackerCategory, Int> = mapOf(
         TrackerCategory.ANALYTICS to ANALYTICS_TRACKERS.size,

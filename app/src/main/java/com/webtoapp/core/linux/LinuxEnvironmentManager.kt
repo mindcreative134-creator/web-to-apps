@@ -10,27 +10,27 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 构建环境管理器
+ * Build
  * 
- * 第一性原理重构：
+ * ：
  * 
- * 问题本质：我们需要在 Android 上构建前端项目
+ * ： Android Build
  * 
- * 传统方案的问题：
- * - PRoot + Alpine + Node.js = 三层依赖，复杂且脆弱
- * - 依赖外部下载，网络问题导致失败
- * - SELinux 限制执行权限
+ * ：
+ * - PRoot + Alpine + Node.js = ，
+ * - ，Failed
+ * - SELinux 
  * 
- * 新方案：
- * 1. 优先使用已构建的项目（dist/build 目录）
- * 2. 如果需要构建，使用 esbuild（为 Android 编译的原生二进制）
- * 3. 最后手段：纯 Kotlin 实现的简单打包器
+ * ：
+ * 1. Build（dist/build ）
+ * 2. Build， esbuild（ Android ）
+ * 3. ： Kotlin Build
  * 
- * 这个方案：
- * - 不依赖 PRoot
- * - 不依赖 Linux rootfs
- * - 不依赖 Node.js
- * - 渐进式降级，总能工作
+ * ：
+ * -  PRoot
+ * -  Linux rootfs
+ * -  Node.js
+ * - ，
  */
 @SuppressLint("StaticFieldLeak")
 class LinuxEnvironmentManager(private val context: Context) {
@@ -58,26 +58,26 @@ class LinuxEnvironmentManager(private val context: Context) {
         }
     }
     
-    // 状态
+    // Note
     private val _state = MutableStateFlow<EnvironmentState>(EnvironmentState.NotInstalled)
     val state: StateFlow<EnvironmentState> = _state
     
     private val _progress = MutableStateFlow(InstallProgress())
     val installProgress: StateFlow<InstallProgress> = _progress
     
-    // Build引擎
+    // Build
     private val buildEngine by lazy { PureBuildEngine(context) }
     
-    // 引擎目录
+    // Note
     private val engineDir: File by lazy { File(context.filesDir, "build_engine") }
     
     /**
-     * 检查是否已安装（esbuild 可用）
+     * （esbuild ）
      */
     fun isInstalled(): Boolean = NativeNodeEngine.isAvailable(context)
     
     /**
-     * 检查环境状态
+     * 
      */
     suspend fun checkEnvironment() = withContext(Dispatchers.IO) {
         _state.value = when {
@@ -87,18 +87,18 @@ class LinuxEnvironmentManager(private val context: Context) {
     }
     
     /**
-     * 初始化环境
      * 
-     * 下载并安装 esbuild
+     * 
+     *  esbuild
      */
     suspend fun initialize(
         onProgress: (String, Float) -> Unit = { _, _ -> }
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            AppLogger.d(TAG, "开始初始化构建环境")
+            AppLogger.d(TAG, "Build")
             
             _state.value = EnvironmentState.Downloading("esbuild", 0f)
-            onProgress("初始化构建工具...", 0.1f)
+            onProgress("Build...", 0.1f)
             
             val result = NativeNodeEngine.initialize(context) { step, progress ->
                 _state.value = EnvironmentState.Installing(step, progress)
@@ -107,31 +107,31 @@ class LinuxEnvironmentManager(private val context: Context) {
             }
             
             if (result.isFailure) {
-                // esbuild 安装失败，但我们仍然可以工作
-                // 使用纯 Kotlin 打包器作为后备
-                AppLogger.w(TAG, "esbuild 安装失败，将使用内置打包器")
+                // esbuild Failed，
+                //  Kotlin Build
+                AppLogger.w(TAG, "esbuild Failed，Build")
                 _state.value = EnvironmentState.Ready
-                onProgress("使用内置打包器", 1f)
+                onProgress("Build", 1f)
                 return@withContext Result.success(Unit)
             }
             
             _state.value = EnvironmentState.Ready
             onProgress("Done", 1f)
             
-            AppLogger.d(TAG, "构建环境初始化完成")
+            AppLogger.d(TAG, "Build")
             Result.success(Unit)
             
         } catch (e: Exception) {
             AppLogger.e(TAG, "Initialization failed", e)
-            // 即使失败，我们仍然标记为 Ready
-            // 因为纯 Kotlin 打包器不需要任何外部依赖
+            // Failed， Ready
+            //  Kotlin Build
             _state.value = EnvironmentState.Ready
             Result.success(Unit)
         }
     }
     
     /**
-     * 构建项目
+     * Build
      */
     suspend fun buildProject(
         projectPath: String,
@@ -142,13 +142,13 @@ class LinuxEnvironmentManager(private val context: Context) {
     }
     
     /**
-     * 获取环境信息
+     * 
      */
     suspend fun getEnvironmentInfo(): EnvironmentInfo = withContext(Dispatchers.IO) {
         val esbuildAvailable = NativeNodeEngine.isAvailable(context)
         
         EnvironmentInfo(
-            isInstalled = true, // 总是可用（至少有纯 Kotlin 打包器）
+            isInstalled = true, // （ Kotlin Build）
             nodeVersion = null,
             npmVersion = null,
             yarnVersion = null,
@@ -160,7 +160,7 @@ class LinuxEnvironmentManager(private val context: Context) {
     }
     
     /**
-     * 清理缓存
+     * 
      */
     suspend fun clearCache(): Result<Long> = withContext(Dispatchers.IO) {
         try {
@@ -177,7 +177,7 @@ class LinuxEnvironmentManager(private val context: Context) {
     }
     
     /**
-     * 重置环境
+     * 
      */
     suspend fun reset(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
@@ -191,7 +191,7 @@ class LinuxEnvironmentManager(private val context: Context) {
     }
     
     /**
-     * 执行命令（兼容旧接口）
+     * （）
      */
     suspend fun executeCommand(
         command: String,
@@ -201,7 +201,7 @@ class LinuxEnvironmentManager(private val context: Context) {
         timeout: Long = 300_000,
         onOutput: (String) -> Unit = {}
     ): CommandResult = withContext(Dispatchers.IO) {
-        // If it is esbuild 命令
+        // If it is esbuild 
         if (command == "esbuild" && NativeNodeEngine.isAvailable(context)) {
             val result = NativeNodeEngine.executeEsbuild(
                 context = context,
@@ -219,11 +219,11 @@ class LinuxEnvironmentManager(private val context: Context) {
             )
         }
         
-        // 其他命令不支持
+        // Note
         CommandResult(
             exitCode = -1,
             stdout = "",
-            stderr = "不支持的命令: $command",
+            stderr = ": $command",
             duration = 0
         )
     }
@@ -234,7 +234,7 @@ class LinuxEnvironmentManager(private val context: Context) {
     }
 }
 
-// ========== 数据类 ==========
+// ==========  ==========
 
 sealed class EnvironmentState {
     object NotInstalled : EnvironmentState()

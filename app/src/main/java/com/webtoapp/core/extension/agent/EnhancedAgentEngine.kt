@@ -48,10 +48,10 @@ class EnhancedAgentEngine(private val context: Context) {
     private val toolExecutor = AgentToolExecutor(context)
     private val languageManager by lazy { LanguageManager(context.applicationContext) }
     
-    // 工作记忆
+    // Note
     val workingMemory = AgentWorkingMemory()
     
-    // 当前状态
+    // Current
     private val _currentState = MutableStateFlow(AgentState.IDLE)
     val currentState: StateFlow<AgentState> = _currentState.asStateFlow()
     
@@ -73,10 +73,10 @@ class EnhancedAgentEngine(private val context: Context) {
         // Initialize working memory
         workingMemory.currentRequirement = requirement
         workingMemory.addUserMessage(requirement)
-        workingMemory.resetFixAttempts()  // Reset修复计数
+        workingMemory.resetFixAttempts()  // Reset
         
         try {
-            // Get AI 配置
+            // Get AI 
             val apiKeys = aiConfigManager.apiKeysFlow.first()
             val savedModels = aiConfigManager.savedModelsFlow.first()
             
@@ -85,7 +85,7 @@ class EnhancedAgentEngine(private val context: Context) {
                 return@flow
             }
             
-            // Select模型
+            // Select
             val selectedModel = selectModel(model, savedModels)
             if (selectedModel == null) {
                 emit(AgentStreamEvent.Error(AppStringsProvider.current().aiErrorNoModel, code = "NO_MODEL"))
@@ -322,7 +322,7 @@ class EnhancedAgentEngine(private val context: Context) {
         savedModel: SavedModel,
         attemptNumber: Int
     ): GeneratedModuleData? {
-        // Get当前语言
+        // GetCurrent
         val currentLanguage = languageManager.getCurrentLanguage()
         
         val errorMessages = syntaxResult.errors.joinToString("\n") { error ->
@@ -390,9 +390,9 @@ $errorSummary$moreErrors
     }
     
     /**
-     * 使用工具链执行语法检查和自动修复
      * 
-     * 这是一个更高级的自动修复方法，使用 AgentToolExecutor 的工具链功能
+     * 
+     * ， AgentToolExecutor 
      * 
      * Requirements: 5.3, 5.4, 5.5
      */
@@ -410,7 +410,7 @@ $errorSummary$moreErrors
         ).collect { chainEvent ->
             when (chainEvent) {
                 is ToolChainEvent.ChainStarted -> {
-                    // 链开始，不需要特殊处理
+                    // ，
                 }
                 is ToolChainEvent.ToolStarted -> {
                     val toolInfo = ToolCallInfo.fromRequest(chainEvent.request)
@@ -447,18 +447,18 @@ $errorSummary$moreErrors
     }.flowOn(Dispatchers.IO)
     
     /**
-     * 选择模型
+     * 
      */
     private suspend fun selectModel(
         preferredModel: SavedModel?,
         savedModels: List<SavedModel>
     ): SavedModel? {
-        // 如果指定了模型，直接使用
+        // ，
         if (preferredModel != null) {
             return preferredModel
         }
         
-        // 优先使用支持模块开发功能的模型
+        // Note
         val moduleDevModels = savedModels.filter { it.supportsFeature(AiFeature.MODULE_DEVELOPMENT) }
         val defaultModelId = aiConfigManager.defaultModelIdFlow.first()
         
@@ -510,7 +510,7 @@ $it
             }
         } ?: ""
         
-        // Get NativeBridge API 文档
+        // Get NativeBridge API 
         val nativeBridgeApi = com.webtoapp.core.webview.NativeBridge.getApiDocumentation()
         
         return AiPromptManager.getModuleDevelopmentSystemPrompt(
@@ -522,7 +522,7 @@ $it
     }
 
     /**
-     * 构建消息列表（支持多语言）
+     * Build（）
      */
     private suspend fun buildMessages(
         systemPrompt: String,
@@ -532,18 +532,18 @@ $it
     ): List<Map<String, String>> {
         val messages = mutableListOf<Map<String, String>>()
         
-        // Get当前语言
+        // GetCurrent
         val currentLanguage = languageManager.getCurrentLanguage()
         
-        // System消息
+        // System
         messages.add(mapOf("role" to "system", "content" to systemPrompt))
         
-        // 添加对话历史（保持上下文）
+        // （）
         workingMemory.getContextForAi()
             .filter { it["role"] != "system" }
             .forEach { messages.add(it) }
         
-        // 如果对话历史为空，添加用户消息
+        // ，
         if (workingMemory.conversationHistory.isEmpty()) {
             val userMessage = AiPromptManager.getUserMessageTemplate(
                 language = currentLanguage,
@@ -587,13 +587,13 @@ $it
                 runAt = json.get("run_at")?.asString ?: json.get("runAt")?.asString ?: "DOCUMENT_END"
             )
         } catch (e: Exception) {
-            // 尝试从纯代码响应中提取
+            // Note
             extractCodeFromResponse(response)
         }
     }
     
     /**
-     * 解析配置项
+     * 
      */
     private fun parseConfigItems(json: com.google.gson.JsonObject): List<Map<String, Any>> {
         val items = json.getAsJsonArray("config_items") ?: json.getAsJsonArray("configItems")
@@ -615,7 +615,7 @@ $it
     }
     
     /**
-     * 从纯代码响应中提取
+     * 
      */
     private fun extractCodeFromResponse(response: String): GeneratedModuleData? {
         val jsCode = JS_BLOCK_REGEX.find(response)?.groupValues?.get(1)
@@ -636,8 +636,8 @@ $it
     }
     
     /**
-     * 执行工具链
-     * 按顺序执行多个工具调用
+     * 
+     * 
      */
     fun executeToolChain(
         tools: List<ToolCallRequest>

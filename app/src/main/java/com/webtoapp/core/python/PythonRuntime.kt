@@ -16,19 +16,19 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Python Web 应用运行时管理器
+ * Python Web App
  * 
- * 通过下载的 CPython 二进制执行 Python Web 项目。
- * 执行方式类似 PHP：ProcessBuilder 启动独立进程。
+ *  CPython  Python Web 。
+ *  PHP：ProcessBuilder 。
  * 
- * 支持框架：Flask / Django / FastAPI / Tornado / 原生 Python
+ * ：Flask / Django / FastAPI / Tornado /  Python
  * 
- * 执行流程：
- * 1. 检测框架类型和入口文件
- * 2. 安装 requirements.txt 依赖（pip install --target）
- * 3. 构建启动命令（根据框架选择不同的启动方式）
- * 4. 通过 ProcessBuilder 启动 Python 进程
- * 5. 健康检查确认服务就绪
+ * ：
+ * 1. 
+ * 2.  requirements.txt （pip install --target）
+ * 3. Build（）
+ * 4.  ProcessBuilder  Python 
+ * 5. 
  */
 class PythonRuntime(private val context: Context) {
     
@@ -38,7 +38,7 @@ class PythonRuntime(private val context: Context) {
         private const val HEALTH_CHECK_INTERVAL_MS = 500L
     }
     
-    // ==================== 状态 ====================
+    // ====================  ====================
     
     sealed class ServerState {
         object Stopped : ServerState()
@@ -56,7 +56,7 @@ class PythonRuntime(private val context: Context) {
     private val pythonOutputBuffer = StringBuffer()
     private val pythonStderrBuffer = StringBuffer()
     
-    // ==================== 公开 API ====================
+    // ====================  API ====================
     
     fun getProjectsDir(): File {
         return File(context.filesDir, "python_projects").also { it.mkdirs() }
@@ -67,22 +67,22 @@ class PythonRuntime(private val context: Context) {
     }
     
     /**
-     * 检查 Python 是否可用
+     *  Python 
      */
     fun isPythonAvailable(): Boolean {
         return PythonDependencyManager.isPythonReady(context)
     }
     
     /**
-     * 启动 Python 服务器
+     *  Python 
      * 
-     * @param projectDir Python 项目根目录
-     * @param entryFile 入口文件
-     * @param framework 框架类型
-     * @param port 监听端口（0=自动分配）
-     * @param envVars 额外环境变量
-     * @param installDeps 是否先安装依赖
-     * @return 实际使用的端口号，失败返回 -1
+     * @param projectDir Python 
+     * @param entryFile 
+     * @param framework 
+     * @param port （0=）
+     * @param envVars 
+     * @param installDeps 
+     * @return ，FailedBack -1
      */
     suspend fun startServer(
         projectDir: String,
@@ -94,7 +94,7 @@ class PythonRuntime(private val context: Context) {
     ): Int = withContext(Dispatchers.IO) {
         try {
             if (!isPythonAvailable()) {
-                _serverState.value = ServerState.Error("Python 运行时未就绪，请先下载依赖")
+                _serverState.value = ServerState.Error("Python ，")
                 return@withContext -1
             }
             
@@ -106,64 +106,64 @@ class PythonRuntime(private val context: Context) {
             val pythonHome = PythonDependencyManager.getPythonHome(context)
             val muslLinker = PythonDependencyManager.getMuslLinkerPath(context)
             
-            AppLogger.i(TAG, "musl linker: ${muslLinker ?: "(不可用 - Python 可能无法执行)"}")
-            ShellLogger.i(TAG, "musl linker: ${muslLinker ?: "(不可用)"}")
+            AppLogger.i(TAG, "musl linker: ${muslLinker ?: "( - Python None)"}")
+            ShellLogger.i(TAG, "musl linker: ${muslLinker ?: "()"}")
             
-            // === 预飞检查：验证 Python 二进制有效性 ===
+            // === ： Python  ===
             val binFile = File(pythonBin)
-            AppLogger.i(TAG, "Python 二进制: ${binFile.absolutePath} (${binFile.length() / 1024} KB, executable=${binFile.canExecute()})")
-            ShellLogger.i(TAG, "Python 二进制: ${binFile.absolutePath} (${binFile.length() / 1024} KB)")
+            AppLogger.i(TAG, "Python : ${binFile.absolutePath} (${binFile.length() / 1024} KB, executable=${binFile.canExecute()})")
+            ShellLogger.i(TAG, "Python : ${binFile.absolutePath} (${binFile.length() / 1024} KB)")
             
-            // 检查文件大小（有效的 Python 二进制应 > 1MB）
+            // （ Python  > 1MB）
             if (binFile.length() < 1024 * 1024) {
-                val errMsg = "Python 二进制无效: 文件过小 (${binFile.length()} bytes)，请重新下载 Python 运行时或重新构建 APK"
+                val errMsg = "Python None:  (${binFile.length()} bytes)， Python Build APK"
                 AppLogger.e(TAG, errMsg)
                 ShellLogger.e(TAG, errMsg)
                 _serverState.value = ServerState.Error(errMsg)
                 return@withContext -1
             }
             
-            // 验证 PYTHONHOME 包含标准库
+            //  PYTHONHOME 
             val stdlibDir = File(pythonHome, "lib/python${PythonDependencyManager.PYTHON_VERSION}")
             if (!stdlibDir.exists()) {
-                AppLogger.w(TAG, "PYTHONHOME 标准库目录不存在: ${stdlibDir.absolutePath}")
-                ShellLogger.w(TAG, "PYTHONHOME 标准库目录不存在: ${stdlibDir.absolutePath}")
+                AppLogger.w(TAG, "PYTHONHOME : ${stdlibDir.absolutePath}")
+                ShellLogger.w(TAG, "PYTHONHOME : ${stdlibDir.absolutePath}")
             } else {
                 val fileCount = stdlibDir.walkTopDown().filter { it.isFile }.count()
-                AppLogger.i(TAG, "PYTHONHOME 标准库: ${stdlibDir.absolutePath} ($fileCount 文件)")
+                AppLogger.i(TAG, "PYTHONHOME : ${stdlibDir.absolutePath} ($fileCount )")
             }
             
-            // 运行 --version 验证二进制是否真正可执行
+            //  --version 
             val versionCheck = verifyPythonBinary(pythonBin, pythonHome, muslLinker)
             if (versionCheck == null) {
-                val errMsg = "Python 二进制无法执行: 运行 --version 失败。" +
-                    (if (muslLinker == null) "缺少 musl 动态链接器，请重新下载 Python 运行时" else "二进制可能损坏或不兼容当前设备") +
-                    "，请重新下载 Python 运行时或重新构建 APK"
+                val errMsg = "Python None:  --version Failed。" +
+                    (if (muslLinker == null) " musl Link， Python " else "Current") +
+                    "， Python Build APK"
                 AppLogger.e(TAG, errMsg)
                 ShellLogger.e(TAG, errMsg)
                 _serverState.value = ServerState.Error(errMsg)
                 return@withContext -1
             }
-            AppLogger.i(TAG, "Python 版本验证通过: $versionCheck")
-            ShellLogger.i(TAG, "Python 版本验证通过: $versionCheck")
+            AppLogger.i(TAG, "Python Version: $versionCheck")
+            ShellLogger.i(TAG, "Python Version: $versionCheck")
             
-            // 安装依赖
+            // Note
             if (installDeps && File(projDir, "requirements.txt").exists()) {
                 _serverState.value = ServerState.InstallingDeps
-                AppLogger.i(TAG, "安装 Python 依赖...")
-                ShellLogger.i(TAG, "安装 Python 依赖...")
+                AppLogger.i(TAG, " Python ...")
+                ShellLogger.i(TAG, " Python ...")
                 val depsInstalled = PythonDependencyManager.installRequirements(context, projDir) { line ->
                     ShellLogger.d(TAG, "[pip] $line")
                 }
                 if (!depsInstalled) {
-                    // pip install 失败，但如果 .pypackages 已从 APK assets 中提取（构建时预装），仍然可以继续
+                    // pip install Failed， .pypackages  APK assets （Build），
                     val sitePackages = File(projDir, ".pypackages")
                     val existingPackages = sitePackages.listFiles()
                     if (sitePackages.exists() && existingPackages != null && existingPackages.isNotEmpty()) {
-                        AppLogger.w(TAG, "pip install 失败，但 .pypackages 已携带 ${existingPackages.size} 个包，继续启动")
-                        ShellLogger.w(TAG, "依赖安装失败，使用预打包依赖继续")
+                        AppLogger.w(TAG, "pip install Failed， .pypackages  ${existingPackages.size} ，")
+                        ShellLogger.w(TAG, "Failed，Build")
                     } else {
-                        val errMsg = "Python 依赖安装失败。可能原因：1) 无网络连接 2) requirements.txt 中包含不兼容的包 3) Android 环境不支持该包的安装方式"
+                        val errMsg = "Python Failed。：1) None 2) requirements.txt  3) Android "
                         AppLogger.e(TAG, errMsg)
                         ShellLogger.e(TAG, errMsg)
                         _serverState.value = ServerState.Error(errMsg)
@@ -172,37 +172,37 @@ class PythonRuntime(private val context: Context) {
                 }
             }
             
-            // 分配端口
+            // Note
             val projectId = projDir.name
             val serverPort = PortManager.allocateForPython(projectId, port)
             if (serverPort < 0) {
-                _serverState.value = ServerState.Error("无法分配端口")
+                _serverState.value = ServerState.Error("None")
                 return@withContext -1
             }
             currentPort = serverPort
             
-            // 检查入口文件
+            // Note
             val entryFilePath = File(projDir, entryFile)
             if (!entryFilePath.exists()) {
-                _serverState.value = ServerState.Error("入口文件不存在: $entryFile")
+                _serverState.value = ServerState.Error(": $entryFile")
                 PortManager.release(serverPort)
                 return@withContext -1
             }
             
-            // 创建引导脚本（修复 importlib.metadata 和端口问题）
+            // Create（ importlib.metadata ）
             createBootstrapScript(projDir, serverPort)
             
-            // 构建启动命令
+            // Build
             val command = buildPythonCommand(pythonBin, framework, entryFile, serverPort, muslLinker, pythonHome)
             
-            AppLogger.i(TAG, "启动 Python 服务器: ${command.joinToString(" ")}")
-            AppLogger.i(TAG, "工作目录: $projectDir, 端口: $serverPort, 框架: $framework")
-            ShellLogger.i(TAG, "启动 Python 服务器: ${command.joinToString(" ")}")
+            AppLogger.i(TAG, " Python : ${command.joinToString(" ")}")
+            AppLogger.i(TAG, ": $projectDir, : $serverPort, : $framework")
+            ShellLogger.i(TAG, " Python : ${command.joinToString(" ")}")
             
             val processBuilder = ProcessBuilder(command)
             processBuilder.directory(projDir)
             
-            // 设置环境变量
+            // Settings
             val env = processBuilder.environment()
             env["PYTHONHOME"] = pythonHome
             env["HOME"] = context.filesDir.absolutePath
@@ -212,7 +212,7 @@ class PythonRuntime(private val context: Context) {
             env["FLASK_ENV"] = "production"
             env["DJANGO_SETTINGS_MODULE"] = detectDjangoSettings(projDir)
             
-            // PYTHONPATH: 标准库 + 项目本地包 + 项目目录
+            // PYTHONPATH:  +  + 
             val sitePackages = File(projDir, ".pypackages")
             val pythonPath = buildList {
                 add("${pythonHome}/lib/python${PythonDependencyManager.PYTHON_VERSION}")
@@ -223,27 +223,27 @@ class PythonRuntime(private val context: Context) {
             env["PYTHONPATH"] = pythonPath
             env["LD_LIBRARY_PATH"] = "${pythonHome}/lib"
             
-            // ★ 详细诊断日志
-            AppLogger.i(TAG, "=== Python 服务器启动诊断 ===")
+            // ★ 
+            AppLogger.i(TAG, "=== Python  ===")
             AppLogger.i(TAG, "PYTHONHOME=$pythonHome")
             AppLogger.i(TAG, "PYTHONPATH=$pythonPath")
             AppLogger.i(TAG, "LD_LIBRARY_PATH=${pythonHome}/lib")
             AppLogger.i(TAG, "musl linker=$muslLinker")
-            AppLogger.i(TAG, ".pypackages 存在=${sitePackages.exists()}, 数量=${sitePackages.listFiles()?.size ?: 0}")
-            AppLogger.i(TAG, "stdlib 存在=${File(pythonHome, "lib/python${PythonDependencyManager.PYTHON_VERSION}").exists()}, 文件数=${File(pythonHome, "lib/python${PythonDependencyManager.PYTHON_VERSION}").walkTopDown().filter { it.isFile }.count()}")
-            AppLogger.i(TAG, "libpython so 存在=${File(pythonHome, "lib/libpython3.12.so.1.0").exists()}, 大小=${File(pythonHome, "lib/libpython3.12.so.1.0").let { if (it.exists()) "${it.length()/1024}KB" else "N/A" }}")
+            AppLogger.i(TAG, ".pypackages =${sitePackages.exists()}, =${sitePackages.listFiles()?.size ?: 0}")
+            AppLogger.i(TAG, "stdlib =${File(pythonHome, "lib/python${PythonDependencyManager.PYTHON_VERSION}").exists()}, =${File(pythonHome, "lib/python${PythonDependencyManager.PYTHON_VERSION}").walkTopDown().filter { it.isFile }.count()}")
+            AppLogger.i(TAG, "libpython so =${File(pythonHome, "lib/libpython3.12.so.1.0").exists()}, =${File(pythonHome, "lib/libpython3.12.so.1.0").let { if (it.exists()) "${it.length()/1024}KB" else "N/A" }}")
             AppLogger.i(TAG, "=========================")
             
             env["PATH"] = "${File(pythonHome, "bin").absolutePath}:${env["PATH"] ?: "/usr/bin"}"
             
-            // 用户自定义环境变量
+            // Custom
             envVars.forEach { (k, v) -> env[k] = v }
             
             pythonOutputBuffer.setLength(0)
             pythonStderrBuffer.setLength(0)
             pythonProcess = processBuilder.start()
             
-            // stdout 日志线程
+            // stdout 
             pythonProcess?.inputStream?.let { stream ->
                 Thread {
                     try {
@@ -256,7 +256,7 @@ class PythonRuntime(private val context: Context) {
                 }.apply { isDaemon = true; start() }
             }
             
-            // stderr 日志线程
+            // stderr 
             pythonProcess?.errorStream?.let { stream ->
                 Thread {
                     try {
@@ -269,37 +269,37 @@ class PythonRuntime(private val context: Context) {
                 }.apply { isDaemon = true; start() }
             }
             
-            // 等待服务器就绪
+            // Note
             val ready = waitForServerReady(serverPort)
             if (ready) {
                 val pid = getProcessPid(pythonProcess)
                 pythonProcess?.let { PortManager.registerProcess(serverPort, it, pid) }
                 _serverState.value = ServerState.Running(serverPort, pid)
-                AppLogger.i(TAG, "Python 服务器已启动: 127.0.0.1:$serverPort (PID: $pid)")
-                ShellLogger.i(TAG, "Python 服务器已启动: 127.0.0.1:$serverPort")
+                AppLogger.i(TAG, "Python : 127.0.0.1:$serverPort (PID: $pid)")
+                ShellLogger.i(TAG, "Python : 127.0.0.1:$serverPort")
                 serverPort
             } else {
                 val stdout = pythonOutputBuffer.toString().trim().take(500)
                 val stderr = pythonStderrBuffer.toString().trim().take(500)
                 val processAlive = pythonProcess?.isAliveCompat() == true
                 val exitCode = if (!processAlive) try { pythonProcess?.exitValue() } catch (_: Exception) { null } else null
-                val detail = "processAlive=$processAlive, exitCode=$exitCode\nstdout: ${stdout.ifEmpty { "(无)" }}\nstderr: ${stderr.ifEmpty { "(无)" }}"
-                AppLogger.e(TAG, "Python 服务器启动超时, $detail")
+                val detail = "processAlive=$processAlive, exitCode=$exitCode\nstdout: ${stdout.ifEmpty { "(None)" }}\nstderr: ${stderr.ifEmpty { "(None)" }}"
+                AppLogger.e(TAG, "Python , $detail")
                 val errorMsg = if (stderr.isNotEmpty()) {
-                    "Python 服务器启动超时\n$stderr"
+                    "Python \n$stderr"
                 } else if (stdout.isNotEmpty()) {
-                    "Python 服务器启动超时\n$stdout"
+                    "Python \n$stdout"
                 } else {
-                    "Python 服务器启动超时（无输出）"
+                    "Python （None）"
                 }
                 stopServer()
                 _serverState.value = ServerState.Error(errorMsg)
                 -1
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, "启动 Python 服务器失败", e)
-            ShellLogger.e(TAG, "启动 Python 服务器失败: ${e.message}")
-            _serverState.value = ServerState.Error("启动失败: ${e.message}")
+            AppLogger.e(TAG, " Python Failed", e)
+            ShellLogger.e(TAG, " Python Failed: ${e.message}")
+            _serverState.value = ServerState.Error("Failed: ${e.message}")
             -1
         }
     }
@@ -312,11 +312,11 @@ class PythonRuntime(private val context: Context) {
                     Thread.sleep(200)
                     if (process.isAliveCompat()) process.destroyForciblyCompat()
                 } catch (e: Exception) { AppLogger.d(TAG, "Force kill Python process failed", e) }
-                AppLogger.i(TAG, "Python 服务器已停止")
-                ShellLogger.i(TAG, "Python 服务器已停止")
+                AppLogger.i(TAG, "Python ")
+                ShellLogger.i(TAG, "Python ")
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "停止 Python 服务器异常: ${e.message}")
+            AppLogger.w(TAG, " Python : ${e.message}")
         } finally {
             if (currentPort > 0) PortManager.release(currentPort)
             pythonProcess = null
@@ -335,7 +335,7 @@ class PythonRuntime(private val context: Context) {
         return if (isServerRunning() && currentPort > 0) "http://127.0.0.1:$currentPort" else null
     }
 
-    // ==================== 项目检测 ====================
+    // ====================  ====================
     
     fun detectFramework(projectDir: File): String {
         val candidates = listOf("app.py", "main.py", "wsgi.py", "application.py", "run.py")
@@ -401,15 +401,15 @@ class PythonRuntime(private val context: Context) {
                 destFile.parentFile?.mkdirs()
                 file.copyTo(destFile, overwrite = true)
             }
-        AppLogger.i(TAG, "Python 项目文件已复制到: ${projectDir.absolutePath}")
+        AppLogger.i(TAG, "Python Copied: ${projectDir.absolutePath}")
         return projectDir
     }
     
     fun generatePreviewHtml(projectDir: File, framework: String, entryFile: String): String {
         val entryFileObj = File(projectDir, entryFile)
         val sourceCode = if (entryFileObj.exists()) {
-            try { entryFileObj.readText().take(8000) } catch (_: Exception) { "# 无法读取文件内容" }
-        } else "# 文件不存在: $entryFile"
+            try { entryFileObj.readText().take(8000) } catch (_: Exception) { "# None" }
+        } else "# : $entryFile"
         val reqFile = File(projectDir, "requirements.txt")
         val requirements = if (reqFile.exists()) { try { reqFile.readText().trim() } catch (_: Exception) { "" } } else ""
         val fileList = projectDir.walkTopDown().filter { it.isFile }.take(30).map { it.relativeTo(projectDir).path }.toList()
@@ -418,29 +418,29 @@ class PythonRuntime(private val context: Context) {
         val escapedReqs = requirements.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         val filesHtml = fileList.joinToString("\n") { "  <li>$it</li>" }
         val pythonReady = isPythonAvailable()
-        val statusBadge = if (pythonReady) "<span class=\"badge ready\">运行时就绪</span>"
-        else "<span class=\"badge warn\">需要下载 Python 运行时</span>"
+        val statusBadge = if (pythonReady) "<span class=\"badge ready\"></span>"
+        else "<span class=\"badge warn\"> Python </span>"
         return """<!DOCTYPE html>
 <html lang="zh"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>$frameworkLabel - 项目预览</title>
+<title>$frameworkLabel - </title>
 <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,system-ui,sans-serif;background:#0d1117;color:#c9d1d9;padding:16px;line-height:1.6}.header{text-align:center;padding:24px 0;border-bottom:1px solid #30363d;margin-bottom:20px}.header h1{font-size:22px;color:#3776AB;margin-bottom:8px}.badge{display:inline-block;background:#3776AB;color:#fff;padding:4px 12px;border-radius:12px;font-size:13px;margin:4px}.badge.warn{background:#d29922}.badge.ready{background:#2ea043}.section{background:#161b22;border:1px solid #30363d;border-radius:8px;margin-bottom:16px;overflow:hidden}.section-title{padding:12px 16px;background:#21262d;font-weight:600;font-size:14px;color:#8b949e;border-bottom:1px solid #30363d}pre{padding:16px;overflow-x:auto;font-size:13px;font-family:'SF Mono',Consolas,monospace;white-space:pre-wrap;word-break:break-all;color:#c9d1d9;max-height:400px;overflow-y:auto}ul{padding:12px 16px 12px 32px;font-size:13px}li{padding:2px 0;color:#8b949e}.tip{background:#1a2332;border:1px solid #3776AB;border-radius:8px;padding:16px;margin-top:16px;font-size:13px;color:#3776AB}</style></head><body>
-<div class="header"><h1>🐍 $frameworkLabel 项目</h1><span class="badge">$frameworkLabel</span>$statusBadge</div>
+<div class="header"><h1>🐍 $frameworkLabel </h1><span class="badge">$frameworkLabel</span>$statusBadge</div>
 <div class="section"><div class="section-title">📄 $entryFile</div><pre>$escapedSource</pre></div>
 ${if (escapedReqs.isNotBlank()) """<div class="section"><div class="section-title">📦 requirements.txt</div><pre>$escapedReqs</pre></div>""" else ""}
-<div class="section"><div class="section-title">📁 项目文件 (${fileList.size}${if (fileList.size >= 30) "+" else ""})</div><ul>$filesHtml</ul></div>
-<div class="tip">💡 此项目是 $frameworkLabel 后端应用。${if (pythonReady) "Python 运行时已就绪，可直接启动服务器。" else "需要先下载 Python 运行时才能运行。"}</div>
+<div class="section"><div class="section-title">📁  (${fileList.size}${if (fileList.size >= 30) "+" else ""})</div><ul>$filesHtml</ul></div>
+<div class="tip">💡  $frameworkLabel App。${if (pythonReady) "Python ，。" else " Python 。"}</div>
 </body></html>"""
     }
     
-    // ==================== 内部方法 ====================
+    // ====================  ====================
     
     /**
-     * 验证 Python 二进制是否可执行
-     * 通过 musl linker 运行 python --version，返回版本字符串，失败返回 null
+     *  Python 
+     *  musl linker  python --version，BackVersion，FailedBack null
      */
     private fun verifyPythonBinary(pythonBin: String, pythonHome: String, muslLinker: String? = null): String? {
         return try {
-            // 通过 musl linker 间接执行（Android 上无 /lib/ld-musl-aarch64.so.1）
+            //  musl linker （Android None /lib/ld-musl-aarch64.so.1）
             val cmd = if (muslLinker != null) {
                 listOf(muslLinker, "--library-path", "${pythonHome}/lib", pythonBin, "--version")
             } else {
@@ -462,35 +462,35 @@ ${if (escapedReqs.isNotBlank()) """<div class="section"><div class="section-titl
             if (exitCode == 0 && output.contains("Python", ignoreCase = true)) {
                 output
             } else if (output.isNotEmpty()) {
-                AppLogger.e(TAG, "Python --version 输出异常: exitCode=$exitCode, output='$output'")
+                AppLogger.e(TAG, "Python --version : exitCode=$exitCode, output='$output'")
                 null
             } else {
-                AppLogger.e(TAG, "Python --version 无输出, exitCode=$exitCode" +
-                    (if (muslLinker == null) " (无 musl linker，二进制可能无法直接执行)" else ""))
+                AppLogger.e(TAG, "Python --version None, exitCode=$exitCode" +
+                    (if (muslLinker == null) " (None musl linker，None)" else ""))
                 null
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, "验证 Python 二进制失败", e)
+            AppLogger.e(TAG, " Python Failed", e)
             null
         }
     }
     
     /**
-     * 根据框架类型构建 Python 启动命令
-     * 在 Android 上通过 musl linker 间接执行 Python（因为 Python 二进制依赖 musl 动态链接器）
+     * Build Python 
+     *  Android  musl linker  Python（ Python  musl Link）
      */
     private fun buildPythonCommand(
         pythonBin: String, framework: String, entryFile: String, port: Int,
         muslLinker: String? = null, pythonHome: String? = null
     ): List<String> {
-        // musl linker 前缀: ld-musl-aarch64.so.1 --library-path <lib> python3.12 ...
+        // musl linker : ld-musl-aarch64.so.1 --library-path <lib> python3.12 ...
         val linkerPrefix = if (muslLinker != null && pythonHome != null) {
             listOf(muslLinker, "--library-path", "${pythonHome}/lib")
         } else emptyList()
         
         val pythonArgs = when (framework) {
             "flask" -> {
-                // Flask：使用引导脚本修复 importlib.metadata 和端口问题
+                // Flask： importlib.metadata 
                 listOf(pythonBin, "_w2a_bootstrap.py", entryFile, port.toString())
             }
             "django" -> {
@@ -512,10 +512,10 @@ ${if (escapedReqs.isNotBlank()) """<div class="section"><div class="section-titl
     }
     
     /**
-     * 创建 Python 引导脚本
-     * 修复 Android 运行时的两个关键问题:
-     * 1. importlib.metadata.PackageNotFoundError - 通过 --target 安装的包缺少 .dist-info 元数据
-     * 2. 端口硬编码 - Flask app.run() 中硬编码的端口与 WebToApp 分配的端口不一致
+     * Create Python 
+     *  Android :
+     * 1. importlib.metadata.PackageNotFoundError -  --target  .dist-info 
+     * 2.  - Flask app.run()  WebToApp 
      */
     private fun createBootstrapScript(projectDir: File, port: Int) {
         val bootstrapFile = File(projectDir, "_w2a_bootstrap.py")
@@ -579,10 +579,10 @@ else:
     }
     
     /**
-     * 检测 Django settings 模块
+     *  Django settings 
      */
     private fun detectDjangoSettings(projectDir: File): String {
-        // 查找包含 settings.py 的子目录
+        //  settings.py 
         projectDir.listFiles()?.forEach { dir ->
             if (dir.isDirectory && File(dir, "settings.py").exists()) {
                 return "${dir.name}.settings"
@@ -602,7 +602,7 @@ else:
                 conn.requestMethod = "GET"
                 val code = conn.responseCode
                 if (code in 200..499) {
-                    AppLogger.i(TAG, "Python 服务器就绪 (尝试 ${attempt + 1})")
+                    AppLogger.i(TAG, "Python  ( ${attempt + 1})")
                     return true
                 }
             } catch (e: Exception) {
@@ -617,13 +617,13 @@ else:
                     Thread.sleep(200)
                     val stdout = pythonOutputBuffer.toString().trim().ifEmpty { "(no stdout)" }
                     val stderr = pythonStderrBuffer.toString().trim().ifEmpty { "(no stderr)" }
-                    AppLogger.e(TAG, "Python 进程意外退出, exitCode=$exitCode\nstdout: $stdout\nstderr: $stderr")
+                    AppLogger.e(TAG, "Python , exitCode=$exitCode\nstdout: $stdout\nstderr: $stderr")
                     return false
                 }
             }
             delay(HEALTH_CHECK_INTERVAL_MS)
         }
-        AppLogger.e(TAG, "Python 服务器启动超时 (${MAX_HEALTH_CHECK_RETRIES * HEALTH_CHECK_INTERVAL_MS}ms)")
+        AppLogger.e(TAG, "Python  (${MAX_HEALTH_CHECK_RETRIES * HEALTH_CHECK_INTERVAL_MS}ms)")
         return false
     }
     

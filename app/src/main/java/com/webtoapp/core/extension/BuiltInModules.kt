@@ -285,7 +285,7 @@ object BuiltInModules {
     const LANG = (navigator.language || 'zh').toLowerCase().startsWith('ar') ? 'ar' : 
                  (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
     const I18N = {
-        zh: { name: '视频下载', noVideo: '未检测到视频', detected: '检测到 {0} 个视频', video: '视频', blob: 'Blob流', download: '下载', blobNotSupported: 'Blob流暂不支持直接下载', downloading: '开始下载...' },
+        zh: { name: '', noVideo: '', detected: ' {0} ', video: '', blob: 'Blob', download: '', blobNotSupported: 'Blob', downloading: '...' },
         en: { name: 'Video Download', noVideo: 'No video detected', detected: '{0} videos detected', video: 'Video', blob: 'Blob', download: 'Download', blobNotSupported: 'Blob stream not supported for direct download', downloading: 'Downloading...' },
         ar: { name: 'تحميل الفيديو', noVideo: 'لم يتم الكشف عن فيديو', detected: 'تم الكشف عن {0} فيديو', video: 'فيديو', blob: 'Blob', download: 'تحميل', blobNotSupported: 'لا يدعم تحميل Blob مباشرة', downloading: 'جاري التحميل...' }
     };
@@ -345,7 +345,7 @@ object BuiltInModules {
     const LANG = (navigator.language || 'zh').toLowerCase().startsWith('ar') ? 'ar' : 
                  (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
     const I18N = {
-        zh: { name: 'B站视频', unknown: '未知视频', noInfo: '未找到视频信息', waitLoad: '请等待视频加载', quality: '画质', dlVideo: '下载视频流', dlAudio: '下载音频流', tip: '提示：B站视频和音频分离，需用工具合并', downloading: '开始下载', video: '视频', audio: '音频', copied: '链接已复制' },
+        zh: { name: 'B', unknown: 'Unknown', noInfo: '', waitLoad: '', quality: '', dlVideo: '', dlAudio: '', tip: 'Notice：B，', downloading: '', video: '', audio: '', copied: 'LinkCopied' },
         en: { name: 'Bilibili Video', unknown: 'Unknown video', noInfo: 'No video info found', waitLoad: 'Please wait for video to load', quality: 'Quality', dlVideo: 'Download Video', dlAudio: 'Download Audio', tip: 'Tip: Bilibili separates video and audio, merge with tools', downloading: 'Downloading', video: 'video', audio: 'audio', copied: 'Link copied' },
         ar: { name: 'فيديو بيليبيلي', unknown: 'فيديو غير معروف', noInfo: 'لم يتم العثور على معلومات', waitLoad: 'يرجى انتظار تحميل الفيديو', quality: 'الجودة', dlVideo: 'تحميل الفيديو', dlAudio: 'تحميل الصوت', tip: 'تلميح: بيليبيلي يفصل الفيديو والصوت، تحتاج أداة للدمج', downloading: 'جاري التحميل', video: 'فيديو', audio: 'صوت', copied: 'تم نسخ الرابط' }
     };
@@ -407,7 +407,7 @@ object BuiltInModules {
     const LANG = (navigator.language || 'zh').toLowerCase().startsWith('ar') ? 'ar' : 
                  (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
     const I18N = {
-        zh: { name: '抖音视频', noVideo: '未找到视频', waitLoad: '请等待视频加载', default: '抖音视频', dlNoWm: '下载无水印视频', tip: '提示：下载的是无水印版本', downloading: '开始下载...', copied: '链接已复制' },
+        zh: { name: '', noVideo: '', waitLoad: '', default: '', dlNoWm: 'None', tip: 'Notice：NoneVersion', downloading: '...', copied: 'LinkCopied' },
         en: { name: 'Douyin Video', noVideo: 'No video found', waitLoad: 'Please wait for video to load', default: 'Douyin Video', dlNoWm: 'Download without watermark', tip: 'Tip: Downloading watermark-free version', downloading: 'Downloading...', copied: 'Link copied' },
         ar: { name: 'فيديو دوين', noVideo: 'لم يتم العثور على فيديو', waitLoad: 'يرجى انتظار تحميل الفيديو', default: 'فيديو دوين', dlNoWm: 'تحميل بدون علامة مائية', tip: 'تلميح: تحميل بدون علامة مائية', downloading: 'جاري التحميل...', copied: 'تم نسخ الرابط' }
     };
@@ -473,7 +473,7 @@ object BuiltInModules {
     const LANG = (navigator.language || 'zh').toLowerCase().startsWith('ar') ? 'ar' : 
                  (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
     const I18N = {
-        zh: { name: '小红书', noMedia: '未检测到媒体', detected: '检测到 {0} 张图片，{1} 个视频', dlAllImg: '下载全部图片', dlAllVid: '下载全部视频', image: '图片', video: '视频', download: '下载', downloading: '开始下载...', dlBatch: '开始下载 {0} 个{1}...' },
+        zh: { name: '', noMedia: '', detected: ' {0} ，{1} ', dlAllImg: '', dlAllVid: '', image: '', video: '', download: '', downloading: '...', dlBatch: ' {0} {1}...' },
         en: { name: 'Xiaohongshu', noMedia: 'No media detected', detected: '{0} images, {1} videos detected', dlAllImg: 'Download all images', dlAllVid: 'Download all videos', image: 'Image', video: 'Video', download: 'Download', downloading: 'Downloading...', dlBatch: 'Downloading {0} {1}...' },
         ar: { name: 'شياوهونغشو', noMedia: 'لم يتم الكشف عن وسائط', detected: '{0} صورة، {1} فيديو', dlAllImg: 'تحميل كل الصور', dlAllVid: 'تحميل كل الفيديوهات', image: 'صورة', video: 'فيديو', download: 'تحميل', downloading: 'جاري التحميل...', dlBatch: 'جاري تحميل {0} {1}...' }
     };
@@ -557,7 +557,7 @@ object BuiltInModules {
     const LANG = (navigator.language || 'zh').toLowerCase().startsWith('ar') ? 'ar' : 
                  (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
     const I18N = {
-        zh: { name: '视频增强', noVideo: '未检测到视频', speed: '播放速度', speedSet: '播放速度: ', features: '功能', pip: '画中画', loop: '循环播放', back10: '后退10秒', fwd10: '前进10秒', pipOn: '已开启画中画', pipOff: '退出画中画', pipUnavail: '画中画不可用', loopOn: '已开启循环', loopOff: '已关闭循环', fwd: '前进', back: '后退', sec: '秒' },
+        zh: { name: '', noVideo: '', speed: '', speedSet: ': ', features: '', pip: 'PiP', loop: 'Loop', back10: '10', fwd10: 'Forward10', pipOn: 'EnablePiP', pipOff: 'PiP', pipUnavail: 'PiP', loopOn: 'EnableLoop', loopOff: 'CloseLoop', fwd: 'Forward', back: '', sec: '' },
         en: { name: 'Video Enhance', noVideo: 'No video detected', speed: 'Playback Speed', speedSet: 'Speed: ', features: 'Features', pip: 'PiP', loop: 'Loop', back10: 'Back 10s', fwd10: 'Forward 10s', pipOn: 'PiP enabled', pipOff: 'PiP disabled', pipUnavail: 'PiP unavailable', loopOn: 'Loop enabled', loopOff: 'Loop disabled', fwd: 'Forward ', back: 'Back ', sec: 's' },
         ar: { name: 'تحسين الفيديو', noVideo: 'لم يتم الكشف عن فيديو', speed: 'سرعة التشغيل', speedSet: 'السرعة: ', features: 'الميزات', pip: 'صورة داخل صورة', loop: 'تكرار', back10: 'رجوع 10ث', fwd10: 'تقديم 10ث', pipOn: 'تم تفعيل PiP', pipOff: 'تم إيقاف PiP', pipUnavail: 'PiP غير متاح', loopOn: 'تم تفعيل التكرار', loopOff: 'تم إيقاف التكرار', fwd: 'تقديم ', back: 'رجوع ', sec: 'ث' }
     };
@@ -621,7 +621,7 @@ object BuiltInModules {
     const LANG = (navigator.language || 'zh').toLowerCase().startsWith('ar') ? 'ar' : 
                  (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
     const I18N = {
-        zh: { name: '网页分析', pageInfo: '页面信息', title: '标题', domain: '域名', perf: '性能数据', loadTime: '加载时间(ms)', domReady: 'DOM就绪(ms)', stats: '元素统计', scripts: '脚本', styles: '样式', images: '图片', links: '链接', forms: '表单', iframes: '内嵌框架', videos: '视频' },
+        zh: { name: 'Web', pageInfo: '', title: '', domain: '', perf: '', loadTime: '(ms)', domReady: 'DOM(ms)', stats: '', scripts: '', styles: '', images: '', links: 'Link', forms: '', iframes: '', videos: '' },
         en: { name: 'Web Analyzer', pageInfo: 'Page Info', title: 'Title', domain: 'Domain', perf: 'Performance', loadTime: 'Load Time(ms)', domReady: 'DOM Ready(ms)', stats: 'Element Stats', scripts: 'Scripts', styles: 'Styles', images: 'Images', links: 'Links', forms: 'Forms', iframes: 'Iframes', videos: 'Videos' },
         ar: { name: 'محلل الويب', pageInfo: 'معلومات الصفحة', title: 'العنوان', domain: 'النطاق', perf: 'الأداء', loadTime: 'وقت التحميل(ms)', domReady: 'DOM جاهز(ms)', stats: 'إحصائيات العناصر', scripts: 'السكريبتات', styles: 'الأنماط', images: 'الصور', links: 'الروابط', forms: 'النماذج', iframes: 'الإطارات', videos: 'الفيديوهات' }
     };
@@ -686,7 +686,7 @@ object BuiltInModules {
     const LANG = (navigator.language || 'zh').toLowerCase().startsWith('ar') ? 'ar' : 
                  (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
     const I18N = {
-        zh: { name: '深色模式', enabled: '已开启深色模式', disabled: '已关闭深色模式', statusOn: '深色模式已开启', statusOff: '深色模式已关闭', desc: '智能反色，保护眼睛', turnOff: '关闭深色模式', turnOn: '开启深色模式' },
+        zh: { name: '', enabled: 'Enable', disabled: 'Close', statusOn: 'Enable', statusOff: 'Close', desc: '，', turnOff: 'Close', turnOn: 'Enable' },
         en: { name: 'Dark Mode', enabled: 'Dark mode enabled', disabled: 'Dark mode disabled', statusOn: 'Dark Mode On', statusOff: 'Dark Mode Off', desc: 'Smart inversion, protect your eyes', turnOff: 'Turn Off Dark Mode', turnOn: 'Turn On Dark Mode' },
         ar: { name: 'الوضع الداكن', enabled: 'تم تفعيل الوضع الداكن', disabled: 'تم إيقاف الوضع الداكن', statusOn: 'الوضع الداكن مفعل', statusOff: 'الوضع الداكن موقف', desc: 'عكس ذكي، حماية العين', turnOff: 'إيقاف الوضع الداكن', turnOn: 'تفعيل الوضع الداكن' }
     };
@@ -773,7 +773,7 @@ object BuiltInModules {
     const LANG = (navigator.language || 'zh').toLowerCase().startsWith('ar') ? 'ar' : 
                  (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
     const I18N = {
-        zh: { name: '隐私保护', subtitle: '保护您的隐私安全', tracking: '阻止追踪', trackingDesc: '拦截常见追踪脚本', fingerprint: '指纹保护', fingerprintDesc: '模糊设备指纹信息', cookies: '清理Cookies', cookiesDesc: '退出时清理Cookies', enabled: '已开启', disabled: '已关闭' },
+        zh: { name: '', subtitle: '', tracking: '', trackingDesc: '', fingerprint: '', fingerprintDesc: '', cookies: 'Cookies', cookiesDesc: 'Cookies', enabled: 'Enable', disabled: 'Close' },
         en: { name: 'Privacy Protection', subtitle: 'Protect your privacy', tracking: 'Block Tracking', trackingDesc: 'Block common tracking scripts', fingerprint: 'Fingerprint Protection', fingerprintDesc: 'Blur device fingerprint info', cookies: 'Clear Cookies', cookiesDesc: 'Clear cookies on exit', enabled: 'Enabled', disabled: 'Disabled' },
         ar: { name: 'حماية الخصوصية', subtitle: 'حماية خصوصيتك', tracking: 'حظر التتبع', trackingDesc: 'حظر سكريبتات التتبع', fingerprint: 'حماية البصمة', fingerprintDesc: 'تمويه بصمة الجهاز', cookies: 'مسح Cookies', cookiesDesc: 'مسح Cookies عند الخروج', enabled: 'مفعل', disabled: 'موقف' }
     };
@@ -844,7 +844,7 @@ object BuiltInModules {
     const LANG = (navigator.language || 'zh').toLowerCase().startsWith('ar') ? 'ar' : 
                  (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
     const I18N = {
-        zh: { name: '内容增强', enableCopy: '解除复制限制', copyText: '复制页面文本', copyHtml: '复制页面HTML', toTop: '回到顶部', toBottom: '滚动到底部', copyEnabled: '已解除复制限制', textCopied: '页面文本已复制', htmlCopied: '页面HTML已复制', atTop: '已回到顶部', atBottom: '已到达底部' },
+        zh: { name: '', enableCopy: 'Copy', copyText: 'Copy', copyHtml: 'CopyHTML', toTop: '', toBottom: '', copyEnabled: 'Copy', textCopied: 'Copied', htmlCopied: 'HTMLCopied', atTop: '', atBottom: '' },
         en: { name: 'Content Enhance', enableCopy: 'Enable Copy', copyText: 'Copy Page Text', copyHtml: 'Copy Page HTML', toTop: 'To Top', toBottom: 'To Bottom', copyEnabled: 'Copy restriction removed', textCopied: 'Page text copied', htmlCopied: 'Page HTML copied', atTop: 'At top', atBottom: 'At bottom' },
         ar: { name: 'تحسين المحتوى', enableCopy: 'تفعيل النسخ', copyText: 'نسخ نص الصفحة', copyHtml: 'نسخ HTML', toTop: 'إلى الأعلى', toBottom: 'إلى الأسفل', copyEnabled: 'تم إزالة قيود النسخ', textCopied: 'تم نسخ النص', htmlCopied: 'تم نسخ HTML', atTop: 'في الأعلى', atBottom: 'في الأسفل' }
     };
@@ -917,18 +917,18 @@ object BuiltInModules {
                  (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
     const I18N = {
         zh: {
-            name: '元素屏蔽',
-            blocked: '已屏蔽元素',
-            unblocked: '已取消屏蔽',
-            selected: '已选中',
-            dblClickToBlock: '双击屏蔽',
-            selectMode: '选择模式：单击选择，双击屏蔽，按 ESC 退出',
-            clearedAll: '已清除所有屏蔽',
-            selectElement: '选择要屏蔽的元素',
-            blockedCount: '已屏蔽 {0} 个元素',
-            delete: '删除',
-            clearAll: '清除所有屏蔽',
-            clickToSelect: '点击上方按钮选择要屏蔽的元素'
+            name: '',
+            blocked: '',
+            unblocked: 'Cancel',
+            selected: '',
+            dblClickToBlock: '',
+            selectMode: '：，， ESC ',
+            clearedAll: '',
+            selectElement: '',
+            blockedCount: ' {0} ',
+            delete: 'Delete',
+            clearAll: '',
+            clickToSelect: ''
         },
         en: {
             name: 'Element Blocker',

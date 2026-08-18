@@ -75,12 +75,12 @@ fun ModuleStoreScreen(
                 title = {
                     Column {
                         Text(
-                            "模块市场",
+                            "",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            "${total} 个模块",
+                            "${total} ",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
@@ -88,7 +88,7 @@ fun ModuleStoreScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
                 },
                 actions = {
@@ -101,7 +101,7 @@ fun ModuleStoreScreen(
                                 searchQuery = it
                                 cloudViewModel.loadStoreModules(selectedCategory, it.ifBlank { null }, selectedSort)
                             },
-                            placeholder = { Text("搜索模块...", fontSize = 14.sp) },
+                            placeholder = { Text("...", fontSize = 14.sp) },
                             modifier = Modifier.width(200.dp).height(48.dp),
                             singleLine = true,
                             colors = TextFieldDefaults.colors(
@@ -117,7 +117,7 @@ fun ModuleStoreScreen(
                             cloudViewModel.loadStoreModules(selectedCategory, null, selectedSort)
                         }
                     }) {
-                        Icon(if (showSearch) Icons.Filled.Close else Icons.Outlined.Search, "搜索")
+                        Icon(if (showSearch) Icons.Filled.Close else Icons.Outlined.Search, "")
                     }
                 }
             )
@@ -143,18 +143,18 @@ fun ModuleStoreScreen(
                                 selectedCategory = null
                                 cloudViewModel.loadStoreModules(null, searchQuery.ifBlank { null }, selectedSort)
                             },
-                            label = { Text("全部", fontSize = 12.sp) }
+                            label = { Text("", fontSize = 12.sp) }
                         )
                     }
                     val categories = listOf(
-                        "UI_ENHANCE" to "界面增强",
-                        "MEDIA" to "媒体",
-                        "PRIVACY" to "隐私安全",
-                        "TOOLS" to "工具",
-                        "AD_BLOCK" to "广告拦截",
-                        "SOCIAL" to "社交",
-                        "DEVELOPER" to "开发者",
-                        "OTHER" to "其他"
+                        "UI_ENHANCE" to "",
+                        "MEDIA" to "",
+                        "PRIVACY" to "",
+                        "TOOLS" to "",
+                        "AD_BLOCK" to "Ad",
+                        "SOCIAL" to "",
+                        "DEVELOPER" to "",
+                        "OTHER" to ""
                     )
                     items(categories) { (key, name) ->
                         PremiumFilterChip(
@@ -172,7 +172,7 @@ fun ModuleStoreScreen(
             // Note
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val sorts = listOf("downloads" to "最多下载", "rating" to "最高评分", "created_at" to "最新发布")
+                    val sorts = listOf("downloads" to "", "rating" to "", "created_at" to "")
                     sorts.forEach { (key, name) ->
                         PremiumFilterChip(
                             selected = selectedSort == key,
@@ -226,7 +226,7 @@ fun ModuleStoreScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            if (searchQuery.isNotBlank()) "没有找到匹配的模块" else "暂无模块，成为第一个发布者吧",
+                            if (searchQuery.isNotBlank()) "" else "None，",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         )
@@ -282,7 +282,7 @@ private fun ModuleStoreCard(module: StoreModuleInfo, onInstall: () -> Unit) {
                                 shape = RoundedCornerShape(5.dp),
                                 color = Color(0xFFFFA726).copy(alpha = 0.12f)
                             ) {
-                                Text("精选", fontSize = 10.sp, color = Color(0xFFFFA726),
+                                Text("", fontSize = 10.sp, color = Color(0xFFFFA726),
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                             }
@@ -361,7 +361,7 @@ private fun ModuleStoreCard(module: StoreModuleInfo, onInstall: () -> Unit) {
                         ) {
                             Icon(Icons.Filled.CheckCircle, null, modifier = Modifier.size(15.dp),
                                 tint = Color(0xFF4CAF50))
-                            Text("已安装", fontSize = 12.sp, color = Color(0xFF4CAF50),
+                            Text("", fontSize = 12.sp, color = Color(0xFF4CAF50),
                                 fontWeight = FontWeight.Medium)
                         }
                     }
@@ -373,7 +373,7 @@ private fun ModuleStoreCard(module: StoreModuleInfo, onInstall: () -> Unit) {
                     ) {
                         Icon(Icons.Outlined.Download, null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("安装", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text("", fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }

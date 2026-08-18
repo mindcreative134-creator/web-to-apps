@@ -6,31 +6,31 @@ import android.webkit.WebView
 import com.webtoapp.core.logging.AppLogger
 
 /**
- * C 级极致性能优化引擎
+ * C 
  *
- * 为 WebToApp 编辑器和生成的 Shell APK 提供底层性能优化:
+ *  WebToApp Edit Shell APK :
  *
- * ## 1. 渲染加速 (JavaScript 注入)
- * - 被动事件监听: touch/scroll 事件自动 passive, 消除滚动卡顿
- * - 图片懒加载: IntersectionObserver 自动懒加载, 减少首屏资源竞争
- * - content-visibility: auto 长列表渲染优化, 跳过不可见区域渲染
- * - DNS 预连接: 自动收集跨域资源来源, 提前建立连接
- * - 掉帧自适应降级: 检测 <30fps 时自动禁用动画/过渡效果
- * - 页面隐藏回收: 页面不可见时释放非视口图片
+ * ## 1.  (JavaScript )
+ * - : touch/scroll  passive, 
+ * - : IntersectionObserver , 
+ * - content-visibility: auto , 
+ * - DNS : , 
+ * - :  <30fps Disable/
+ * - : 
  *
- * ## 2. 热路径加速 (C 级实现)
- * - URL host 提取: 零分配 C 实现, 比 URI.parse() 快 10x
- * - MIME 类型查找: O(n) 小表 scan, 比 JNI HashMap 开销低
- * - 域名后缀匹配: 广告拦截/map tile 白名单高频调用
- * - URL scheme 检测: 单次 JNI 调用替代多次 startsWith
+ * ## 2.  (C )
+ * - URL host :  C ,  URI.parse()  10x
+ * - MIME : O(n)  scan,  JNI HashMap 
+ * - : Ad/map tile 
+ * - URL scheme :  JNI  startsWith
  *
- * ## 3. I/O 加速
- * - mmap 文件读取: 零拷贝读取本地文件, 比 FileInputStream + BufferedReader 快
- * - 线程本地内存池: 减少 malloc/free 开销
+ * ## 3. I/O 
+ * - mmap : ,  FileInputStream + BufferedReader 
+ * - :  malloc/free 
  *
- * ## 4. 内存管理
- * - /proc/meminfo 直读: 实时内存水位检测
- * - OOM 预防: 低内存时触发 WebView 缓存清理
+ * ## 4. 
+ * - /proc/meminfo : 
+ * - OOM :  WebView 
  */
 object NativePerfEngine {
 
@@ -42,7 +42,7 @@ object NativePerfEngine {
     @Volatile
     private var isAvailable = false
 
-    // 缓存 JS/CSS 字符串 — 从 C 层获取后不再重复调用 JNI
+    //  JS/CSS  —  C  JNI
     @Volatile
     private var cachedPerfJsStart: String? = null
 
@@ -72,11 +72,11 @@ object NativePerfEngine {
 
     fun isAvailable(): Boolean = isAvailable
 
-    // ==================== 渲染加速 ====================
+    // ====================  ====================
 
     /**
-     * 获取 DOCUMENT_START 性能优化 JS
-     * 包含: 被动事件监听, 页面可见性回收
+     *  DOCUMENT_START  JS
+     * : , 
      */
     fun getPerfJsStart(): String {
         cachedPerfJsStart?.let { return it }
@@ -93,8 +93,8 @@ object NativePerfEngine {
     }
 
     /**
-     * 获取 DOCUMENT_END 性能优化 JS
-     * 包含: 懒加载, content-visibility, DNS 预连接, 掉帧检测
+     *  DOCUMENT_END  JS
+     * : , content-visibility, DNS , 
      */
     fun getPerfJsEnd(): String {
         cachedPerfJsEnd?.let { return it }
@@ -111,7 +111,7 @@ object NativePerfEngine {
     }
 
     /**
-     * 获取性能优化 CSS
+     *  CSS
      */
     fun getPerfCss(): String {
         cachedPerfCss?.let { return it }
@@ -128,8 +128,8 @@ object NativePerfEngine {
     }
 
     /**
-     * 注入性能优化到 WebView
-     * 在 onPageStarted 和 onPageFinished 时分别调用
+     *  WebView
+     *  onPageStarted  onPageFinished 
      */
     fun injectPerfOptimizations(webView: WebView, phase: Phase) {
         try {
@@ -145,7 +145,7 @@ object NativePerfEngine {
                     if (js.isNotEmpty()) {
                         webView.evaluateJavascript(js, null)
                     }
-                    // 注入 CSS
+                    //  CSS
                     val css = getPerfCss()
                     if (css.isNotEmpty()) {
                         val cssInjection = "(function(){" +
@@ -161,11 +161,11 @@ object NativePerfEngine {
         }
     }
 
-    // ==================== 热路径加速 ====================
+    // ====================  ====================
 
     /**
-     * C 级 URL host 提取
-     * 热路径: shouldInterceptRequest 每次子资源请求都会调用
+     * C  URL host 
+     * : shouldInterceptRequest 
      */
     fun extractHost(url: String): String? {
         if (!isAvailable) return extractHostFallback(url)
@@ -177,7 +177,7 @@ object NativePerfEngine {
     }
 
     /**
-     * C 级 MIME 类型查找
+     * C  MIME 
      */
     fun getMimeType(path: String): String {
         if (!isAvailable) return getMimeTypeFallback(path)
@@ -189,7 +189,7 @@ object NativePerfEngine {
     }
 
     /**
-     * URL scheme 快速检测
+     * URL scheme 
      * @return 1=http, 2=https, 3=file, 4=data, 5=javascript, 6=chrome-extension, 0=other
      */
     fun checkUrlScheme(url: String): Int {
@@ -202,8 +202,8 @@ object NativePerfEngine {
     }
 
     /**
-     * 批量域名后缀匹配
-     * @return 匹配的索引, -1 = 未匹配
+     * 
+     * @return , -1 = 
      */
     fun matchHostSuffix(url: String, suffixes: Array<String>): Int {
         if (!isAvailable) return -1
@@ -214,11 +214,11 @@ object NativePerfEngine {
         }
     }
 
-    // ==================== I/O 加速 ====================
+    // ==================== I/O  ====================
 
     /**
-     * mmap 方式快速读取文件
-     * 适用于本地 HTML/CSS/JS 等文件, 避免 Java 层缓冲区复制
+     * mmap 
+     *  HTML/CSS/JS ,  Java Copy
      */
     fun mmapRead(path: String): ByteArray? {
         if (!isAvailable) return null
@@ -230,10 +230,10 @@ object NativePerfEngine {
         }
     }
 
-    // ==================== 内存管理 ====================
+    // ====================  ====================
 
     /**
-     * 获取系统内存信息
+     * 
      * @return [totalRAM, availRAM, oomThreshold] (bytes), null if unavailable
      */
     fun getMemoryInfo(): LongArray? {
@@ -246,42 +246,42 @@ object NativePerfEngine {
     }
 
     /**
-     * 检查是否内存低水位
+     * 
      */
     fun isLowMemory(): Boolean {
         val info = getMemoryInfo() ?: return false
         return info[1] < info[2]  // availRAM < threshold
     }
 
-    // ==================== WebView 性能配置 ====================
+    // ==================== WebView  ====================
 
     /**
-     * 配置 WebView 的底层性能参数
-     * 在 WebViewManager.configureWebView() 之后调用
+     *  WebView 
+     *  WebViewManager.configureWebView() 
      */
     fun optimizeWebViewSettings(webView: WebView) {
         try {
             webView.settings.apply {
-                // 渲染器进程缓存优化
+                // Note
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    safeBrowsingEnabled = false  // 禁用安全浏览检查 (减少首屏延迟)
+                    safeBrowsingEnabled = false  // Disable ()
                 }
 
-                // 硬件加速渲染
+                // Note
                 @Suppress("DEPRECATION")
                 setRenderPriority(android.webkit.WebSettings.RenderPriority.HIGH)
 
-                // 缩放缓存
+                // Note
                 cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
 
-                // 减少内存占用的图片配置
+                // Note
                 if (isLowMemory()) {
-                    blockNetworkImage = false  // 仍加载图片
+                    blockNetworkImage = false  // 
                     loadsImagesAutomatically = true
                     AppLogger.w(TAG, "Low memory mode: image optimization active")
                 }
 
-                // offscreen pre-raster (如果支持)
+                // offscreen pre-raster ()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     offscreenPreRaster = true
                 }
@@ -291,11 +291,11 @@ object NativePerfEngine {
         }
     }
 
-    // ==================== 构建时注入 ====================
+    // ==================== Build ====================
 
     /**
-     * 生成完整的性能优化脚本 (用于 APK 构建时嵌入)
-     * 包含 DOCUMENT_START + DOCUMENT_END JS
+     *  ( APK Build)
+     *  DOCUMENT_START + DOCUMENT_END JS
      */
     fun generateBuildTimePerformanceScript(): String {
         val startJs = getPerfJsStart()
@@ -318,7 +318,7 @@ object NativePerfEngine {
         }
     }
 
-    // ==================== Fallback 实现 ====================
+    // ==================== Fallback  ====================
 
     private fun extractHostFallback(url: String): String? {
         return try {
@@ -401,7 +401,7 @@ object NativePerfEngine {
         DOCUMENT_END
     }
 
-    // ==================== Native 方法 ====================
+    // ==================== Native  ====================
 
     private external fun nativeInit(): Boolean
     private external fun nativeGetPerfJsStart(): String

@@ -29,7 +29,7 @@ class PhpProjectImportAnalyzer {
     fun analyze(inputDir: File): PhpProjectImportAnalysis {
         val projectDir = resolveProjectRoot(inputDir)
         if (!projectDir.exists() || !projectDir.isDirectory) {
-            throw ProjectImportException("PHP 项目目录不存在")
+            throw ProjectImportException("PHP ")
         }
 
         val framework = detectFramework(projectDir)

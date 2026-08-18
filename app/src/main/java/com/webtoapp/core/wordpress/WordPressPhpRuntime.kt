@@ -87,7 +87,7 @@ class WordPressPhpRuntime(private val context: Context) {
         try {
             // Note: brief English comment.
             if (!isPhpAvailable()) {
-                _serverState.value = ServerState.Error("PHP 二进制未就绪，请先下载依赖")
+                _serverState.value = ServerState.Error("PHP ，")
                 return@withContext -1
             }
             
@@ -100,7 +100,7 @@ class WordPressPhpRuntime(private val context: Context) {
             val projectId = File(documentRoot).name
             val serverPort = PortManager.allocateForPhp("wp:$projectId", port)
             if (serverPort < 0) {
-                _serverState.value = ServerState.Error("无法分配端口")
+                _serverState.value = ServerState.Error("None")
                 return@withContext -1
             }
             currentPort = serverPort
@@ -111,7 +111,7 @@ class WordPressPhpRuntime(private val context: Context) {
             val routerScript = extractRouterScript()
             val command = buildPhpCommand(phpBinary, serverPort, documentRoot, routerScript)
             
-            AppLogger.i(TAG, "启动 PHP 服务器: ${command.joinToString(" ")}")
+            AppLogger.i(TAG, " PHP : ${command.joinToString(" ")}")
             
             val processBuilder = ProcessBuilder(command)
             processBuilder.directory(File(documentRoot))
@@ -121,9 +121,9 @@ class WordPressPhpRuntime(private val context: Context) {
             val env = processBuilder.environment()
             env["HOME"] = context.filesDir.absolutePath
             env["TMPDIR"] = context.cacheDir.absolutePath
-            env["PHP_INI_SCAN_DIR"] = ""  // 禁止扫描额外的 ini 目录
+            env["PHP_INI_SCAN_DIR"] = ""  //  ini 
             
-            phpOutputBuffer.setLength(0)  // 清空上次输出
+            phpOutputBuffer.setLength(0)  // 
             phpProcess = processBuilder.start()
             
             // Note: brief English comment.
@@ -161,16 +161,16 @@ class WordPressPhpRuntime(private val context: Context) {
                 // Note: brief English comment.
                 phpProcess?.let { PortManager.registerProcess(serverPort, it, pid) }
                 _serverState.value = ServerState.Running(serverPort, pid)
-                AppLogger.i(TAG, "PHP 服务器已启动: 127.0.0.1:$serverPort (PID: $pid)")
+                AppLogger.i(TAG, "PHP : 127.0.0.1:$serverPort (PID: $pid)")
                 serverPort
             } else {
                 stopServer()
-                _serverState.value = ServerState.Error("PHP 服务器启动超时")
+                _serverState.value = ServerState.Error("PHP ")
                 -1
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, "启动 PHP 服务器失败", e)
-            _serverState.value = ServerState.Error("启动失败: ${e.message}")
+            AppLogger.e(TAG, " PHP Failed", e)
+            _serverState.value = ServerState.Error("Failed: ${e.message}")
             -1
         }
     }
@@ -189,10 +189,10 @@ class WordPressPhpRuntime(private val context: Context) {
                         process.destroyForciblyCompat()
                     }
                 } catch (e: Exception) { AppLogger.d(TAG, "Force kill PHP process failed", e) }
-                AppLogger.i(TAG, "PHP 服务器已停止")
+                AppLogger.i(TAG, "PHP ")
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "停止 PHP 服务器异常: ${e.message}")
+            AppLogger.w(TAG, " PHP : ${e.message}")
         } finally {
             // Note: brief English comment.
             if (currentPort > 0) {
@@ -247,9 +247,9 @@ class WordPressPhpRuntime(private val context: Context) {
                 }
             }
             routerScriptPath = scriptFile.absolutePath
-            AppLogger.d(TAG, "路由服务器脚本已提取: ${scriptFile.absolutePath}")
+            AppLogger.d(TAG, ": ${scriptFile.absolutePath}")
         } catch (e: Exception) {
-            AppLogger.e(TAG, "提取路由服务器脚本失败", e)
+            AppLogger.e(TAG, "Failed", e)
         }
         return scriptFile.absolutePath
     }
@@ -268,7 +268,7 @@ class WordPressPhpRuntime(private val context: Context) {
         
         val phpArgs = mutableListOf(
             phpBinary,
-            "-n"  // 不加载 php.ini（避免 SELinux ioctl 拒绝）
+            "-n"  //  php.ini（ SELinux ioctl ）
         )
         
         // Note: brief English comment.
@@ -331,12 +331,12 @@ class WordPressPhpRuntime(private val context: Context) {
                 val code = conn.responseCode
                 
                 if (code in 200..499) {
-                    AppLogger.i(TAG, "PHP 服务器就绪 (尝试 ${attempt + 1}, code=$code)")
+                    AppLogger.i(TAG, "PHP  ( ${attempt + 1}, code=$code)")
                     return true
                 }
             } catch (e: Exception) {
                 if (attempt % 5 == 0) {
-                    AppLogger.d(TAG, "健康检查 #${attempt + 1}: ${e.javaClass.simpleName}: ${e.message}")
+                    AppLogger.d(TAG, " #${attempt + 1}: ${e.javaClass.simpleName}: ${e.message}")
                 }
             } finally {
                 try { conn?.disconnect() } catch (_: Exception) {}
@@ -346,9 +346,9 @@ class WordPressPhpRuntime(private val context: Context) {
             phpProcess?.let { process ->
                 if (!process.isAliveCompat()) {
                     val exitCode = try { process.exitValue() } catch (_: Exception) { -1 }
-                    Thread.sleep(50)  // 给日志线程时间读取剩余输出
+                    Thread.sleep(50)  // 
                     val output = phpOutputBuffer.toString().trim().ifEmpty { "(no output captured)" }
-                    AppLogger.e(TAG, "PHP 进程意外退出, exitCode=$exitCode\n$output")
+                    AppLogger.e(TAG, "PHP , exitCode=$exitCode\n$output")
                     return false
                 }
             }
@@ -356,7 +356,7 @@ class WordPressPhpRuntime(private val context: Context) {
             delay(HEALTH_CHECK_INTERVAL_MS)
         }
         
-        AppLogger.e(TAG, "PHP 服务器启动超时 (${MAX_HEALTH_CHECK_RETRIES * HEALTH_CHECK_INTERVAL_MS}ms)")
+        AppLogger.e(TAG, "PHP  (${MAX_HEALTH_CHECK_RETRIES * HEALTH_CHECK_INTERVAL_MS}ms)")
         return false
     }
     

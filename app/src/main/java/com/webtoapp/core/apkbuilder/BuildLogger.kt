@@ -19,7 +19,7 @@ class BuildLogger(private val context: Context) {
     
     companion object {
         private const val TAG = "BuildLogger"
-        private const val MAX_LOG_FILES = 10  // 最多保留10个日志文件
+        private const val MAX_LOG_FILES = 10  // 10
         private val SAFE_FILENAME_REGEX = Regex("[^a-zA-Z0-9\\u4e00-\\u9fa5]")
     }
     
@@ -35,9 +35,9 @@ class BuildLogger(private val context: Context) {
         currentLogFile = File(logDir, "build_${safeAppName}_$timestamp.log")
         
         log("========================================")
-        log("APK 构建日志")
-        log("应用名称: $appName")
-        log("开始时间: ${dateFormat().format(Date())}")
+        log("APK Build")
+        log("App Name: $appName")
+        log(": ${dateFormat().format(Date())}")
         log("========================================")
         
         return currentLogFile!!
@@ -112,7 +112,7 @@ class BuildLogger(private val context: Context) {
      * Note: brief English comment.
      */
     fun logList(title: String, items: List<Any?>) {
-        log("  $title (${items.size} 项):")
+        log("  $title (${items.size} ):")
         items.forEachIndexed { index, item ->
             log("    [$index] $item")
         }
@@ -123,12 +123,12 @@ class BuildLogger(private val context: Context) {
      */
     fun endLog(success: Boolean, message: String = "") {
         log("========================================")
-        log("构建${if (success) "成功" else "失败"}")
+        log("Build${if (success) "Success" else "Failed"}")
         if (message.isNotBlank()) {
-            log("结果: $message")
+            log(": $message")
         }
-        log("结束时间: ${dateFormat().format(Date())}")
-        log("日志文件: ${currentLogFile?.absolutePath}")
+        log(": ${dateFormat().format(Date())}")
+        log(": ${currentLogFile?.absolutePath}")
         log("========================================")
     }
     
@@ -154,7 +154,7 @@ class BuildLogger(private val context: Context) {
             try {
                 currentLogFile?.appendText("$line\n")
             } catch (e: Exception) {
-                AppLogger.e(TAG, "写入日志文件失败", e)
+                AppLogger.e(TAG, "Failed", e)
             }
         }
     }
@@ -169,11 +169,11 @@ class BuildLogger(private val context: Context) {
             if (logFiles.size > MAX_LOG_FILES) {
                 logFiles.drop(MAX_LOG_FILES).forEach { file ->
                     file.delete()
-                    AppLogger.d(TAG, "删除旧日志: ${file.name}")
+                    AppLogger.d(TAG, "Delete: ${file.name}")
                 }
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, "清理旧日志失败", e)
+            AppLogger.e(TAG, "Failed", e)
         }
     }
 }

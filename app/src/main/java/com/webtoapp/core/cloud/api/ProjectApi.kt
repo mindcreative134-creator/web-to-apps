@@ -87,7 +87,7 @@ internal class ProjectApi(
         val responseBody = response.body?.string() ?: ""
 
         if (response.isSuccessful) {
-            AuthResult.Success("项目已删除")
+            AuthResult.Success("Delete")
         } else {
             AuthResult.Error(support.parseError(responseBody, response.code))
         }
@@ -325,7 +325,7 @@ internal class ProjectApi(
         val responseBody = response.body?.string() ?: ""
 
         if (response.isSuccessful) {
-            AuthResult.Success("更新成功")
+            AuthResult.Success("Success")
         } else {
             AuthResult.Error(support.parseError(responseBody, response.code))
         }
@@ -342,7 +342,7 @@ internal class ProjectApi(
         val responseBody = response.body?.string() ?: ""
 
         if (response.isSuccessful) {
-            AuthResult.Success("删除成功")
+            AuthResult.Success("Deleted successfully")
         } else {
             AuthResult.Error(support.parseError(responseBody, response.code))
         }
@@ -435,7 +435,7 @@ internal class ProjectApi(
         val responseBody = response.body?.string() ?: ""
 
         if (response.isSuccessful) {
-            AuthResult.Success("更新成功")
+            AuthResult.Success("Success")
         } else {
             AuthResult.Error(support.parseError(responseBody, response.code))
         }
@@ -452,7 +452,7 @@ internal class ProjectApi(
         val responseBody = response.body?.string() ?: ""
 
         if (response.isSuccessful) {
-            AuthResult.Success("删除成功")
+            AuthResult.Success("Deleted successfully")
         } else {
             AuthResult.Error(support.parseError(responseBody, response.code))
         }
@@ -518,7 +518,7 @@ internal class ProjectApi(
         val responseBody = response.body?.string() ?: ""
 
         if (response.isSuccessful) {
-            AuthResult.Success("Webhook 已删除")
+            AuthResult.Success("Webhook Delete")
         } else {
             AuthResult.Error(support.parseError(responseBody, response.code))
         }

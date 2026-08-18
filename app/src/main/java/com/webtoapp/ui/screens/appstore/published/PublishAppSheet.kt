@@ -184,11 +184,11 @@ internal fun PublishAppSheet(
     }
 
     val categories = listOf(
-        "tools" to AppStringsProvider.current().catTools, "social" to AppStringsProvider.current().catSocial, "education" to "教育",
-        "entertainment" to "娱乐", "productivity" to "效率",
-        "lifestyle" to "生活", "business" to "商务",
-        "news" to "新闻", "finance" to "金融",
-        "health" to "健康", "other" to AppStringsProvider.current().catOther
+        "tools" to AppStringsProvider.current().catTools, "social" to AppStringsProvider.current().catSocial, "education" to "",
+        "entertainment" to "", "productivity" to "",
+        "lifestyle" to "", "business" to "",
+        "news" to "", "finance" to "",
+        "health" to "", "other" to AppStringsProvider.current().catOther
     )
 
     ModalBottomSheet(
@@ -237,7 +237,7 @@ internal fun PublishAppSheet(
                                     letterSpacing = (-0.3).sp
                                 )
                                 Text(
-                                    "选择您已创建的应用发布到商店",
+                                    "CreateApp",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                 )
@@ -250,10 +250,10 @@ internal fun PublishAppSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("选择应用", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("App", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "选择已创建的应用项目",
+                        "CreateApp",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -322,7 +322,7 @@ internal fun PublishAppSheet(
                                         if (selectedApkFile != null) {
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Text(
-                                                "✅ APK 已就绪",
+                                                "✅ APK ",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -336,7 +336,7 @@ internal fun PublishAppSheet(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    "点击选择要发布的应用",
+                                    "App",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
@@ -375,7 +375,7 @@ internal fun PublishAppSheet(
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${selectedApkFile!!.length() / 1024} KB · APK 已就绪",
+                                        Text("${selectedApkFile!!.length() / 1024} KB · APK ",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = Color(0xFF10B981).copy(alpha = 0.8f))
                                     }
@@ -384,7 +384,7 @@ internal fun PublishAppSheet(
                                         buildError = null
                                         isBuilding = true
                                         buildProgress = 0
-                                        buildProgressText = "准备构建..."
+                                        buildProgressText = "Build..."
                                         scope.launch {
                                             val apkBuilder = com.webtoapp.core.apkbuilder.ApkBuilder(context)
                                             val result = apkBuilder.buildApk(selectedProject!!) { p, t ->
@@ -405,7 +405,7 @@ internal fun PublishAppSheet(
                                     }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
                                         Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("重新构建", style = MaterialTheme.typography.labelSmall)
+                                        Text("Build", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
@@ -424,7 +424,7 @@ internal fun PublishAppSheet(
                                             strokeWidth = 2.dp,
                                             color = MaterialTheme.colorScheme.primary
                                         )
-                                        Text("正在构建 APK...",
+                                        Text("Build APK...",
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold)
                                         Spacer(modifier = Modifier.weight(1f))
@@ -472,7 +472,7 @@ internal fun PublishAppSheet(
                                         Icon(Icons.Outlined.Build, null, modifier = Modifier.size(18.dp),
                                             tint = MaterialTheme.colorScheme.tertiary)
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text("需要先构建 APK 才能发布",
+                                        Text("Build APK ",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onTertiaryContainer)
                                     }
@@ -482,7 +482,7 @@ internal fun PublishAppSheet(
                                             buildError = null
                                             isBuilding = true
                                             buildProgress = 0
-                                            buildProgressText = "准备构建..."
+                                            buildProgressText = "Build..."
                                             scope.launch {
                                                 val apkBuilder = com.webtoapp.core.apkbuilder.ApkBuilder(context)
                                                 val result = apkBuilder.buildApk(selectedProject!!) { p, t ->
@@ -509,7 +509,7 @@ internal fun PublishAppSheet(
                                     ) {
                                         Icon(Icons.Outlined.Build, null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text("一键构建 APK", fontWeight = FontWeight.SemiBold)
+                                        Text("Build APK", fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -522,7 +522,7 @@ internal fun PublishAppSheet(
                                         Icon(Icons.Outlined.Error, null, modifier = Modifier.size(14.dp),
                                             tint = MaterialTheme.colorScheme.error)
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("构建失败: $buildError",
+                                        Text("Build failed: $buildError",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onErrorContainer)
                                     }
@@ -536,10 +536,10 @@ internal fun PublishAppSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("基本信息", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "应用名称、图标和版本信息",
+                        "App Name、IconVersion",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -550,8 +550,8 @@ internal fun PublishAppSheet(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("应用名称 *") },
-                        placeholder = { Text("如：我的工具箱") },
+                        label = { Text("App Name *") },
+                        placeholder = { Text("：My Profile") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -571,14 +571,14 @@ internal fun PublishAppSheet(
                             if (iconUri != null) {
                                 AsyncImage(
                                     model = iconUri,
-                                    contentDescription = "图标预览",
+                                    contentDescription = "Icon",
                                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
                                     contentScale = ContentScale.Crop
                                 )
                             } else if (iconUrl.isNotBlank()) {
                                 AsyncImage(
                                     model = iconUrl,
-                                    contentDescription = "图标预览",
+                                    contentDescription = "Icon",
                                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
                                     contentScale = ContentScale.Crop
                                 )
@@ -614,9 +614,9 @@ internal fun PublishAppSheet(
                             ) {
                                 Icon(Icons.Outlined.AddPhotoAlternate, null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (iconUri != null) "更换图标" else "选择图标")
+                                Text(if (iconUri != null) "Icon" else "Icon")
                             }
-                            Text("从相册选择应用图标",
+                            Text("AppIcon",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -630,7 +630,7 @@ internal fun PublishAppSheet(
                         Text("Category", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "选择应用所属分类",
+                        "App",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -652,7 +652,7 @@ internal fun PublishAppSheet(
                         OutlinedTextField(
                             value = versionName,
                             onValueChange = { versionName = it },
-                            label = { Text("版本名") },
+                            label = { Text("Version") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp)
@@ -660,7 +660,7 @@ internal fun PublishAppSheet(
                         OutlinedTextField(
                             value = versionCode,
                             onValueChange = { versionCode = it.filter { c -> c.isDigit() } },
-                            label = { Text("版本号") },
+                            label = { Text("Version") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp)
@@ -673,7 +673,7 @@ internal fun PublishAppSheet(
                     OutlinedTextField(
                         value = packageName,
                         onValueChange = { packageName = it },
-                        label = { Text("包名 (可选)") },
+                        label = { Text("Package Name ()") },
                         placeholder = { Text("com.example.myapp") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -685,10 +685,10 @@ internal fun PublishAppSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("描述和标签", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "详细描述应用功能，添加标签方便搜索",
+                        "App，",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -698,8 +698,8 @@ internal fun PublishAppSheet(
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        label = { Text("应用描述 * (支持 Markdown)") },
-                        placeholder = { Text("描述应用的功能和用途...") },
+                        label = { Text("App * ( Markdown)") },
+                        placeholder = { Text("App...") },
                         minLines = 4,
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth(),
@@ -711,8 +711,8 @@ internal fun PublishAppSheet(
                     OutlinedTextField(
                         value = tags,
                         onValueChange = { tags = it },
-                        label = { Text("标签 (逗号分隔)") },
-                        placeholder = { Text("工具,效率,开源") },
+                        label = { Text(" ()") },
+                        placeholder = { Text(",,") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
@@ -723,10 +723,10 @@ internal fun PublishAppSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("截图 * (至少一张)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Screenshot * ()", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "添加截图让用户了解应用界面",
+                        "ScreenshotApp",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -747,7 +747,7 @@ internal fun PublishAppSheet(
                                     ) {
                                         AsyncImage(
                                             model = screenshotUrls[index],
-                                            contentDescription = "截图 ${index + 1}",
+                                            contentDescription = "Screenshot ${index + 1}",
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .clip(RoundedCornerShape(12.dp)),
@@ -781,7 +781,7 @@ internal fun PublishAppSheet(
                                     ) {
                                         AsyncImage(
                                             model = screenshotUris[index],
-                                            contentDescription = "新截图 ${index + 1}",
+                                            contentDescription = "Screenshot ${index + 1}",
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .clip(RoundedCornerShape(12.dp)),
@@ -839,7 +839,7 @@ internal fun PublishAppSheet(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "从相册添加截图",
+                                "Screenshot",
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -847,7 +847,7 @@ internal fun PublishAppSheet(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        "已添加 ${screenshotUrls.size + screenshotUris.size} 张截图",
+                        " ${screenshotUrls.size + screenshotUris.size} Screenshot",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
@@ -860,10 +860,10 @@ internal fun PublishAppSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("联系信息", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "方便用户联系开发者",
+                        "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -874,7 +874,7 @@ internal fun PublishAppSheet(
                         OutlinedTextField(
                             value = contactEmail,
                             onValueChange = { contactEmail = it },
-                            label = { Text("邮箱") },
+                            label = { Text("Email") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
@@ -883,7 +883,7 @@ internal fun PublishAppSheet(
                         OutlinedTextField(
                             value = websiteUrl,
                             onValueChange = { websiteUrl = it },
-                            label = { Text("网站") },
+                            label = { Text("Website") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
@@ -896,7 +896,7 @@ internal fun PublishAppSheet(
                     OutlinedTextField(
                         value = privacyPolicyUrl,
                         onValueChange = { privacyPolicyUrl = it },
-                        label = { Text("隐私政策 URL (可选)") },
+                        label = { Text(" URL ()") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -921,14 +921,14 @@ internal fun PublishAppSheet(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Icon(Icons.Outlined.VpnKey, null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                                    Text("激活码配置", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text("Activation Code", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 }
                                 Switch(checked = enableActivation, onCheckedChange = { enableActivation = it })
                             }
 
                             if (enableActivation) {
                                 Text(
-                                    "用户安装后需要输入激活码才能使用应用",
+                                    "Activation CodeApp",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                 )
@@ -940,8 +940,8 @@ internal fun PublishAppSheet(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column {
-                                        Text("设备绑定", style = MaterialTheme.typography.bodyMedium)
-                                        Text("每个激活码只能在一台设备使用", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                                        Text("", style = MaterialTheme.typography.bodyMedium)
+                                        Text("Activation Code", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                                     }
                                     Switch(checked = enableDeviceBinding, onCheckedChange = { enableDeviceBinding = it })
                                 }
@@ -949,11 +949,11 @@ internal fun PublishAppSheet(
                                 HorizontalDivider()
 
                                 // Quick template generation
-                                Text("快速生成", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf(
-                                        "numeric6" to "数字码 ×5",
-                                        "standard" to "标准码 ×5",
+                                        "numeric6" to " ×5",
+                                        "standard" to " ×5",
                                         "uuid" to "UUID ×5"
                                     ).forEach { (id, label) ->
                                         Surface(
@@ -993,7 +993,7 @@ internal fun PublishAppSheet(
                                         value = customCodeInput,
                                         onValueChange = { customCodeInput = it },
                                         modifier = Modifier.weight(1f),
-                                        placeholder = { Text("输入自定义激活码", fontSize = 13.sp) },
+                                        placeholder = { Text("CustomActivation Code", fontSize = 13.sp) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(10.dp),
                                         textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
@@ -1020,9 +1020,9 @@ internal fun PublishAppSheet(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("已添加 ${activationCodes.size} 个激活码", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                                        Text(" ${activationCodes.size} Activation Code", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                                         TextButton(onClick = { activationCodes = emptyList(); selectedCodeTemplate = null }) {
-                                            Text("清空", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                                            Text("", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
                                         }
                                     }
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1087,7 +1087,7 @@ internal fun PublishAppSheet(
                                             strokeWidth = 2.dp
                                         )
                                         Text(
-                                            uploadStatus.ifBlank { "上传中..." },
+                                            uploadStatus.ifBlank { "..." },
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Medium
                                         )
@@ -1138,7 +1138,7 @@ internal fun PublishAppSheet(
                                 color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
                             ) {
                                 Text(
-                                    "可选",
+                                    "",
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -1147,7 +1147,7 @@ internal fun PublishAppSheet(
                             }
                         }
                         Text(
-                            "关联团队后，团队和成员贡献信息将在应用详情及成员主页展示",
+                            "，AppHome",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         )
@@ -1167,7 +1167,7 @@ internal fun PublishAppSheet(
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text(AppStringsProvider.current().teamSelectTeam) },
-                                placeholder = { Text("点击选择团队") },
+                                placeholder = { Text("") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = teamDropdownExpanded) },
                                 modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
@@ -1178,7 +1178,7 @@ internal fun PublishAppSheet(
                                 onDismissRequest = { teamDropdownExpanded = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("不关联团队", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    text = { Text("", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                                     leadingIcon = { Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)) },
                                     onClick = {
                                         selectedTeamId = null
@@ -1192,7 +1192,7 @@ internal fun PublishAppSheet(
                                             Column {
                                                 Text(team.name, fontWeight = FontWeight.Medium)
                                                 Text(
-                                                    "${team.memberCount} 成员",
+                                                    "${team.memberCount} ",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -1214,7 +1214,7 @@ internal fun PublishAppSheet(
                         item {
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                "设置贡献者角色与贡献点",
+                                "Settings",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -1320,7 +1320,7 @@ internal fun PublishAppSheet(
                                                 modifier = Modifier.weight(1f),
                                                 shape = RoundedCornerShape(8.dp),
                                                 singleLine = true,
-                                                placeholder = { Text("如：UI设计、后端开发", fontSize = 12.sp) },
+                                                placeholder = { Text("：UI、", fontSize = 12.sp) },
                                                 textStyle = MaterialTheme.typography.bodySmall
                                             )
                                         }
@@ -1338,7 +1338,7 @@ internal fun PublishAppSheet(
                         enabled = !isPublishing && !isBuilding,
                         onClick = {
                             if (selectedProject == null) {
-                                scope.launch { snackbarHostState.showSnackbar("请先选择要发布的应用") }
+                                scope.launch { snackbarHostState.showSnackbar("App") }
                                 return@Button
                             }
                             if (name.isBlank() || description.isBlank()) {
@@ -1367,13 +1367,13 @@ internal fun PublishAppSheet(
                                 // Step 1: Upload icon if selected locally
                                 var finalIconUrl = iconUrl.ifBlank { null }
                                 if (iconUri != null) {
-                                    uploadStatus = "正在上传图标..."
+                                    uploadStatus = "Icon..."
                                     val iconFile = uriToTempFile(iconUri!!, "icon", "png")
                                     if (iconFile != null) {
                                         when (val r = apiClient.uploadAsset(iconFile, "image/png")) {
                                             is com.webtoapp.core.auth.AuthResult.Success -> finalIconUrl = r.data
                                             is com.webtoapp.core.auth.AuthResult.Error -> {
-                                                uploadStatus = "图标上传失败: ${r.message}"
+                                                uploadStatus = "IconFailed: ${r.message}"
                                             }
                                         }
                                         iconFile.delete()
@@ -1385,14 +1385,14 @@ internal fun PublishAppSheet(
                                 if (screenshotUris.isNotEmpty()) {
                                     val total = screenshotUris.size
                                     for ((idx, uri) in screenshotUris.withIndex()) {
-                                        uploadStatus = "正在上传截图 ${idx + 1}/$total..."
+                                        uploadStatus = "Screenshot ${idx + 1}/$total..."
                                         uploadProgress = (idx.toFloat()) / (total + 2)
                                         val scrFile = uriToTempFile(uri, "screenshot_$idx", "png")
                                         if (scrFile != null) {
                                             when (val r = apiClient.uploadAsset(scrFile, "image/png")) {
                                                 is com.webtoapp.core.auth.AuthResult.Success -> allScreenshotUrls.add(r.data)
                                                 is com.webtoapp.core.auth.AuthResult.Error -> {
-                                                    uploadStatus = "截图 ${idx + 1} 上传失败"
+                                                    uploadStatus = "Screenshot ${idx + 1} Failed"
                                                 }
                                             }
                                             scrFile.delete()
@@ -1404,26 +1404,26 @@ internal fun PublishAppSheet(
                                 var apkUrlGithub: String? = null
                                 if (selectedApkFile != null && selectedApkFile!!.exists()) {
                                     try {
-                                        uploadStatus = "正在上传 APK..."
+                                        uploadStatus = " APK..."
                                         when (val r = apiClient.uploadAsset(
                                             selectedApkFile!!,
                                             "application/vnd.android.package-archive"
                                         ) { progress -> uploadProgress = 0.5f + progress * 0.4f }) {
                                             is com.webtoapp.core.auth.AuthResult.Success -> apkUrlGithub = r.data
-                                            is com.webtoapp.core.auth.AuthResult.Error -> uploadStatus = "APK 上传失败: ${r.message}"
+                                            is com.webtoapp.core.auth.AuthResult.Error -> uploadStatus = "APK Failed: ${r.message}"
                                         }
                                     } catch (e: Exception) {
-                                        uploadStatus = "APK 上传失败: ${e.message}"
+                                        uploadStatus = "APK Failed: ${e.message}"
                                     }
                                 } else {
                                     // Warn: no APK selected — app won't be downloadable
                                     scope.launch {
-                                        snackbarHostState.showSnackbar("⚠️ 未选择 APK 文件，应用发布后将无法被下载安装")
+                                        snackbarHostState.showSnackbar("⚠️  APK ，AppNone")
                                     }
                                 }
 
                                 // Step 4: Publish app info to store
-                                uploadStatus = "正在发布应用信息..."
+                                uploadStatus = "App..."
                                 uploadProgress = 0.95f
                                 val result = apiClient.publishApp(
                                     name = name,
@@ -1466,12 +1466,12 @@ internal fun PublishAppSheet(
                                                 )
                                                 when (teamResult) {
                                                     is com.webtoapp.core.auth.AuthResult.Success ->
-                                                        snackbarHostState.showSnackbar("${AppStringsProvider.current().storePublishSuccess} · 团队已关联")
+                                                        snackbarHostState.showSnackbar("${AppStringsProvider.current().storePublishSuccess} · ")
                                                     is com.webtoapp.core.auth.AuthResult.Error ->
-                                                        snackbarHostState.showSnackbar("${AppStringsProvider.current().storePublishSuccess} · 团队关联失败: ${teamResult.message}")
+                                                        snackbarHostState.showSnackbar("${AppStringsProvider.current().storePublishSuccess} · Failed: ${teamResult.message}")
                                                 }
                                             } else {
-                                                snackbarHostState.showSnackbar("${AppStringsProvider.current().storePublishSuccess} · 团队关联需至少一位主负责人")
+                                                snackbarHostState.showSnackbar("${AppStringsProvider.current().storePublishSuccess} · ")
                                             }
                                         } else {
                                             snackbarHostState.showSnackbar(AppStringsProvider.current().storePublishSuccess)
@@ -1496,7 +1496,7 @@ internal fun PublishAppSheet(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("发布中...", fontWeight = FontWeight.SemiBold)
+                            Text("...", fontWeight = FontWeight.SemiBold)
                         } else {
                             Icon(Icons.Outlined.Publish, null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
@@ -1516,9 +1516,9 @@ internal fun PublishAppSheet(
             onDismissRequest = { showProjectPicker = false },
             title = {
                 Column {
-                    Text("选择要发布的应用", fontWeight = FontWeight.Bold)
+                    Text("App", fontWeight = FontWeight.Bold)
                     Text(
-                        "${allProjects.size} 个本地应用",
+                        "${allProjects.size} App",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
@@ -1560,7 +1560,7 @@ internal fun PublishAppSheet(
                                             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
                                     }
                                 }
-                                Text("您还没有创建任何应用，请先创建应用",
+                                Text("CreateApp，CreateApp",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                     textAlign = TextAlign.Center)

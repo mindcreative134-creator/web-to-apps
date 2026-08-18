@@ -3,9 +3,9 @@ package com.webtoapp.core.extension
 import com.webtoapp.core.logging.AppLogger
 
 /**
- * 油猴脚本 (.user.js) 解析器
+ *  (.user.js) 
  * 
- * 解析 ==UserScript== 元数据头，将油猴脚本转换为 ExtensionModule
+ *  ==UserScript== ， ExtensionModule
  */
 object UserScriptParser {
     
@@ -21,7 +21,7 @@ object UserScriptParser {
     )
     
     /**
-     * 解析结果
+     * 
      */
     data class ParseResult(
         val module: ExtensionModule,
@@ -30,16 +30,16 @@ object UserScriptParser {
     )
     
     /**
-     * 解析油猴脚本文本
-     * @param scriptContent 脚本全文内容
-     * @param fileName 文件名（作为 fallback name）
-     * @return 解析结果，如果不是有效的油猴脚本则 isValid=false
+     * 
+     * @param scriptContent 
+     * @param fileName （ fallback name）
+     * @return ， isValid=false
      */
     fun parse(scriptContent: String, fileName: String = ""): ParseResult {
         val metadataMatch = METADATA_BLOCK_REGEX.find(scriptContent)
         
         if (metadataMatch == null) {
-            // 不是油猴脚本格式，但仍可作为普通 JS 导入
+            // ， JS Import
             val fallbackName = fileName.removeSuffix(".user.js").removeSuffix(".js").ifBlank { "Unnamed Script" }
             return ParseResult(
                 module = ExtensionModule(
@@ -57,7 +57,7 @@ object UserScriptParser {
         val metadataBlock = metadataMatch.groupValues[1]
         val warnings = mutableListOf<String>()
         
-        // 解析元数据字段
+        // Note
         var name = ""
         var description = ""
         var version = "1.0.0"
@@ -108,10 +108,10 @@ object UserScriptParser {
             name = fileName.removeSuffix(".user.js").removeSuffix(".js").ifBlank { "Unnamed Script" }
         }
         
-        // 转换 URL 匹配规则
+        //  URL 
         val urlMatchRules = mutableListOf<UrlMatchRule>()
         
-        // @match 使用 Chrome match pattern 格式
+        // @match  Chrome match pattern 
         matches.forEach { pattern ->
             urlMatchRules.add(UrlMatchRule(
                 pattern = convertMatchPattern(pattern),
@@ -120,7 +120,7 @@ object UserScriptParser {
             ))
         }
         
-        // @include 可能是通配符或正则
+        // @include 
         includes.forEach { pattern ->
             val (converted, isRegex) = convertIncludePattern(pattern)
             urlMatchRules.add(UrlMatchRule(
@@ -140,7 +140,7 @@ object UserScriptParser {
             ))
         }
         
-        // 转换 runAt
+        //  runAt
         val moduleRunAt = when (runAt) {
             "document-start" -> ModuleRunTime.DOCUMENT_START
             "document-end" -> ModuleRunTime.DOCUMENT_END
@@ -149,21 +149,21 @@ object UserScriptParser {
             else -> ModuleRunTime.DOCUMENT_IDLE
         }
         
-        // 过滤掉 "none" grant
+        //  "none" grant
         val effectiveGrants = grants.filter { it != "none" && it.isNotBlank() }
         
-        // 构建 ExtensionModule
+        // Build ExtensionModule
         val module = ExtensionModule(
             name = name,
             description = description,
-            icon = if (icon.isNotBlank()) "🔧" else "🐵", // 油猴图标
+            icon = if (icon.isNotBlank()) "🔧" else "🐵", // Icon
             category = ModuleCategory.FUNCTION_ENHANCE,
             version = ModuleVersion(name = version),
             author = if (author.isNotBlank()) ModuleAuthor(
                 name = author,
                 url = homepage.ifBlank { null }
             ) else null,
-            code = scriptContent, // 保留完整脚本（包含元数据头）
+            code = scriptContent, // （）
             runAt = moduleRunAt,
             urlMatches = urlMatchRules,
             enabled = true,
@@ -186,26 +186,26 @@ object UserScriptParser {
     }
     
     /**
-     * 检测文本是否包含油猴脚本元数据头
+     * 
      */
     fun isUserScript(content: String): Boolean {
         return METADATA_BLOCK_REGEX.containsMatchIn(content)
     }
     
-    // 转换 Chrome match pattern 为通配符模式
-    // 格式: scheme://host/path
-    // 特殊: <all_urls> -> *
+    //  Chrome match pattern 
+    // : scheme://host/path
+    // : <all_urls> -> *
     private fun convertMatchPattern(pattern: String): String {
         if (pattern == "<all_urls>") return "*"
-        // Chrome match pattern 本身就是通配符格式，可直接使用
+        // Chrome match pattern ，
         return pattern
     }
     
-    // 转换 @include 模式
-    // 可能是通配符、正则 (/regex/) 或简单 URL
+    //  @include 
+    // 、 (/regex/)  URL
     // @return Pair(pattern, isRegex)
     private fun convertIncludePattern(pattern: String): Pair<String, Boolean> {
-        // 正则模式: /pattern/ 或 /pattern/flags
+        // : /pattern/  /pattern/flags
         if (pattern.startsWith("/") && pattern.length > 2) {
             val lastSlash = pattern.lastIndexOf('/')
             if (lastSlash > 0) {
@@ -213,12 +213,12 @@ object UserScriptParser {
                 return Pair(regexBody, true)
             }
         }
-        // 通配符模式
+        // Note
         return Pair(pattern, false)
     }
     
     /**
-     * 从脚本内容中提取纯代码（去掉元数据头）
+     * （）
      */
     fun extractCodeBody(scriptContent: String): String {
         return METADATA_BLOCK_REGEX.replace(scriptContent, "").trim()

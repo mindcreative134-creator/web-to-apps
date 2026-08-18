@@ -14,7 +14,7 @@ internal fun eventListeners() = CodeSnippetCategory(
                 description = AppStringsProvider.current().snippetClickEventDesc,
                 code = """document.addEventListener('click', (e) => {
     const target = e.target;
-    if (target.matches('选择器')) {
+    if (target.matches('')) {
         e.preventDefault();
         // Handle.
     }
@@ -96,7 +96,7 @@ window.addEventListener('resize', () => {
                 description = AppStringsProvider.current().snippetCopyEventDesc,
                 code = """document.addEventListener('copy', (e) => {
     const selection = window.getSelection().toString();
-    e.clipboardData.setData('text/plain', selection + '\\n来源: ' + location.href);
+    e.clipboardData.setData('text/plain', selection + '\\n: ' + location.href);
     e.preventDefault();
 });""",
                 tags = listOf(AppStringsProvider.current().tagCopy, AppStringsProvider.current().tagClipboard)
@@ -118,10 +118,10 @@ window.addEventListener('resize', () => {
                 code = """document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
         // Page to after.
-        console.log('页面隐藏');
+        console.log('');
     } else {
         // Page to before.
-        console.log('页面显示');
+        console.log('');
     }
 });""",
                 tags = listOf(AppStringsProvider.current().tagVisibility, AppStringsProvider.current().tagBackground)
@@ -157,11 +157,11 @@ document.addEventListener('touchend', (e) => {
     const diffY = endY - startY;
     
     if (Math.abs(diffX) > Math.abs(diffY)) {
-        if (diffX > 50) console.log('右滑');
-        else if (diffX < -50) console.log('左滑');
+        if (diffX > 50) console.log('');
+        else if (diffX < -50) console.log('');
     } else {
-        if (diffY > 50) console.log('下滑');
-        else if (diffY < -50) console.log('上滑');
+        if (diffY > 50) console.log('');
+        else if (diffY < -50) console.log('');
     }
 });""",
                 tags = listOf(AppStringsProvider.current().tagTouch, AppStringsProvider.current().tagGesture)
@@ -174,7 +174,7 @@ document.addEventListener('touchend', (e) => {
 document.addEventListener('touchstart', (e) => {
     pressTimer = setTimeout(() => {
         // by.
-        console.log('长按:', e.target);
+        console.log(':', e.target);
     }, 500);
 });
 
@@ -208,7 +208,7 @@ internal fun notifications() = CodeSnippetCategory(
         new Notification(title, { body, icon });
     }
 }
-sendNotification('提醒', '这是一条通知消息');""",
+sendNotification('', '');""",
                 tags = listOf(AppStringsProvider.current().tagNotification, AppStringsProvider.current().tagBrowser)
             ),
             CodeSnippet(
@@ -268,7 +268,7 @@ sendNotification('提醒', '这是一条通知消息');""",
         setTimeout(() => banner.remove(), 300);
     }, 5000);
 }
-showBanner('这是一条提示信息', 'success');""",
+showBanner('Notice', 'success');""",
                 tags = listOf(AppStringsProvider.current().tagBanner, AppStringsProvider.current().tagReminder)
             )
         )
@@ -401,7 +401,7 @@ window.addEventListener('scroll', () => {
 }
 
 setupInfiniteScroll(async () => {
-    console.log('加载更多内容...');
+    console.log('...');
     // in multiple.
 });""",
                 tags = listOf(AppStringsProvider.current().tagScroll, AppStringsProvider.current().tagLoading)
@@ -485,7 +485,7 @@ internal fun formOperations() = CodeSnippetCategory(
     });
 }
 autoFillForm({
-    username: '用户名',
+    username: 'Username',
     email: 'email@example.com',
     phone: '13800138000'
 });""",
@@ -522,20 +522,20 @@ console.log(data);""",
         
         const value = input.value.trim();
         if (rule.required && !value) {
-            errors.push({ field: selector, message: rule.message || '此字段必填' });
+            errors.push({ field: selector, message: rule.message || '' });
         }
         if (rule.pattern && !rule.pattern.test(value)) {
-            errors.push({ field: selector, message: rule.message || '格式不正确' });
+            errors.push({ field: selector, message: rule.message || '' });
         }
         if (rule.minLength && value.length < rule.minLength) {
-            errors.push({ field: selector, message: '最少' + rule.minLength + '个字符' });
+            errors.push({ field: selector, message: '' + rule.minLength + '' });
         }
     });
     return errors;
 }
 const errors = validateForm({
-    '#email': { required: true, pattern: /^[^@]+@[^@]+$/, message: '请输入有效邮箱' },
-    '#password': { required: true, minLength: 6, message: '密码至少6位' }
+    '#email': { required: true, pattern: /^[^@]+@[^@]+$/, message: 'Email' },
+    '#password': { required: true, minLength: 6, message: 'Password6' }
 });""",
                 tags = listOf(AppStringsProvider.current().tagForm, AppStringsProvider.current().tagValidate)
             ),
@@ -550,7 +550,7 @@ const errors = validateForm({
         const formData = new FormData(form);
         const data = Object.fromEntries(formData);
         
-        console.log('表单数据:', data);
+        console.log(':', data);
         
         // can in.
         // after is.

@@ -144,13 +144,13 @@ class OfflineManager(private val context: Context) {
             override fun onAvailable(network: Network) {
                 _networkState.value = NetworkState.ONLINE
                 updateNetworkState()
-                AppLogger.d(TAG, "网络已连接")
+                AppLogger.d(TAG, "")
             }
             
             override fun onLost(network: Network) {
                 _networkState.value = NetworkState.OFFLINE
                 _networkType.value = NetworkType.NONE
-                AppLogger.d(TAG, "网络已断开")
+                AppLogger.d(TAG, "")
             }
             
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
@@ -166,7 +166,7 @@ class OfflineManager(private val context: Context) {
         try {
             connectivityManager.registerNetworkCallback(request, networkCallback!!)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "注册网络监听失败", e)
+            AppLogger.e(TAG, "RegisterFailed", e)
         }
     }
     
@@ -179,7 +179,7 @@ class OfflineManager(private val context: Context) {
                 val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                 connectivityManager.unregisterNetworkCallback(callback)
             } catch (e: Exception) {
-                AppLogger.e(TAG, "取消网络监听失败", e)
+                AppLogger.e(TAG, "CancelFailed", e)
             }
         }
         networkCallback = null
@@ -200,7 +200,7 @@ class OfflineManager(private val context: Context) {
             else -> NetworkQuality.UNKNOWN
         }
 
-        AppLogger.d(TAG, "网络质量: ${_networkQuality.value}, 下行: ${downstreamBandwidth}kbps, 上行: ${upstreamBandwidth}kbps")
+        AppLogger.d(TAG, ": ${_networkQuality.value}, : ${downstreamBandwidth}kbps, : ${upstreamBandwidth}kbps")
     }
     
     /**
@@ -221,11 +221,11 @@ class OfflineManager(private val context: Context) {
         if (forceOffline || !isNetworkAvailable()) {
             // ：
             settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
-            AppLogger.d(TAG, "WebView 已切换到离线模式")
+            AppLogger.d(TAG, "WebView ")
         } else {
             // ：
             settings.cacheMode = WebSettings.LOAD_DEFAULT
-            AppLogger.d(TAG, "WebView 已切换到在线模式")
+            AppLogger.d(TAG, "WebView ")
         }
     }
     

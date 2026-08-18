@@ -1,14 +1,14 @@
 <?php
 /**
- * PHP Router Server — CLI SAPI HTTP 服务器
+ * PHP Router Server — CLI SAPI HTTP 
  *
- * 绕过 pmmpthread 对 cli-server SAPI 的限制，
- * 使用 stream_socket_server 在 CLI SAPI 下提供 HTTP 服务。
+ *  pmmpthread  cli-server SAPI ，
+ *  stream_socket_server  CLI SAPI  HTTP 。
  *
- * 用法: php -n [options] php_router_server.php PORT DOCROOT ENTRYFILE
+ * : php -n [options] php_router_server.php PORT DOCROOT ENTRYFILE
  */
 
-// ==================== 配置 ====================
+// ====================  ====================
 $port      = (int)($argv[1] ?? 8080);
 $docRoot   = realpath($argv[2] ?? '.');
 $entryFile = $argv[3] ?? 'index.php';
@@ -18,7 +18,7 @@ if (!$docRoot || !is_dir($docRoot)) {
     exit(1);
 }
 
-// ==================== 启动服务器 ====================
+// ====================  ====================
 $errno  = 0;
 $errstr = '';
 $server = @stream_socket_server(
@@ -35,7 +35,7 @@ fwrite(STDERR, "[RouterServer] Listening on 127.0.0.1:$port\n");
 fwrite(STDERR, "[RouterServer] Document root: $docRoot\n");
 fwrite(STDERR, "[RouterServer] Entry file: $entryFile\n");
 
-// 信号处理
+// 
 $running  = true;
 $hasPcntl = function_exists('pcntl_fork');
 fwrite(STDERR, "[RouterServer] pcntl_fork=" . ($hasPcntl ? 'yes' : 'NO') . "\n");
@@ -43,19 +43,19 @@ fwrite(STDERR, "[RouterServer] pcntl_fork=" . ($hasPcntl ? 'yes' : 'NO') . "\n")
 if (function_exists('pcntl_signal')) {
     pcntl_signal(SIGTERM, function () use (&$running) { $running = false; });
     pcntl_signal(SIGINT,  function () use (&$running) { $running = false; });
-    pcntl_signal(SIGCHLD, SIG_IGN); // 自动回收子进程
+    pcntl_signal(SIGCHLD, SIG_IGN); // 
 }
 
 // ==================== Header Function Polyfill ====================
-// pmmp PHP CLI SAPI 的 header()/headers_list() 不会真正跟踪 HTTP 头。
-// 通过 disable_functions 禁用内置版本后，在此提供自定义实现，
-// 将所有 header() 调用记录到全局数组，确保响应包含正确的 HTTP 头。
+// pmmp PHP CLI SAPI  header()/headers_list()  HTTP 。
+//  disable_functions ，，
+//  header() ， HTTP 。
 
 if (!function_exists('header')) {
     $GLOBALS['__router_custom_headers'] = [];
 
     function header(string $string, bool $replace = true, int $response_code = 0): void {
-        // HTTP 状态行: HTTP/1.1 302 Found
+        // HTTP : HTTP/1.1 302 Found
         if (stripos($string, 'HTTP/') === 0) {
             if (preg_match('/HTTP\/[\d.]+\s+(\d+)/', $string, $m)) {
                 http_response_code((int)$m[1]);
@@ -66,7 +66,7 @@ if (!function_exists('header')) {
         $colonPos = strpos($string, ':');
         if ($colonPos !== false && $replace) {
             $headerName = strtolower(trim(substr($string, 0, $colonPos)));
-            // Set-Cookie 不受 replace 影响（多个 Set-Cookie 可共存）
+            // Set-Cookie  replace （ Set-Cookie ）
             if ($headerName !== 'set-cookie') {
                 $GLOBALS['__router_custom_headers'] = array_values(array_filter(
                     $GLOBALS['__router_custom_headers'],
@@ -80,7 +80,7 @@ if (!function_exists('header')) {
 
         $GLOBALS['__router_custom_headers'][] = $string;
 
-        // 处理 response_code 参数
+        //  response_code 
         if ($response_code > 0) {
             http_response_code($response_code);
         } elseif ($colonPos !== false) {
@@ -181,8 +181,8 @@ if (!function_exists('header')) {
 }
 
 // ==================== Session Polyfill ====================
-// pmmp PHP 没有 session 扩展，提供基于文件的 session 实现
-// 对所有 PHP 项目自动生效（包括已有项目）
+// pmmp PHP  session ， session 
+//  PHP （）
 
 $GLOBALS['__session_doc_root'] = $docRoot;
 
@@ -199,7 +199,7 @@ if (!function_exists('session_start')) {
         $sessionDir = $docRoot . '/.sessions';
         if (!is_dir($sessionDir)) @mkdir($sessionDir, 0777, true);
 
-        // 从 cookie 获取 session ID，或生成新的
+        //  cookie  session ID，
         $name = $GLOBALS['__session_name'];
         $sid  = $_COOKIE[$name] ?? '';
         if (empty($sid) || !preg_match('/^[a-zA-Z0-9,-]{22,256}$/', $sid)) {
@@ -283,7 +283,7 @@ if (!function_exists('session_start')) {
     }
 }
 
-// ==================== 主循环 ====================
+// ====================  ====================
 while ($running) {
     if (function_exists('pcntl_signal_dispatch')) {
         pcntl_signal_dispatch();
@@ -305,7 +305,7 @@ while ($running) {
 
     fwrite(STDERR, "[RouterServer] {$request['method']} {$request['path']}\n");
 
-    // 内置健康检查端点 — 不执行任何 PHP 文件
+    //  —  PHP 
     if ($request['path'] === '/__health') {
         sendRawResponse($client, 200, 'OK', ['Content-Type: text/plain'], 'OK');
         fclose($client);
@@ -315,7 +315,7 @@ while ($running) {
     $filePath = resolveFilePath($request['path'], $docRoot, $entryFile);
     $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
 
-    // 静态文件 — 主进程直接响应
+    //  — 
     if ($ext !== 'php' && file_exists($filePath) && !is_dir($filePath)) {
         serveStaticFile($client, $filePath);
         fclose($client);
@@ -328,7 +328,7 @@ while ($running) {
         continue;
     }
 
-    // PHP 文件 — fork 子进程隔离执行
+    // PHP  — fork 
     if ($hasPcntl) {
         $pid = pcntl_fork();
         if ($pid === -1) {
@@ -352,7 +352,7 @@ fclose($server);
 fwrite(STDERR, "[RouterServer] Stopped\n");
 exit(0);
 
-// ==================== HTTP 请求解析 ====================
+// ==================== HTTP  ====================
 
 function readHttpRequest($client): ?array {
     stream_set_timeout($client, 10);
@@ -394,7 +394,7 @@ function readHttpRequest($client): ?array {
     return compact('method', 'uri', 'path', 'queryString', 'headers', 'body');
 }
 
-// ==================== 路径解析 ====================
+// ====================  ====================
 
 function resolveFilePath(string $path, string $docRoot, string $entryFile): string {
     $path = '/' . ltrim(str_replace('\\', '/', $path), '/');
@@ -411,11 +411,11 @@ function resolveFilePath(string $path, string $docRoot, string $entryFile): stri
 
     if (file_exists($filePath) && !is_dir($filePath)) return $filePath;
 
-    // 框架路由: 不存在的路径 → 入口文件
+    // :  → 
     return $docRoot . '/' . $entryFile;
 }
 
-// ==================== PHP 执行 ====================
+// ==================== PHP  ====================
 
 function executePHP($client, string $filePath, array $request, string $docRoot, int $port): void {
     $method      = $request['method'];
@@ -425,20 +425,20 @@ function executePHP($client, string $filePath, array $request, string $docRoot, 
     $body        = $request['body'];
     $path        = $request['path'];
 
-    // 标记响应是否已发送，防止 shutdown function 重复发送
+    // ， shutdown function 
     $GLOBALS['__router_response_sent'] = false;
 
-    // 将 body 写入临时文件并重定向 stdin (fd 0)
-    // 这样 php://input 可以正确读取请求体
+    //  body  stdin (fd 0)
+    //  php://input 
     $tmpInput = null;
     if (strlen($body) > 0) {
         $tmpInput = tempnam(sys_get_temp_dir(), 'phpinput_');
         file_put_contents($tmpInput, $body);
         fclose(STDIN);
-        $GLOBALS['STDIN'] = fopen($tmpInput, 'r'); // 获得 fd 0
+        $GLOBALS['STDIN'] = fopen($tmpInput, 'r'); //  fd 0
     }
 
-    // 构建 $_SERVER
+    //  $_SERVER
     $_SERVER = [
         'REQUEST_METHOD'    => $method,
         'REQUEST_URI'       => $uri,
@@ -479,7 +479,7 @@ function executePHP($client, string $filePath, array $request, string $docRoot, 
         } elseif (stripos($ct, 'multipart/form-data') !== false) {
             parseMultipart($ct, $body, $_POST, $_FILES);
         } elseif (stripos($ct, 'application/json') !== false) {
-            // JSON body → $_POST fallback（当 php://input 在 CLI SAPI 下不可用时）
+            // JSON body → $_POST fallback（ php://input  CLI SAPI ）
             $decoded = json_decode($body, true);
             if (is_array($decoded)) $_POST = $decoded;
         }
@@ -498,10 +498,10 @@ function executePHP($client, string $filePath, array $request, string $docRoot, 
 
     $_REQUEST = array_merge($_GET, $_POST, $_COOKIE);
 
-    // 注册 shutdown function — 安全网：当脚本调用 exit() 或发生致命错误时发送响应
+    //  shutdown function — ： exit() 
     $responseClient = $client;
     register_shutdown_function(function () use ($responseClient, $tmpInput) {
-        // 如果响应已发送（正常路径），仅清理
+        // （），
         if (!empty($GLOBALS['__router_response_sent'])) {
             if ($tmpInput && file_exists($tmpInput)) @unlink($tmpInput);
             return;
@@ -527,8 +527,8 @@ function executePHP($client, string $filePath, array $request, string $docRoot, 
     http_response_code(200);
     if (function_exists('header_remove')) header_remove();
 
-    // 设置全局变量，让 PHP 脚本可以通过 $GLOBALS['__HTTP_RAW_BODY'] 获取原始请求体
-    // 这是 php://input 在 CLI SAPI + fork 模式下的可靠替代方案
+    // ， PHP  $GLOBALS['__HTTP_RAW_BODY'] 
+    //  php://input  CLI SAPI + fork 
     $GLOBALS['__HTTP_RAW_BODY'] = $body;
 
     chdir($docRoot);
@@ -544,12 +544,12 @@ function executePHP($client, string $filePath, array $request, string $docRoot, 
             . htmlspecialchars($e->getTraceAsString()) . "</pre>";
     }
 
-    // 自动保存 session 数据（模拟 PHP 原生 session 行为）
+    //  session （ PHP  session ）
     if (function_exists('session_write_close') && ($GLOBALS['__session_started'] ?? false)) {
         session_write_close();
     }
 
-    // 正常路径：显式发送响应（在 fclose 之前！）
+    // ：（ fclose ！）
     if (!$GLOBALS['__router_response_sent']) {
         $GLOBALS['__router_response_sent'] = true;
         $output = '';
@@ -565,7 +565,7 @@ function executePHP($client, string $filePath, array $request, string $docRoot, 
     }
 }
 
-// ==================== Multipart 解析 ====================
+// ==================== Multipart  ====================
 
 function parseMultipart(string $contentType, string $body, array &$post, array &$files): void {
     if (!preg_match('/boundary=(.+?)(?:;|$)/i', $contentType, $m)) return;
@@ -598,7 +598,7 @@ function parseMultipart(string $contentType, string $body, array &$post, array &
     }
 }
 
-// ==================== 响应发送 ====================
+// ====================  ====================
 
 function sendRawResponse($client, int $code, string $status, array $headers, string $body): void {
     $resp = "HTTP/1.1 $code $status\r\n";
@@ -614,7 +614,7 @@ function sendRawResponse($client, int $code, string $status, array $headers, str
     @fwrite($client, $resp);
 }
 
-// ==================== 静态文件服务 ====================
+// ====================  ====================
 
 function serveStaticFile($client, string $filePath): void {
     $mime = getMimeType($filePath);

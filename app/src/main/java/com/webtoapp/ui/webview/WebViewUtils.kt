@@ -9,12 +9,7 @@ import com.webtoapp.util.upgradeRemoteHttpToHttps
 
 internal fun normalizeWebUrlForSecurity(rawUrl: String?): String {
     val trimmed = rawUrl?.trim().orEmpty()
-    val withScheme = ensureWebUrlScheme(trimmed)
-    val upgraded = upgradeRemoteHttpToHttps(withScheme)
-    if (upgraded != trimmed) {
-        AppLogger.w("WebViewActivity", "Blocked insecure HTTP target, auto-upgraded to HTTPS: $trimmed -> $upgraded")
-    }
-    return upgraded
+    return ensureWebUrlScheme(trimmed)
 }
 
 internal fun normalizeExternalUrlForIntent(rawUrl: String): String {

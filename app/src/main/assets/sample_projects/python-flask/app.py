@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-Flask Analytics Dashboard — 精美的 Python Web 应用示例
-一个现代化的数据分析仪表盘，展示 Flask 的强大功能
+Flask Analytics Dashboard —  Python Web 
+， Flask 
 """
 import os
 import json
@@ -12,40 +12,40 @@ from flask import Flask, render_template_string, jsonify, request
 
 app = Flask(__name__)
 
-# ==================== 模拟数据 ====================
+# ====================  ====================
 
 def generate_weekly_data():
-    """生成最近 7 天的模拟数据"""
-    days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+    """ 7 """
+    days = ['', '', '', '', '', '', '']
     return [
         {'day': d, 'users': random.randint(180, 420), 'orders': random.randint(30, 95), 'revenue': random.randint(2800, 9500)}
         for d in days
     ]
 
 def generate_activities():
-    """生成最近活动记录"""
+    """"""
     actions = [
-        ('购买了高级会员计划', '💎', '#7c3aed'),
-        ('完成了首笔订单', '🛒', '#3b82f6'),
-        ('升级到企业版', '🚀', '#10b981'),
-        ('续费了年度订阅', '🔄', '#f59e0b'),
-        ('邀请了 3 位团队成员', '👥', '#ec4899'),
-        ('导出了数据报告', '📊', '#06b6d4'),
-        ('创建了新项目', '📁', '#8b5cf6'),
-        ('完成了安全认证', '🔒', '#10b981'),
+        ('', '💎', '#7c3aed'),
+        ('', '🛒', '#3b82f6'),
+        ('', '🚀', '#10b981'),
+        ('', '🔄', '#f59e0b'),
+        (' 3 ', '👥', '#ec4899'),
+        ('', '📊', '#06b6d4'),
+        ('', '📁', '#8b5cf6'),
+        ('', '🔒', '#10b981'),
     ]
-    names = ['张伟', '李娜', '王强', '刘洋', '陈静', '赵敏', '周杰', '吴芳', 'Alex Chen', 'Emily Wang']
+    names = ['', '', '', '', '', '', '', '', 'Alex Chen', 'Emily Wang']
     result = []
     now = datetime.now()
     for i in range(8):
         action, icon, color = actions[i % len(actions)]
         minutes_ago = random.randint(5, 720)
         if minutes_ago < 60:
-            time_str = f'{minutes_ago} 分钟前'
+            time_str = f'{minutes_ago} '
         elif minutes_ago < 1440:
-            time_str = f'{minutes_ago // 60} 小时前'
+            time_str = f'{minutes_ago // 60} '
         else:
-            time_str = f'{minutes_ago // 1440} 天前'
+            time_str = f'{minutes_ago // 1440} '
         result.append({
             'name': names[i % len(names)],
             'action': action,
@@ -56,7 +56,7 @@ def generate_activities():
         })
     return result
 
-# ==================== 路由 ====================
+# ====================  ====================
 
 DASHBOARD_HTML = r"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -98,7 +98,7 @@ body {
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
 }
-/* 顶部背景光效 */
+/*  */
 body::before {
     content: '';
     position: fixed;
@@ -453,7 +453,7 @@ body::before {
     <div class="stats-grid">
         <div class="stat-card" onclick="this.style.transform='scale(0.96)';setTimeout(()=>this.style.transform='',200)">
             <div class="stat-header">
-                <span class="stat-label">用户</span>
+                <span class="stat-label"></span>
                 <div class="stat-icon">👥</div>
             </div>
             <div class="stat-value">{{ stats.users }}</div>
@@ -461,7 +461,7 @@ body::before {
         </div>
         <div class="stat-card" onclick="this.style.transform='scale(0.96)';setTimeout(()=>this.style.transform='',200)">
             <div class="stat-header">
-                <span class="stat-label">营收</span>
+                <span class="stat-label"></span>
                 <div class="stat-icon">💰</div>
             </div>
             <div class="stat-value">${{ stats.revenue_display }}</div>
@@ -469,7 +469,7 @@ body::before {
         </div>
         <div class="stat-card" onclick="this.style.transform='scale(0.96)';setTimeout(()=>this.style.transform='',200)">
             <div class="stat-header">
-                <span class="stat-label">订单</span>
+                <span class="stat-label"></span>
                 <div class="stat-icon">📦</div>
             </div>
             <div class="stat-value">{{ stats.orders }}</div>
@@ -477,19 +477,19 @@ body::before {
         </div>
         <div class="stat-card" onclick="this.style.transform='scale(0.96)';setTimeout(()=>this.style.transform='',200)">
             <div class="stat-header">
-                <span class="stat-label">增长率</span>
+                <span class="stat-label"></span>
                 <div class="stat-icon">📈</div>
             </div>
             <div class="stat-value">+{{ stats.growth }}%</div>
-            <span class="stat-change up">↑ 稳健增长</span>
+            <span class="stat-change up">↑ </span>
         </div>
     </div>
 
     <!-- Weekly Chart -->
     <div class="section-card">
         <div class="section-header">
-            <span class="section-title">本周概览</span>
-            <span class="section-badge">📊 实时</span>
+            <span class="section-title"></span>
+            <span class="section-badge">📊 </span>
         </div>
         <div class="chart-container">
             {% for day in weekly_data %}
@@ -504,8 +504,8 @@ body::before {
     <!-- Activity Feed -->
     <div class="section-card" style="animation-delay: 0.35s;">
         <div class="section-header">
-            <span class="section-title">最近动态</span>
-            <span class="section-badge">🔔 今日</span>
+            <span class="section-title"></span>
+            <span class="section-badge">🔔 </span>
         </div>
         {% for activity in activities %}
         <div class="activity-item">
@@ -525,13 +525,13 @@ body::before {
     <div class="server-info">
         <div class="server-info-badge">
             <span class="dot"></span>
-            Flask {{ flask_version }} · Python {{ python_version }} · 运行中
+            Flask {{ flask_version }} · Python {{ python_version }} · 
         </div>
     </div>
 </div>
 
 <script>
-// 给柱状图添加交互式 tooltip
+//  tooltip
 document.querySelectorAll('.chart-bar').forEach(bar => {
     bar.addEventListener('click', function() {
         this.style.filter = 'brightness(1.3)';
@@ -570,14 +570,14 @@ def index():
         stats=stats,
         weekly_data=weekly,
         activities=generate_activities()[:6],
-        current_date=datetime.now().strftime('%Y年%m月%d日'),
+        current_date=datetime.now().strftime('%Y%m%d'),
         flask_version=flask_ver,
         python_version=f'{sys.version_info.major}.{sys.version_info.minor}',
     )
 
 @app.route('/api/stats')
 def api_stats():
-    """RESTful API 示例"""
+    """RESTful API """
     return jsonify({
         'status': 'ok',
         'data': {
@@ -595,7 +595,7 @@ def api_stats():
 
 @app.route('/api/activities')
 def api_activities():
-    """活动记录 API"""
+    """ API"""
     return jsonify({
         'status': 'ok',
         'data': generate_activities(),

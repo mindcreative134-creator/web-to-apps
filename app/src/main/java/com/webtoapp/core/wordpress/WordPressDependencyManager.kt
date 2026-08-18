@@ -185,12 +185,12 @@ object WordPressDependencyManager {
     fun getPhpExecutablePath(context: Context): String {
         val nativePhp = File(context.applicationInfo.nativeLibraryDir, "libphp.so")
         if (nativePhp.exists()) {
-            AppLogger.d(TAG, "使用 nativeLibraryDir PHP: ${nativePhp.absolutePath}")
+            AppLogger.d(TAG, " nativeLibraryDir PHP: ${nativePhp.absolutePath}")
             return nativePhp.absolutePath
         }
         // Note: brief English comment.
         val downloaded = File(getPhpDir(context), "php")
-        AppLogger.d(TAG, "使用下载目录 PHP: ${downloaded.absolutePath}")
+        AppLogger.d(TAG, " PHP: ${downloaded.absolutePath}")
         return downloaded.absolutePath
     }
     
@@ -249,11 +249,11 @@ object WordPressDependencyManager {
             }
             
             _downloadState.value = DownloadState.Complete
-            AppLogger.i(TAG, "所有 WordPress 依赖下载完成")
+            AppLogger.i(TAG, " WordPress Download complete")
             true
         } catch (e: Exception) {
-            AppLogger.e(TAG, "下载依赖失败", e)
-            _downloadState.value = DownloadState.Error(e.message ?: "未知错误")
+            AppLogger.e(TAG, "Failed", e)
+            _downloadState.value = DownloadState.Error(e.message ?: "UnknownError")
             false
         }
     }
@@ -278,8 +278,8 @@ object WordPressDependencyManager {
             }
             success
         } catch (e: Exception) {
-            AppLogger.e(TAG, "下载 PHP 依赖失败", e)
-            _downloadState.value = DownloadState.Error(e.message ?: "未知错误")
+            AppLogger.e(TAG, " PHP Failed", e)
+            _downloadState.value = DownloadState.Error(e.message ?: "UnknownError")
             false
         }
     }
@@ -289,7 +289,7 @@ object WordPressDependencyManager {
      */
     fun clearCache(context: Context) {
         getDepsDir(context).deleteRecursively()
-        AppLogger.i(TAG, "依赖缓存已清理")
+        AppLogger.i(TAG, "")
     }
     
     /**
@@ -327,15 +327,15 @@ object WordPressDependencyManager {
         context: Context?
     ): Boolean {
         for ((urlIndex, url) in urls.withIndex()) {
-            val sourceName = if (urls.size > 1) "$displayName [源${urlIndex + 1}/${urls.size}]" else displayName
-            AppLogger.i(TAG, "尝试下载 $sourceName: $url")
+            val sourceName = if (urls.size > 1) "$displayName [${urlIndex + 1}/${urls.size}]" else displayName
+            AppLogger.i(TAG, " $sourceName: $url")
             
             for (attempt in 1..MAX_RETRY_PER_URL) {
                 val success = DependencyDownloadEngine.downloadFile(url, destFile, sourceName, context)
                 if (success) return true
                 
                 if (attempt < MAX_RETRY_PER_URL) {
-                    AppLogger.i(TAG, "$sourceName 下载失败, ${RETRY_DELAY_MS / 1000}s 后重试 ($attempt/$MAX_RETRY_PER_URL)")
+                    AppLogger.i(TAG, "$sourceName Download failed, ${RETRY_DELAY_MS / 1000}s  ($attempt/$MAX_RETRY_PER_URL)")
                     kotlinx.coroutines.delay(RETRY_DELAY_MS)
                     DependencyDownloadEngine._state.value = DependencyDownloadEngine.State.Idle
                 }
@@ -345,7 +345,7 @@ object WordPressDependencyManager {
             if (urlIndex < urls.lastIndex) {
                 val tmpFile = File(destFile.parentFile, "${destFile.name}.tmp")
                 tmpFile.delete()
-                AppLogger.i(TAG, "$sourceName 失败，切换下一个源...")
+                AppLogger.i(TAG, "$sourceName Failed，...")
                 DependencyDownloadEngine._state.value = DependencyDownloadEngine.State.Idle
             }
         }
@@ -367,8 +367,8 @@ object WordPressDependencyManager {
     private suspend fun downloadPhp(context: Context, mirror: MirrorConfig): Boolean {
         val abi = getDeviceAbi()
         if (abi != "arm64-v8a") {
-            AppLogger.e(TAG, "PHP 二进制仅支持 arm64-v8a, 当前设备: $abi")
-            _downloadState.value = DownloadState.Error("PHP 二进制仅支持 arm64 设备")
+            AppLogger.e(TAG, "PHP  arm64-v8a, Current: $abi")
+            _downloadState.value = DownloadState.Error("PHP  arm64 ")
             return false
         }
         
@@ -377,7 +377,7 @@ object WordPressDependencyManager {
         val destDir = getPhpDir(context)
         val archiveFile = File(getDepsDir(context), fileName)
         
-        AppLogger.i(TAG, "下载 PHP 二进制 (共 ${phpUrls.size} 个源)")
+        AppLogger.i(TAG, " PHP  ( ${phpUrls.size} )")
         
         // Note: brief English comment.
         val downloaded = downloadWithRetry(phpUrls, archiveFile, "PHP $PHP_VERSION ($abi)", context)
@@ -408,10 +408,10 @@ object WordPressDependencyManager {
                     phpBinary.copyTo(targetBinary, overwrite = true)
                     targetBinary.setExecutable(true, false)
                 }
-                AppLogger.i(TAG, "PHP 二进制已就绪: ${targetBinary.absolutePath}")
+                AppLogger.i(TAG, "PHP : ${targetBinary.absolutePath}")
             } else {
-                AppLogger.e(TAG, "解压后未找到 PHP 二进制")
-                _downloadState.value = DownloadState.Error("解压后未找到 PHP 二进制")
+                AppLogger.e(TAG, " PHP ")
+                _downloadState.value = DownloadState.Error(" PHP ")
                 return false
             }
             
@@ -419,8 +419,8 @@ object WordPressDependencyManager {
             archiveFile.delete()
             return true
         } catch (e: Exception) {
-            AppLogger.e(TAG, "解压 PHP 失败", e)
-            _downloadState.value = DownloadState.Error("解压 PHP 失败: ${e.message}")
+            AppLogger.e(TAG, " PHP Failed", e)
+            _downloadState.value = DownloadState.Error(" PHP Failed: ${e.message}")
             return false
         }
     }
@@ -434,7 +434,7 @@ object WordPressDependencyManager {
         // Note: brief English comment.
         val archiveFile = File(destDir, "wordpress-core.tar.gz")
         
-        AppLogger.i(TAG, "下载 WordPress 核心 (共 ${wpUrls.size} 个源)")
+        AppLogger.i(TAG, " WordPress  ( ${wpUrls.size} )")
         
         val downloaded = downloadWithRetry(wpUrls, archiveFile, "WordPress $WORDPRESS_VERSION", context)
         syncEngineState()
@@ -449,15 +449,15 @@ object WordPressDependencyManager {
             // Note: brief English comment.
             val wpDir = File(destDir, "wordpress")
             if (!wpDir.exists() || !File(wpDir, "wp-includes/version.php").exists()) {
-                _downloadState.value = DownloadState.Error("WordPress 解压不完整")
+                _downloadState.value = DownloadState.Error("WordPress ")
                 return false
             }
             
-            AppLogger.i(TAG, "WordPress 核心已就绪")
+            AppLogger.i(TAG, "WordPress ")
             return true
         } catch (e: Exception) {
-            AppLogger.e(TAG, "解压 WordPress 失败", e)
-            _downloadState.value = DownloadState.Error("解压 WordPress 失败: ${e.message}")
+            AppLogger.e(TAG, " WordPress Failed", e)
+            _downloadState.value = DownloadState.Error(" WordPress Failed: ${e.message}")
             return false
         }
     }
@@ -471,7 +471,7 @@ object WordPressDependencyManager {
         val destDir = getDepsDir(context)
         val archiveFile = File(destDir, fileName)
         
-        AppLogger.i(TAG, "下载 SQLite 插件: $url")
+        AppLogger.i(TAG, " SQLite : $url")
         
         val downloaded = downloadWithRetry(url, archiveFile, "SQLite Plugin $SQLITE_PLUGIN_VERSION", context)
         syncEngineState()
@@ -485,15 +485,15 @@ object WordPressDependencyManager {
             
             val pluginDir = File(destDir, "sqlite-database-integration")
             if (!pluginDir.exists()) {
-                _downloadState.value = DownloadState.Error("SQLite 插件解压不完整")
+                _downloadState.value = DownloadState.Error("SQLite ")
                 return false
             }
             
-            AppLogger.i(TAG, "SQLite 插件已就绪")
+            AppLogger.i(TAG, "SQLite ")
             return true
         } catch (e: Exception) {
-            AppLogger.e(TAG, "解压 SQLite 插件失败", e)
-            _downloadState.value = DownloadState.Error("解压 SQLite 插件失败: ${e.message}")
+            AppLogger.e(TAG, " SQLite Failed", e)
+            _downloadState.value = DownloadState.Error(" SQLite Failed: ${e.message}")
             return false
         }
     }

@@ -221,7 +221,7 @@ internal class AiModelCatalogSupport(
                 }
             }
         } catch (e: Exception) {
-            AppLogger.e("AiModelCatalogSupport", "解析模型列表失败: ${e.message}, response: $response")
+            AppLogger.e("AiModelCatalogSupport", "Failed: ${e.message}, response: $response")
             emptyList()
         }
     }

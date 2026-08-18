@@ -13,75 +13,75 @@ import java.io.*
 import java.util.zip.*
 
 /**
- * 全面性能优化器
  * 
- * 利用 Linux 构建环境（esbuild）+ 纯 Kotlin 实现，对 WebToApp 应用进行全方位性能优化：
  * 
- * 一、资源优化（减小 APK 体积）
- *   - 图片压缩：PNG/JPEG 质量优化、WebP 转换
- *   - JS/CSS 压缩：esbuild minify 或纯 Kotlin fallback
- *   - 移除未使用资源：清理模板 APK 中不需要的文件
- *   - SVG 精简：移除注释和多余空白
+ *  Linux Build（esbuild）+  Kotlin ， WebToApp App：
  * 
- * 二、构建速度优化（加速 APK 打包）
- *   - 并行文件处理：利用协程并发处理资源
- *   - 流式 ZIP 处理：避免大文件全量加载到内存
- *   - 智能缓存：缓存已优化的资源，避免重复处理
- *   - 增量处理：只处理变更的文件
+ * 、（ APK ）
+ *   - ：PNG/JPEG 、WebP 
+ *   - JS/CSS ：esbuild minify  Kotlin fallback
+ *   - ： APK 
+ *   - SVG ：
  * 
- * 三、加载速度优化（提升应用启动和页面加载）
- *   - 关键 CSS 内联：提取关键渲染路径 CSS
- *   - 资源预加载提示：注入 preload/prefetch/preconnect
- *   - 图片懒加载：注入 Intersection Observer 懒加载
- *   - Script 优化：自动添加 defer/async 属性
- *   - DNS 预解析：注入 dns-prefetch 提示
+ * 、Build（ APK Build）
+ *   - ：
+ *   -  ZIP ：
+ *   - ：，
+ *   - ：
  * 
- * 四、运行时性能优化
- *   - WebView 渲染优化脚本注入
- *   - 内存管理优化建议
- *   - 滚动性能优化（passive listeners）
+ * 、（App）
+ *   -  CSS ： CSS
+ *   - Notice： preload/prefetch/preconnect
+ *   - ： Intersection Observer 
+ *   - Script ： defer/async 
+ *   - DNS ： dns-prefetch Notice
+ * 
+ * 、
+ *   - WebView 
+ *   - 
+ *   - （passive listeners）
  */
 object PerformanceOptimizer {
     
     private const val TAG = "PerformanceOptimizer"
     
-    // 优化缓存目录
+    // Note
     private const val CACHE_DIR = "perf_optimize_cache"
     
-    // 图片压缩阈值（超过此大小才压缩）
+    // （）
     private const val IMAGE_COMPRESS_THRESHOLD = 10 * 1024L // 10KB
     
-    // JS/CSS 压缩阈值
+    // JS/CSS 
     private const val CODE_MINIFY_THRESHOLD = 512L // 512 bytes
     
     /**
-     * 性能优化配置
+     * 
      */
     data class OptimizeConfig(
-        // 资源优化
+        // Note
         val compressImages: Boolean = true,
-        val imageQuality: Int = 80,           // JPEG 质量 0-100
+        val imageQuality: Int = 80,           // JPEG  0-100
         val convertToWebP: Boolean = true,    // PNG/JPEG → WebP
-        val minifyCode: Boolean = true,       // JS/CSS 压缩
-        val minifySvg: Boolean = true,        // SVG 精简
+        val minifyCode: Boolean = true,       // JS/CSS 
+        val minifySvg: Boolean = true,        // SVG 
         val removeUnusedResources: Boolean = true,
         
-        // 构建优化
+        // Build
         val parallelProcessing: Boolean = true,
         val enableCache: Boolean = true,
         
-        // 加载优化
+        // Note
         val injectPreloadHints: Boolean = true,
         val injectLazyLoading: Boolean = true,
         val optimizeScripts: Boolean = true,
         val injectDnsPrefetch: Boolean = true,
         
-        // 运行时优化
+        // Note
         val injectPerformanceScript: Boolean = true
     )
     
     /**
-     * 优化结果统计
+     * 
      */
     data class OptimizeStats(
         val originalSize: Long = 0,
@@ -98,11 +98,11 @@ object PerformanceOptimizer {
         val savedPercent: Float get() = if (originalSize > 0) (savedBytes * 100f / originalSize) else 0f
     }
     
-    // ==================== 一、资源优化 ====================
+    // ==================== 、 ====================
     
     /**
-     * 优化目录中的所有资源文件
-     * 适用于 HTML/前端/WordPress 等项目的资源文件夹
+     * 
+     *  HTML//WordPress 
      */
     suspend fun optimizeResources(
         context: Context,
@@ -129,11 +129,11 @@ object PerformanceOptimizer {
         val totalFiles = allFiles.size
         var processedCount = 0
         
-        onProgress("扫描文件...", 0f)
+        onProgress("...", 0f)
         
         val esbuildAvailable = NativeNodeEngine.isAvailable(context)
         
-        // 按类型分组
+        // Note
         val imageFiles = mutableListOf<File>()
         val jsFiles = mutableListOf<File>()
         val cssFiles = mutableListOf<File>()
@@ -151,9 +151,9 @@ object PerformanceOptimizer {
             }
         }
         
-        // 1. 图片压缩
+        // 1. 
         if (config.compressImages && imageFiles.isNotEmpty()) {
-            onProgress("压缩图片 (${imageFiles.size})...", 0.1f)
+            onProgress(" (${imageFiles.size})...", 0.1f)
             
             if (config.parallelProcessing) {
                 coroutineScope {
@@ -167,7 +167,7 @@ object PerformanceOptimizer {
                                     }
                                     Unit
                                 } catch (e: Exception) {
-                                    synchronized(errors) { errors.add("图片压缩失败: ${file.name}: ${e.message}") }
+                                    synchronized(errors) { errors.add("Failed: ${file.name}: ${e.message}") }
                                 }
                             }
                         }
@@ -182,17 +182,17 @@ object PerformanceOptimizer {
                             if (saved > 0) imagesCompressed++
                         }
                     } catch (e: Exception) {
-                        errors.add("图片压缩失败: ${file.name}: ${e.message}")
+                        errors.add("Failed: ${file.name}: ${e.message}")
                     }
                     processedCount++
-                    onProgress("压缩图片: ${file.name}", processedCount.toFloat() / totalFiles * 0.4f)
+                    onProgress(": ${file.name}", processedCount.toFloat() / totalFiles * 0.4f)
                 }
             }
         }
         
-        // 2. JS/CSS 压缩
+        // 2. JS/CSS 
         if (config.minifyCode) {
-            onProgress("压缩代码...", 0.4f)
+            onProgress("...", 0.4f)
             
             for (jsFile in jsFiles) {
                 if (jsFile.length() > CODE_MINIFY_THRESHOLD) {
@@ -204,11 +204,11 @@ object PerformanceOptimizer {
                         }
                         if (result) codeMinified++
                     } catch (e: Exception) {
-                        errors.add("JS 压缩失败: ${jsFile.name}: ${e.message}")
+                        errors.add("JS Failed: ${jsFile.name}: ${e.message}")
                     }
                 }
                 processedCount++
-                onProgress("压缩 JS: ${jsFile.name}", 0.4f + processedCount.toFloat() / totalFiles * 0.2f)
+                onProgress(" JS: ${jsFile.name}", 0.4f + processedCount.toFloat() / totalFiles * 0.2f)
             }
             
             for (cssFile in cssFiles) {
@@ -221,42 +221,42 @@ object PerformanceOptimizer {
                         }
                         if (result) codeMinified++
                     } catch (e: Exception) {
-                        errors.add("CSS 压缩失败: ${cssFile.name}: ${e.message}")
+                        errors.add("CSS Failed: ${cssFile.name}: ${e.message}")
                     }
                 }
                 processedCount++
-                onProgress("压缩 CSS: ${cssFile.name}", 0.6f + processedCount.toFloat() / totalFiles * 0.1f)
+                onProgress(" CSS: ${cssFile.name}", 0.6f + processedCount.toFloat() / totalFiles * 0.1f)
             }
         }
         
-        // 3. SVG 精简
+        // 3. SVG 
         if (config.minifySvg && svgFiles.isNotEmpty()) {
-            onProgress("优化 SVG...", 0.7f)
+            onProgress(" SVG...", 0.7f)
             for (svgFile in svgFiles) {
                 try {
                     if (minifySvg(svgFile)) codeMinified++
                 } catch (e: Exception) {
-                    errors.add("SVG 优化失败: ${svgFile.name}: ${e.message}")
+                    errors.add("SVG Failed: ${svgFile.name}: ${e.message}")
                 }
             }
         }
         
-        // 4. HTML 优化（注入性能提示）
+        // 4. HTML （Notice）
         if (htmlFiles.isNotEmpty()) {
-            onProgress("优化 HTML...", 0.8f)
+            onProgress(" HTML...", 0.8f)
             for (htmlFile in htmlFiles) {
                 try {
                     optimizeHtml(htmlFile, config)
                 } catch (e: Exception) {
-                    errors.add("HTML 优化失败: ${htmlFile.name}: ${e.message}")
+                    errors.add("HTML Failed: ${htmlFile.name}: ${e.message}")
                 }
             }
         }
         
-        // 统计最终大小
+        // Note
         optimizedSize = allFiles.filter { it.exists() }.sumOf { it.length() }
         
-        onProgress("优化完成", 1f)
+        onProgress("", 1f)
         
         OptimizeStats(
             originalSize = originalSize,
@@ -270,8 +270,8 @@ object PerformanceOptimizer {
     }
     
     /**
-     * 在 APK 打包前优化嵌入的资源文件
-     * 调用点：ApkBuilder.modifyApk → 写入 assets 前
+     *  APK Build
+     * ：ApkBuilder.modifyApk →  assets 
      */
     suspend fun optimizeFileForApk(
         context: Context,
@@ -305,14 +305,14 @@ object PerformanceOptimizer {
                 else -> false
             }
         } catch (e: Exception) {
-            AppLogger.d(TAG, "单文件优化失败: ${file.name}", e)
+            AppLogger.d(TAG, "Failed: ${file.name}", e)
             false
         }
     }
     
     /**
-     * 优化 APK 打包时的 ZIP 流数据
-     * 返回优化后的字节数组（用于直接写入 ZipOutputStream）
+     *  APK Build ZIP 
+     * Back（ ZipOutputStream）
      */
     suspend fun optimizeBytesForApk(
         context: Context,
@@ -346,22 +346,22 @@ object PerformanceOptimizer {
                 else -> data
             }
         } catch (e: Exception) {
-            AppLogger.d(TAG, "字节流优化失败: $fileName", e)
+            AppLogger.d(TAG, "Failed: $fileName", e)
             data
         }
     }
     
-    // ==================== 二、构建速度优化 ====================
+    // ==================== 、Build ====================
     
     /**
-     * 获取优化缓存目录
+     * 
      */
     fun getCacheDir(context: Context): File {
         return File(context.cacheDir, CACHE_DIR).apply { mkdirs() }
     }
     
     /**
-     * 检查文件是否已被缓存优化
+     * 
      */
     fun isCached(context: Context, file: File): Boolean {
         val cacheFile = getCachedFile(context, file)
@@ -369,7 +369,7 @@ object PerformanceOptimizer {
     }
     
     /**
-     * 获取缓存文件路径
+     * 
      */
     private fun getCachedFile(context: Context, file: File): File {
         val hash = "${file.absolutePath.hashCode()}_${file.length()}_${file.lastModified()}"
@@ -377,7 +377,7 @@ object PerformanceOptimizer {
     }
     
     /**
-     * 清理优化缓存
+     * 
      */
     fun clearCache(context: Context): Long {
         val cacheDir = getCacheDir(context)
@@ -388,25 +388,25 @@ object PerformanceOptimizer {
     }
     
     /**
-     * 判断模板 APK 中哪些文件可以安全移除以减小体积
+     *  APK 
      */
     fun getRemovableEntries(entryName: String, appType: String): Boolean {
-        // 不需要的语言资源（只保留基础语言）
+        // （）
         if (entryName.startsWith("res/") && entryName.contains("-")) {
             val dirName = entryName.substringAfter("res/").substringBefore("/")
-            // 保留默认和常见的资源目录
+            // Default
             if (dirName.startsWith("values-") && !dirName.startsWith("values-zh") && 
                 !dirName.startsWith("values-en") && !dirName.startsWith("values-ar")) {
                 return true
             }
         }
         
-        // 不使用的 assets 模板
+        //  assets 
         if (entryName.startsWith("assets/template/") && appType != "FRONTEND") {
             return true
         }
         
-        // 不使用的 BGM 默认文件
+        //  BGM Default
         if (entryName.startsWith("assets/bgm/default") && appType != "WEB") {
             return true
         }
@@ -414,11 +414,11 @@ object PerformanceOptimizer {
         return false
     }
     
-    // ==================== 三、加载速度优化 ====================
+    // ==================== 、 ====================
     
     /**
-     * 生成 WebView 性能优化注入脚本
-     * 在 WebView 加载页面时注入，提升页面加载和渲染性能
+     *  WebView 
+     *  WebView ，
      */
     fun generatePerformanceScript(): String {
         return """
@@ -427,7 +427,7 @@ object PerformanceOptimizer {
     if (window.__wta_perf_injected) return;
     window.__wta_perf_injected = true;
     
-    // 1. 图片懒加载 (Intersection Observer)
+    // 1.  (Intersection Observer)
     if ('IntersectionObserver' in window) {
         var lazyObserver = new IntersectionObserver(function(entries) {
             entries.forEach(function(entry) {
@@ -452,7 +452,7 @@ object PerformanceOptimizer {
         });
     }
     
-    // 2. 被动事件监听器（滚动性能优化）
+    // 2. （）
     var origAdd = EventTarget.prototype.addEventListener;
     var passiveEvents = { touchstart: 1, touchmove: 1, wheel: 1, mousewheel: 1, scroll: 1 };
     EventTarget.prototype.addEventListener = function(type, fn, opts) {
@@ -464,7 +464,7 @@ object PerformanceOptimizer {
         return origAdd.call(this, type, fn, opts);
     };
     
-    // 3. 预连接常见 CDN
+    // 3.  CDN
     var cdnDomains = [];
     document.querySelectorAll('script[src], link[href]').forEach(function(el) {
         try {
@@ -484,7 +484,7 @@ object PerformanceOptimizer {
         }
     });
     
-    // 4. 长任务监控 + 自动让步
+    // 4.  + 
     if ('PerformanceObserver' in window) {
         try {
             var longTaskObserver = new PerformanceObserver(function(list) {
@@ -498,7 +498,7 @@ object PerformanceOptimizer {
         } catch(e) { /* PerformanceObserver not supported */ }
     }
     
-    // 5. 资源加载优先级优化
+    // 5. 
     document.querySelectorAll('img').forEach(function(img) {
         if (img.getBoundingClientRect().top > window.innerHeight * 1.5) {
             img.loading = 'lazy';
@@ -508,20 +508,20 @@ object PerformanceOptimizer {
         }
     });
     
-    // 6. CSS 动画性能优化（will-change 提示）
+    // 6. CSS （will-change Notice）
     var style = document.createElement('style');
     style.textContent = '.wta-animate{will-change:transform,opacity}.wta-gpu{transform:translateZ(0)}';
     document.head.appendChild(style);
     
-    // 7. 内存优化：页面隐藏时释放非关键资源
+    // 7. ：
     document.addEventListener('visibilitychange', function() {
         if (document.hidden) {
-            // 暂停视频
+            // Note
             document.querySelectorAll('video').forEach(function(v) { 
                 if (!v.paused) { v.dataset.wtaWasPlaying = '1'; v.pause(); }
             });
         } else {
-            // 恢复视频
+            // Note
             document.querySelectorAll('video[data-wta-was-playing]').forEach(function(v) {
                 v.play().catch(function(){ /* autoplay blocked */ });
                 delete v.dataset.wtaWasPlaying;
@@ -529,7 +529,7 @@ object PerformanceOptimizer {
         }
     });
     
-    // 8. 首次内容绘制加速：关键 CSS 阻塞检测
+    // 8. ： CSS 
     if (window.performance && performance.getEntriesByType) {
         var cssEntries = performance.getEntriesByType('resource').filter(function(r) {
             return r.initiatorType === 'link' && r.name.endsWith('.css');
@@ -543,12 +543,12 @@ object PerformanceOptimizer {
     }
     
     /**
-     * 生成 DNS 预解析和资源预加载的 HTML 头部注入
+     *  DNS  HTML 
      */
     fun generatePreloadHead(htmlContent: String): String {
         val hints = StringBuilder()
         
-        // 提取外部域名
+        // Note
         val urlRegex = Regex("""(https?://[^/"'\s>]+)""")
         val domains = urlRegex.findAll(htmlContent)
             .map { it.groupValues[1] }
@@ -560,7 +560,7 @@ object PerformanceOptimizer {
             hints.appendLine("""<link rel="preconnect" href="$domain" crossorigin>""")
         }
         
-        // 预加载关键字体
+        // Note
         val fontRegex = Regex("""url\(['"]?([^'")\s]+\.woff2?)['"]?\)""")
         val fonts = fontRegex.findAll(htmlContent)
             .map { it.groupValues[1] }
@@ -575,13 +575,13 @@ object PerformanceOptimizer {
     }
     
     /**
-     * 优化 HTML 文件：注入性能优化标签
+     *  HTML ：
      */
     private fun optimizeHtml(htmlFile: File, config: OptimizeConfig): Boolean {
         val content = htmlFile.readText()
         var modified = content
         
-        // 1. 注入 DNS 预解析
+        // 1.  DNS 
         if (config.injectDnsPrefetch) {
             val preloadHead = generatePreloadHead(content)
             if (preloadHead.isNotBlank()) {
@@ -592,7 +592,7 @@ object PerformanceOptimizer {
             }
         }
         
-        // 2. 图片懒加载属性
+        // 2. 
         if (config.injectLazyLoading) {
             modified = injectLazyLoading(modified)
         }
@@ -602,7 +602,7 @@ object PerformanceOptimizer {
             modified = optimizeScriptTags(modified)
         }
         
-        // 4. 注入 viewport 优化
+        // 4.  viewport 
         if (!modified.contains("viewport", ignoreCase = true)) {
             val headIdx = modified.indexOf("<head>", ignoreCase = true)
             if (headIdx >= 0) {
@@ -620,17 +620,17 @@ object PerformanceOptimizer {
     }
     
     /**
-     * 注入图片懒加载
+     * 
      */
     private fun injectLazyLoading(html: String): String {
-        // 给非首屏图片添加 loading="lazy"
+        //  loading="lazy"
         val imgRegex = Regex("""<img([^>]*?)(/?>)""", RegexOption.IGNORE_CASE)
         var count = 0
         return imgRegex.replace(html) { match ->
             count++
             val attrs = match.groupValues[1]
             val close = match.groupValues[2]
-            // 前 2 张图片不懒加载（可能在首屏）
+            //  2 （）
             if (count > 2 && !attrs.contains("loading=", ignoreCase = true)) {
                 """<img$attrs loading="lazy" decoding="async"$close"""
             } else if (!attrs.contains("decoding=", ignoreCase = true)) {
@@ -642,7 +642,7 @@ object PerformanceOptimizer {
     }
     
     /**
-     * 优化 script 标签：添加 defer 属性
+     *  script ： defer 
      */
     private fun optimizeScriptTags(html: String): String {
         val scriptRegex = Regex("""<script([^>]*)\ssrc=["']([^"']+)["']([^>]*)>""", RegexOption.IGNORE_CASE)
@@ -651,7 +651,7 @@ object PerformanceOptimizer {
             val src = match.groupValues[2]
             val after = match.groupValues[3]
             val fullAttrs = before + after
-            // 不修改已有 defer/async/type=module 的 script
+            //  defer/async/type=module  script
             if (fullAttrs.contains("defer", ignoreCase = true) ||
                 fullAttrs.contains("async", ignoreCase = true) ||
                 fullAttrs.contains("type=\"module\"", ignoreCase = true) ||
@@ -663,19 +663,19 @@ object PerformanceOptimizer {
         }
     }
     
-    // ==================== 私有优化方法 ====================
+    // ====================  ====================
     
     /**
-     * 压缩图片文件（就地替换）
-     * @return 节省的字节数
+     * （）
+     * @return 
      */
     private fun compressImage(file: File, config: OptimizeConfig): Long {
         val originalSize = file.length()
         
-        // 解码图片
+        // Note
         val options = BitmapFactory.Options().apply {
             inSampleSize = 1
-            // 大图片降采样
+            // Note
             if (originalSize > 1024 * 1024) inSampleSize = 2
             if (originalSize > 5 * 1024 * 1024) inSampleSize = 4
         }
@@ -686,29 +686,29 @@ object PerformanceOptimizer {
         try {
             val tempFile = File(file.parent, "${file.nameWithoutExtension}_opt.${file.extension}")
             
-            // 选择输出格式
+            // Note
             var format: Bitmap.CompressFormat
             var quality: Int
             
             if (config.convertToWebP && file.extension.lowercase() in listOf("png", "jpg", "jpeg")) {
                 format = Bitmap.CompressFormat.WEBP
                 quality = config.imageQuality
-                // WebP 输出文件
+                // WebP 
                 val webpFile = File(file.parent, "${file.nameWithoutExtension}.webp")
                 FileOutputStream(webpFile).use { out ->
                     bitmap.compress(format, quality, out)
                 }
-                // 如果 WebP 更小，替换原文件
+                //  WebP ，
                 if (webpFile.length() < originalSize) {
                     file.delete()
-                    // 保留 WebP 文件即可，HTML 引用更新由 HtmlProjectOptimizer 处理
+                    //  WebP ，HTML  HtmlProjectOptimizer 
                     return originalSize - webpFile.length()
                 } else {
                     webpFile.delete()
                 }
             }
             
-            // 常规压缩（不转 WebP 或 WebP 不够小时的 fallback）
+            // （ WebP  WebP  fallback）
             format = when (file.extension.lowercase()) {
                 "png" -> Bitmap.CompressFormat.PNG
                 else -> Bitmap.CompressFormat.JPEG
@@ -733,7 +733,7 @@ object PerformanceOptimizer {
     }
     
     /**
-     * 压缩图片字节数据
+     * 
      */
     private fun compressImageBytes(data: ByteArray, ext: String, config: OptimizeConfig): ByteArray? {
         val bitmap = BitmapFactory.decodeByteArray(data, 0, data.size) ?: return null
@@ -753,7 +753,7 @@ object PerformanceOptimizer {
     }
     
     /**
-     * 使用 esbuild 压缩代码文件
+     *  esbuild 
      */
     private suspend fun minifyWithEsbuild(context: Context, file: File): Boolean {
         val tempOutput = File(file.parentFile, "${file.nameWithoutExtension}.min.${file.extension}")
@@ -785,7 +785,7 @@ object PerformanceOptimizer {
     }
     
     /**
-     * 压缩代码字节数据（通过临时文件调用 esbuild）
+     * （ esbuild）
      */
     private suspend fun minifyCodeBytes(
         context: Context,
@@ -825,7 +825,7 @@ object PerformanceOptimizer {
     }
     
     /**
-     * JS 压缩 fallback（纯 Kotlin）
+     * JS  fallback（ Kotlin）
      */
     private fun minifyJsFallback(file: File): Boolean {
         val content = file.readText()
@@ -838,7 +838,7 @@ object PerformanceOptimizer {
     }
     
     /**
-     * CSS 压缩 fallback（纯 Kotlin）
+     * CSS  fallback（ Kotlin）
      */
     private fun minifyCssFallback(file: File): Boolean {
         val content = file.readText()
@@ -851,41 +851,41 @@ object PerformanceOptimizer {
     }
     
     /**
-     * JS 内容压缩（移除注释、多余空白）
+     * JS （、）
      */
     private fun minifyJsContent(content: String): String? {
         if (content.length < 100) return null
         var result = content
-        // 移除单行注释（注意不要移除 URL 中的 //）
+        // （ URL  //）
         result = result.replace(Regex("""(?<![:"'])//[^\n]*"""), "")
-        // 移除多行注释
+        // Note
         result = result.replace(Regex("""/\*[\s\S]*?\*/"""), "")
-        // 压缩空白
+        // Note
         result = result.replace(Regex("""\s+"""), " ")
-        // 移除操作符周围的空格
+        // Note
         result = result.replace(Regex("""\s*([{}();,:])\s*"""), "$1")
         return result.trim()
     }
     
     /**
-     * CSS 内容压缩
+     * CSS 
      */
     private fun minifyCssContent(content: String): String? {
         if (content.length < 100) return null
         var result = content
-        // 移除注释
+        // Note
         result = result.replace(Regex("""/\*[\s\S]*?\*/"""), "")
-        // 压缩空白
+        // Note
         result = result.replace(Regex("""\s+"""), " ")
-        // 移除操作符周围的空格
+        // Note
         result = result.replace(Regex("""\s*([{}:;,])\s*"""), "$1")
-        // 移除最后一个分号
+        // Note
         result = result.replace(Regex(""";}"""), "}")
         return result.trim()
     }
     
     /**
-     * SVG 精简
+     * SVG 
      */
     private fun minifySvg(file: File): Boolean {
         val content = file.readText()
@@ -907,13 +907,13 @@ object PerformanceOptimizer {
     private fun minifySvgContent(content: String): String? {
         if (content.length < 100) return null
         var result = content
-        // 移除 XML 注释
+        //  XML 
         result = result.replace(Regex("""<!--[\s\S]*?-->"""), "")
-        // 移除多余空白
+        // Note
         result = result.replace(Regex("""\s+"""), " ")
-        // 移除标签间空白
+        // Note
         result = result.replace(Regex(""">\s+<"""), "><")
-        // 移除 metadata
+        //  metadata
         result = result.replace(Regex("""<metadata[\s\S]*?</metadata>""", RegexOption.IGNORE_CASE), "")
         return result.trim()
     }

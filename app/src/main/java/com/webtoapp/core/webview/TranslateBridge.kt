@@ -11,19 +11,19 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * 多引擎翻译桥接 — 在 Native 层执行翻译请求，避免 CORS 限制
+ * Translate —  Native Translate， CORS 
  *
- * 支持的翻译引擎（按优先级自动降级）：
- * 1. Google Translate (translate.googleapis.com)    — 免费、无限制
- * 2. MyMemory       (api.mymemory.translated.net)  — 开源翻译记忆库
- * 3. LibreTranslate  (libretranslate.com)           — 自托管开源翻译引擎
- * 4. Lingva         (lingva.ml)                     — 开源 Google 前端代理
+ * Translate（）：
+ * 1. Google Translate (translate.googleapis.com)    — 、None
+ * 2. MyMemory       (api.mymemory.translated.net)  — Translate
+ * 3. LibreTranslate  (libretranslate.com)           — Translate
+ * 4. Lingva         (lingva.ml)                     —  Google 
  *
- * 设计原则：
- * - 不依赖任何特定浏览器或 Chrome 专属 API
- * - 所有请求在 Native 层通过 HttpURLConnection 发起，直接绕过 WebView CORS
- * - 自动引擎降级：当前引擎连续失败 ≥3 次后自动切换到下一引擎
- * - 线程安全：所有翻译在 Dispatchers.IO 上执行，回调通过 Dispatchers.Main 回传 WebView
+ * ：
+ * -  Chrome  API
+ * -  Native  HttpURLConnection ， WebView CORS
+ * - ：CurrentFailed ≥3 
+ * - ：Translate Dispatchers.IO ， Dispatchers.Main  WebView
  */
 class TranslateBridge(
     private val webView: WebView,
@@ -33,7 +33,7 @@ class TranslateBridge(
         private const val TAG = "TranslateBridge"
         const val JS_INTERFACE_NAME = "_nativeTranslate"
 
-        /** 翻译引擎枚举 — 按优先级排列 */
+        /** Translate —  */
         enum class TranslateEngine(val displayName: String) {
             GOOGLE("Google Translate"),
             MYMEMORY("MyMemory"),
@@ -41,58 +41,58 @@ class TranslateBridge(
             LINGVA("Lingva Translate");
         }
 
-        // 引擎 API 端点
+        //  API 
         private const val GOOGLE_API = "https://translate.googleapis.com/translate_a/single"
         private const val MYMEMORY_API = "https://api.mymemory.translated.net/get"
         private const val LIBRE_API = "https://libretranslate.com/translate"
         private const val LINGVA_API = "https://lingva.ml/api/v1"
 
-        // 降级阈值：连续失败 N 次后切换引擎
+        // ：Failed N 
         private const val ENGINE_FAILURE_THRESHOLD = 3
-        // 通用连接超时
+        // Note
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 15_000
-        // 重试延迟
+        // Note
         private const val RETRY_DELAY_MS = 200L
     }
 
-    // 当前活跃引擎索引
+    // Current
     @Volatile
     private var activeEngineIndex = 0
 
-    // 每个引擎的连续失败计数
+    // Failed
     private val failureCounts = IntArray(TranslateEngine.entries.size)
 
-    /** 引擎列表（固定优先级顺序） */
+    /** （） */
     private val engines = TranslateEngine.entries.toTypedArray()
 
-    /** 获取当前活跃引擎 */
+    /** Current */
     private fun currentEngine(): TranslateEngine = engines[activeEngineIndex]
 
     /**
-     * 记录引擎成功 — 重置该引擎的失败计数
+     * Success — Failed
      */
     private fun recordSuccess(engine: TranslateEngine) {
         failureCounts[engine.ordinal] = 0
     }
 
     /**
-     * 记录引擎失败 — 如果超过阈值则自动切换到下一引擎
+     * Failed — 
      */
     private fun recordFailure(engine: TranslateEngine) {
         failureCounts[engine.ordinal]++
         if (failureCounts[engine.ordinal] >= ENGINE_FAILURE_THRESHOLD) {
             val nextIndex = (engine.ordinal + 1) % engines.size
-            AppLogger.w(TAG, "${engine.displayName} 连续失败 ${failureCounts[engine.ordinal]} 次，降级到 ${engines[nextIndex].displayName}")
+            AppLogger.w(TAG, "${engine.displayName} Failed ${failureCounts[engine.ordinal]} ， ${engines[nextIndex].displayName}")
             activeEngineIndex = nextIndex
         }
     }
 
     /**
-     * JavaScript 调用此方法进行翻译
-     * @param textsJson JSON 数组格式的待翻译文本
-     * @param targetLang 目标语言代码
-     * @param callbackId 回调 ID，用于将结果返回给 JavaScript
+     * JavaScript Translate
+     * @param textsJson JSON Translate
+     * @param targetLang 
+     * @param callbackId  ID，Back JavaScript
      */
     @JavascriptInterface
     fun translate(textsJson: String, targetLang: String, callbackId: String) {
@@ -101,7 +101,7 @@ class TranslateBridge(
                 val texts = JSONArray(textsJson)
                 val results = mutableListOf<String>()
 
-                // 分批翻译，每批最多 10 条
+                // Translate， 10 
                 val batchSize = 10
                 for (i in 0 until texts.length() step batchSize) {
                     val batch = mutableListOf<String>()
@@ -112,7 +112,7 @@ class TranslateBridge(
                     results.addAll(translated)
                 }
 
-                // 将结果返回给 JavaScript
+                // Back JavaScript
                 val resultsJson = JSONArray(results).toString()
                     .replace("\\", "\\\\")
                     .replace("'", "\\'")
@@ -126,7 +126,7 @@ class TranslateBridge(
                     )
                 }
             } catch (e: Exception) {
-                AppLogger.e(TAG, "翻译执行失败", e)
+                AppLogger.e(TAG, "TranslateFailed", e)
                 withContext(Dispatchers.Main) {
                     webView.evaluateJavascript(
                         "window._translateCallback('$callbackId', null, '${e.message?.replace("'", "\\'")}');",
@@ -138,7 +138,7 @@ class TranslateBridge(
     }
 
     /**
-     * JavaScript 调用此方法获取当前引擎状态（用于 UI 显示）
+     * JavaScript Current（ UI ）
      */
     @JavascriptInterface
     fun getEngineStatus(): String {
@@ -158,7 +158,7 @@ class TranslateBridge(
     }
 
     /**
-     * JavaScript 调用此方法手动选择翻译引擎
+     * JavaScript Translate
      */
     @JavascriptInterface
     fun setEngine(engineName: String) {
@@ -168,18 +168,18 @@ class TranslateBridge(
         }
         if (engine != null) {
             activeEngineIndex = engine.ordinal
-            failureCounts[engine.ordinal] = 0  // 重置失败计数
-            AppLogger.i(TAG, "手动切换翻译引擎: ${engine.displayName}")
+            failureCounts[engine.ordinal] = 0  // Failed
+            AppLogger.i(TAG, "Translate: ${engine.displayName}")
         }
     }
 
     /**
-     * 带降级的批量翻译 — 自动在多引擎间切换
+     * Translate — 
      */
     private fun translateBatchWithFallback(texts: List<String>, targetLang: String): List<String> {
         if (texts.isEmpty()) return emptyList()
 
-        // 尝试所有引擎（从当前活跃引擎开始）
+        // （Current）
         val attemptOrder = (0 until engines.size).map { offset ->
             engines[(activeEngineIndex + offset) % engines.size]
         }
@@ -194,26 +194,26 @@ class TranslateBridge(
                 }
                 recordSuccess(engine)
                 if (engine != currentEngine()) {
-                    // 如果是通过降级成功的，更新活跃引擎
+                    // Success，
                     activeEngineIndex = engine.ordinal
-                    AppLogger.i(TAG, "降级翻译成功，切换活跃引擎到: ${engine.displayName}")
+                    AppLogger.i(TAG, "TranslateSuccess，: ${engine.displayName}")
                 }
                 return result
             } catch (e: Exception) {
-                AppLogger.w(TAG, "${engine.displayName} 翻译失败: ${e.message}")
+                AppLogger.w(TAG, "${engine.displayName} TranslateFailed: ${e.message}")
                 recordFailure(engine)
-                // 短暂延迟后尝试下一引擎
+                // Note
                 Thread.sleep(RETRY_DELAY_MS)
             }
         }
 
-        // 所有引擎都失败，返回空列表
-        AppLogger.e(TAG, "所有翻译引擎均失败，返回原文")
+        // Failed，Back
+        AppLogger.e(TAG, "TranslateFailed，Back")
         return texts
     }
 
     // ═══════════════════════════════════════════════════
-    // 引擎 1: Google Translate (translate.googleapis.com)
+    //  1: Google Translate (translate.googleapis.com)
     // ═══════════════════════════════════════════════════
 
     private fun translateViaGoogle(texts: List<String>, targetLang: String): List<String> {
@@ -237,7 +237,7 @@ class TranslateBridge(
     }
 
     private fun parseGoogleResponse(response: String, expectedCount: Int): List<String> {
-        // Google Translate API 返回格式: [[["translated","original",null,null,10],...],null,"en",...]
+        // Google Translate API Back: [[["translated","original",null,null,10],...],null,"en",...]
         val results = mutableListOf<String>()
         try {
             val json = JSONArray(response)
@@ -249,31 +249,31 @@ class TranslateBridge(
                 sb.append(item.getString(0))
             }
 
-            // 按换行符分割回原始数量
+            // Note
             val parts = sb.toString().split("\n")
             results.addAll(parts)
 
-            // 补齐数量
+            // Note
             while (results.size < expectedCount) {
                 results.add("")
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "Google 响应解析失败: ${e.message}")
+            AppLogger.w(TAG, "Google Failed: ${e.message}")
             for (i in 0 until expectedCount) results.add("")
         }
         return results
     }
 
     // ═══════════════════════════════════════════════════
-    // 引擎 2: MyMemory (api.mymemory.translated.net)
+    //  2: MyMemory (api.mymemory.translated.net)
     // ═══════════════════════════════════════════════════
 
     private fun translateViaMyMemory(texts: List<String>, targetLang: String): List<String> {
-        // MyMemory 不支持批量翻译，需逐条请求
-        // 为减少请求数，合并为单次请求（用换行分隔）
+        // MyMemory Translate，
+        // ，（）
         val combined = texts.joinToString("\n")
         val encoded = URLEncoder.encode(combined, "UTF-8")
-        // MyMemory 的源语言用 autodetect
+        // MyMemory  autodetect
         val langPair = URLEncoder.encode("autodetect|$targetLang", "UTF-8")
         val urlStr = "$MYMEMORY_API?q=$encoded&langpair=$langPair"
 
@@ -304,14 +304,14 @@ class TranslateBridge(
 
             while (results.size < expectedCount) results.add("")
         } catch (e: Exception) {
-            AppLogger.w(TAG, "MyMemory 响应解析失败: ${e.message}")
+            AppLogger.w(TAG, "MyMemory Failed: ${e.message}")
             for (i in 0 until expectedCount) results.add("")
         }
         return results
     }
 
     // ═══════════════════════════════════════════════════
-    // 引擎 3: LibreTranslate (libretranslate.com)
+    //  3: LibreTranslate (libretranslate.com)
     // ═══════════════════════════════════════════════════
 
     private fun translateViaLibre(texts: List<String>, targetLang: String): List<String> {
@@ -355,14 +355,14 @@ class TranslateBridge(
 
             while (results.size < expectedCount) results.add("")
         } catch (e: Exception) {
-            AppLogger.w(TAG, "LibreTranslate 响应解析失败: ${e.message}")
+            AppLogger.w(TAG, "LibreTranslate Failed: ${e.message}")
             for (i in 0 until expectedCount) results.add("")
         }
         return results
     }
 
     // ═══════════════════════════════════════════════════
-    // 引擎 4: Lingva Translate (lingva.ml)
+    //  4: Lingva Translate (lingva.ml)
     // ═══════════════════════════════════════════════════
 
     private fun translateViaLingva(texts: List<String>, targetLang: String): List<String> {
@@ -397,7 +397,7 @@ class TranslateBridge(
 
             while (results.size < expectedCount) results.add("")
         } catch (e: Exception) {
-            AppLogger.w(TAG, "Lingva 响应解析失败: ${e.message}")
+            AppLogger.w(TAG, "Lingva Failed: ${e.message}")
             for (i in 0 until expectedCount) results.add("")
         }
         return results

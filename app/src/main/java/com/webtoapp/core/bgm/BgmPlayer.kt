@@ -11,9 +11,9 @@ import com.webtoapp.data.model.BgmPlayMode
 import java.io.File
 
 /**
- * 背景音乐播放器
- * 支持循环、顺序、随机播放模式
- * 支持播放进度回调和歌词同步
+ * Background Music
+ * Loop、、
+ * 
  */
 class BgmPlayer(private val context: Context) {
     
@@ -27,18 +27,18 @@ class BgmPlayer(private val context: Context) {
     private var shuffledIndices: List<Int> = emptyList()
     private var isReleased = false
     
-    // Encryption资源解密器
+    // Encryption
     private val assetDecryptor by lazy { AssetDecryptor(context) }
     
-    // 临时文件缓存（用于加密BGM播放）
+    // （BGM）
     private val tempFileCache = mutableMapOf<String, File>()
     
-    // Play状态回调
+    // Play
     private var onTrackChangedListener: ((BgmItem?) -> Unit)? = null
     private var onProgressListener: ((Long, Long) -> Unit)? = null  // (currentMs, totalMs)
     private var onPlayStateChangedListener: ((Boolean) -> Unit)? = null  // isPlaying
     
-    // 进度更新 Handler
+    //  Handler
     private val progressHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val progressRunnable = object : Runnable {
         override fun run() {
@@ -50,34 +50,34 @@ class BgmPlayer(private val context: Context) {
                 } catch (e: Exception) {
                     // ignore
                 }
-                progressHandler.postDelayed(this, 100)  // 每 100ms 更新一次
+                progressHandler.postDelayed(this, 100)  //  100ms 
             }
         }
     }
     
     /**
-     * 设置曲目切换监听器
+     * Settings
      */
     fun setOnTrackChangedListener(listener: ((BgmItem?) -> Unit)?) {
         onTrackChangedListener = listener
     }
     
     /**
-     * 设置播放进度监听器（用于歌词同步）
+     * Settings（）
      */
     fun setOnProgressListener(listener: ((Long, Long) -> Unit)?) {
         onProgressListener = listener
     }
     
     /**
-     * 设置播放状态监听器
+     * Settings
      */
     fun setOnPlayStateChangedListener(listener: ((Boolean) -> Unit)?) {
         onPlayStateChangedListener = listener
     }
     
     /**
-     * 初始化播放器
+     * 
      */
     fun initialize(bgmConfig: BgmConfig) {
         if (bgmConfig.playlist.isEmpty()) return
@@ -85,7 +85,7 @@ class BgmPlayer(private val context: Context) {
         config = bgmConfig
         currentIndex = 0
         
-        // Shuffle模式时生成打乱的索引
+        // Shuffle
         if (bgmConfig.playMode == BgmPlayMode.SHUFFLE) {
             shuffledIndices = bgmConfig.playlist.indices.shuffled()
         }
@@ -96,7 +96,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 播放当前曲目
+     * Current
      */
     private fun playCurrentTrack() {
         val cfg = config ?: return
@@ -113,7 +113,7 @@ class BgmPlayer(private val context: Context) {
             releaseMediaPlayer()
             
             mediaPlayer = MediaPlayer().apply {
-                // Set数据源
+                // Set
                 if (bgmItem.path.startsWith("asset:///")) {
                     val assetPath = bgmItem.path.removePrefix("asset:///")
                     setAssetDataSource(this, assetPath)
@@ -121,31 +121,31 @@ class BgmPlayer(private val context: Context) {
                     setDataSource(bgmItem.path)
                 }
                 
-                // Set音量
+                // Set
                 setVolume(cfg.volume, cfg.volume)
                 
-                // Set循环（仅单曲循环模式）
+                // SetLoop（Loop）
                 isLooping = cfg.playMode == BgmPlayMode.LOOP && cfg.playlist.size == 1
                 
-                // Play完成回调
+                // Play
                 setOnCompletionListener {
                     onTrackCompleted()
                 }
                 
-                // 准备并播放
+                // Note
                 prepare()
                 start()
                 
-                // 通知曲目切换
+                // Note
                 onTrackChangedListener?.invoke(bgmItem)
                 onPlayStateChangedListener?.invoke(true)
                 
-                // Start进度更新
+                // Start
                 startProgressUpdates()
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Operation failed", e)
-            // 尝试播放下一首
+            // Note
             if (cfg.playlist.size > 1) {
                 playNext()
             }
@@ -153,7 +153,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 曲目播放完成
+     * 
      */
     private fun onTrackCompleted() {
         val cfg = config ?: return
@@ -161,31 +161,31 @@ class BgmPlayer(private val context: Context) {
         when (cfg.playMode) {
             BgmPlayMode.LOOP -> {
                 if (cfg.playlist.size == 1) {
-                    // 单曲循环，由 isLooping 处理
+                    // Loop， isLooping 
                 } else {
-                    // 多首歌时循环播放整个列表
+                    // Loop
                     playNext()
                 }
             }
             BgmPlayMode.SEQUENTIAL -> {
-                // Sequential播放，播放下一首
+                // Sequential，
                 if (currentIndex < cfg.playlist.size - 1) {
                     playNext()
                 } else {
-                    // List播放完毕，从头开始
+                    // List，
                     currentIndex = 0
                     playCurrentTrack()
                 }
             }
             BgmPlayMode.SHUFFLE -> {
-                // Shuffle播放，播放下一首
+                // Shuffle，
                 playNext()
             }
         }
     }
     
     /**
-     * 播放下一首
+     * 
      */
     fun playNext() {
         val cfg = config ?: return
@@ -193,7 +193,7 @@ class BgmPlayer(private val context: Context) {
         
         currentIndex = (currentIndex + 1) % cfg.playlist.size
         
-        // Shuffle模式下，如果播放完一轮，重新打乱
+        // Shuffle，，
         if (cfg.playMode == BgmPlayMode.SHUFFLE && currentIndex == 0) {
             shuffledIndices = cfg.playlist.indices.shuffled()
         }
@@ -202,7 +202,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 播放上一首
+     * 
      */
     fun playPrevious() {
         val cfg = config ?: return
@@ -213,7 +213,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 开始播放
+     * 
      */
     fun play() {
         if (mediaPlayer == null && config != null) {
@@ -226,7 +226,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 暂停播放
+     * 
      */
     fun pause() {
         mediaPlayer?.pause()
@@ -235,7 +235,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 停止播放
+     * 
      */
     fun stop() {
         mediaPlayer?.stop()
@@ -245,7 +245,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 跳转到指定位置（毫秒）
+     * （）
      */
     fun seekTo(positionMs: Long) {
         try {
@@ -256,7 +256,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 获取当前播放位置（毫秒）
+     * Current（）
      */
     fun getCurrentPosition(): Long {
         return try {
@@ -267,7 +267,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 获取总时长（毫秒）
+     * （）
      */
     fun getDuration(): Long {
         return try {
@@ -278,7 +278,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 开始进度更新
+     * 
      */
     private fun startProgressUpdates() {
         progressHandler.removeCallbacks(progressRunnable)
@@ -288,14 +288,14 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 停止进度更新
+     * 
      */
     private fun stopProgressUpdates() {
         progressHandler.removeCallbacks(progressRunnable)
     }
     
     /**
-     * 是否正在播放
+     * 
      */
     fun isPlaying(): Boolean {
         return try {
@@ -306,7 +306,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 设置音量
+     * Settings
      */
     fun setVolume(volume: Float) {
         config = config?.copy(volume = volume)
@@ -314,7 +314,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 获取当前播放的曲目
+     * Current
      */
     fun getCurrentTrack(): BgmItem? {
         val cfg = config ?: return null
@@ -326,7 +326,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 释放 MediaPlayer
+     *  MediaPlayer
      */
     private fun releaseMediaPlayer() {
         try {
@@ -343,10 +343,10 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 设置 Asset 数据源（支持加密和非加密）
+     * Settings Asset （）
      */
     private fun setAssetDataSource(player: MediaPlayer, assetPath: String) {
-        // 首先检查是否存在加密版本
+        // Version
         val encryptedPath = "$assetPath.enc"
         val hasEncrypted = try {
             context.assets.open(encryptedPath).use { true }
@@ -355,46 +355,46 @@ class BgmPlayer(private val context: Context) {
         }
         
         if (hasEncrypted) {
-            // Encryption版本存在，需要解密到临时文件
-            AppLogger.d(TAG, "检测到加密BGM: $encryptedPath")
+            // EncryptionVersion，
+            AppLogger.d(TAG, "BGM: $encryptedPath")
             
-            // Check缓存
+            // Check
             val cachedFile = tempFileCache[assetPath]
             if (cachedFile != null && cachedFile.exists()) {
-                AppLogger.d(TAG, "使用缓存的解密BGM: ${cachedFile.absolutePath}")
+                AppLogger.d(TAG, "BGM: ${cachedFile.absolutePath}")
                 player.setDataSource(cachedFile.absolutePath)
                 return
             }
             
             try {
-                // Decryption到临时文件
+                // Decryption
                 val decryptedData = assetDecryptor.loadAsset(assetPath)
                 val tempFile = File(context.cacheDir, "bgm_${assetPath.hashCode()}.mp3")
                 tempFile.writeBytes(decryptedData)
                 tempFileCache[assetPath] = tempFile
                 
-                AppLogger.d(TAG, "BGM已解密到临时文件: ${tempFile.absolutePath} (${decryptedData.size} bytes)")
+                AppLogger.d(TAG, "BGM: ${tempFile.absolutePath} (${decryptedData.size} bytes)")
                 player.setDataSource(tempFile.absolutePath)
             } catch (e: Exception) {
-                AppLogger.e(TAG, "解密BGM失败: $assetPath", e)
+                AppLogger.e(TAG, "BGMFailed: $assetPath", e)
                 throw e
             }
         } else {
-            // 非加密版本，使用 openFd
+            // Version， openFd
             try {
                 val afd: AssetFileDescriptor = context.assets.openFd(assetPath)
                 player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                 afd.close()
-                AppLogger.d(TAG, "加载非加密BGM: $assetPath")
+                AppLogger.d(TAG, "BGM: $assetPath")
             } catch (e: Exception) {
-                AppLogger.e(TAG, "加载BGM失败: $assetPath", e)
+                AppLogger.e(TAG, "BGMFailed: $assetPath", e)
                 throw e
             }
         }
     }
     
     /**
-     * 清理临时文件缓存
+     * 
      */
     private fun clearTempFiles() {
         tempFileCache.values.forEach { file ->
@@ -410,7 +410,7 @@ class BgmPlayer(private val context: Context) {
     }
     
     /**
-     * 释放所有资源
+     * 
      */
     fun release() {
         isReleased = true

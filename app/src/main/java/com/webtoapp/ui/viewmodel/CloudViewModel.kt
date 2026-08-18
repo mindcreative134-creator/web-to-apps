@@ -179,7 +179,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
         viewModelScope.launch {
             when (val result = cloudRepo.createProject(name, description, githubRepo, giteeRepo)) {
                 is AuthResult.Success -> {
-                    _message.value = "项目创建成功"
+                    _message.value = "Created successfully"
                     loadProjects()
                 }
                 is AuthResult.Error -> _message.value = result.message
@@ -205,12 +205,12 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
                        changelog: String? = null, uploadTo: String = "github") {
         _publishLoading.value = true
         viewModelScope.launch {
-            _message.value = "正在上传 APK 到服务器..."
+            _message.value = " APK ..."
             when (val result = cloudRepo.publishVersion(
                 projectId, apkFile, versionCode, versionName, title, changelog, uploadTo
             )) {
                 is AuthResult.Success -> {
-                    _message.value = "版本发布成功！APK 已上传到 GitHub"
+                    _message.value = "VersionSuccess！APK  GitHub"
                     loadVersions(projectId)
                 }
                 is AuthResult.Error -> _message.value = result.message
@@ -240,7 +240,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
         viewModelScope.launch {
             try {
                 // Step 1: Get temporary upload token from our server
-                _message.value = "正在获取上传令牌..."
+                _message.value = "..."
                 val tokenResult = cloudRepo.requestUploadToken(
                     projectId, versionCode, versionName, title, changelog, apkFile.name
                 )
@@ -248,7 +248,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
                     is AuthResult.Error -> {
                         // Fallback: if GitHub App not configured, use server relay
                         if (tokenResult.message.contains("503") || tokenResult.message.contains("not configured")) {
-                            _message.value = "直传未配置，改用服务器中转..."
+                            _message.value = "，..."
                             publishVersion(projectId, apkFile, versionCode, versionName, title, changelog)
                             return@launch
                         }
@@ -260,7 +260,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
                         val uploadInfo = tokenResult.data
 
                         // Step 2: Upload APK directly to GitHub
-                        _message.value = "正在直传 APK 到 GitHub..."
+                        _message.value = " APK  GitHub..."
                         val uploadResult = cloudRepo.directUploadToGithub(
                             uploadInfo, apkFile
                         ) { progress ->
@@ -269,7 +269,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
 
                         when (uploadResult) {
                             is AuthResult.Error -> {
-                                _message.value = "直连 GitHub 失败，切换服务器中转..."
+                                _message.value = " GitHub Failed，..."
                                 // Mainland networks may fail GitHub access; auto-fallback to server upload
                                 publishVersion(projectId, apkFile, versionCode, versionName, title, changelog, "github")
                                 return@launch
@@ -278,7 +278,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
                                 val downloadUrl = uploadResult.data
 
                                 // Step 3: Confirm to our server
-                                _message.value = "正在确认版本..."
+                                _message.value = "Version..."
                                 val confirmResult = cloudRepo.confirmDirectUpload(
                                     projectId, versionCode, versionName, title, changelog,
                                     downloadUrl, apkFile.length()
@@ -286,11 +286,11 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
 
                                 when (confirmResult) {
                                     is AuthResult.Success -> {
-                                        _message.value = "✅ 版本发布成功！APK 已直传到 GitHub"
+                                        _message.value = "✅ VersionSuccess！APK  GitHub"
                                         loadVersions(projectId)
                                     }
                                     is AuthResult.Error -> {
-                                        _message.value = "APK 已上传但记录失败: ${confirmResult.message}"
+                                        _message.value = "APK Failed: ${confirmResult.message}"
                                     }
                                 }
                             }
@@ -298,7 +298,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
                     }
                 }
             } catch (e: Exception) {
-                _message.value = "发布失败: ${e.message}"
+                _message.value = "Failed: ${e.message}"
             }
             _publishLoading.value = false
             _publishProgress.value = 0f
@@ -343,7 +343,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
         viewModelScope.launch {
             when (val result = cloudRepo.generateProjectCodes(projectId, count, maxUses, prefix)) {
                 is AuthResult.Success -> {
-                    _message.value = "生成了 ${result.data.size} 个激活码"
+                    _message.value = " ${result.data.size} Activation Code"
                     loadProjectCodes(projectId) // Comment
                 }
                 is AuthResult.Error -> _message.value = result.message
@@ -371,7 +371,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
         viewModelScope.launch {
             when (val result = cloudRepo.createProjectAnnouncement(projectId, title, content, priority)) {
                 is AuthResult.Success -> {
-                    _message.value = "公告已创建"
+                    _message.value = "AnnouncementCreate"
                     loadProjectAnnouncements(projectId)
                 }
                 is AuthResult.Error -> _message.value = result.message
@@ -411,7 +411,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
         viewModelScope.launch {
             when (val result = cloudRepo.createProjectConfig(projectId, key, value, description)) {
                 is AuthResult.Success -> {
-                    _message.value = "配置已添加"
+                    _message.value = ""
                     loadProjectConfigs(projectId)
                 }
                 is AuthResult.Error -> _message.value = result.message
@@ -451,7 +451,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
         viewModelScope.launch {
             when (val result = cloudRepo.createWebhook(projectId, url, events, secret)) {
                 is AuthResult.Success -> {
-                    _message.value = "Webhook 已创建"
+                    _message.value = "Webhook Create"
                     loadWebhooks(projectId)
                 }
                 is AuthResult.Error -> _message.value = result.message
@@ -493,10 +493,10 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
     fun createBackup(projectId: Int, platform: String, zipFile: java.io.File) {
         _backupLoading.value = true
         viewModelScope.launch {
-            _message.value = "正在备份..."
+            _message.value = "..."
             when (val result = cloudRepo.createBackup(projectId, platform, zipFile)) {
                 is AuthResult.Success -> {
-                    _message.value = if (result.data.status == "success") "备份成功" else "备份失败: ${result.data.status}"
+                    _message.value = if (result.data.status == "success") "Success" else "Failed: ${result.data.status}"
                     loadBackups(projectId)
                 }
                 is AuthResult.Error -> _message.value = result.message
@@ -520,13 +520,13 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
             when (val result = cloudRepo.uploadManifest(projectId, manifestJson, currentVersion)) {
                 is AuthResult.Success -> {
                     if (result.data.conflict) {
-                        _message.value = "同步冲突：云端有更新的版本，请先拉取"
+                        _message.value = "：Version，"
                         _manifestSyncState.value = _manifestSyncState.value.copy(
                             syncing = false, hasConflict = true,
                             cloudVersion = result.data.manifestVersion
                         )
                     } else {
-                        _message.value = "Manifest 已同步到云端"
+                        _message.value = "Manifest "
                         _manifestSyncState.value = _manifestSyncState.value.copy(
                             syncing = false, hasConflict = false,
                             localVersion = result.data.manifestVersion,
@@ -608,7 +608,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
 
     fun publishModule(module: com.webtoapp.core.extension.ExtensionModule) {
         viewModelScope.launch {
-            _message.value = "发布中..."
+            _message.value = "..."
             val shareCode = module.toShareCode()
             when (val result = cloudRepo.publishModule(
                 name = module.name,
@@ -620,7 +620,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
                 versionCode = module.version.code,
                 shareCode = shareCode
             )) {
-                is AuthResult.Success -> _message.value = "模块已发布到市场"
+                is AuthResult.Success -> _message.value = ""
                 is AuthResult.Error -> _message.value = result.message
             }
         }
@@ -660,7 +660,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
         viewModelScope.launch {
             when (val result = cloudRepo.createRemoteScript(projectId, name, code, description, runAt, urlPattern)) {
                 is AuthResult.Success -> {
-                    _message.value = "脚本已创建"
+                    _message.value = "Create"
                     loadRemoteScripts(projectId)
                 }
                 is AuthResult.Error -> _message.value = result.message
@@ -681,7 +681,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
         viewModelScope.launch {
             when (val result = cloudRepo.updateRemoteScript(projectId, scriptId, fields)) {
                 is AuthResult.Success -> {
-                    _message.value = "脚本已更新"
+                    _message.value = ""
                     loadRemoteScripts(projectId)
                 }
                 is AuthResult.Error -> _message.value = result.message
@@ -693,7 +693,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
         viewModelScope.launch {
             when (val result = cloudRepo.deleteRemoteScript(projectId, scriptId)) {
                 is AuthResult.Success -> {
-                    _message.value = "脚本已删除"
+                    _message.value = "Delete"
                     loadRemoteScripts(projectId)
                 }
                 is AuthResult.Error -> _message.value = result.message
@@ -718,7 +718,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
             when (val result = cloudRepo.previewRedeemCode(code)) {
                 is AuthResult.Success -> {
                     _redeemPreview.value = result.data
-                    _previewState.value = FormState.Success("预览成功")
+                    _previewState.value = FormState.Success("Success")
                 }
                 is AuthResult.Error -> {
                     _previewState.value = FormState.Error(result.message)
@@ -741,7 +741,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
         viewModelScope.launch {
             when (val result = cloudRepo.updateProject(projectId, name, description, githubRepo, giteeRepo)) {
                 is AuthResult.Success -> {
-                    _message.value = "项目已更新"
+                    _message.value = ""
                     loadProjects()
                 }
                 is AuthResult.Error -> _message.value = result.message
@@ -757,10 +757,10 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
                           versionName: String, title: String? = null, changelog: String? = null) {
         _publishLoading.value = true
         viewModelScope.launch {
-            _message.value = "正在上传 APK 到 R2 云存储..."
+            _message.value = " APK  R2 ..."
             when (val result = cloudRepo.publishVersionR2(projectId, apkFile, versionCode, versionName, title, changelog)) {
                 is AuthResult.Success -> {
-                    _message.value = "✅ 版本已发布到 R2 云存储 (CDN 加速)"
+                    _message.value = "✅ Version R2  (CDN )"
                     loadVersions(projectId)
                 }
                 is AuthResult.Error -> _message.value = result.message
@@ -788,7 +788,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
     fun sendPush(projectId: Int, title: String, body: String,
                  targetType: String = "all", targetUserIds: List<Int>? = null) {
         viewModelScope.launch {
-            _message.value = "正在发送推送..."
+            _message.value = "Send..."
             when (val result = cloudRepo.sendPushNotification(projectId, title, body, targetType, targetUserIds)) {
                 is AuthResult.Success -> {
                     _message.value = result.data
@@ -805,7 +805,7 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
             result.onSuccess { response ->
                 _pushHistory.value = response.records
             }.onFailure { e ->
-                _message.value = e.message ?: "加载推送历史失败"
+                _message.value = e.message ?: "Failed"
             }
         }
     }

@@ -14,7 +14,7 @@ enum class EngineType(
     /** default system. */
     SYSTEM_WEBVIEW(
         displayName = "System WebView",
-        description = "使用设备内置的 Android WebView 引擎",
+        description = " Android WebView ",
         estimatedSizeMb = 0,
         requiresDownload = false
     ),
@@ -22,7 +22,7 @@ enum class EngineType(
     /** Mozilla GeckoView Firefox. */
     GECKOVIEW(
         displayName = "GeckoView (Firefox)",
-        description = "内嵌 Firefox 引擎，内置隐私保护与广告拦截",
+        description = " Firefox ，Ad",
         estimatedSizeMb = 55,
         requiresDownload = true
     );

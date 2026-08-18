@@ -14,25 +14,25 @@ import com.webtoapp.core.logging.AppLogger
 import kotlinx.coroutines.*
 
 /**
- * C + Kotlin 双层系统级极致性能优化器
+ * C + Kotlin 
  *
- * ## 系统层优化 (C native)
- * - CPU big.LITTLE 拓扑检测 → 渲染线程绑定大核
- * - 线程优先级提升 (nice -8, URGENT_DISPLAY)
- * - 进程 OOM score 降低 → 减少被杀概率
- * - 文件描述符上限提升 → 防止大量并行请求 EMFILE
- * - I/O readahead → 预加载关键文件到页缓存
- * - 温度监控 → 过热自适应降负载
+ * ##  (C native)
+ * - CPU big.LITTLE  → 
+ * -  (nice -8, URGENT_DISPLAY)
+ * -  OOM score  → 
+ * -  →  EMFILE
+ * - I/O readahead → 
+ * -  → 
  *
- * ## Android 层优化 (Kotlin)
+ * ## Android  (Kotlin)
  * - Window flags: FLAG_HARDWARE_ACCELERATED, FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS
- * - WebView 渲染器进程优先级提升
- * - GC 压力监控 → 主动触发轻 GC 避免全停
- * - Activity 生命周期优化 → 后台时释放 GPU 资源
- * - WebView 预热池 + 复用
- * - 热节流感知 → >80°C 禁用动画/高帧率
+ * - WebView 
+ * - GC  →  GC 
+ * - Activity  →  GPU 
+ * - WebView  + 
+ * -  → >80°C Disable/
  *
- * ## 使用方式
+ * ## 
  * ```kotlin
  * // Application.onCreate()
  * SystemPerfOptimizer.initSystem(this)
@@ -40,7 +40,7 @@ import kotlinx.coroutines.*
  * // Activity.onCreate()
  * SystemPerfOptimizer.optimizeActivity(activity)
  *
- * // WebViewManager 获取 WebView 后
+ * // WebViewManager  WebView 
  * SystemPerfOptimizer.optimizeWebViewRuntime(webView)
  * ```
  */
@@ -57,7 +57,7 @@ object SystemPerfOptimizer {
     @Volatile
     private var isThrottling = false
 
-    // 系统 profile 缓存
+    //  profile 
     @Volatile
     private var cachedProfile: SystemProfile? = null
 
@@ -65,7 +65,7 @@ object SystemPerfOptimizer {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /**
-     * 系统 profile 数据
+     *  profile 
      */
     data class SystemProfile(
         val numCores: Int,
@@ -78,7 +78,7 @@ object SystemPerfOptimizer {
         val fdLimit: Int,
         val uptimeSec: Int
     ) {
-        /** 设备性能等级: 0=低端, 1=中端, 2=高端 */
+        /** : 0=, 1=, 2= */
         val performanceTier: Int
             get() = when {
                 totalRamMb >= 6000 && maxCpuFreqMhz >= 2500 && numBigCores >= 4 -> 2
@@ -90,16 +90,16 @@ object SystemPerfOptimizer {
         val isHighEnd: Boolean get() = performanceTier == 2
     }
 
-    // ==================== 初始化 ====================
+    // ====================  ====================
 
     /**
-     * 系统级初始化 (在 Application.onCreate 中调用)
+     *  ( Application.onCreate )
      *
-     * 执行以下操作:
-     * 1. 加载 C 优化器
-     * 2. 一键系统调优 (CPU亲和性, FD上限, OOM score, nice值)
-     * 3. 构建系统 profile (用于自适应优化策略)
-     * 4. 启动温度监控协程
+     * :
+     * 1.  C 
+     * 2.  (CPU, FD, OOM score, nice)
+     * 3. Build profile ()
+     * 4. 
      */
     fun initSystem(context: Context) {
         if (initialized) return
@@ -107,13 +107,13 @@ object SystemPerfOptimizer {
 
         scope.launch {
             try {
-                // 1. C 层一键系统优化
+                // 1. C 
                 if (NativeSysOptimizer.isAvailable()) {
                     val count = NativeSysOptimizer.optimizeSystem()
                     AppLogger.i(TAG, "System optimization: $count items succeeded")
                     systemOptimized = true
 
-                    // 2. 构建系统 profile
+                    // 2. Build profile
                     cachedProfile = NativeSysOptimizer.getSystemProfile()
                     cachedProfile?.let { prof ->
                         AppLogger.i(TAG, "System profile: " +
@@ -127,12 +127,12 @@ object SystemPerfOptimizer {
                     AppLogger.w(TAG, "Native system optimizer not available")
                 }
 
-                // 3. UI 线程优化
+                // 3. UI 
                 mainHandler.post {
                     boostUiThread()
                 }
 
-                // 4. 启动温度监控
+                // 4. 
                 startThermalMonitor()
 
             } catch (e: Exception) {
@@ -142,22 +142,22 @@ object SystemPerfOptimizer {
     }
 
     /**
-     * Activity 级优化 (在 onCreate 中调用)
+     * Activity  ( onCreate )
      */
     fun optimizeActivity(activity: Activity) {
         try {
-            // 1. Window 硬件加速标志
+            // 1. Window 
             activity.window.apply {
                 addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
                 addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
 
-                // 防止截屏时的 GPU 清理问题
+                //  GPU 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
                 }
             }
 
-            // 2. 对低端设备禁用某些装饰动画
+            // 2. Disable
             val profile = cachedProfile
             if (profile != null && profile.isLowEnd) {
                 try {
@@ -168,7 +168,7 @@ object SystemPerfOptimizer {
                 }
             }
 
-            // 3. 将 UI 线程绑定到大核
+            // 3.  UI 
             if (NativeSysOptimizer.isAvailable()) {
                 NativeSysOptimizer.bindToBigCores()
             }
@@ -181,29 +181,29 @@ object SystemPerfOptimizer {
     }
 
     /**
-     * WebView 运行时优化
-     * - 渲染线程绑定大核
-     * - 基于设备性能的自适应配置
-     * - 低端设备减少 DOM cache
+     * WebView 
+     * - 
+     * - 
+     * -  DOM cache
      */
     fun optimizeWebViewRuntime(webView: WebView) {
         try {
             val profile = cachedProfile
 
             webView.settings.apply {
-                // 基于设备性能的自适应配置
+                // Note
                 when (profile?.performanceTier) {
                     0 -> {
-                        // 低端设备: 减少内存占用
+                        // : 
                         @Suppress("DEPRECATION")
                         setRenderPriority(android.webkit.WebSettings.RenderPriority.HIGH)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                            offscreenPreRaster = false  // 不预渲染 (省内存)
+                            offscreenPreRaster = false  //  ()
                         }
-                        // DOM 缓存已由系统自动管理 (setAppCacheMaxSize 已移除)
+                        // DOM  (setAppCacheMaxSize )
                     }
                     1 -> {
-                        // 中端设备: 平衡
+                        // : 
                         @Suppress("DEPRECATION")
                         setRenderPriority(android.webkit.WebSettings.RenderPriority.HIGH)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -211,7 +211,7 @@ object SystemPerfOptimizer {
                         }
                     }
                     2 -> {
-                        // 高端设备: 全开
+                        // : 
                         @Suppress("DEPRECATION")
                         setRenderPriority(android.webkit.WebSettings.RenderPriority.HIGH)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -221,12 +221,12 @@ object SystemPerfOptimizer {
                 }
             }
 
-            // 硬件加速
+            // Note
             webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
-            // 如果热节流中, 渲染降级
+            // , 
             if (isThrottling) {
-                webView.setLayerType(View.LAYER_TYPE_NONE, null)  // 释放 GPU 层
+                webView.setLayerType(View.LAYER_TYPE_NONE, null)  //  GPU 
                 AppLogger.w(TAG, "WebView GPU layer disabled (thermal throttling)")
             }
 
@@ -235,48 +235,48 @@ object SystemPerfOptimizer {
         }
     }
 
-    // ==================== 温度监控 ====================
+    // ====================  ====================
 
     /**
-     * 温度监控协程
-     * 每 30 秒检查一次 CPU 温度, 过热时降负载
+     * 
+     *  30  CPU , 
      */
     private fun startThermalMonitor() {
         scope.launch {
             while (isActive) {
                 try {
-                    delay(30_000)  // 30 秒一次
+                    delay(30_000)  // 30 
 
                     if (!NativeSysOptimizer.isAvailable()) continue
 
                     val temp = NativeSysOptimizer.getMaxThermalTemp()
                     if (temp > 0) {
                         val wasThrottling = isThrottling
-                        isThrottling = temp >= 80  // 80°C 阈值
+                        isThrottling = temp >= 80  // 80°C 
 
                         if (isThrottling && !wasThrottling) {
                             AppLogger.w(TAG, "Thermal throttling ON: ${temp}°C")
-                            // 通知 JS 层降级动画
+                            //  JS 
                             mainHandler.post {
-                                // 全局标记, WebView inject 时检查
+                                // , WebView inject 
                             }
                         } else if (!isThrottling && wasThrottling) {
                             AppLogger.i(TAG, "Thermal throttling OFF: ${temp}°C")
                         }
                     }
                 } catch (e: Exception) {
-                    // 温度监控不影响主逻辑
+                    // Note
                 }
             }
         }
     }
 
-    // ==================== 内部工具 ====================
+    // ====================  ====================
 
-    /** 提升 UI 线程优先级 */
+    /**  UI  */
     private fun boostUiThread() {
         try {
-            // Android 标准 API
+            // Android  API
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
             AppLogger.d(TAG, "UI thread priority: URGENT_DISPLAY")
         } catch (e: Exception) {
@@ -284,22 +284,22 @@ object SystemPerfOptimizer {
         }
     }
 
-    // ==================== WebView 磁盘缓存调优 ====================
+    // ==================== WebView  ====================
 
     /**
-     * 基于设备性能和存储空间设置 WebView 磁盘缓存大小
-     * 默认值通常偏小, 导致频繁网络请求
+     * Settings WebView 
+     * Default, 
      */
     fun getOptimalCacheSize(context: Context): Long {
         val profile = cachedProfile
         val baseSize = when (profile?.performanceTier) {
-            0 -> 50L * 1024 * 1024      // 低端: 50MB
-            1 -> 100L * 1024 * 1024     // 中端: 100MB
-            2 -> 200L * 1024 * 1024     // 高端: 200MB
-            else -> 100L * 1024 * 1024  // 默认: 100MB
+            0 -> 50L * 1024 * 1024      // : 50MB
+            1 -> 100L * 1024 * 1024     // : 100MB
+            2 -> 200L * 1024 * 1024     // : 200MB
+            else -> 100L * 1024 * 1024  // Default: 100MB
         }
 
-        // 检查可用存储, 不超过可用空间的 10%
+        // ,  10%
         return try {
             val cacheDir = context.cacheDir
             val usableSpace = cacheDir.usableSpace
@@ -309,18 +309,18 @@ object SystemPerfOptimizer {
         }
     }
 
-    // ==================== I/O 预读关键文件 ====================
+    // ==================== I/O  ====================
 
     /**
-     * 预读关键文件到内核页缓存
-     * 在 Application 启动时异步执行, 减少后续首次读取延迟
+     * 
+     *  Application , 
      */
     fun readaheadCriticalFiles(context: Context) {
         if (!NativeSysOptimizer.isAvailable()) return
 
         scope.launch {
             try {
-                // WebView 二进制 (通常 ~30-50MB, readahead 让首次页面加载更快)
+                // WebView  ( ~30-50MB, readahead )
                 val webviewPath = "/system/app/WebViewGoogle/WebViewGoogle.apk"
                 val webviewAlt = "/system/app/Chrome/Chrome.apk"
                 if (java.io.File(webviewPath).exists()) {
@@ -329,11 +329,11 @@ object SystemPerfOptimizer {
                     NativeSysOptimizer.readaheadFile(webviewAlt)
                 }
 
-                // App 数据库 (SQLite WAL 模式下预读可减少首次查询延迟)
+                // App  (SQLite WAL )
                 val dbPath = context.getDatabasePath("webtoapp.db")?.absolutePath
                 if (dbPath != null && java.io.File(dbPath).exists()) {
                     NativeSysOptimizer.readaheadFile(dbPath)
-                    // WAL 文件也预读
+                    // WAL 
                     val walPath = "$dbPath-wal"
                     if (java.io.File(walPath).exists()) {
                         NativeSysOptimizer.readaheadFile(walPath)
@@ -342,24 +342,24 @@ object SystemPerfOptimizer {
 
                 AppLogger.d(TAG, "Critical file readahead completed")
             } catch (e: Exception) {
-                // 预读失败不影响功能
+                // Failed
             }
         }
     }
 
-    // ==================== 公开查询 ====================
+    // ====================  ====================
 
-    /** 获取系统 profile */
+    /**  profile */
     fun getProfile(): SystemProfile? = cachedProfile
 
-    /** 是否热节流中 */
+    /**  */
     fun isThermalThrottling(): Boolean = isThrottling
 
-    /** 设备性能等级 */
+    /**  */
     fun getPerformanceTier(): Int = cachedProfile?.performanceTier ?: 1
 
     /**
-     * 释放资源 (Application.onTerminate)
+     *  (Application.onTerminate)
      */
     fun release() {
         scope.cancel()

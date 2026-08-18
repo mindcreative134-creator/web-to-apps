@@ -28,7 +28,7 @@ data class GoProjectImportAnalysis(
 class GoProjectImportAnalyzer {
     fun analyze(projectDir: File): GoProjectImportAnalysis {
         if (!projectDir.exists() || !projectDir.isDirectory) {
-            throw ProjectImportException("Go 项目目录不存在")
+            throw ProjectImportException("Go ")
         }
 
         val goModInfo = parseGoMod(File(projectDir, "go.mod"))

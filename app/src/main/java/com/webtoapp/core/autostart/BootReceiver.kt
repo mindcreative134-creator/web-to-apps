@@ -54,7 +54,7 @@ class BootReceiver : BroadcastReceiver() {
      * Note.
      */
     private fun handleBootCompleted(context: Context) {
-        AppLogger.d(TAG, "收到开机完成广播")
+        AppLogger.d(TAG, "")
 
         // goAsync() （ 10s 30s）
         val pendingResult = goAsync()
@@ -86,7 +86,7 @@ class BootReceiver : BroadcastReceiver() {
                     null
                 }
                 if (config?.autoStartConfig?.bootStartEnabled == true) {
-                    AppLogger.d(TAG, "Shell 模式：延迟 ${bootDelay}ms 后启动开机自启动应用")
+                    AppLogger.d(TAG, "Shell ： ${bootDelay}ms App")
                     AutoStartLauncher.launch(
                         context = context,
                         source = "BootReceiver/Shell",
@@ -96,7 +96,7 @@ class BootReceiver : BroadcastReceiver() {
             } else {
                 val bootStartAppId = autoStartManager.getBootStartAppId()
                 if (bootStartAppId > 0) {
-                    AppLogger.d(TAG, "主应用模式：延迟 ${bootDelay}ms 后启动应用 $bootStartAppId")
+                    AppLogger.d(TAG, "App： ${bootDelay}ms App $bootStartAppId")
                     AutoStartLauncher.launch(
                         context = context,
                         source = "BootReceiver/Main",
@@ -109,7 +109,7 @@ class BootReceiver : BroadcastReceiver() {
             // ② （）
             autoStartManager.rescheduleAlarmIfNeeded()
         } catch (e: Exception) {
-            AppLogger.e(TAG, "开机自启动处理异常", e)
+            AppLogger.e(TAG, "", e)
         } finally {
             // WakeLock +
             try {
@@ -126,12 +126,12 @@ class BootReceiver : BroadcastReceiver() {
      * ， PendingIntent ，
      */
     private fun handlePackageReplaced(context: Context) {
-        AppLogger.d(TAG, "收到应用更新广播，恢复闹钟调度")
+        AppLogger.d(TAG, "App Update，")
         try {
             val autoStartManager = AutoStartManager(context)
             autoStartManager.rescheduleAlarmIfNeeded()
         } catch (e: Exception) {
-            AppLogger.e(TAG, "应用更新后恢复闹钟失败", e)
+            AppLogger.e(TAG, "App UpdateFailed", e)
         }
     }
 
@@ -140,13 +140,13 @@ class BootReceiver : BroadcastReceiver() {
      * ，，
      */
     private fun handleTimeChanged(context: Context, action: String) {
-        AppLogger.d(TAG, "收到时间变更广播: $action")
+        AppLogger.d(TAG, ": $action")
 
         try {
             val autoStartManager = AutoStartManager(context)
             autoStartManager.rescheduleAlarmIfNeeded()
         } catch (e: Exception) {
-            AppLogger.e(TAG, "时间变更后重新调度闹钟失败", e)
+            AppLogger.e(TAG, "Failed", e)
         }
     }
 }

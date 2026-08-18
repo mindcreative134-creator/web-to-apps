@@ -42,15 +42,6 @@ internal class WebViewNavigationHandler(
         }
 
         val currentMainFrameUrl = getCurrentMainFrameUrl()
-        val isSameOriginHttp = isSameOriginHttpNavigation(currentMainFrameUrl, url)
-        if (!isSameOriginHttp && !config.disableShields) {
-            val secureUrl = urlPolicy.upgradeInsecureHttpUrl(url)
-            if (secureUrl != null) {
-                view?.loadUrl(secureUrl)
-                AppLogger.d("WebViewManager", "Auto-upgraded insecure HTTP navigation: $url -> $secureUrl")
-                return true
-            }
-        }
 
         val shields = getShields()
         if (!config.disableShields && shields?.isEnabled() == true && shields.getConfig().httpsUpgrade) {

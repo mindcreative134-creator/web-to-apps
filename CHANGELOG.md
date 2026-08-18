@@ -1,7 +1,5 @@
 # Changelog
 
-**English** | [简体中文](CHANGELOG_CN.md)
-
 ## v1.9.5
 **New Features**
 - Cookies persistence feature

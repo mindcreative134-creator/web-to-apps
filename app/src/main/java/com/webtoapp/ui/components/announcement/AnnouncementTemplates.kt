@@ -49,16 +49,16 @@ enum class AnnouncementTemplate(
     val description: String,
     val icon: ImageVector
 ) {
-    MINIMAL(AnnouncementTemplateType.MINIMAL, "极简风", "简洁克制的留白排版", Icons.Outlined.CropSquare),
-    XIAOHONGSHU(AnnouncementTemplateType.XIAOHONGSHU, "小红书风", "鲜明活泼的社交卡片风格", Icons.AutoMirrored.Outlined.MenuBook),
-    GRADIENT(AnnouncementTemplateType.GRADIENT, "渐变风", "柔和梦幻的渐变视觉层次", Icons.Outlined.Gradient),
-    GLASSMORPHISM(AnnouncementTemplateType.GLASSMORPHISM, "毛玻璃风", "通透模糊与悬浮质感", Icons.Outlined.PhoneIphone),
-    NEON(AnnouncementTemplateType.NEON, "霓虹风", "高对比度的醒目提示效果", Icons.Outlined.Bolt),
-    CUTE(AnnouncementTemplateType.CUTE, "可爱风", "轻松俏皮的趣味表达", Icons.Outlined.FavoriteBorder),
-    ELEGANT(AnnouncementTemplateType.ELEGANT, "优雅风", "柔和细腻的高级感呈现", Icons.Outlined.Diamond),
-    FESTIVE(AnnouncementTemplateType.FESTIVE, "节日风", "热闹明快的庆典氛围", Icons.Outlined.Celebration),
-    DARK(AnnouncementTemplateType.DARK, "暗黑风", "深色高对比的信息聚焦", Icons.Outlined.DarkMode),
-    NATURE(AnnouncementTemplateType.NATURE, "自然风", "舒缓清新的平衡表达", Icons.Outlined.Park)
+    MINIMAL(AnnouncementTemplateType.MINIMAL, "", "", Icons.Outlined.CropSquare),
+    XIAOHONGSHU(AnnouncementTemplateType.XIAOHONGSHU, "", "", Icons.AutoMirrored.Outlined.MenuBook),
+    GRADIENT(AnnouncementTemplateType.GRADIENT, "", "", Icons.Outlined.Gradient),
+    GLASSMORPHISM(AnnouncementTemplateType.GLASSMORPHISM, "", "", Icons.Outlined.PhoneIphone),
+    NEON(AnnouncementTemplateType.NEON, "", "Notice", Icons.Outlined.Bolt),
+    CUTE(AnnouncementTemplateType.CUTE, "", "", Icons.Outlined.FavoriteBorder),
+    ELEGANT(AnnouncementTemplateType.ELEGANT, "", "", Icons.Outlined.Diamond),
+    FESTIVE(AnnouncementTemplateType.FESTIVE, "", "", Icons.Outlined.Celebration),
+    DARK(AnnouncementTemplateType.DARK, "", "", Icons.Outlined.DarkMode),
+    NATURE(AnnouncementTemplateType.NATURE, "", "", Icons.Outlined.Park)
 }
 
 /**

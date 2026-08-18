@@ -56,7 +56,7 @@ createFloatingButton('⬆️', () => window.scrollTo({top: 0, behavior: 'smooth'
         setTimeout(() => toast.remove(), 300);
     }, duration);
 }
-showToast('操作成功！');""",
+showToast('Success！');""",
                 tags = listOf(AppStringsProvider.current().tagToast, AppStringsProvider.current().tagMessage)
             ),
             CodeSnippet(
@@ -77,8 +77,8 @@ showToast('操作成功！');""",
             <h3 style="margin: 0 0 15px 0;">${"$"}{title}</h3>
             <div style="margin-bottom: 20px;">${"$"}{content}</div>
             <div style="text-align: right;">
-                <button id="modal-cancel" style="padding: 8px 16px; margin-right: 10px;">取消</button>
-                <button id="modal-confirm" style="padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 5px;">确定</button>
+                <button id="modal-cancel" style="padding: 8px 16px; margin-right: 10px;">Cancel</button>
+                <button id="modal-confirm" style="padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 5px;">OK</button>
             </div>
         </div>
     `;
@@ -88,7 +88,7 @@ showToast('操作成功！');""",
     overlay.querySelector('#modal-confirm').onclick = () => { onConfirm?.(); overlay.remove(); };
     overlay.onclick = (e) => e.target === overlay && overlay.remove();
 }
-showModal('提示', '确定要执行此操作吗？', () => console.log('确认'));""",
+showModal('Notice', 'OK？', () => console.log(''));""",
                 tags = listOf(AppStringsProvider.current().tagPopup, AppStringsProvider.current().tagDialog)
             ),
             CodeSnippet(
@@ -115,7 +115,7 @@ window.addEventListener('scroll', () => {
                 id = "ui-loading",
                 name = AppStringsProvider.current().snippetLoading,
                 description = AppStringsProvider.current().snippetLoadingDesc,
-                code = """function showLoading(message = '加载中...') {
+                code = """function showLoading(message = 'Loading...') {
     const loading = document.createElement('div');
     loading.id = 'custom-loading';
     loading.innerHTML = `
@@ -165,7 +165,7 @@ function hideLoading() {
         setTimeout(() => snackbar.remove(), 300);
     }, 4000);
 }
-showSnackbar('文件已删除', '撤销', () => console.log('撤销'));""",
+showSnackbar('Delete', '', () => console.log(''));""",
                 tags = listOf(AppStringsProvider.current().tagNotification, AppStringsProvider.current().tagSnackbar)
             )
         )
@@ -209,9 +209,9 @@ internal fun floatingWidgets() = CodeSnippetCategory(
 }
 
 createToolbar([
-    { icon: '⬆️', title: '返回顶部', onClick: () => window.scrollTo({top: 0, behavior: 'smooth'}) },
-    { icon: '🌙', title: '深色模式', onClick: () => document.body.classList.toggle('dark') },
-    { icon: '📖', title: '阅读模式', onClick: () => console.log('阅读模式') }
+    { icon: '⬆️', title: 'Back', onClick: () => window.scrollTo({top: 0, behavior: 'smooth'}) },
+    { icon: '🌙', title: '', onClick: () => document.body.classList.toggle('dark') },
+    { icon: '📖', title: '', onClick: () => console.log('') }
 ]);""",
                 tags = listOf(AppStringsProvider.current().tagToolbar, AppStringsProvider.current().tagFloating)
             ),
@@ -255,7 +255,7 @@ createToolbar([
     document.body.appendChild(sidebar);
     document.body.appendChild(toggle);
 }
-createSidebar('<h3>设置</h3><p>这里是侧边栏内容</p>');""",
+createSidebar('<h3>Settings</h3><p></p>');""",
                 tags = listOf(AppStringsProvider.current().tagSidebar, AppStringsProvider.current().tagPanel)
             ),
             CodeSnippet(
@@ -305,8 +305,8 @@ createSidebar('<h3>设置</h3><p>这里是侧边栏内容</p>');""",
         <div style="display: flex; align-items: center; gap: 12px;">
             <div style="width: 50px; height: 50px; background: #333; border-radius: 8px;"></div>
             <div style="flex: 1;">
-                <div style="font-weight: bold;">歌曲名称</div>
-                <div style="font-size: 12px; color: #888;">艺术家</div>
+                <div style="font-weight: bold;"></div>
+                <div style="font-size: 12px; color: #888;"></div>
             </div>
         </div>
         <div style="display: flex; justify-content: center; gap: 20px; margin-top: 15px;">
@@ -337,9 +337,9 @@ internal fun mediaOperations() = CodeSnippetCategory(
         video.playbackRate = speed;
     });
 }
-setVideoSpeed(2); // 2倍速
+setVideoSpeed(2); // 2Speed
 
-// 添加快捷键控制
+// Note
 document.addEventListener('keydown', (e) => {
     const video = document.querySelector('video');
     if (!video) return;
@@ -366,7 +366,7 @@ document.addEventListener('keydown', (e) => {
                 await video.requestPictureInPicture();
             }
         } catch (error) {
-            console.error('画中画失败:', error);
+            console.error('PiPFailed:', error);
         }
     }
 }
@@ -386,7 +386,7 @@ enablePiP();""",
     canvas.height = video.videoHeight;
     canvas.getContext('2d').drawImage(video, 0, 0);
     
-    // Download截图
+    // DownloadScreenshot
     const link = document.createElement('a');
     link.download = 'screenshot_' + Date.now() + '.png';
     link.href = canvas.toDataURL('image/png');
@@ -436,10 +436,10 @@ captureVideoFrame();""",
             link.href = img.src;
             link.download = 'image_' + (index + 1) + '.jpg';
             link.click();
-        }, index * 500); // 间隔500ms避免浏览器阻止
+        }, index * 500); // 500ms
     });
     
-    console.log('开始下载 ' + images.length + ' 张图片');
+    console.log(' ' + images.length + ' ');
 }
 downloadAllImages();""",
                 tags = listOf(AppStringsProvider.current().tagImage, AppStringsProvider.current().tagDownload)
@@ -448,28 +448,28 @@ downloadAllImages();""",
                 id = "media-audio-control",
                 name = AppStringsProvider.current().snippetAudioControl,
                 description = AppStringsProvider.current().snippetAudioControlDesc,
-                code = """// 静音所有音视频
+                code = """// 
 function muteAll() {
     document.querySelectorAll('video, audio').forEach(media => {
         media.muted = true;
     });
 }
 
-// Pause所有音视频
+// Pause
 function pauseAll() {
     document.querySelectorAll('video, audio').forEach(media => {
         media.pause();
     });
 }
 
-// Set音量 (0-1)
+// Set (0-1)
 function setVolume(volume) {
     document.querySelectorAll('video, audio').forEach(media => {
         media.volume = Math.max(0, Math.min(1, volume));
     });
 }
 
-muteAll(); // 静音所有""",
+muteAll(); // """,
                 tags = listOf(AppStringsProvider.current().tagAudio, AppStringsProvider.current().tagControl)
             ),
             CodeSnippet(
@@ -511,7 +511,7 @@ setupLazyLoad();""",
     }
 }
 
-// Video全屏
+// VideoFullscreen
 function videoFullscreen() {
     const video = document.querySelector('video');
     if (video) toggleFullscreen(video);

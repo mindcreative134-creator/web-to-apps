@@ -38,7 +38,7 @@ class JarSigner(private val context: Context) {
         private const val DIGEST_ALGORITHM = "SHA-256"
         private const val SIGNATURE_ALGORITHM = "SHA256withRSA"
         private const val KEY_SIZE = 2048
-        private const val VALIDITY_YEARS = 20L  // 保持在 2050 年以前，避免 GeneralizedTime 编码兼容性问题
+        private const val VALIDITY_YEARS = 20L  //  2050 ， GeneralizedTime 
         
         // Note: brief English comment.
         private const val DEFAULT_PKCS12_FILE = "webtoapp_keystore.p12"
@@ -67,9 +67,9 @@ class JarSigner(private val context: Context) {
      * Note: brief English comment.
      */
     enum class SignerType {
-        ANDROID_KEYSTORE,  // Android 系统密钥库
-        PKCS12_AUTO,       // Auto生成的 PKCS12
-        PKCS12_CUSTOM      // User导入的自定义 PKCS12
+        ANDROID_KEYSTORE,  // Android 
+        PKCS12_AUTO,       // Auto PKCS12
+        PKCS12_CUSTOM      // UserImportCustom PKCS12
     }
 
     private var privateKey: PrivateKey? = null
@@ -88,7 +88,7 @@ class JarSigner(private val context: Context) {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
     } catch (e: Exception) {
-        AppLogger.e(TAG, "安全签名存储不可用，敏感密码将不再落明文磁盘", e)
+        AppLogger.e(TAG, "，Password", e)
         null
     }
 
@@ -106,7 +106,7 @@ class JarSigner(private val context: Context) {
      * Note: brief English comment.
      */
     fun getCertificateSignatureHash(): ByteArray {
-        val cert = certificate ?: throw IllegalStateException("证书未初始化")
+        val cert = certificate ?: throw IllegalStateException("")
         return java.security.MessageDigest.getInstance("SHA-256").digest(cert.encoded)
     }
     
@@ -116,11 +116,11 @@ class JarSigner(private val context: Context) {
     fun getCertificateInfo(): String? {
         val cert = certificate ?: return null
         return """
-            |证书主题: ${cert.subjectX500Principal.name}
-            |颁发者: ${cert.issuerX500Principal.name}
-            |序列号: ${cert.serialNumber}
-            |有效期: ${cert.notBefore} - ${cert.notAfter}
-            |签名类型: $currentSignerType
+            |: ${cert.subjectX500Principal.name}
+            |: ${cert.issuerX500Principal.name}
+            |: ${cert.serialNumber}
+            |: ${cert.notBefore} - ${cert.notAfter}
+            |: $currentSignerType
         """.trimMargin()
     }
 
@@ -131,24 +131,24 @@ class JarSigner(private val context: Context) {
     private fun initializeKey() {
         // Note: brief English comment.
         if (tryLoadOrCreateFallbackKey()) {
-            AppLogger.d(TAG, "成功使用 PKCS12 密钥方案")
+            AppLogger.d(TAG, "Success PKCS12 ")
             return
         }
         
         // Note: brief English comment.
         if (tryLoadFromAndroidKeyStore()) {
-            AppLogger.d(TAG, "成功从 Android KeyStore 加载密钥")
+            AppLogger.d(TAG, "Success Android KeyStore ")
             currentSignerType = SignerType.ANDROID_KEYSTORE
             return
         }
 
         if (tryGenerateAndroidKeyStoreKey()) {
-            AppLogger.d(TAG, "成功生成 Android KeyStore 密钥")
+            AppLogger.d(TAG, "Success Android KeyStore ")
             currentSignerType = SignerType.ANDROID_KEYSTORE
             return
         }
 
-        initError = "无法初始化签名密钥"
+        initError = "None"
         AppLogger.e(TAG, initError!!)
     }
 
@@ -168,7 +168,7 @@ class JarSigner(private val context: Context) {
                 false
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "从 Android KeyStore 加载密钥失败", e)
+            AppLogger.w(TAG, " Android KeyStore Failed", e)
             false
         }
     }
@@ -184,10 +184,10 @@ class JarSigner(private val context: Context) {
                 keyStore.load(null)
                 if (keyStore.containsAlias(KEY_ALIAS)) {
                     keyStore.deleteEntry(KEY_ALIAS)
-                    AppLogger.d(TAG, "删除了旧的 KeyStore 条目")
+                    AppLogger.d(TAG, "Delete KeyStore ")
                 }
             } catch (e: Exception) {
-                AppLogger.w(TAG, "删除旧密钥失败（可忽略）", e)
+                AppLogger.w(TAG, "DeleteFailed（）", e)
             }
 
             val keyPairGenerator = KeyPairGenerator.getInstance(
@@ -222,7 +222,7 @@ class JarSigner(private val context: Context) {
 
             privateKey != null && certificate != null
         } catch (e: Exception) {
-            AppLogger.e(TAG, "生成 Android KeyStore 密钥失败", e)
+            AppLogger.e(TAG, " Android KeyStore Failed", e)
             false
         }
     }
@@ -261,7 +261,7 @@ class JarSigner(private val context: Context) {
         return try {
             loadPkcs12(customFile, password, CUSTOM_KEY_ALIAS)
         } catch (e: Exception) {
-            AppLogger.w(TAG, "加载自定义 PKCS12 失败", e)
+            AppLogger.w(TAG, "Custom PKCS12 Failed", e)
             false
         }
     }
@@ -288,12 +288,12 @@ class JarSigner(private val context: Context) {
                     val cert = certificate!!
                     val now = Date()
                     if (cert.notAfter.before(now)) {
-                        AppLogger.w(TAG, "证书已过期或无效 (notAfter=${cert.notAfter})，重新生成...")
+                        AppLogger.w(TAG, "None (notAfter=${cert.notAfter})，...")
                         keyStoreFile.delete()
                         privateKey = null
                         certificate = null
                     } else {
-                        AppLogger.d(TAG, "从自动生成的 PKCS12 加载成功，有效期至 ${cert.notAfter}")
+                        AppLogger.d(TAG, " PKCS12 Success， ${cert.notAfter}")
                         return true
                     }
                 }
@@ -303,7 +303,7 @@ class JarSigner(private val context: Context) {
             createNewPkcs12(keyStoreFile, keyStorePassword, FALLBACK_KEY_ALIAS)
             true
         } catch (e: Exception) {
-            AppLogger.e(TAG, "自动 PKCS12 密钥方案失败", e)
+            AppLogger.e(TAG, " PKCS12 Failed", e)
             false
         }
     }
@@ -322,7 +322,7 @@ class JarSigner(private val context: Context) {
                 val ks = KeyStore.getInstance("PKCS12")
                 FileInputStream(keyStoreFile).use { fis -> ks.load(fis, LEGACY_PKCS12_PASSWORD.toCharArray()) }
                 persistPassword(KEY_AUTO_PASSWORD, LEGACY_PKCS12_PASSWORD, LEGACY_AUTO_PASSWORD_FILE)
-                AppLogger.d(TAG, "迁移旧默认 PKCS12 密码到安全存储")
+                AppLogger.d(TAG, "Default PKCS12 Password")
                 return LEGACY_PKCS12_PASSWORD.toCharArray()
             } catch (_: Exception) {
                 // Note: brief English comment.
@@ -358,7 +358,7 @@ class JarSigner(private val context: Context) {
                 legacyPassword.toCharArray()
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "读取旧版密码文件失败: $legacyFileName", e)
+            AppLogger.w(TAG, "PasswordFailed: $legacyFileName", e)
             null
         }
     }
@@ -367,7 +367,7 @@ class JarSigner(private val context: Context) {
         File(context.filesDir, legacyFileName).delete()
         val prefs = securePrefs
         if (prefs == null) {
-            AppLogger.w(TAG, "安全签名存储不可用，密码仅保留在当前进程内")
+            AppLogger.w(TAG, "，PasswordCurrent")
             return
         }
         prefs.edit().putString(key, password).apply()
@@ -394,7 +394,7 @@ class JarSigner(private val context: Context) {
             }
             
             if (keyAlias == null) {
-                AppLogger.e(TAG, "PKCS12 中找不到密钥条目")
+                AppLogger.e(TAG, "PKCS12 ")
                 return false
             }
             
@@ -403,11 +403,11 @@ class JarSigner(private val context: Context) {
             
             val success = privateKey != null && certificate != null
             if (success) {
-                AppLogger.d(TAG, "从 PKCS12 加载成功: alias=$keyAlias")
+                AppLogger.d(TAG, " PKCS12 Success: alias=$keyAlias")
             }
             success
         } catch (e: Exception) {
-            AppLogger.e(TAG, "加载 PKCS12 失败: ${file.absolutePath}", e)
+            AppLogger.e(TAG, " PKCS12 Failed: ${file.absolutePath}", e)
             false
         }
     }
@@ -420,19 +420,19 @@ class JarSigner(private val context: Context) {
      * Note: brief English comment.
      */
     private fun createNewPkcs12(file: File, password: CharArray, alias: String) {
-        AppLogger.d(TAG, "创建新的 PKCS12 密钥库...")
+        AppLogger.d(TAG, "Create PKCS12 ...")
         
         // Note: brief English comment.
         val keyPairGenerator = KeyPairGenerator.getInstance("RSA")
         keyPairGenerator.initialize(KEY_SIZE, SecureRandom())
         val keyPair = keyPairGenerator.generateKeyPair()
-        AppLogger.d(TAG, "RSA 密钥对已生成 (${KEY_SIZE} bit)")
+        AppLogger.d(TAG, "RSA  (${KEY_SIZE} bit)")
         
         // Note: brief English comment.
         val cert = try {
             generateCertViaAndroidKeyStore(keyPair)
         } catch (e: Exception) {
-            AppLogger.w(TAG, "Android KeyStore 证书生成失败，使用手写 ASN.1 回退: ${e.message}")
+            AppLogger.w(TAG, "Android KeyStore Generation failed， ASN.1 : ${e.message}")
             generateSelfSignedCertificate(keyPair)
         }
         
@@ -448,7 +448,7 @@ class JarSigner(private val context: Context) {
         privateKey = keyPair.private
         certificate = cert
 
-        AppLogger.d(TAG, "创建 PKCS12 成功: ${file.absolutePath}, 有效期至 ${cert.notAfter}")
+        AppLogger.d(TAG, "Create PKCS12 Success: ${file.absolutePath},  ${cert.notAfter}")
     }
     
     /**
@@ -513,7 +513,7 @@ class JarSigner(private val context: Context) {
             val certFactory = java.security.cert.CertificateFactory.getInstance("X.509")
             val newCert = certFactory.generateCertificate(ByteArrayInputStream(certDer)) as X509Certificate
             
-            AppLogger.d(TAG, "通过 Android KeyStore 模板生成证书成功")
+            AppLogger.d(TAG, " Android KeyStore Success")
             return newCert
             
         } finally {
@@ -525,7 +525,7 @@ class JarSigner(private val context: Context) {
                     aksKeyStore.deleteEntry(tempAlias)
                 }
             } catch (e: Exception) {
-                AppLogger.w(TAG, "清理临时 KeyStore 条目失败（可忽略）", e)
+                AppLogger.w(TAG, " KeyStore Failed（）", e)
             }
         }
     }
@@ -549,7 +549,7 @@ class JarSigner(private val context: Context) {
             // Note: brief English comment.
             val keyAlias = keyStore.aliases().toList().firstOrNull { keyStore.isKeyEntry(it) }
             if (keyAlias == null) {
-                AppLogger.e(TAG, "导入失败: PKCS12 中找不到密钥")
+                AppLogger.e(TAG, "ImportFailed: PKCS12 ")
                 return false
             }
             
@@ -562,13 +562,13 @@ class JarSigner(private val context: Context) {
             // Note: brief English comment.
             if (loadPkcs12(targetFile, passwordChars, null)) {
                 currentSignerType = SignerType.PKCS12_CUSTOM
-                AppLogger.d(TAG, "导入自定义 PKCS12 成功")
+                AppLogger.d(TAG, "ImportCustom PKCS12 Success")
                 return true
             }
             
             false
         } catch (e: Exception) {
-            AppLogger.e(TAG, "导入 PKCS12 失败", e)
+            AppLogger.e(TAG, "Import PKCS12 Failed", e)
             false
         }
     }
@@ -596,11 +596,11 @@ class JarSigner(private val context: Context) {
                 // Note: brief English comment.
                 val keyAlias = keyStore.aliases().toList().firstOrNull { keyStore.isKeyEntry(it) }
                 if (keyAlias == null) {
-                    AppLogger.w(TAG, "$type 中找不到密钥条目，跳过")
+                    AppLogger.w(TAG, "$type ，")
                     continue
                 }
                 
-                AppLogger.d(TAG, "成功以 $type 格式解析签名文件, alias=$keyAlias")
+                AppLogger.d(TAG, "Success $type , alias=$keyAlias")
                 
                 if (type == "PKCS12") {
                     // Note: brief English comment.
@@ -611,7 +611,7 @@ class JarSigner(private val context: Context) {
                     val key = keyStore.getKey(keyAlias, passwordChars) as? PrivateKey
                     val cert = keyStore.getCertificate(keyAlias) as? java.security.cert.X509Certificate
                     if (key == null || cert == null) {
-                        AppLogger.w(TAG, "$type 中密钥或证书为空")
+                        AppLogger.w(TAG, "$type ")
                         continue
                     }
                     
@@ -623,7 +623,7 @@ class JarSigner(private val context: Context) {
                     FileOutputStream(targetFile).use { fos ->
                         p12KeyStore.store(fos, passwordChars)
                     }
-                    AppLogger.d(TAG, "已将 $type 转换为 PKCS12 并保存")
+                    AppLogger.d(TAG, " $type  PKCS12 Save")
                 }
                 
                 persistPassword(KEY_CUSTOM_PASSWORD, password, LEGACY_CUSTOM_PASSWORD_FILE)
@@ -632,15 +632,15 @@ class JarSigner(private val context: Context) {
                 val targetFile = File(context.filesDir, CUSTOM_PKCS12_FILE)
                 if (loadPkcs12(targetFile, passwordChars, null)) {
                     currentSignerType = SignerType.PKCS12_CUSTOM
-                    AppLogger.d(TAG, "导入自定义签名文件成功 (原始格式: $type)")
+                    AppLogger.d(TAG, "ImportCustomSuccess (: $type)")
                     return true
                 }
             } catch (e: Exception) {
-                AppLogger.w(TAG, "尝试以 $type 格式解析失败: ${e.message}")
+                AppLogger.w(TAG, " $type Failed: ${e.message}")
             }
         }
         
-        AppLogger.e(TAG, "所有格式均无法解析此签名文件")
+        AppLogger.e(TAG, "None")
         return false
     }
     
@@ -655,7 +655,7 @@ class JarSigner(private val context: Context) {
         val cert = certificate
         
         if (key == null || cert == null) {
-            AppLogger.e(TAG, "导出失败: 没有可用的密钥")
+            AppLogger.e(TAG, "Failed to export: ")
             return false
         }
         
@@ -674,10 +674,10 @@ class JarSigner(private val context: Context) {
                 keyStore.store(fos, password.toCharArray())
             }
             
-            AppLogger.d(TAG, "导出 PKCS12 成功: ${targetFile.absolutePath}")
+            AppLogger.d(TAG, "Export PKCS12 Success: ${targetFile.absolutePath}")
             true
         } catch (e: Exception) {
-            AppLogger.e(TAG, "导出 PKCS12 失败", e)
+            AppLogger.e(TAG, "Export PKCS12 Failed", e)
             false
         }
     }
@@ -695,10 +695,10 @@ class JarSigner(private val context: Context) {
             // Note: brief English comment.
             initializeKey()
             
-            AppLogger.d(TAG, "已删除自定义 PKCS12，回退到: $currentSignerType")
+            AppLogger.d(TAG, "DeleteCustom PKCS12，: $currentSignerType")
             true
         } catch (e: Exception) {
-            AppLogger.e(TAG, "删除自定义 PKCS12 失败", e)
+            AppLogger.e(TAG, "DeleteCustom PKCS12 Failed", e)
             false
         }
     }
@@ -863,25 +863,25 @@ class JarSigner(private val context: Context) {
     fun sign(inputApk: File, outputApk: File): Boolean {
         // Note: brief English comment.
         if (!validateInputs(inputApk, outputApk)) {
-            throw IllegalStateException("签名输入验证失败: input=${inputApk.absolutePath}")
+            throw IllegalStateException("Failed: input=${inputApk.absolutePath}")
         }
 
         val key = privateKey
         val cert = certificate
         if (key == null || cert == null) {
-            AppLogger.e(TAG, "密钥或证书为空，尝试重新初始化...")
+            AppLogger.e(TAG, "，...")
             // Note: brief English comment.
             File(context.filesDir, DEFAULT_PKCS12_FILE).delete()
             clearStoredPassword(KEY_AUTO_PASSWORD, LEGACY_AUTO_PASSWORD_FILE)
             initializeKey()
             if (privateKey == null || certificate == null) {
                 val errorDetail = initError ?: "key=${privateKey != null}, cert=${certificate != null}"
-                throw IllegalStateException("签名密钥初始化失败: $errorDetail")
+                throw IllegalStateException("Failed: $errorDetail")
             }
         }
 
-        AppLogger.d(TAG, "开始签名 APK: input=${inputApk.absolutePath} (size=${inputApk.length()})")
-        AppLogger.d(TAG, "签名类型: $currentSignerType")
+        AppLogger.d(TAG, " APK: input=${inputApk.absolutePath} (size=${inputApk.length()})")
+        AppLogger.d(TAG, ": $currentSignerType")
 
         // Note: brief English comment.
         return trySignWithRetry(inputApk, outputApk, maxRetries = 2)
@@ -892,17 +892,17 @@ class JarSigner(private val context: Context) {
      */
     private fun validateInputs(inputApk: File, outputApk: File): Boolean {
         if (!inputApk.exists()) {
-            AppLogger.e(TAG, "输入 APK 不存在: ${inputApk.absolutePath}")
+            AppLogger.e(TAG, " APK : ${inputApk.absolutePath}")
             return false
         }
 
         if (inputApk.length() == 0L) {
-            AppLogger.e(TAG, "输入 APK 文件为空")
+            AppLogger.e(TAG, " APK ")
             return false
         }
 
         if (!inputApk.canRead()) {
-            AppLogger.e(TAG, "无法读取输入 APK")
+            AppLogger.e(TAG, "None APK")
             return false
         }
 
@@ -910,7 +910,7 @@ class JarSigner(private val context: Context) {
         val outputDir = outputApk.parentFile
         if (outputDir != null && !outputDir.exists()) {
             if (!outputDir.mkdirs()) {
-                AppLogger.e(TAG, "无法创建输出目录: ${outputDir.absolutePath}")
+                AppLogger.e(TAG, "NoneCreate: ${outputDir.absolutePath}")
                 return false
             }
         }
@@ -945,26 +945,26 @@ class JarSigner(private val context: Context) {
         
         for (config in configs) {
             try {
-                AppLogger.d(TAG, "尝试签名方案: ${config.name}")
+                AppLogger.d(TAG, ": ${config.name}")
                 
                 // Note: brief English comment.
                 if (outputApk.exists()) outputApk.delete()
                 
                 val success = attemptSign(inputApk, outputApk, config.v1, config.v2, config.v3)
                 if (success) {
-                    AppLogger.d(TAG, "签名成功: ${config.name}")
+                    AppLogger.d(TAG, "Success: ${config.name}")
                     return true
                 }
                 
-                errorMessages.add("${config.name}: 输出文件无效")
+                errorMessages.add("${config.name}: None")
                 
             } catch (e: Throwable) {
                 lastException = e
                 val causeChain = getExceptionChain(e)
                 val msg = "${config.name}: $causeChain"
                 errorMessages.add(msg)
-                AppLogger.e(TAG, "签名异常 [${config.name}]: $causeChain")
-                AppLogger.e(TAG, "完整堆栈:", e)
+                AppLogger.e(TAG, " [${config.name}]: $causeChain")
+                AppLogger.e(TAG, ":", e)
                 
                 // Note: brief English comment.
                 if (outputApk.exists()) outputApk.delete()
@@ -973,7 +973,7 @@ class JarSigner(private val context: Context) {
                 if (causeChain.contains("key", ignoreCase = true) ||
                     causeChain.contains("sign", ignoreCase = true) ||
                     causeChain.contains("certificate", ignoreCase = true)) {
-                    AppLogger.d(TAG, "检测到可能的密钥问题，重新生成...")
+                    AppLogger.d(TAG, "，...")
                     File(context.filesDir, DEFAULT_PKCS12_FILE).delete()
                     clearStoredPassword(KEY_AUTO_PASSWORD, LEGACY_AUTO_PASSWORD_FILE)
                     initializeKey()
@@ -982,8 +982,8 @@ class JarSigner(private val context: Context) {
         }
 
         val detail = errorMessages.joinToString("; ")
-        AppLogger.e(TAG, "所有签名方案均失败: $detail")
-        throw RuntimeException("APK 签名失败 (${configs.size} 种方案): $detail", lastException)
+        AppLogger.e(TAG, "Failed: $detail")
+        throw RuntimeException("APK Failed (${configs.size} ): $detail", lastException)
     }
     
     /**
@@ -1008,13 +1008,13 @@ class JarSigner(private val context: Context) {
         inputApk: File, outputApk: File,
         v1: Boolean, v2: Boolean, v3: Boolean
     ): Boolean {
-        val key = privateKey ?: throw IllegalStateException("私钥为空")
-        val cert = certificate ?: throw IllegalStateException("证书为空")
+        val key = privateKey ?: throw IllegalStateException("")
+        val cert = certificate ?: throw IllegalStateException("")
 
-        AppLogger.d(TAG, "证书: subject=${cert.subjectX500Principal.name}, algo=${cert.sigAlgName}")
-        AppLogger.d(TAG, "密钥: algo=${key.algorithm}, format=${key.format}")
-        AppLogger.d(TAG, "证书有效期: ${cert.notBefore} - ${cert.notAfter}")
-        AppLogger.d(TAG, "签名配置: V1=$v1, V2=$v2, V3=$v3, minSdk=23")
+        AppLogger.d(TAG, ": subject=${cert.subjectX500Principal.name}, algo=${cert.sigAlgName}")
+        AppLogger.d(TAG, ": algo=${key.algorithm}, format=${key.format}")
+        AppLogger.d(TAG, ": ${cert.notBefore} - ${cert.notAfter}")
+        AppLogger.d(TAG, ": V1=$v1, V2=$v2, V3=$v3, minSdk=23")
         
         val signerConfig = ApkSigner.SignerConfig.Builder(
             "WebToApp",
@@ -1030,17 +1030,17 @@ class JarSigner(private val context: Context) {
             .setV3SigningEnabled(v3)
             .setMinSdkVersion(23)
 
-        AppLogger.d(TAG, "调用 ApkSigner.sign()...")
+        AppLogger.d(TAG, " ApkSigner.sign()...")
         builder.build().sign()
-        AppLogger.d(TAG, "ApkSigner.sign() 完成")
+        AppLogger.d(TAG, "ApkSigner.sign() ")
 
         // Note: brief English comment.
         if (!outputApk.exists() || outputApk.length() == 0L) {
-            AppLogger.e(TAG, "签名后输出文件不存在或为空")
+            AppLogger.e(TAG, "")
             return false
         }
 
-        AppLogger.d(TAG, "签名输出: ${outputApk.length() / 1024} KB")
+        AppLogger.d(TAG, ": ${outputApk.length() / 1024} KB")
         
         // Note: brief English comment.
         verifyApkDetailed(outputApk, "ApkSigner-${if(v3) "V3" else if(v2) "V2" else "V1"}")
@@ -1051,7 +1051,7 @@ class JarSigner(private val context: Context) {
      * Note: brief English comment.
      */
     private fun performApkSignerSign(inputApk: File, outputApk: File, key: PrivateKey, cert: X509Certificate): Boolean {
-        AppLogger.d(TAG, "ApkSigner 签名: ${inputApk.name}")
+        AppLogger.d(TAG, "ApkSigner : ${inputApk.name}")
         
         val signerConfig = ApkSigner.SignerConfig.Builder(
             "WebToApp",
@@ -1065,19 +1065,19 @@ class JarSigner(private val context: Context) {
             .setV1SigningEnabled(true)
             .setV2SigningEnabled(true)
             .setV3SigningEnabled(true)
-            .setMinSdkVersion(23)  // 与项目 minSdk 一致
+            .setMinSdkVersion(23)  //  minSdk 
 
         try {
             val apkSigner = builder.build()
             apkSigner.sign()
         } catch (e: Exception) {
-            AppLogger.e(TAG, "ApkSigner 异常: ${e.message}")
+            AppLogger.e(TAG, "ApkSigner : ${e.message}")
             throw e
         }
 
         // Note: brief English comment.
         if (!outputApk.exists() || outputApk.length() == 0L) {
-            AppLogger.e(TAG, "ApkSigner: 输出文件无效")
+            AppLogger.e(TAG, "ApkSigner: None")
             return false
         }
         
@@ -1089,7 +1089,7 @@ class JarSigner(private val context: Context) {
      * Note: brief English comment.
      */
     private fun performV1Sign(inputApk: File, outputApk: File, key: PrivateKey, cert: X509Certificate): Boolean {
-        AppLogger.d(TAG, "V1 签名: ${inputApk.name}")
+        AppLogger.d(TAG, "V1 : ${inputApk.name}")
         
         try {
             val digests = mutableMapOf<String, String>()
@@ -1141,7 +1141,7 @@ class JarSigner(private val context: Context) {
             
             // Note: brief English comment.
             if (!verified) {
-                AppLogger.e(TAG, "V1 签名验证失败，APK 签名无效")
+                AppLogger.e(TAG, "V1 Failed，APK None")
                 if (outputApk.exists()) outputApk.delete()
                 return false
             }
@@ -1149,7 +1149,7 @@ class JarSigner(private val context: Context) {
             return verified
             
         } catch (e: Exception) {
-            AppLogger.e(TAG, "V1 签名失败: ${e.message}")
+            AppLogger.e(TAG, "V1 Failed: ${e.message}")
             if (outputApk.exists()) outputApk.delete()
             return false
         }
@@ -1166,11 +1166,11 @@ class JarSigner(private val context: Context) {
      */
     private fun verifyApkDetailed(apk: File, source: String): Boolean {
         return try {
-            AppLogger.d(TAG, "[$source] 开始校验 APK: path=${apk.absolutePath}, size=${apk.length()}")
+            AppLogger.d(TAG, "[$source]  APK: path=${apk.absolutePath}, size=${apk.length()}")
             val verifier = ApkVerifier.Builder(apk).build()
             val result = verifier.verify()
 
-            AppLogger.d(TAG, "[$source] APK 验证完成: isVerified=${result.isVerified}, " +
+            AppLogger.d(TAG, "[$source] APK : isVerified=${result.isVerified}, " +
                     "v1Verified=${result.isVerifiedUsingV1Scheme}, " +
                     "v2Verified=${result.isVerifiedUsingV2Scheme}, " +
                     "v3Verified=${result.isVerifiedUsingV3Scheme}, " +
@@ -1178,24 +1178,24 @@ class JarSigner(private val context: Context) {
 
             if (result.errors.isNotEmpty()) {
                 result.errors.forEachIndexed { index, error ->
-                    AppLogger.w(TAG, "[$source] 验证问题[$index]: $error")
+                    AppLogger.w(TAG, "[$source] [$index]: $error")
                 }
             }
 
             if (result.warnings.isNotEmpty()) {
                 result.warnings.forEachIndexed { index, warning ->
-                    AppLogger.w(TAG, "[$source] 验证警告[$index]: $warning")
+                    AppLogger.w(TAG, "[$source] Warning[$index]: $warning")
                 }
             }
             
             if (!result.isVerified) {
-                AppLogger.w(TAG, "[$source] ApkVerifier 报告未通过验证，但 APK 文件结构完整，" +
-                    "大多数情况下仍可正常安装。跳过验证拦截。")
+                AppLogger.w(TAG, "[$source] ApkVerifier ， APK ，" +
+                    "。。")
             }
 
             result.isVerified
         } catch (e: Exception) {
-            AppLogger.w(TAG, "[$source] 验证过程异常（不影响构建）: ${e.message}")
+            AppLogger.w(TAG, "[$source] （Build）: ${e.message}")
             false
         }
     }
@@ -1428,7 +1428,7 @@ class JarSigner(private val context: Context) {
      */
     fun resetKeys(): Boolean {
         return try {
-            AppLogger.d(TAG, "重置所有签名密钥...")
+            AppLogger.d(TAG, "...")
             
             // Note: brief English comment.
             File(context.filesDir, DEFAULT_PKCS12_FILE).delete()
@@ -1442,10 +1442,10 @@ class JarSigner(private val context: Context) {
                 keyStore.load(null)
                 if (keyStore.containsAlias(KEY_ALIAS)) {
                     keyStore.deleteEntry(KEY_ALIAS)
-                    AppLogger.d(TAG, "已删除 Android KeyStore 密钥")
+                    AppLogger.d(TAG, "Delete Android KeyStore ")
                 }
             } catch (e: Exception) {
-                AppLogger.w(TAG, "删除 Android KeyStore 密钥失败", e)
+                AppLogger.w(TAG, "Delete Android KeyStore Failed", e)
             }
             
             // Note: brief English comment.
@@ -1455,10 +1455,10 @@ class JarSigner(private val context: Context) {
             // Note: brief English comment.
             initializeKey()
             
-            AppLogger.d(TAG, "密钥重置完成，当前类型: $currentSignerType")
+            AppLogger.d(TAG, "，Current: $currentSignerType")
             privateKey != null && certificate != null
         } catch (e: Exception) {
-            AppLogger.e(TAG, "重置密钥失败", e)
+            AppLogger.e(TAG, "Failed", e)
             false
         }
     }

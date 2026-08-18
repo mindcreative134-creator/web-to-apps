@@ -1,13 +1,11 @@
 package com.webtoapp.util
 
-import android.os.Build
-import android.os.SystemClock
 import java.util.concurrent.TimeUnit
 
 fun Process.isAliveCompat(): Boolean {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    return try {
         isAlive
-    } else {
+    } catch (_: Throwable) {
         try {
             exitValue()
             false
@@ -18,31 +16,31 @@ fun Process.isAliveCompat(): Boolean {
 }
 
 fun Process.destroyForciblyCompat() {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    try {
         destroyForcibly()
-    } else {
+    } catch (_: Throwable) {
         destroy()
     }
 }
 
 fun Process.waitForCompat(timeoutMs: Long): Boolean {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        return waitFor(timeoutMs, TimeUnit.MILLISECONDS)
-    }
-
-    val deadline = SystemClock.elapsedRealtime() + timeoutMs
-    while (SystemClock.elapsedRealtime() < deadline) {
-        try {
-            exitValue()
-            return true
-        } catch (_: IllegalThreadStateException) {
+    return try {
+        waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+    } catch (_: Throwable) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
             try {
-                Thread.sleep(50)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-                return false
+                exitValue()
+                return true
+            } catch (_: IllegalThreadStateException) {
+                try {
+                    Thread.sleep(50)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return false
+                }
             }
         }
+        false
     }
-    return false
 }

@@ -267,7 +267,7 @@ internal fun ItemDeleteConfirmDialog(
         },
         title = { Text(AppStringsProvider.current().storeConfirmDelistTitle, fontWeight = FontWeight.Bold) },
         text = {
-            Text("确定要下架「${itemName}」吗？\n\n下架后将从${storeName}中移除，其他用户将无法看到或${actionVerb}。此操作不可撤销。")
+            Text("OK「${itemName}」？\n\n${storeName}，None${actionVerb}。。")
         },
         confirmButton = {
             Button(

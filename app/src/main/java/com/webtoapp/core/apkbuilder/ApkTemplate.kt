@@ -535,10 +535,10 @@ data class ApkConfig(
     val customUserAgent: String? = null, // Custom User-Agent (only used in CUSTOM mode)
     val hideToolbar: Boolean = false,
     val hideBrowserToolbar: Boolean = false,
-    val showStatusBarInFullscreen: Boolean = false,  // Fullscreen模式下是否显示状态栏
-    val showNavigationBarInFullscreen: Boolean = false,  // Fullscreen模式下是否显示导航栏
-    val showToolbarInFullscreen: Boolean = false,  // Fullscreen模式下是否显示顶部导航栏
-    val landscapeMode: Boolean = false, // [已废弃] 向后兼容
+    val showStatusBarInFullscreen: Boolean = false,  // Fullscreen
+    val showNavigationBarInFullscreen: Boolean = false,  // Fullscreen
+    val showToolbarInFullscreen: Boolean = false,  // Fullscreen
+    val landscapeMode: Boolean = false, // [] 
     val orientationMode: String = "PORTRAIT", // Orientation mode: PORTRAIT, LANDSCAPE, REVERSE_PORTRAIT, REVERSE_LANDSCAPE, SENSOR_PORTRAIT, SENSOR_LANDSCAPE, AUTO
     val injectScripts: List<com.webtoapp.data.model.UserScript> = emptyList(), // User injected scripts
     
@@ -565,11 +565,11 @@ data class ApkConfig(
     val openExternalLinks: Boolean = false, // Whether external links open in browser
     
     // Note: brief English comment.
-    val initialScale: Int = 0, // Initial scale (0-200, 0=自动)
+    val initialScale: Int = 0, // Initial scale (0-200, 0=)
     val viewportMode: String = "DEFAULT", // DEFAULT, FIT_SCREEN, DESKTOP
     val newWindowBehavior: String = "SAME_WINDOW", // SAME_WINDOW, EXTERNAL_BROWSER, POPUP_WINDOW, BLOCK
-    val enablePaymentSchemes: Boolean = true, // Enable支付宝/微信等支付 scheme 拦截
-    val enableShareBridge: Boolean = true, // Enable navigator.share 桥接
+    val enablePaymentSchemes: Boolean = true, // Enable/ scheme 
+    val enableShareBridge: Boolean = true, // Enable navigator.share 
     val enableZoomPolyfill: Boolean = true, // Enable CSS zoom polyfill
     val enableCrossOriginIsolation: Boolean = false, // Enable cross-origin isolation (SharedArrayBuffer/FFmpeg.wasm support)
     val disableShields: Boolean = false, // Disable BrowserShields (for games/apps needing full network features)
@@ -594,12 +594,12 @@ data class ApkConfig(
     
     // Note: brief English comment.
     val floatingWindowEnabled: Boolean = false,
-    val floatingWindowSizePercent: Int = 80,     // [向后兼容] 窗口大小百分比 50-100
-    val floatingWindowWidthPercent: Int = 80,    // 独立宽度百分比 30-100
-    val floatingWindowHeightPercent: Int = 80,   // 独立高度百分比 30-100
-    val floatingWindowLockAspectRatio: Boolean = true, // 锁定宽高比
-    val floatingWindowOpacity: Int = 100,         // 透明度百分比 30-100
-    val floatingWindowCornerRadius: Int = 16,     // 圆角半径 dp (0-32)
+    val floatingWindowSizePercent: Int = 80,     // [] Window Size 50-100
+    val floatingWindowWidthPercent: Int = 80,    // Width 30-100
+    val floatingWindowHeightPercent: Int = 80,   // Height 30-100
+    val floatingWindowLockAspectRatio: Boolean = true, // Lock Aspect Ratio
+    val floatingWindowOpacity: Int = 100,         // Opacity 30-100
+    val floatingWindowCornerRadius: Int = 16,     // Corner Radius dp (0-32)
     val floatingWindowBorderStyle: String = "SUBTLE", // NONE, SUBTLE, GLOW, ACCENT
     val floatingWindowShowTitleBar: Boolean = true,
     val floatingWindowAutoHideTitleBar: Boolean = false,
@@ -658,7 +658,7 @@ data class ApkConfig(
     val bgmLrcTheme: LrcShellTheme? = null, // Lyrics theme
     
     // Note: brief English comment.
-    val themeType: String = "AURORA",      // Theme类型
+    val themeType: String = "AURORA",      // Theme
     val darkMode: String = "SYSTEM",       // Dark mode: SYSTEM, LIGHT, DARK
     
     // Note: brief English comment.
@@ -721,7 +721,7 @@ data class ApkConfig(
     val phpAppFramework: String = "",           // Framework name
     val phpAppDocumentRoot: String = "",        // Web root directory
     val phpAppEntryFile: String = "index.php",  // Entry file
-    val phpAppPort: Int = 0,                    // PHP 端口
+    val phpAppPort: Int = 0,                    // PHP 
     val phpAppEnvVars: Map<String, String> = emptyMap(),
     val phpAppLandscapeMode: Boolean = false,
     

@@ -4,8 +4,8 @@ import com.webtoapp.core.logging.AppLogger
 import kotlinx.coroutines.flow.Flow
 
 /**
- * 应用统计数据仓库
- * 统一管理使用统计和健康检测数据
+ * App
+ * 
  */
 class AppStatsRepository(private val dao: AppUsageStatsDao) {
     
@@ -13,7 +13,7 @@ class AppStatsRepository(private val dao: AppUsageStatsDao) {
         private const val TAG = "AppStatsRepository"
     }
     
-    // ==================== 使用统计 ====================
+    // ====================  ====================
     
     val allStats: Flow<List<AppUsageStats>> = dao.getAllStats()
     
@@ -26,7 +26,7 @@ class AppStatsRepository(private val dao: AppUsageStatsDao) {
     fun getRecentlyUsedApps(since: Long): Flow<List<AppUsageStats>> = dao.getRecentlyUsedApps(since)
     
     /**
-     * 记录应用启动
+     * App
      */
     suspend fun recordLaunch(appId: Long) {
         try {
@@ -40,14 +40,14 @@ class AppStatsRepository(private val dao: AppUsageStatsDao) {
             } else {
                 dao.incrementLaunchCount(appId)
             }
-            AppLogger.d(TAG, "记录启动: appId=$appId")
+            AppLogger.d(TAG, ": appId=$appId")
         } catch (e: Exception) {
-            AppLogger.e(TAG, "记录启动失败: ${e.message}")
+            AppLogger.e(TAG, "Failed: ${e.message}")
         }
     }
     
     /**
-     * 记录使用时长
+     * 
      */
     suspend fun recordUsageDuration(appId: Long, durationMs: Long) {
         if (durationMs <= 0) return
@@ -63,14 +63,14 @@ class AppStatsRepository(private val dao: AppUsageStatsDao) {
             } else {
                 dao.addUsageDuration(appId, durationMs)
             }
-            AppLogger.d(TAG, "记录使用时长: appId=$appId, duration=${durationMs}ms")
+            AppLogger.d(TAG, ": appId=$appId, duration=${durationMs}ms")
         } catch (e: Exception) {
-            AppLogger.e(TAG, "记录使用时长失败: ${e.message}")
+            AppLogger.e(TAG, "Failed: ${e.message}")
         }
     }
     
     /**
-     * 获取汇总统计
+     * 
      */
     suspend fun getOverallStats(): OverallStats {
         return try {
@@ -80,12 +80,12 @@ class AppStatsRepository(private val dao: AppUsageStatsDao) {
                 activeAppCount = dao.getActiveAppCount()
             )
         } catch (e: Exception) {
-            AppLogger.e(TAG, "获取汇总统计失败: ${e.message}")
+            AppLogger.e(TAG, "Failed: ${e.message}")
             OverallStats()
         }
     }
     
-    // ==================== 健康检测 ====================
+    // ====================  ====================
     
     fun getAllLatestHealthRecords(): Flow<List<AppHealthRecord>> = dao.getAllLatestHealthRecords()
     
@@ -97,7 +97,7 @@ class AppStatsRepository(private val dao: AppUsageStatsDao) {
         try {
             dao.insertHealthRecord(record)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "保存健康记录失败: ${e.message}")
+            AppLogger.e(TAG, "SaveFailed: ${e.message}")
         }
     }
     
@@ -105,7 +105,7 @@ class AppStatsRepository(private val dao: AppUsageStatsDao) {
         return try {
             dao.getRecentHealthRecords(appId, limit)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "获取健康记录失败: ${e.message}")
+            AppLogger.e(TAG, "Failed: ${e.message}")
             emptyList()
         }
     }
@@ -116,7 +116,7 @@ class AppStatsRepository(private val dao: AppUsageStatsDao) {
     }
     
     /**
-     * 清理 7 天前的健康记录
+     *  7 
      */
     suspend fun cleanupOldHealthRecords() {
         val sevenDaysAgo = System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000L
@@ -125,7 +125,7 @@ class AppStatsRepository(private val dao: AppUsageStatsDao) {
 }
 
 /**
- * 汇总统计数据
+ * 
  */
 data class OverallStats(
     val totalLaunchCount: Int = 0,

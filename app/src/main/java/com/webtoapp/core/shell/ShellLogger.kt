@@ -11,21 +11,21 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 /**
- * Shell 应用日志工具
+ * Shell App
  * 
- * 用于构建出来的 APK 记录运行日志，便于：
- * 1. 追踪应用启动和功能使用情况
- * 2. 定位闪退和异常问题
- * 3. 调试和问题排查
+ * Build APK ，：
+ * 1. App
+ * 2. 
+ * 3. 
  * 
- * 日志文件位置：Android/data/[包名]/files/logs/app_log.txt
- * 用户可通过文件管理器访问此文件并发送给开发者
+ * ：Android/data/[Package Name]/files/logs/app_log.txt
+ * Send
  */
 object ShellLogger {
     
     private const val TAG = "ShellLogger"
     private const val LOG_FILE_NAME = "app_log.txt"
-    private const val MAX_LOG_SIZE = 2 * 1024 * 1024L // 2MB 最大日志大小，超过则清空重写
+    private const val MAX_LOG_SIZE = 2 * 1024 * 1024L // 2MB ，
     
     private var logFile: File? = null
     private var isInitialized = false
@@ -38,10 +38,10 @@ object ShellLogger {
     }
     
     /**
-     * 初始化日志系统
      * 
-     * 日志文件保存在外部存储的应用专属目录，用户可通过文件管理器访问：
-     * Android/data/[包名]/files/logs/app_log.txt
+     * 
+     * SaveApp，：
+     * Android/data/[Package Name]/files/logs/app_log.txt
      */
     @Synchronized
     fun init(context: Context, appName: String = "ShellApp", appVersion: String = "1.0.0") {
@@ -52,13 +52,13 @@ object ShellLogger {
             this.appVersion = appVersion
             this.packageName = context.packageName
             
-            // 使用外部存储的应用专属目录，用户可通过文件管理器访问
-            // Path: Android/data/[包名]/files/logs/
+            // App，
+            // Path: Android/data/[Package Name]/files/logs/
             val externalDir = context.getExternalFilesDir(null)
             val logDir = if (externalDir != null) {
                 File(externalDir, "logs")
             } else {
-                // 降级到内部存储
+                // Note
                 File(context.filesDir, "logs")
             }
             
@@ -66,29 +66,29 @@ object ShellLogger {
                 logDir.mkdirs()
             }
             
-            // Create日志文件
+            // Create
             logFile = File(logDir, LOG_FILE_NAME)
             
-            // 如果日志文件过大，清空重写
+            // ，
             checkAndTruncateLog()
             
             isInitialized = true
             
-            // Set全局异常处理器（在记录启动日志之前，确保崩溃能被捕获）
+            // Set（，）
             setupCrashHandler(context)
             
-            // 记录应用启动日志
+            // App
             logAppStart(context)
             
-            Log.d(TAG, "ShellLogger 初始化成功")
-            Log.d(TAG, "日志文件路径: ${logFile?.absolutePath}")
+            Log.d(TAG, "ShellLogger Success")
+            Log.d(TAG, ": ${logFile?.absolutePath}")
         } catch (e: Exception) {
-            Log.e(TAG, "ShellLogger 初始化失败", e)
+            Log.e(TAG, "ShellLogger Failed", e)
         }
     }
     
     /**
-     * 记录信息日志
+     * 
      */
     fun i(tag: String, message: String) {
         log("INFO", tag, message)
@@ -96,7 +96,7 @@ object ShellLogger {
     }
     
     /**
-     * 记录调试日志
+     * 
      */
     fun d(tag: String, message: String) {
         log("DEBUG", tag, message)
@@ -104,7 +104,7 @@ object ShellLogger {
     }
     
     /**
-     * 记录警告日志
+     * Warning
      */
     fun w(tag: String, message: String, throwable: Throwable? = null) {
         log("WARN", tag, message, throwable)
@@ -116,7 +116,7 @@ object ShellLogger {
     }
     
     /**
-     * 记录错误日志
+     * Error
      */
     fun e(tag: String, message: String, throwable: Throwable? = null) {
         log("ERROR", tag, message, throwable)
@@ -128,7 +128,7 @@ object ShellLogger {
     }
     
     /**
-     * 记录功能使用日志
+     * 
      */
     fun logFeature(feature: String, action: String, details: String = "") {
         val message = buildString {
@@ -141,7 +141,7 @@ object ShellLogger {
     }
     
     /**
-     * 记录 WebView 相关日志
+     *  WebView 
      */
     fun logWebView(action: String, url: String = "", details: String = "") {
         val message = buildString {
@@ -157,21 +157,21 @@ object ShellLogger {
     }
     
     /**
-     * 记录生命周期日志
+     * 
      */
     fun logLifecycle(component: String, event: String) {
         log("LIFECYCLE", component, "Event: $event")
     }
     
     /**
-     * 获取日志文件路径
+     * 
      */
     fun getLogFilePath(): String? {
         return logFile?.absolutePath
     }
     
     /**
-     * 获取日志内容
+     * 
      */
     fun getLogContent(maxLines: Int = 500): String {
         return try {
@@ -181,31 +181,31 @@ object ShellLogger {
                     val startIndex = maxOf(0, lines.size - maxLines)
                     lines.subList(startIndex, lines.size).joinToString("\n")
                 } else {
-                    "日志文件不存在"
+                    ""
                 }
-            } ?: "日志未初始化"
+            } ?: ""
         } catch (e: Exception) {
-            "读取日志失败: ${e.message}"
+            "Failed: ${e.message}"
         }
     }
     
     /**
-     * 清空日志
+     * 
      */
     fun clearLog() {
         try {
             logFile?.let { file ->
                 if (file.exists()) {
                     file.writeText("")
-                    i(TAG, "日志已清空")
+                    i(TAG, "")
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "清空日志失败", e)
+            Log.e(TAG, "Failed", e)
         }
     }
     
-    // ==================== 私有方法 ====================
+    // ====================  ====================
     
     private fun log(level: String, tag: String, message: String, throwable: Throwable? = null) {
         if (!isInitialized || logFile == null) return
@@ -227,7 +227,7 @@ object ShellLogger {
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "写入日志失败", e)
+            Log.e(TAG, "Failed", e)
         }
     }
     
@@ -235,14 +235,14 @@ object ShellLogger {
         val separator = "=" .repeat(60)
         val startInfo = buildString {
             append("\n$separator\n")
-            append("应用启动 - ${now()}\n")
+            append("App - ${now()}\n")
             append("$separator\n")
-            append("应用名称: $appName\n")
-            append("应用版本: $appVersion\n")
-            append("包名: ${context.packageName}\n")
-            append("设备型号: ${Build.MANUFACTURER} ${Build.MODEL}\n")
-            append("Android版本: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n")
-            append("设备指纹: ${Build.FINGERPRINT}\n")
+            append("App Name: $appName\n")
+            append("AppVersion: $appVersion\n")
+            append("Package Name: ${context.packageName}\n")
+            append(": ${Build.MANUFACTURER} ${Build.MODEL}\n")
+            append("AndroidVersion: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n")
+            append(": ${Build.FINGERPRINT}\n")
             append("$separator\n")
         }
         
@@ -253,7 +253,7 @@ object ShellLogger {
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "写入启动日志失败", e)
+            Log.e(TAG, "Failed", e)
         }
     }
     
@@ -266,13 +266,13 @@ object ShellLogger {
                     append("\n")
                     append("!" .repeat(60))
                     append("\n")
-                    append("应用崩溃 - ${now()}\n")
+                    append("App - ${now()}\n")
                     append("!" .repeat(60))
                     append("\n")
-                    append("线程: ${thread.name}\n")
-                    append("异常类型: ${throwable.javaClass.name}\n")
-                    append("异常信息: ${throwable.message}\n")
-                    append("堆栈跟踪:\n")
+                    append(": ${thread.name}\n")
+                    append(": ${throwable.javaClass.name}\n")
+                    append(": ${throwable.message}\n")
+                    append(":\n")
                     append(getStackTraceString(throwable))
                     append("\n")
                     append("!" .repeat(60))
@@ -285,47 +285,47 @@ object ShellLogger {
                     }
                 }
                 
-                Log.e(TAG, "应用崩溃已记录到日志")
+                Log.e(TAG, "App")
             } catch (e: Exception) {
-                Log.e(TAG, "记录崩溃日志失败", e)
+                Log.e(TAG, "Failed", e)
             }
             
-            // 调用默认处理器
+            // Default
             defaultHandler?.uncaughtException(thread, throwable)
         }
     }
     
     /**
-     * 检查日志文件大小，超过限制则保留最后部分
+     * ，
      */
     private fun checkAndTruncateLog() {
         try {
             logFile?.let { file ->
                 if (file.exists() && file.length() > MAX_LOG_SIZE) {
-                    // 保留最后 500KB 的日志
+                    //  500KB 
                     val keepSize = 500 * 1024
                     val content = file.readText()
                     if (content.length > keepSize) {
                         val truncatedContent = buildString {
                             append("=".repeat(60))
-                            append("\n[日志已截断] 原文件过大，仅保留最近的日志记录\n")
-                            append("截断时间: ${now()}\n")
+                            append("\n[] ，\n")
+                            append(": ${now()}\n")
                             append("=".repeat(60))
                             append("\n\n")
                             append(content.takeLast(keepSize))
                         }
                         file.writeText(truncatedContent)
                     }
-                    Log.d(TAG, "日志文件已截断")
+                    Log.d(TAG, "")
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "截断日志文件失败", e)
+            Log.e(TAG, "Failed", e)
         }
     }
     
     /**
-     * 获取日志文件位置提示（用于告知用户）
+     * Notice（）
      */
     fun getLogFileLocationHint(): String {
         return "Android/data/$packageName/files/logs/$LOG_FILE_NAME"

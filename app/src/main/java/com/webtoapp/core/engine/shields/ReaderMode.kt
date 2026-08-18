@@ -15,10 +15,10 @@ class ReaderMode {
      * theme.
      */
     enum class Theme(val bgColor: String, val textColor: String, val displayName: String) {
-        LIGHT("#FFFFFF", "#1A1A1A", "浅色"),
-        SEPIA("#F4ECD8", "#5B4636", "护眼"),
-        DARK("#1A1A1A", "#D4D4D4", "深色"),
-        BLACK("#000000", "#C8C8C8", "纯黑")
+        LIGHT("#FFFFFF", "#1A1A1A", ""),
+        SEPIA("#F4ECD8", "#5B4636", ""),
+        DARK("#1A1A1A", "#D4D4D4", ""),
+        BLACK("#000000", "#C8C8C8", "")
     }
 
     /**
@@ -321,7 +321,7 @@ class ReaderMode {
                         <div class="reader-meta">
                             ${if (siteName.isNotBlank()) "<span>$siteName</span>" else ""}
                             ${if (author.isNotBlank()) "<span> · $author</span>" else ""}
-                            <br><a href="$url">查看原文</a>
+                            <br><a href="$url"></a>
                         </div>
                     </header>
                     <div class="reader-content">

@@ -644,7 +644,7 @@ if (showCountdown) {
     
     setInterval(() => {
         countdown--;
-        display.textContent = `刷新: ${'$'}{countdown}s`;
+        display.textContent = `Refresh: ${'$'}{countdown}s`;
         if (countdown <= 0) location.reload();
     }, 1000);
 } else {

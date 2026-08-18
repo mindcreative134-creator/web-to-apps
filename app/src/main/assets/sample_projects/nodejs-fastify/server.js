@@ -1,6 +1,6 @@
 /**
- * 系统监控仪表盘 — 暗色主题版
- * Node.js 内置模块，零依赖，实时刷新
+ *  — 
+ * Node.js ，，
  */
 const http = require('http');
 const os = require('os');
@@ -28,7 +28,7 @@ function getStats() {
 }
 
 function fmtB(b) { if (b < 1024 * 1024) return (b / 1024).toFixed(0) + ' KB'; if (b < 1024 * 1024 * 1024) return (b / 1024 / 1024).toFixed(1) + ' MB'; return (b / 1024 / 1024 / 1024).toFixed(2) + ' GB'; }
-function fmtT(s) { const m = Math.floor(s / 60), h = Math.floor(m / 60); if (h > 0) return h + '时' + m % 60 + '分'; if (m > 0) return m + '分' + Math.floor(s % 60) + '秒'; return Math.floor(s) + '秒'; }
+function fmtT(s) { const m = Math.floor(s / 60), h = Math.floor(m / 60); if (h > 0) return h + '' + m % 60 + ''; if (m > 0) return m + '' + Math.floor(s % 60) + ''; return Math.floor(s) + ''; }
 
 const server = http.createServer((req, res) => {
   const p = new URL(req.url, `http://${req.headers.host}`).pathname;
@@ -40,7 +40,7 @@ server.listen(PORT, '0.0.0.0', () => console.log(`⚡ Monitor on http://0.0.0.0:
 
 function getPage() {
   return `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no"><title>系统监控</title>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no"><title></title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--bg:#080818;--card:rgba(255,255,255,0.035);--border:rgba(255,255,255,0.07);--text:#f0f0ff;--text2:rgba(240,240,255,0.55);--text3:rgba(240,240,255,0.3);--cyan:#00d4ff;--radius:14px}
@@ -78,20 +78,20 @@ body::before{content:'';position:fixed;top:-40%;left:-40%;width:180%;height:180%
 .card{animation:fadeIn .5s ease backwards}
 </style></head><body>
 <div class="c">
-<div class="hdr"><div><h1>⚡ 系统监控</h1><p>Fastify 高性能服务</p></div><div class="badge"><span class="dot"></span>实时更新</div></div>
+<div class="hdr"><div><h1>⚡ </h1><p>Fastify </p></div><div class="badge"><span class="dot"></span></div></div>
 <div class="row">
 <div class="card"><div class="card-h"><span class="card-t">💻 CPU</span><span class="card-b" id="cpuCores">-</span></div><div class="metric" id="cpuVal">--%</div><div class="prog"><div class="prog-fill cpu-fill" id="cpuBar" style="width:0"></div></div><div class="cores" id="cores"></div></div>
-<div class="card"><div class="card-h"><span class="card-t">🧠 内存</span><span class="card-b" id="memDetail">-</span></div><div class="metric" id="memVal">--%</div><div class="prog"><div class="prog-fill mem-fill" id="memBar" style="width:0"></div></div><div class="info-grid" style="margin-top:10px"><div class="info"><div class="info-label">已用</div><div class="info-val" id="memUsed">-</div></div><div class="info"><div class="info-label">可用</div><div class="info-val" id="memFree">-</div></div></div></div>
+<div class="card"><div class="card-h"><span class="card-t">🧠 </span><span class="card-b" id="memDetail">-</span></div><div class="metric" id="memVal">--%</div><div class="prog"><div class="prog-fill mem-fill" id="memBar" style="width:0"></div></div><div class="info-grid" style="margin-top:10px"><div class="info"><div class="info-label"></div><div class="info-val" id="memUsed">-</div></div><div class="info"><div class="info-label"></div><div class="info-val" id="memFree">-</div></div></div></div>
 </div>
-<div class="card"><div class="card-h"><span class="card-t">🚀 服务器</span><span class="card-b" style="background:rgba(0,255,136,0.1);color:#00ff88">● 运行中</span></div><div class="info-grid"><div class="info"><div class="info-label">运行时间</div><div class="info-val" id="uptime">-</div></div><div class="info"><div class="info-label">请求数</div><div class="info-val" id="reqs">-</div></div><div class="info"><div class="info-label">堆内存</div><div class="info-val" id="heap">-</div></div><div class="info"><div class="info-label">RSS</div><div class="info-val" id="rss">-</div></div></div></div>
-<div class="card"><div class="card-h"><span class="card-t">📊 系统</span><span class="card-b">信息</span></div><div class="info-grid"><div class="info"><div class="info-label">平台</div><div class="info-val" id="plat">-</div></div><div class="info"><div class="info-label">架构</div><div class="info-val" id="arch">-</div></div><div class="info"><div class="info-label">Node.js</div><div class="info-val" id="node">-</div></div><div class="info"><div class="info-label">PID</div><div class="info-val">${process.pid}</div></div></div></div>
+<div class="card"><div class="card-h"><span class="card-t">🚀 </span><span class="card-b" style="background:rgba(0,255,136,0.1);color:#00ff88">● </span></div><div class="info-grid"><div class="info"><div class="info-label"></div><div class="info-val" id="uptime">-</div></div><div class="info"><div class="info-label"></div><div class="info-val" id="reqs">-</div></div><div class="info"><div class="info-label"></div><div class="info-val" id="heap">-</div></div><div class="info"><div class="info-label">RSS</div><div class="info-val" id="rss">-</div></div></div></div>
+<div class="card"><div class="card-h"><span class="card-t">📊 </span><span class="card-b"></span></div><div class="info-grid"><div class="info"><div class="info-label"></div><div class="info-val" id="plat">-</div></div><div class="info"><div class="info-label"></div><div class="info-val" id="arch">-</div></div><div class="info"><div class="info-label">Node.js</div><div class="info-val" id="node">-</div></div><div class="info"><div class="info-label">PID</div><div class="info-val">${process.pid}</div></div></div></div>
 <div class="ft"><div class="ft-b">⚡ Fastify · Node.js · WebToApp</div></div>
 </div>
 <script>
 function fetchStats(){
 fetch('/api/stats').then(function(r){return r.json()}).then(function(d){
 document.getElementById('cpuVal').textContent=d.cpu.usage+'%';
-document.getElementById('cpuCores').textContent=d.cpu.cores+' 核心';
+document.getElementById('cpuCores').textContent=d.cpu.cores+' ';
 document.getElementById('cpuBar').style.width=d.cpu.usage+'%';
 var ch='';d.cpu.perCore.forEach(function(u){ch+='<div class="core"><div class="core-fill" style="height:'+u+'%"></div><div class="core-label">'+u+'</div></div>'});
 document.getElementById('cores').innerHTML=ch;

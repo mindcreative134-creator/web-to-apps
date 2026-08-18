@@ -163,7 +163,7 @@ internal class BackupApi(
         val responseBody = response.body?.string() ?: ""
         if (response.isSuccessful) {
             val json = JsonParser.parseString(responseBody).asJsonObject
-            AuthResult.Success(json.get("message")?.asString ?: "已删除")
+            AuthResult.Success(json.get("message")?.asString ?: "Delete")
         } else {
             AuthResult.Error(support.parseError(responseBody, response.code))
         }

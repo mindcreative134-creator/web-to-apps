@@ -84,7 +84,7 @@ internal class CloudRequestExecutor(
         withContext(Dispatchers.IO) {
             try {
                 val token = tokenManager.getAccessToken()
-                    ?: return@withContext AuthResult.Error("未登录，请先登录")
+                    ?: return@withContext AuthResult.Error("Login，Login")
                 val result = block(token)
                 if (result is AuthResult.Error && result.message.contains("HTTP 401")) {
                     refreshMutex.withLock {
@@ -93,7 +93,7 @@ internal class CloudRequestExecutor(
                             return@withContext block(currentToken)
                         }
                         val refresh = tokenManager.getRefreshToken()
-                            ?: return@withContext AuthResult.Error("登录已过期，请重新登录")
+                            ?: return@withContext AuthResult.Error("Login，Login")
                         val refreshBody = JsonObject().apply { addProperty("refresh_token", refresh) }
                         val refreshReq = Request.Builder()
                             .url("${CloudApiClient.BASE_URL}/api/v1/auth/refresh")
@@ -112,7 +112,7 @@ internal class CloudRequestExecutor(
                             block(newToken)
                         } else {
                             tokenManager.clearTokens()
-                            AuthResult.Error("登录已过期，请重新登录")
+                            AuthResult.Error("Login，Login")
                         }
                     }
                 } else {
@@ -120,7 +120,7 @@ internal class CloudRequestExecutor(
                 }
             } catch (e: Exception) {
                 AppLogger.e(CLOUD_API_TAG, "API request failed", e)
-                AuthResult.Error("网络连接失败: ${e.message}")
+                AuthResult.Error("Failed: ${e.message}")
             }
         }
 }
@@ -128,10 +128,10 @@ internal class CloudRequestExecutor(
 internal class CloudErrorParser {
     fun parse(body: String, statusCode: Int = 0): String = try {
         val json = JsonParser.parseString(body).asJsonObject
-        val msg = json.get("detail")?.asString ?: json.get("message")?.asString ?: "操作失败"
+        val msg = json.get("detail")?.asString ?: json.get("message")?.asString ?: "Failed"
         if (statusCode == 401) "HTTP 401: $msg" else msg
     } catch (_: Exception) {
-        if (statusCode > 0) "HTTP $statusCode" else "操作失败"
+        if (statusCode > 0) "HTTP $statusCode" else "Failed"
     }
 }
 

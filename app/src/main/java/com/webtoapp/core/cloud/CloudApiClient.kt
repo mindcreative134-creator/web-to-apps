@@ -85,11 +85,11 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                     }
                     AuthResult.Success(list)
                 } else {
-                    AuthResult.Error("获取公告失败")
+                    AuthResult.Error("AnnouncementFailed")
                 }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Get announcements failed", e)
-                AuthResult.Error("网络连接失败")
+                AuthResult.Error("Failed")
             }
         }
 
@@ -122,11 +122,11 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                         fileSize = latest.get("file_size")?.asLong
                     ))
                 } else {
-                    AuthResult.Error("检查更新失败")
+                    AuthResult.Error("Failed")
                 }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Check app update failed", e)
-                AuthResult.Error("网络连接失败")
+                AuthResult.Error("Failed")
             }
         }
 
@@ -154,11 +154,11 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                     }
                     AuthResult.Success(list)
                 } else {
-                    AuthResult.Error("获取远程配置失败")
+                    AuthResult.Error("Failed")
                 }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Get remote config failed", e)
-                AuthResult.Error("网络连接失败")
+                AuthResult.Error("Failed")
             }
         }
 
@@ -536,7 +536,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
         val responseBody = response.body?.string() ?: ""
 
         if (response.isSuccessful) {
-            AuthResult.Success("推送 Token 注册成功")
+            AuthResult.Success(" Token RegisterSuccess")
         } else {
             AuthResult.Error(parseError(responseBody, response.code))
         }
@@ -566,7 +566,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
 
         if (response.isSuccessful) {
             val json = JsonParser.parseString(responseBody).asJsonObject
-            val msg = json.get("message")?.asString ?: "推送已发送"
+            val msg = json.get("message")?.asString ?: "Send"
             AuthResult.Success(msg)
         } else {
             AuthResult.Error(parseError(responseBody, response.code))
@@ -769,7 +769,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
         val response = client.newCall(request).execute()
         val responseBody = response.body?.string() ?: ""
         if (response.isSuccessful) {
-            AuthResult.Success("投票成功")
+            AuthResult.Success("Success")
         } else {
             AuthResult.Error(parseError(responseBody, response.code))
         }
@@ -783,7 +783,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
             .build()
         val response = client.newCall(request).execute()
         val responseBody = response.body?.string() ?: ""
-        if (response.isSuccessful) AuthResult.Success("已取消投票")
+        if (response.isSuccessful) AuthResult.Success("Cancel")
         else AuthResult.Error(parseError(responseBody, response.code))
     }
 
@@ -795,7 +795,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
             .build()
         val response = client.newCall(request).execute()
         val responseBody = response.body?.string() ?: ""
-        if (response.isSuccessful) AuthResult.Success("已收藏")
+        if (response.isSuccessful) AuthResult.Success("")
         else AuthResult.Error(parseError(responseBody, response.code))
     }
 
@@ -807,7 +807,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
             .build()
         val response = client.newCall(request).execute()
         val responseBody = response.body?.string() ?: ""
-        if (response.isSuccessful) AuthResult.Success("已取消收藏")
+        if (response.isSuccessful) AuthResult.Success("Cancel")
         else AuthResult.Error(parseError(responseBody, response.code))
     }
 
@@ -840,7 +840,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
             .build()
         val response = client.newCall(request).execute()
         val responseBody = response.body?.string() ?: ""
-        if (response.isSuccessful) AuthResult.Success("评论已发布")
+        if (response.isSuccessful) AuthResult.Success("")
         else AuthResult.Error(parseError(responseBody, response.code))
     }
     suspend fun listComments(moduleId: Int, page: Int = 1, size: Int = 20): AuthResult<List<ModuleComment>> {
@@ -897,7 +897,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
             .build()
         val response = client.newCall(request).execute()
         val responseBody = response.body?.string() ?: ""
-        if (response.isSuccessful) AuthResult.Success("举报已提交")
+        if (response.isSuccessful) AuthResult.Success("")
         else AuthResult.Error(parseError(responseBody, response.code))
     }
     suspend fun followUser(userId: Int): AuthResult<String> = authRequest {
@@ -908,7 +908,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
             .build()
         val response = client.newCall(request).execute()
         val responseBody = response.body?.string() ?: ""
-        if (response.isSuccessful) AuthResult.Success("已关注")
+        if (response.isSuccessful) AuthResult.Success("")
         else AuthResult.Error(parseError(responseBody, response.code))
     }
     suspend fun unfollowUser(userId: Int): AuthResult<String> = authRequest {
@@ -919,7 +919,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
             .build()
         val response = client.newCall(request).execute()
         val responseBody = response.body?.string() ?: ""
-        if (response.isSuccessful) AuthResult.Success("已取消关注")
+        if (response.isSuccessful) AuthResult.Success("Cancel")
         else AuthResult.Error(parseError(responseBody, response.code))
     }
     suspend fun getCommunityFeed(page: Int = 1, size: Int = 20): AuthResult<List<CommunityPostItem>> = authRequest {
@@ -1085,7 +1085,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                     ))
                 } else AuthResult.Error(parseError(responseBody, response.code))
             } catch (e: Exception) {
-                AuthResult.Error("网络错误: ${e.message}")
+                AuthResult.Error("Error: ${e.message}")
             }
         }
     suspend fun listNotifications(
@@ -1256,7 +1256,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                     ?: shareCode
 
                 if (downloadedCode.isNullOrBlank()) {
-                    AuthResult.Error("模块数据为空")
+                    AuthResult.Error("")
                 } else {
                     AuthResult.Success(downloadedCode)
                 }
@@ -1699,7 +1699,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
             .build()
         val response = client.newCall(request).execute()
         val responseBody = response.body?.string() ?: ""
-        if (response.isSuccessful) AuthResult.Success("应用信息已更新")
+        if (response.isSuccessful) AuthResult.Success("App")
         else AuthResult.Error(parseError(responseBody, response.code))
     }
     suspend fun deleteStoreApp(appId: Int): AuthResult<String> = authRequest {
@@ -1710,7 +1710,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
             .build()
         val response = client.newCall(request).execute()
         val responseBody = response.body?.string() ?: ""
-        if (response.isSuccessful) AuthResult.Success("应用已删除")
+        if (response.isSuccessful) AuthResult.Success("AppDelete")
         else AuthResult.Error(parseError(responseBody, response.code))
     }
     suspend fun publishApp(
@@ -2355,7 +2355,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                     AuthResult.Success(CommunityFeedResponse(posts = posts, total = data?.get("total")?.asInt ?: 0))
                 } else AuthResult.Error(parseError(responseBody, response.code))
             } catch (e: Exception) {
-                AuthResult.Error("网络错误: ${e.message}")
+                AuthResult.Error("Error: ${e.message}")
             }
         }
     suspend fun getCommunityPost(postId: Int): AuthResult<CommunityPostItem> =
@@ -2370,7 +2370,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                     AuthResult.Success(parseCommunityPost(json.getAsJsonObject("data")))
                 } else AuthResult.Error(parseError(responseBody, response.code))
             } catch (e: Exception) {
-                AuthResult.Error("网络错误: ${e.message}")
+                AuthResult.Error("Error: ${e.message}")
             }
         }
     suspend fun createCommunityPost(
@@ -2517,7 +2517,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                     }
                 } else AuthResult.Error(parseError(responseBody, response.code))
             } catch (e: Exception) {
-                AuthResult.Error("网络错误: ${e.message}")
+                AuthResult.Error("Error: ${e.message}")
             }
         }
     suspend fun addPostComment(postId: Int, content: String, parentId: Int? = null): AuthResult<PostCommentItem> = authRequest { token ->
@@ -2560,7 +2560,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                     AuthResult.Success(CommunityFeedResponse(posts = posts, total = data?.get("total")?.asInt ?: 0))
                 } else AuthResult.Error(parseError(responseBody, response.code))
             } catch (e: Exception) {
-                AuthResult.Error("网络错误: ${e.message}")
+                AuthResult.Error("Error: ${e.message}")
             }
         }
     suspend fun getUserModules(userId: Int, page: Int = 1, size: Int = 20): AuthResult<Pair<List<StoreModuleInfo>, Int>> = withContext(Dispatchers.IO) {
@@ -2655,7 +2655,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                     ))
                 } else AuthResult.Error(parseError(responseBody, response.code))
             } catch (e: Exception) {
-                AuthResult.Error("网络错误: ${e.message}")
+                AuthResult.Error("Error: ${e.message}")
             }
         }
     suspend fun sendHeartbeat(): AuthResult<Unit> = authRequest { token ->
@@ -2684,7 +2684,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                     AuthResult.Success(CommunityTagsResponse(categories = categories, all = all))
                 } else AuthResult.Error(parseError(responseBody, response.code))
             } catch (e: Exception) {
-                AuthResult.Error("网络错误: ${e.message}")
+                AuthResult.Error("Error: ${e.message}")
             }
         }
     suspend fun getDiscover(): AuthResult<DiscoverResponse> =
@@ -2705,7 +2705,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                     ))
                 } else AuthResult.Error(parseError(responseBody, response.code))
             } catch (e: Exception) {
-                AuthResult.Error("网络错误: ${e.message}")
+                AuthResult.Error("Error: ${e.message}")
             }
         }
     suspend fun importRecipe(postId: Int): AuthResult<RecipeImportResult> = authRequest { token ->
@@ -2837,7 +2837,7 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                     AuthResult.Error(parseError(responseBody, response.code))
                 }
             } catch (e: Exception) {
-                AuthResult.Error("网络错误: ${e.message}")
+                AuthResult.Error("Error: ${e.message}")
             }
         }
 

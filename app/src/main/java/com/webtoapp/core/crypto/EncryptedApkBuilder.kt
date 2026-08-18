@@ -10,8 +10,8 @@ import java.util.zip.ZipOutputStream
 import javax.crypto.SecretKey
 
 /**
- * 加密 APK 构建器
- * 在原有 ApkBuilder 基础上添加资源加密功能
+ *  APK Build
+ *  ApkBuilder 
  */
 class EncryptedApkBuilder(private val context: Context) {
     
@@ -23,7 +23,7 @@ class EncryptedApkBuilder(private val context: Context) {
     private val keyManager = KeyManager.getInstance(context)
     
     /**
-     * 加密并写入配置文件
+     * 
      */
     fun writeEncryptedConfig(
         zipOut: ZipOutputStream,
@@ -35,18 +35,18 @@ class EncryptedApkBuilder(private val context: Context) {
         val assetPath = CryptoConstants.CONFIG_FILE
         
         if (encryptionConfig.encryptConfig) {
-            AppLogger.d(TAG, "加密配置文件: $assetPath")
+            AppLogger.d(TAG, ": $assetPath")
             val encryptor = AssetEncryptor(secretKey)
             val encryptedData = encryptor.encryptJson(configJson, assetPath)
             writeEntryDeflated(zipOut, "assets/${assetPath}${CryptoConstants.ENCRYPTED_EXTENSION}", encryptedData)
         } else {
-            AppLogger.d(TAG, "写入明文配置文件: $assetPath")
+            AppLogger.d(TAG, ": $assetPath")
             writeEntryDeflated(zipOut, "assets/$assetPath", configJson.toByteArray(Charsets.UTF_8))
         }
     }
     
     /**
-     * 加密并写入 HTML 文件
+     *  HTML 
      */
     fun writeEncryptedHtml(
         zipOut: ZipOutputStream,
@@ -58,19 +58,19 @@ class EncryptedApkBuilder(private val context: Context) {
         val fullPath = if (assetPath.startsWith("html/")) assetPath else "html/$assetPath"
         
         if (encryptionConfig.encryptHtml) {
-            AppLogger.d(TAG, "加密 HTML 文件: $fullPath")
+            AppLogger.d(TAG, " HTML : $fullPath")
             val encryptor = AssetEncryptor(secretKey)
             val encryptedData = encryptor.encryptText(htmlContent, fullPath)
             writeEntryDeflated(zipOut, "assets/${fullPath}${CryptoConstants.ENCRYPTED_EXTENSION}", encryptedData)
         } else {
-            AppLogger.d(TAG, "写入明文 HTML 文件: $fullPath")
+            AppLogger.d(TAG, " HTML : $fullPath")
             writeEntryDeflated(zipOut, "assets/$fullPath", htmlContent.toByteArray(Charsets.UTF_8))
         }
     }
     
     /**
-     * 加密并写入媒体文件
-     * 注意：加密的媒体文件无法使用 AssetManager.openFd()，需要先解密到临时文件
+     * 
+     * ：None AssetManager.openFd()，
      */
     fun writeEncryptedMedia(
         zipOut: ZipOutputStream,
@@ -78,16 +78,16 @@ class EncryptedApkBuilder(private val context: Context) {
         assetPath: String,
         encryptionConfig: EncryptionConfig,
         secretKey: SecretKey,
-        useStored: Boolean = true  // Yes否使用 STORED 方式（用于需要 openFd 的文件）
+        useStored: Boolean = true  // Yes STORED （ openFd ）
     ) {
         if (encryptionConfig.encryptMedia) {
-            AppLogger.d(TAG, "加密媒体文件: $assetPath")
+            AppLogger.d(TAG, ": $assetPath")
             val encryptor = AssetEncryptor(secretKey)
             val encryptedData = encryptor.encrypt(mediaData, assetPath)
-            // Encryption后的文件使用 DEFLATED 压缩（因为已经无法直接 openFd 了）
+            // Encryption DEFLATED （None openFd ）
             writeEntryDeflated(zipOut, "assets/${assetPath}${CryptoConstants.ENCRYPTED_EXTENSION}", encryptedData)
         } else {
-            AppLogger.d(TAG, "写入明文媒体文件: $assetPath")
+            AppLogger.d(TAG, ": $assetPath")
             if (useStored) {
                 writeEntryStored(zipOut, "assets/$assetPath", mediaData)
             } else {
@@ -97,7 +97,7 @@ class EncryptedApkBuilder(private val context: Context) {
     }
     
     /**
-     * 加密并写入启动画面
+     * 
      */
     fun writeEncryptedSplash(
         zipOut: ZipOutputStream,
@@ -110,18 +110,18 @@ class EncryptedApkBuilder(private val context: Context) {
         val assetPath = "splash_media.$extension"
         
         if (encryptionConfig.encryptSplash) {
-            AppLogger.d(TAG, "加密启动画面: $assetPath")
+            AppLogger.d(TAG, ": $assetPath")
             val encryptor = AssetEncryptor(secretKey)
             val encryptedData = encryptor.encrypt(splashData, assetPath)
             writeEntryDeflated(zipOut, "assets/${assetPath}${CryptoConstants.ENCRYPTED_EXTENSION}", encryptedData)
         } else {
-            AppLogger.d(TAG, "写入明文启动画面: $assetPath")
+            AppLogger.d(TAG, ": $assetPath")
             writeEntryStored(zipOut, "assets/$assetPath", splashData)
         }
     }
     
     /**
-     * 加密并写入 BGM 文件
+     *  BGM 
      */
     fun writeEncryptedBgm(
         zipOut: ZipOutputStream,
@@ -134,16 +134,16 @@ class EncryptedApkBuilder(private val context: Context) {
         val bgmPath = "bgm/bgm_$index.mp3"
         
         if (encryptionConfig.encryptBgm) {
-            AppLogger.d(TAG, "加密 BGM: $bgmPath")
+            AppLogger.d(TAG, " BGM: $bgmPath")
             val encryptor = AssetEncryptor(secretKey)
             val encryptedData = encryptor.encrypt(bgmData, bgmPath)
             writeEntryDeflated(zipOut, "assets/${bgmPath}${CryptoConstants.ENCRYPTED_EXTENSION}", encryptedData)
         } else {
-            AppLogger.d(TAG, "写入明文 BGM: $bgmPath")
+            AppLogger.d(TAG, " BGM: $bgmPath")
             writeEntryStored(zipOut, "assets/$bgmPath", bgmData)
         }
         
-        // LRC 歌词文件（通常较小，可以加密）
+        // LRC （，）
         if (lrcData != null && lrcData.lines.isNotEmpty()) {
             val lrcContent = convertLrcDataToString(lrcData)
             val lrcPath = "bgm/bgm_$index.lrc"
@@ -159,8 +159,8 @@ class EncryptedApkBuilder(private val context: Context) {
     }
     
     /**
-     * 生成加密密钥
-     * 基于目标包名和签名生成
+     * 
+     * Package Name
      */
     fun generateEncryptionKey(packageName: String): SecretKey {
         val signatureHash = keyManager.getSignatureHashForBuild()
@@ -168,9 +168,9 @@ class EncryptedApkBuilder(private val context: Context) {
     }
     
     /**
-     * 写入加密元数据
-     * 包含加密配置信息，供运行时使用
-     * @param signatureHash 用于签名 APK 的证书哈希（从 JarSigner 获取）
+     * 
+     * ，
+     * @param signatureHash  APK （ JarSigner ）
      */
     fun writeEncryptionMetadata(
         zipOut: ZipOutputStream,
@@ -180,7 +180,7 @@ class EncryptedApkBuilder(private val context: Context) {
     ) {
         if (!encryptionConfig.enabled) return
         
-        // 使用传入的签名哈希，如果没有则使用当前应用的签名
+        // ，CurrentApp
         val sigHash = signatureHash ?: keyManager.getSignatureHashForBuild()
         
         val metadata = EncryptionMetadata(
@@ -192,7 +192,7 @@ class EncryptedApkBuilder(private val context: Context) {
             encryptBgm = encryptionConfig.encryptBgm,
             packageName = packageName,
             signatureHash = sigHash.toHexString(),
-            // Security保护配置
+            // Security
             enableIntegrityCheck = encryptionConfig.enableIntegrityCheck,
             enableAntiDebug = encryptionConfig.enableAntiDebug,
             enableAntiTamper = encryptionConfig.enableAntiTamper,
@@ -206,11 +206,11 @@ class EncryptedApkBuilder(private val context: Context) {
         val metadataJson = gson.toJson(metadata)
         writeEntryDeflated(zipOut, "assets/encryption_meta.json", metadataJson.toByteArray(Charsets.UTF_8))
         
-        AppLogger.d(TAG, "写入加密元数据: $metadata")
+        AppLogger.d(TAG, ": $metadata")
     }
     
     /**
-     * 写入条目（DEFLATED 压缩）
+     * （DEFLATED ）
      */
     private fun writeEntryDeflated(zipOut: ZipOutputStream, name: String, data: ByteArray) {
         val entry = ZipEntry(name)
@@ -221,7 +221,7 @@ class EncryptedApkBuilder(private val context: Context) {
     }
     
     /**
-     * 写入条目（STORED 未压缩）
+     * （STORED ）
      */
     private fun writeEntryStored(zipOut: ZipOutputStream, name: String, data: ByteArray) {
         val entry = ZipEntry(name)
@@ -239,7 +239,7 @@ class EncryptedApkBuilder(private val context: Context) {
     }
     
     /**
-     * 将 LrcData 转换为 LRC 格式字符串
+     *  LrcData  LRC 
      */
     private fun convertLrcDataToString(lrcData: LrcData): String {
         val sb = StringBuilder()
@@ -260,8 +260,8 @@ class EncryptedApkBuilder(private val context: Context) {
 }
 
 /**
- * 加密元数据
- * 存储在 APK 中，供运行时读取
+ * 
+ *  APK ，
  */
 data class EncryptionMetadata(
     val version: Int,
@@ -272,7 +272,7 @@ data class EncryptionMetadata(
     val encryptBgm: Boolean,
     val packageName: String,
     val signatureHash: String,
-    // Security保护配置
+    // Security
     val enableIntegrityCheck: Boolean = true,
     val enableAntiDebug: Boolean = true,
     val enableAntiTamper: Boolean = true,

@@ -18,13 +18,13 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * JavaScript 下载桥接
- * 用于处理 WebView 中的 Blob 下载和文件保存
+ * JavaScript 
+ *  WebView  Blob Save
  * 
- * 解决问题：
- * 1. WebView 无法处理 blob: URL 下载
- * 2. HTML 应用中的数据导出功能
- * 3. 前端生成的文件下载（如 JSON、CSV 等）
+ * ：
+ * 1. WebView None blob: URL 
+ * 2. HTML AppExport
+ * 3. （ JSON、CSV ）
  */
 class DownloadBridge(
     private val context: Context,
@@ -32,7 +32,7 @@ class DownloadBridge(
 ) {
     private val notificationManager = DownloadNotificationManager.getInstance(context)
     
-    // 分块下载临时存储
+    // Note
     private data class ChunkedDownload(
         val filename: String,
         val mimeType: String,
@@ -51,11 +51,11 @@ class DownloadBridge(
         private val UNSAFE_FILENAME_CHARS_REGEX = Regex("[/\\\\:*?\"<>|]")
         
         /**
-         * 生成注入到 WebView 的 JavaScript 代码
-         * 拦截 Blob 下载并转发给原生代码处理
+         *  WebView  JavaScript 
+         *  Blob 
          */
         fun getInjectionScript(): String {
-            // Get翻译字符串
+            // GetTranslate
             val msgPreparingDownload = AppStringsProvider.current().preparingDownload
             val msgCannotGetFileData = AppStringsProvider.current().cannotGetFileData
             val msgDownloadUnavailable = AppStringsProvider.current().downloadUnavailable
@@ -65,21 +65,21 @@ class DownloadBridge(
             
             return """
             (function() {
-                // 避免重复注入
+                // Note
                 if (window._downloadBridgeInjected) return;
                 window._downloadBridgeInjected = true;
                 
                 console.log('[DownloadBridge] Starting injection...');
                 
-                // Save原始方法
+                // Save
                 const originalCreateElement = document.createElement.bind(document);
                 const originalCreateObjectURL = URL.createObjectURL.bind(URL);
                 const originalRevokeObjectURL = URL.revokeObjectURL.bind(URL);
                 
-                // Blob URL 映射表
+                // Blob URL 
                 const blobUrlMap = new Map();
                 
-                // 拦截 URL.createObjectURL
+                //  URL.createObjectURL
                 URL.createObjectURL = function(blob) {
                     const url = originalCreateObjectURL(blob);
                     if (blob instanceof Blob) {
@@ -89,21 +89,21 @@ class DownloadBridge(
                     return url;
                 };
                 
-                // 拦截 URL.revokeObjectURL
+                //  URL.revokeObjectURL
                 URL.revokeObjectURL = function(url) {
-                    // 延迟删除，给下载处理留时间
+                    // Delete，
                     setTimeout(() => {
                         blobUrlMap.delete(url);
                     }, 5000);
                     return originalRevokeObjectURL(url);
                 };
                 
-                // 拦截 document.createElement，监控 <a> 标签的创建和点击
+                //  document.createElement， <a> Create
                 document.createElement = function(tagName) {
                     const element = originalCreateElement(tagName);
                     
                     if (tagName.toLowerCase() === 'a') {
-                        // 拦截 click 方法
+                        //  click 
                         const originalClick = element.click.bind(element);
                         element.click = function() {
                             const href = element.href || '';
@@ -115,17 +115,17 @@ class DownloadBridge(
                             if (href.startsWith('blob:') && download) {
                                 console.log('[DownloadBridge] Handling blob download programmatically');
                                 handleBlobDownload(href, download);
-                                return; // 阻止默认行为
+                                return; // Default
                             }
                             
                             // Handle data: URL
                             if (href.startsWith('data:') && download) {
                                 console.log('[DownloadBridge] Handling data URL download programmatically');
                                 handleDataUrlDownload(href, download);
-                                return; // 阻止默认行为
+                                return; // Default
                             }
                             
-                            // 其他情况执行原始 click
+                            //  click
                             return originalClick();
                         };
                     }
@@ -133,10 +133,10 @@ class DownloadBridge(
                     return element;
                 };
                 
-                // 拦截 a 标签的点击事件（处理已存在的 a 标签）
+                //  a （ a ）
                 document.addEventListener('click', function(e) {
                     let target = e.target;
-                    // 向上查找 a 标签
+                    //  a 
                     while (target && target.tagName !== 'A') {
                         target = target.parentElement;
                     }
@@ -165,26 +165,26 @@ class DownloadBridge(
                     }
                 }, true);
                 
-                // 大文件阈值 (10MB) - 超过此大小使用分块处理
+                //  (10MB) - 
                 const LARGE_FILE_THRESHOLD = 10 * 1024 * 1024;
-                // 分块大小 (1MB)
+                //  (1MB)
                 const CHUNK_SIZE = 1024 * 1024;
                 
-                // Handle Blob URL 下载 - 优化版本，支持大文件分块处理
+                // Handle Blob URL  - Version，
                 async function handleBlobDownload(blobUrl, filename) {
                     try {
                         console.log('[DownloadBridge] handleBlobDownload:', blobUrl, filename);
                         
-                        // Show下载中提示
+                        // ShowDownloadingNotice
                         if (window.AndroidDownload && window.AndroidDownload.showToast) {
                             window.AndroidDownload.showToast('$msgPreparingDownload' + filename);
                         }
                         
-                        // 优先从缓存获取 Blob
+                        //  Blob
                         let blob = blobUrlMap.get(blobUrl);
                         
                         if (!blob) {
-                            // 尝试 fetch
+                            //  fetch
                             console.log('[DownloadBridge] Blob not in cache, trying fetch...');
                             try {
                                 const response = await fetch(blobUrl);
@@ -199,12 +199,12 @@ class DownloadBridge(
                         console.log('[DownloadBridge] Blob obtained, type:', blob.type, 'size:', blob.size);
                         const mimeType = blob.type || getMimeTypeFromFilename(filename) || 'application/octet-stream';
                         
-                        // 小文件直接处理，大文件分块处理
+                        // ，
                         if (blob.size <= LARGE_FILE_THRESHOLD) {
-                            // 小文件: 直接转Base64
+                            // : Base64
                             await processSmallBlob(blob, filename, mimeType);
                         } else {
-                            // 大文件: 使用分块处理避免 DOM 冻结
+                            // :  DOM 
                             await processLargeBlobInChunks(blob, filename, mimeType);
                         }
                     } catch (error) {
@@ -213,7 +213,7 @@ class DownloadBridge(
                     }
                 }
                 
-                // 处理小文件
+                // Note
                 async function processSmallBlob(blob, filename, mimeType) {
                     return new Promise((resolve, reject) => {
                         const reader = new FileReader();
@@ -248,11 +248,11 @@ class DownloadBridge(
                     });
                 }
                 
-                // 分块处理大文件 - 使用 requestIdleCallback 避免阻塞主线程
+                //  -  requestIdleCallback 
                 async function processLargeBlobInChunks(blob, filename, mimeType) {
                     console.log('[DownloadBridge] Processing large file in chunks:', blob.size, 'bytes');
                     
-                    // 通知原生端开始分块下载
+                    // Note
                     if (window.AndroidDownload && window.AndroidDownload.startChunkedDownload) {
                         const downloadId = window.AndroidDownload.startChunkedDownload(filename, mimeType, blob.size);
                         
@@ -272,7 +272,7 @@ class DownloadBridge(
                         
                         const processNextChunk = () => {
                             if (offset >= blob.size) {
-                                // 所有分块处理完成
+                                // Note
                                 window.AndroidDownload.finishChunkedDownload(downloadId);
                                 console.log('[DownloadBridge] Large file download complete');
                                 return;
@@ -283,26 +283,26 @@ class DownloadBridge(
                                 const bytes = new Uint8Array(arrayBuffer);
                                 const base64Chunk = uint8ToBase64(bytes);
                                 
-                                // 发送分块到原生端
+                                // Send
                                 window.AndroidDownload.appendChunk(downloadId, base64Chunk, currentChunk, totalChunks);
                                 
                                 offset += CHUNK_SIZE;
                                 currentChunk++;
                                 
-                                // 让出主线程，防止 DOM 冻结
+                                // ， DOM 
                                 setTimeout(processNextChunk, 0);
                             });
                         };
                         
                         processNextChunk();
                     } else {
-                        // 回退到普通处理 (可能导致 DOM 冻结)
+                        //  ( DOM )
                         console.warn('[DownloadBridge] Chunked download not supported, falling back to regular processing');
                         await processSmallBlob(blob, filename, mimeType);
                     }
                 }
                 
-                // Handle Data URL 下载
+                // Handle Data URL 
                 function handleDataUrlDownload(dataUrl, filename) {
                     try {
                         console.log('[DownloadBridge] handleDataUrlDownload:', filename);
@@ -311,7 +311,7 @@ class DownloadBridge(
                         const meta = parts[0];
                         const base64Data = parts[1];
                         
-                        // 提取 MIME 类型
+                        //  MIME 
                         const mimeMatch = meta.match(/data:([^;]+)/);
                         const mimeType = mimeMatch ? mimeMatch[1] : getMimeTypeFromFilename(filename) || 'application/octet-stream';
                         
@@ -327,7 +327,7 @@ class DownloadBridge(
                     }
                 }
                 
-                // 根据文件名猜测 MIME 类型
+                //  MIME 
                 function getMimeTypeFromFilename(filename) {
                     const ext = filename.split('.').pop().toLowerCase();
                     const mimeTypes = {
@@ -354,20 +354,20 @@ class DownloadBridge(
                     return mimeTypes[ext] || null;
                 }
                 
-                // 提供全局下载方法供 HTML 应用调用
+                //  HTML App
                 window.nativeDownload = function(data, filename, mimeType) {
                     mimeType = mimeType || getMimeTypeFromFilename(filename) || 'application/octet-stream';
                     
                     console.log('[DownloadBridge] nativeDownload called:', filename, mimeType);
                     
                     if (typeof data === 'string') {
-                        // 字符串数据，转为 Base64
+                        // ， Base64
                         const base64 = btoa(unescape(encodeURIComponent(data)));
                         if (window.AndroidDownload && window.AndroidDownload.saveBase64File) {
                             window.AndroidDownload.saveBase64File(base64, filename, mimeType);
                         }
                     } else if (data instanceof Blob) {
-                        // Blob 数据
+                        // Blob 
                         const reader = new FileReader();
                         reader.onloadend = function() {
                             const base64Data = reader.result.split(',')[1];
@@ -377,7 +377,7 @@ class DownloadBridge(
                         };
                         reader.readAsDataURL(data);
                     } else if (data instanceof ArrayBuffer) {
-                        // ArrayBuffer 数据
+                        // ArrayBuffer 
                         const bytes = new Uint8Array(data);
                         let binary = '';
                         for (let i = 0; i < bytes.byteLength; i++) {
@@ -390,18 +390,18 @@ class DownloadBridge(
                     }
                 };
                 
-                // 提供 JSON 导出快捷方法
+                //  JSON Export
                 window.nativeDownloadJSON = function(obj, filename) {
                     const json = JSON.stringify(obj, null, 2);
                     window.nativeDownload(json, filename || 'data.json', 'application/json');
                 };
                 
-                // 提供文本导出快捷方法
+                // Export
                 window.nativeDownloadText = function(text, filename) {
                     window.nativeDownload(text, filename || 'text.txt', 'text/plain');
                 };
                 
-                // Check桥接是否可用
+                // Check
                 window.isNativeDownloadAvailable = function() {
                     return !!(window.AndroidDownload && window.AndroidDownload.saveBase64File);
                 };
@@ -413,7 +413,7 @@ class DownloadBridge(
     }
     
     /**
-     * 显示 Toast 提示
+     *  Toast Notice
      */
     @JavascriptInterface
     fun showToast(message: String) {
@@ -422,14 +422,14 @@ class DownloadBridge(
         }
     }
     
-    // ==================== 分块下载支持 ====================
+    // ====================  ====================
     
     /**
-     * 开始分块下载 - 为大文件创建临时存储
-     * @param filename 文件名
-     * @param mimeType MIME 类型
-     * @param totalSize 文件总大小
-     * @return 下载 ID，用于后续分块追加
+     *  - Create
+     * @param filename 
+     * @param mimeType MIME 
+     * @param totalSize 
+     * @return  ID，
      */
     @JavascriptInterface
     fun startChunkedDownload(filename: String, mimeType: String, totalSize: Long): String {
@@ -437,12 +437,12 @@ class DownloadBridge(
         val safeFilename = sanitizeFilename(filename)
         
         try {
-            // 创建临时文件
+            // Create
             val tempDir = context.cacheDir
             val tempFile = File(tempDir, "download_${downloadId}_$safeFilename")
             val outputStream = java.io.FileOutputStream(tempFile)
             
-            // 显示进度通知
+            // Note
             val notificationId = notificationManager.showIndeterminateProgress(safeFilename)
             
             chunkedDownloads[downloadId] = ChunkedDownload(
@@ -468,11 +468,11 @@ class DownloadBridge(
     }
     
     /**
-     * 追加分块数据
-     * @param downloadId 下载 ID
-     * @param base64Chunk Base64 编码的分块数据
-     * @param chunkIndex 当前分块索引
-     * @param totalChunks 总分块数
+     * 
+     * @param downloadId  ID
+     * @param base64Chunk Base64 
+     * @param chunkIndex Current
+     * @param totalChunks 
      */
     @JavascriptInterface
     fun appendChunk(downloadId: String, base64Chunk: String, chunkIndex: Int, totalChunks: Int) {
@@ -485,31 +485,31 @@ class DownloadBridge(
                 
                 download.totalChunks = totalChunks
                 
-                // 解码并写入分块
+                // Note
                 val chunkBytes = Base64.decode(base64Chunk, Base64.DEFAULT)
                 download.outputStream.write(chunkBytes)
                 download.receivedChunks++
                 
-                // 更新进度
+                // Note
                 val progress = ((download.receivedChunks.toFloat() / totalChunks) * 100).toInt()
                 AppLogger.d("DownloadBridge", "Chunk progress: $chunkIndex/$totalChunks ($progress%)")
                 
-                // 更新通知进度 (每 5% 更新一次避免过于频繁)
+                //  ( 5% )
                 if (progress % 5 == 0 || progress == 100) {
                     notificationManager.updateProgress(download.notificationId, download.filename, progress)
                 }
                 
             } catch (e: Exception) {
                 AppLogger.e("DownloadBridge", "Failed to write chunk", e)
-                // 清理失败的下载
+                // Failed
                 cleanupChunkedDownload(downloadId, false)
             }
         }
     }
     
     /**
-     * 完成分块下载
-     * @param downloadId 下载 ID
+     * 
+     * @param downloadId  ID
      */
     @JavascriptInterface
     fun finishChunkedDownload(downloadId: String) {
@@ -520,17 +520,17 @@ class DownloadBridge(
                     return@launch
                 }
                 
-                // 关闭输出流
+                // Close
                 download.outputStream.flush()
                 download.outputStream.close()
                 
                 AppLogger.d("DownloadBridge", "Chunked download complete, saving file: ${download.filename}")
                 
-                // 保存到最终位置
+                // Save
                 val fileBytes = download.file.readBytes()
                 
                 if (com.webtoapp.util.MediaSaver.isMediaFile(download.mimeType, download.filename)) {
-                    // 媒体文件保存到相册
+                    // Save
                     val result = com.webtoapp.util.MediaSaver.saveFromBytes(
                         context, fileBytes, download.filename, download.mimeType
                     )
@@ -556,7 +556,7 @@ class DownloadBridge(
                         }
                     }
                 } else {
-                    // 非媒体文件保存到下载目录
+                    // Save
                     val savedFile = saveToDownloadsInternal(fileBytes, download.filename)
                     
                     withContext(Dispatchers.Main) {
@@ -575,7 +575,7 @@ class DownloadBridge(
                     }
                 }
                 
-                // 清理临时文件
+                // Note
                 cleanupChunkedDownload(downloadId, true)
                 
             } catch (e: Exception) {
@@ -590,15 +590,15 @@ class DownloadBridge(
     }
     
     /**
-     * 清理分块下载资源
+     * 
      */
     private fun cleanupChunkedDownload(downloadId: String, success: Boolean) {
         chunkedDownloads.remove(downloadId)?.let { download ->
             try {
                 download.outputStream.close()
-            } catch (e: Exception) { /* 忽略 */ }
+            } catch (e: Exception) { /*  */ }
             
-            // 删除临时文件
+            // Delete
             if (download.file.exists()) {
                 download.file.delete()
             }
@@ -608,28 +608,28 @@ class DownloadBridge(
     }
     
     /**
-     * 保存 Base64 编码的文件
-     * 媒体文件（图片/视频）会保存到相册，其他文件保存到下载目录
-     * @param base64Data Base64 编码的文件数据
-     * @param filename 文件名
-     * @param mimeType MIME 类型
+     * Save Base64 
+     * （/）Save，Save
+     * @param base64Data Base64 
+     * @param filename 
+     * @param mimeType MIME 
      */
     @JavascriptInterface
     fun saveBase64File(base64Data: String, filename: String, mimeType: String) {
         scope.launch(Dispatchers.IO) {
-            // Show进度通知
+            // Show
             val progressNotificationId = notificationManager.showIndeterminateProgress(filename)
             
             try {
-                // 解码 Base64 数据
+                //  Base64 
                 val decodedBytes = Base64.decode(base64Data, Base64.DEFAULT)
                 
-                // 确保文件名安全
+                // Note
                 val safeFilename = sanitizeFilename(filename)
                 
-                // Check是否为媒体文件
+                // Check
                 if (com.webtoapp.util.MediaSaver.isMediaFile(mimeType, safeFilename)) {
-                    // Media文件保存到相册
+                    // MediaSave
                     val result = com.webtoapp.util.MediaSaver.saveFromBytes(
                         context, decodedBytes, safeFilename, mimeType
                     )
@@ -641,7 +641,7 @@ class DownloadBridge(
                                 val typeText = if (isImage) AppStringsProvider.current().image else AppStringsProvider.current().video
                                 Toast.makeText(context, AppStringsProvider.current().savedToGallery.replace("%s", typeText), Toast.LENGTH_SHORT).show()
                                 
-                                // Show完成通知
+                                // Show
                                 notificationManager.showMediaSaveComplete(
                                     fileName = safeFilename,
                                     uri = result.uri,
@@ -657,14 +657,14 @@ class DownloadBridge(
                         }
                     }
                 } else {
-                    // 非媒体文件保存到下载目录
+                    // Save
                     val savedFile = saveToDownloadsInternal(decodedBytes, safeFilename)
                     
                     withContext(Dispatchers.Main) {
                         if (savedFile != null) {
                             Toast.makeText(context, AppStringsProvider.current().savedTo.replace("%s", savedFile.name), Toast.LENGTH_LONG).show()
                             
-                            // Show完成通知
+                            // Show
                             notificationManager.showSaveComplete(
                                 fileName = savedFile.name,
                                 filePath = savedFile.absolutePath,
@@ -689,22 +689,22 @@ class DownloadBridge(
     }
     
     /**
-     * 保存文件到下载目录（内部方法，返回保存的文件）
-     * Android 10+ 使用 MediaStore API 保存到公共下载目录
-     * Android 9 及以下使用传统文件 API
+     * Save（，BackSave）
+     * Android 10+  MediaStore API Save
+     * Android 9  API
      */
     private fun saveToDownloadsInternal(bytes: ByteArray, filename: String): File? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // Android 10+ 使用 MediaStore API 保存到公共下载目录
+            // Android 10+  MediaStore API Save
             saveToDownloadsMediaStore(bytes, filename)
         } else {
-            // Android 9 及以下使用传统方式
+            // Android 9 
             saveToDownloadsLegacy(bytes, filename)
         }
     }
     
     /**
-     * Android 10+ 使用 MediaStore API 保存到公共下载目录
+     * Android 10+  MediaStore API Save
      */
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun saveToDownloadsMediaStore(bytes: ByteArray, filename: String): File? {
@@ -725,37 +725,37 @@ class DownloadBridge(
                 outputStream.write(bytes)
             }
             
-            // 标记文件写入完成
+            // Note
             contentValues.clear()
             contentValues.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
             context.contentResolver.update(uri, contentValues, null, null)
             
-            // 返回一个虚拟 File 对象用于显示路径
+            // Back File 
             val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             val appDir = File(downloadDir, "WebToApp")
-            AppLogger.d("DownloadBridge", "文件已保存到公共下载目录: ${appDir.absolutePath}/$filename")
+            AppLogger.d("DownloadBridge", "Save: ${appDir.absolutePath}/$filename")
             return File(appDir, filename)
             
         } catch (e: Exception) {
-            AppLogger.e("DownloadBridge", "MediaStore 保存失败，尝试备用方案", e)
-            // 降级到应用私有目录
+            AppLogger.e("DownloadBridge", "MediaStore Failed to save，", e)
+            // App
             return saveToAppPrivateDir(bytes, filename)
         }
     }
     
     /**
-     * Android 9 及以下使用传统文件 API
+     * Android 9  API
      */
     private fun saveToDownloadsLegacy(bytes: ByteArray, filename: String): File? {
         val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
         val appDir = File(downloadDir, "WebToApp")
         
-        // 确保目录存在
+        // Note
         if (!appDir.exists()) {
             appDir.mkdirs()
         }
         
-        // Handle文件名冲突
+        // Handle
         var targetFile = File(appDir, filename)
         var counter = 1
         val nameWithoutExt = filename.substringBeforeLast(".")
@@ -766,12 +766,12 @@ class DownloadBridge(
             counter++
         }
         
-        // 写入文件
+        // Note
         return try {
             FileOutputStream(targetFile).use { fos ->
                 fos.write(bytes)
             }
-            AppLogger.d("DownloadBridge", "文件已保存: ${targetFile.absolutePath}")
+            AppLogger.d("DownloadBridge", "Save: ${targetFile.absolutePath}")
             targetFile
         } catch (e: Exception) {
             AppLogger.e("DownloadBridge", "Failed to write file", e)
@@ -780,18 +780,18 @@ class DownloadBridge(
     }
     
     /**
-     * 保存到应用私有目录（备用方案）
+     * SaveApp（）
      */
     private fun saveToAppPrivateDir(bytes: ByteArray, filename: String): File? {
         val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
             ?: context.filesDir
         
-        // 确保目录存在
+        // Note
         if (!downloadDir.exists()) {
             downloadDir.mkdirs()
         }
         
-        // Handle文件名冲突
+        // Handle
         var targetFile = File(downloadDir, filename)
         var counter = 1
         val nameWithoutExt = filename.substringBeforeLast(".")
@@ -802,12 +802,12 @@ class DownloadBridge(
             counter++
         }
         
-        // 写入文件
+        // Note
         return try {
             FileOutputStream(targetFile).use { fos ->
                 fos.write(bytes)
             }
-            AppLogger.d("DownloadBridge", "文件已保存到应用目录: ${targetFile.absolutePath}")
+            AppLogger.d("DownloadBridge", "SaveApp: ${targetFile.absolutePath}")
             targetFile
         } catch (e: Exception) {
             AppLogger.e("DownloadBridge", "Failed to write file", e)
@@ -816,7 +816,7 @@ class DownloadBridge(
     }
     
     /**
-     * 根据文件名获取 MIME 类型
+     *  MIME 
      */
     private fun getMimeType(filename: String): String {
         val ext = filename.substringAfterLast(".", "").lowercase()
@@ -843,9 +843,9 @@ class DownloadBridge(
     }
     
     /**
-     * 直接保存文本内容到文件
-     * @param content 文本内容
-     * @param filename 文件名
+     * Save
+     * @param content 
+     * @param filename 
      */
     @JavascriptInterface
     fun saveTextFile(content: String, filename: String) {
@@ -854,9 +854,9 @@ class DownloadBridge(
     }
     
     /**
-     * 直接保存 JSON 内容到文件
-     * @param jsonContent JSON 字符串
-     * @param filename 文件名
+     * Save JSON 
+     * @param jsonContent JSON 
+     * @param filename 
      */
     @JavascriptInterface
     fun saveJsonFile(jsonContent: String, filename: String) {
@@ -866,13 +866,13 @@ class DownloadBridge(
     }
     
     /**
-     * 检查下载桥接是否可用
+     * 
      */
     @JavascriptInterface
     fun isAvailable(): Boolean = true
     
     /**
-     * 获取下载目录路径（供 JS 显示给用户）
+     * （ JS ）
      */
     @JavascriptInterface
     fun getDownloadPath(): String {
@@ -886,13 +886,13 @@ class DownloadBridge(
     }
     
     /**
-     * 清理文件名，移除不安全字符
+     * ，
      */
     private fun sanitizeFilename(filename: String): String {
-        // 移除路径分隔符和其他不安全字符
+        // Note
         var safe = filename.replace(UNSAFE_FILENAME_CHARS_REGEX, "_")
         
-        // 限制长度
+        // Note
         if (safe.length > 200) {
             val ext = safe.substringAfterLast(".", "")
             val name = safe.substringBeforeLast(".")
@@ -903,7 +903,7 @@ class DownloadBridge(
             }
         }
         
-        // 确保不为空
+        // Note
         if (safe.isBlank()) {
             safe = "download_${System.currentTimeMillis()}"
         }

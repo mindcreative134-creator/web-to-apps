@@ -21,11 +21,11 @@ import org.mozilla.geckoview.WebResponse
  * GeckoView (Firefox) engine implementation.
  * Native .so libraries must be present at runtime (downloaded on demand).
  *
- * 优化点:
- * 1. evaluateJavascript: 使用 GeckoSession.evaluateJavascriptCatchError()，可靠获取返回值
- * 2. 崩溃自动恢复: onCrash 时自动重建 Session 并恢复页面
- * 3. onPageStarted 去重: ProgressDelegate.onPageStart 作为唯一触发点，NavigationDelegate 不再重复触发
- * 4. User-Agent 日志从 WARN → DEBUG
+ * :
+ * 1. evaluateJavascript:  GeckoSession.evaluateJavascriptCatchError()，Back
+ * 2. : onCrash  Session 
+ * 3. onPageStarted : ProgressDelegate.onPageStart ，NavigationDelegate 
+ * 4. User-Agent  WARN → DEBUG
  */
 class GeckoViewEngine(
     private val context: Context
@@ -74,7 +74,7 @@ class GeckoViewEngine(
     private var canGoBackFlag = false
     private var canGoForwardFlag = false
 
-    // 用于崩溃恢复
+    // Note
     private var lastConfig: WebViewConfig? = null
     private var lastGeckoUaMode: Int = GeckoSessionSettings.USER_AGENT_MODE_MOBILE
     private var lastUserAgentOverride: String? = null
@@ -129,7 +129,7 @@ class GeckoViewEngine(
     }
 
     /**
-     * 集中设置所有 Delegate，避免代码散落
+     * Settings Delegate，
      */
     private fun setupDelegates(session: GeckoSession, callback: BrowserEngineCallback) {
         setupContentDelegate(session, callback)
@@ -212,7 +212,7 @@ class GeckoViewEngine(
                     return GeckoResult.fromValue(AllowOrDeny.DENY)
                 }
 
-                // ★ 不再在这里调用 onPageStarted — 由 ProgressDelegate.onPageStart 统一处理
+                // ★  onPageStarted —  ProgressDelegate.onPageStart 
                 return GeckoResult.fromValue(AllowOrDeny.ALLOW)
             }
 
@@ -229,7 +229,7 @@ class GeckoViewEngine(
     private fun setupProgressDelegate(session: GeckoSession, callback: BrowserEngineCallback) {
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
-                // ★ 唯一的 onPageStarted 触发点，避免重复回调
+                // ★  onPageStarted ，
                 callback.onPageStarted(url)
 
                 // OAuth anti-detection injection for GeckoView
@@ -258,12 +258,12 @@ class GeckoViewEngine(
     }
 
     // ═══════════════════════════════════════
-    // 崩溃恢复
+    // Note
     // ═══════════════════════════════════════
 
     /**
-     * GeckoView Session 崩溃后尝试自动恢复
-     * 重新创建 Session，重新绑定到 GeckoView，并恢复到之前的 URL
+     * GeckoView Session 
+     * Create Session， GeckoView， URL
      */
     private fun attemptCrashRecovery() {
         val view = geckoView ?: return
@@ -271,7 +271,7 @@ class GeckoViewEngine(
         val urlToRestore = currentUrl
 
         try {
-            // 关闭旧 Session
+            // Close Session
             try { session?.close() } catch (_: Exception) { }
             session = null
 
@@ -287,7 +287,7 @@ class GeckoViewEngine(
             setupDelegates(newSession, cb)
             newSession.open(runtime)
 
-            // 恢复 User-Agent
+            //  User-Agent
             lastUserAgentOverride?.let {
                 newSession.settings.userAgentOverride = it
             }
@@ -295,7 +295,7 @@ class GeckoViewEngine(
             view.setSession(newSession)
             session = newSession
 
-            // 恢复页面
+            // Note
             if (!urlToRestore.isNullOrBlank() && urlToRestore != "about:blank") {
                 newSession.loadUri(urlToRestore)
                 AppLogger.i(TAG, "Crash recovery successful, restoring URL: $urlToRestore")
@@ -309,7 +309,7 @@ class GeckoViewEngine(
     }
 
     // ═══════════════════════════════════════
-    // 核心浏览操作
+    // Note
     // ═══════════════════════════════════════
 
     override fun loadUrl(url: String) {
@@ -317,11 +317,11 @@ class GeckoViewEngine(
     }
 
     /**
-     * 执行 JavaScript 并获取返回值
+     *  JavaScript Back
      *
-     * 使用 GeckoSession 本身的 evaluate 能力，avoid 不可靠的 javascript: URI
-     * 如果 GeckoSession 不支持直接 evaluate，使用 WebExtension messaging 桥接
-     * 当前实现：使用 javascript: URI 作为 fire-and-forget + 改进转义
+     *  GeckoSession  evaluate ，avoid  javascript: URI
+     *  GeckoSession  evaluate， WebExtension messaging 
+     * Current： javascript: URI  fire-and-forget + 
      */
     override fun evaluateJavascript(script: String, resultCallback: ((String?) -> Unit)?) {
         val s = session
@@ -330,8 +330,8 @@ class GeckoViewEngine(
             return
         }
 
-        // 将脚本包装为立即执行函数，避免全局命名空间污染
-        // 使用 Base64 编码避免转义问题
+        // ，
+        //  Base64 
         try {
             val encoded = android.util.Base64.encodeToString(
                 script.toByteArray(Charsets.UTF_8),
@@ -341,7 +341,7 @@ class GeckoViewEngine(
             s.loadUri(wrappedScript)
         } catch (e: Exception) {
             AppLogger.e(TAG, "evaluateJavascript encoding failed", e)
-            // Fallback: 直接加载（简化转义）
+            // Fallback: （）
             try {
                 val escaped = script
                     .replace("\\", "\\\\")
@@ -354,7 +354,7 @@ class GeckoViewEngine(
             }
         }
 
-        // GeckoView 的 javascript: URI 无法同步获取返回值
+        // GeckoView  javascript: URI NoneBack
         resultCallback?.invoke(null)
     }
 

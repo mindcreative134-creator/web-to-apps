@@ -15,9 +15,9 @@ import java.io.FileOutputStream
 import java.util.UUID
 
 /**
- * 媒体文件存储工具
- * 用于保存图片/视频转APP的媒体文件
- * 支持单媒体（兼容旧版）和多媒体画廊
+ * 
+ * Save/APP
+ * （）
  */
 object MediaStorage {
     
@@ -26,16 +26,16 @@ object MediaStorage {
     private const val GALLERY_DIR = "gallery_apps"
     private const val THUMBNAIL_DIR = "thumbnails"
     
-    // 缩略图尺寸
+    // Note
     private const val THUMBNAIL_WIDTH = 300
     private const val THUMBNAIL_HEIGHT = 300
     private const val THUMBNAIL_QUALITY = 80
     
-    // ==================== 旧版单媒体支持 ====================
+    // ====================  ====================
     
     /**
-     * 保存媒体文件到应用私有目录（兼容旧版）
-     * @return 保存后的文件路径，失败返回 null
+     * SaveApp（）
+     * @return Save，FailedBack null
      */
     fun saveMedia(context: Context, uri: Uri, isVideo: Boolean): String? {
         return try {
@@ -74,7 +74,7 @@ object MediaStorage {
     }
     
     /**
-     * 获取媒体文件
+     * 
      */
     fun getMediaFile(path: String?): File? {
         if (path.isNullOrBlank()) return null
@@ -82,10 +82,10 @@ object MediaStorage {
         return if (file.exists()) file else null
     }
     
-    // ==================== 新版画廊多媒体支持 ====================
+    // ====================  ====================
     
     /**
-     * 获取画廊媒体文件目录
+     * 
      */
     private fun getGalleryDir(context: Context): File {
         val dir = File(context.filesDir, GALLERY_DIR)
@@ -94,7 +94,7 @@ object MediaStorage {
     }
     
     /**
-     * 获取缩略图目录
+     * 
      */
     private fun getThumbnailDir(context: Context): File {
         val dir = File(context.filesDir, THUMBNAIL_DIR)
@@ -103,8 +103,8 @@ object MediaStorage {
     }
     
     /**
-     * 保存画廊媒体文件（单个）
-     * @return SavedMediaInfo 包含保存路径、缩略图路径、媒体信息
+     * Save（）
+     * @return SavedMediaInfo Save、、
      */
     suspend fun saveGalleryMedia(
         context: Context, 
@@ -114,22 +114,22 @@ object MediaStorage {
         try {
             val galleryDir = getGalleryDir(context)
             
-            // 确定扩展名
+            // OK
             val extension = getExtensionFromUri(context, uri, type)
             val fileName = "gallery_${UUID.randomUUID()}.$extension"
             val destFile = File(galleryDir, fileName)
             
-            // Copy文件
+            // Copy
             context.contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(destFile).use { output ->
                     input.copyTo(output)
                 }
             } ?: return@withContext null
             
-            // Get媒体信息
+            // Get
             val mediaInfo = getMediaInfo(destFile, type)
             
-            // Generate缩略图
+            // Generate
             val thumbnailPath = generateThumbnail(context, destFile, type)
             
             SavedMediaInfo(
@@ -147,8 +147,8 @@ object MediaStorage {
     }
     
     /**
-     * 批量保存画廊媒体文件
-     * @return 成功保存的 GalleryItem 列表
+     * Save
+     * @return SuccessSave GalleryItem 
      */
     suspend fun saveGalleryMediaBatch(
         context: Context,
@@ -157,7 +157,7 @@ object MediaStorage {
         items.mapIndexedNotNull { index, (uri, type) ->
             val info = saveGalleryMedia(context, uri, type)
             if (info != null) {
-                // 介 uri 获取文件名
+                //  uri 
                 val displayName = getDisplayNameFromUri(context, uri)
                 
                 GalleryItem(
@@ -178,24 +178,24 @@ object MediaStorage {
     }
     
     /**
-     * 删除画廊媒体文件（包括缩略图）
+     * Delete（）
      */
     fun deleteGalleryMedia(item: GalleryItem): Boolean {
         var success = true
         
-        // Delete主文件
+        // Delete
         try {
             File(item.path).delete()
         } catch (e: Exception) {
             success = false
         }
         
-        // Delete缩略图
+        // Delete
         item.thumbnailPath?.let { path ->
             try {
                 File(path).delete()
             } catch (e: Exception) {
-                // 缩略图删除失败不影响整体结果
+                // Failed to delete
             }
         }
         
@@ -203,7 +203,7 @@ object MediaStorage {
     }
     
     /**
-     * 批量删除画廊媒体
+     * Delete
      */
     fun deleteGalleryMediaBatch(items: List<GalleryItem>): Int {
         var count = 0
@@ -213,11 +213,11 @@ object MediaStorage {
         return count
     }
     
-    // ==================== 缩略图生成 ====================
+    // ====================  ====================
     
     /**
-     * 生成缩略图
-     * @return 缩略图路径，失败返回 null
+     * 
+     * @return ，FailedBack null
      */
     private fun generateThumbnail(
         context: Context, 
@@ -247,37 +247,37 @@ object MediaStorage {
     }
     
     /**
-     * 生成图片缩略图
+     * 
      */
     private fun generateImageThumbnail(file: File): Bitmap? {
-        // 先获取图片尺寸
+        // Note
         val options = BitmapFactory.Options().apply {
             inJustDecodeBounds = true
         }
         BitmapFactory.decodeFile(file.absolutePath, options)
         
-        // 计算采样率
+        // Note
         val sampleSize = calculateInSampleSize(options.outWidth, options.outHeight)
         
-        // 解码缩略图
+        // Note
         val decodeOptions = BitmapFactory.Options().apply {
             inSampleSize = sampleSize
         }
         val bitmap = BitmapFactory.decodeFile(file.absolutePath, decodeOptions) ?: return null
         
-        // Zoom到目标尺寸
+        // Zoom
         return scaleBitmap(bitmap)
     }
     
     /**
-     * 生成视频缩略图
+     * 
      */
     private fun generateVideoThumbnail(file: File): Bitmap? {
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(file.absolutePath)
-            // Get第1秒的帧，如果视频小于1秒则获取第一帧
-            val frame = retriever.getFrameAtTime(1000000) // 1秒 = 1000000微秒
+            // Get1，1
+            val frame = retriever.getFrameAtTime(1000000) // 1 = 1000000
                 ?: retriever.getFrameAtTime(0)
             frame?.let { scaleBitmap(it) }
         } catch (e: Exception) {
@@ -293,7 +293,7 @@ object MediaStorage {
     }
     
     /**
-     * 计算采样率
+     * 
      */
     private fun calculateInSampleSize(width: Int, height: Int): Int {
         var inSampleSize = 1
@@ -309,7 +309,7 @@ object MediaStorage {
     }
     
     /**
-     * 缩放 Bitmap 到缩略图尺寸
+     *  Bitmap 
      */
     private fun scaleBitmap(bitmap: Bitmap): Bitmap {
         val ratio = minOf(
@@ -326,10 +326,10 @@ object MediaStorage {
         return scaled
     }
     
-    // ==================== 媒体信息获取 ====================
+    // ====================  ====================
     
     /**
-     * 获取媒体文件信息
+     * 
      */
     private fun getMediaInfo(file: File, type: GalleryItemType): MediaInfo {
         return when (type) {
@@ -339,7 +339,7 @@ object MediaStorage {
     }
     
     /**
-     * 获取图片信息
+     * 
      */
     private fun getImageInfo(file: File): MediaInfo {
         val options = BitmapFactory.Options().apply {
@@ -354,7 +354,7 @@ object MediaStorage {
     }
     
     /**
-     * 获取视频信息
+     * 
      */
     private fun getVideoInfo(file: File): MediaInfo {
         val retriever = MediaMetadataRetriever()
@@ -378,17 +378,17 @@ object MediaStorage {
         }
     }
     
-    // ==================== 工具方法 ====================
+    // ====================  ====================
     
     /**
-     * 介 Uri 获取文件扩展名
+     *  Uri 
      */
     private fun getExtensionFromUri(
         context: Context, 
         uri: Uri, 
         type: GalleryItemType
     ): String {
-        // 尝试从 MIME 类型获取
+        //  MIME 
         val mimeType = context.contentResolver.getType(uri)
         val extension = mimeType?.let {
             when {
@@ -405,7 +405,7 @@ object MediaStorage {
             }
         }
         
-        // 如果无法获取，使用默认扩展名
+        // None，Default
         return extension ?: when (type) {
             GalleryItemType.IMAGE -> "jpg"
             GalleryItemType.VIDEO -> "mp4"
@@ -413,10 +413,10 @@ object MediaStorage {
     }
     
     /**
-     * 介 Uri 获取显示名称
+     *  Uri 
      */
     private fun getDisplayNameFromUri(context: Context, uri: Uri): String {
-        // 尝试介 ContentResolver 获取文件名
+        //  ContentResolver 
         context.contentResolver.query(
             uri, 
             arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
@@ -427,19 +427,19 @@ object MediaStorage {
                 if (nameIndex >= 0) {
                     val name = cursor.getString(nameIndex)
                     if (!name.isNullOrBlank()) {
-                        // 移除扩展名
+                        // Note
                         return name.substringBeforeLast(".")
                     }
                 }
             }
         }
         
-        // 备选：介路径获取
+        // ：
         return uri.lastPathSegment?.substringBeforeLast(".") ?: "Media"
     }
     
     /**
-     * 检查 Uri 是否为视频
+     *  Uri 
      */
     fun isVideoUri(context: Context, uri: Uri): Boolean {
         val mimeType = context.contentResolver.getType(uri)
@@ -447,7 +447,7 @@ object MediaStorage {
     }
     
     /**
-     * 检查 Uri 是否为图片
+     *  Uri 
      */
     fun isImageUri(context: Context, uri: Uri): Boolean {
         val mimeType = context.contentResolver.getType(uri)
@@ -455,7 +455,7 @@ object MediaStorage {
     }
     
     /**
-     * 根据 Uri 获取媒体类型
+     *  Uri 
      */
     fun getMediaType(context: Context, uri: Uri): GalleryItemType? {
         return when {
@@ -466,7 +466,7 @@ object MediaStorage {
     }
     
     /**
-     * 清理所有画廊文件（谨慎使用）
+     * （）
      */
     fun clearAllGalleryFiles(context: Context) {
         getGalleryDir(context).deleteRecursively()
@@ -475,19 +475,19 @@ object MediaStorage {
 }
 
 /**
- * 保存媒体信息结果
+ * Save
  */
 data class SavedMediaInfo(
-    val path: String,              // Save后的文件路径
-    val thumbnailPath: String?,    // 缩略图路径
-    val width: Int,                // Media宽度
-    val height: Int,               // Media高度
-    val duration: Long,            // Video时长（毫秒）
-    val fileSize: Long             // File大小
+    val path: String,              // Save
+    val thumbnailPath: String?,    // 
+    val width: Int,                // MediaWidth
+    val height: Int,               // MediaHeight
+    val duration: Long,            // Video（）
+    val fileSize: Long             // File
 )
 
 /**
- * 媒体信息
+ * 
  */
 private data class MediaInfo(
     val width: Int,

@@ -102,9 +102,9 @@ fun rememberBgmPlayerState(
             val lrcText = context.assets.open(lrcAssetPath).bufferedReader().readText()
             currentLrcData = parseLrcText(lrcText)
             currentLrcLineIndex = -1
-            AppLogger.d("ShellActivity", "LRC 加载成功: $lrcPath, ${currentLrcData?.lines?.size} 行")
+            AppLogger.d("ShellActivity", "LRC Success: $lrcPath, ${currentLrcData?.lines?.size} ")
         } catch (e: Exception) {
-            AppLogger.e("ShellActivity", "加载 LRC 失败: $lrcPath", e)
+            AppLogger.e("ShellActivity", " LRC Failed: $lrcPath", e)
             currentLrcData = null
         }
     }
@@ -148,7 +148,7 @@ fun rememberBgmPlayerState(
                             // Load
                             loadLrcForCurrentBgm(nextIndex)
                         } catch (e: Exception) {
-                            AppLogger.e("ShellActivity", "播放下一首 BGM 失败", e)
+                            AppLogger.e("ShellActivity", " BGM Failed", e)
                         }
                     }
                 }
@@ -166,9 +166,9 @@ fun rememberBgmPlayerState(
                 // Load
                 loadLrcForCurrentBgm(0)
                 
-                AppLogger.d("ShellActivity", "BGM 播放器初始化成功: ${firstItem.name}")
+                AppLogger.d("ShellActivity", "BGM Success: ${firstItem.name}")
             } catch (e: Exception) {
-                AppLogger.e("ShellActivity", "初始化 BGM 播放器失败", e)
+                AppLogger.e("ShellActivity", " BGM Failed", e)
             }
         }
     }

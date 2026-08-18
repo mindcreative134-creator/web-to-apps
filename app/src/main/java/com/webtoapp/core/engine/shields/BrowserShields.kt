@@ -9,10 +9,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * BrowserShields — 浏览器隐私保护总控
+ * BrowserShields — 
  *
- * 统一管理 HTTPS 升级、跟踪器拦截、Cookie 弹窗关闭、GPC、阅读模式等
- * 所有子模块的生命周期和状态由此类管理
+ *  HTTPS 、、Cookie Close、GPC、
+ * 
  */
 @SuppressLint("StaticFieldLeak")
 class BrowserShields(private val context: Context) {
@@ -43,12 +43,12 @@ class BrowserShields(private val context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val gson = GsonProvider.gson
 
-    // ==================== 配置 ====================
+    // ====================  ====================
 
     private val _config = MutableStateFlow(loadConfig())
     val config: StateFlow<ShieldsConfig> = _config.asStateFlow()
 
-    // ==================== 子模块 ====================
+    // ====================  ====================
 
     val stats = ShieldsStats()
     val httpsUpgrader = HttpsUpgrader()
@@ -57,7 +57,7 @@ class BrowserShields(private val context: Context) {
     val cookieConsentBlocker = CookieConsentBlocker()
     val readerMode = ReaderMode()
 
-    // ==================== 配置管理 ====================
+    // ====================  ====================
 
     fun getConfig(): ShieldsConfig = _config.value
 
@@ -72,14 +72,14 @@ class BrowserShields(private val context: Context) {
         updateConfig(newConfig)
     }
 
-    /** 总开关 */
+    /**  */
     fun setEnabled(enabled: Boolean) {
         updateConfig { it.copy(enabled = enabled) }
     }
 
     fun isEnabled(): Boolean = _config.value.enabled
 
-    // ==================== 各功能开关快捷方法 ====================
+    // ====================  ====================
 
     fun setHttpsUpgrade(enabled: Boolean) = updateConfig { it.copy(httpsUpgrade = enabled) }
     fun setTrackerBlocking(enabled: Boolean) = updateConfig { it.copy(trackerBlocking = enabled) }
@@ -99,20 +99,20 @@ class BrowserShields(private val context: Context) {
         updateConfig { it.copy(sslErrorPolicy = policy) }
     }
 
-    // ==================== 页面生命周期 ====================
+    // ====================  ====================
 
-    /** 页面开始加载时调用 */
+    /**  */
     fun onPageStarted(url: String?) {
         stats.resetPageStats()
         httpsUpgrader.onPageStarted()
     }
 
-    /** 页面加载完成时调用 */
+    /**  */
     fun onPageFinished(url: String?) {
-        // 可用于后续统计汇总
+        // Note
     }
 
-    // ==================== 持久化 ====================
+    // ====================  ====================
 
     private fun loadConfig(): ShieldsConfig {
         val json = prefs.getString(KEY_CONFIG, null) ?: return ShieldsConfig.DEFAULT

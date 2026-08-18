@@ -44,7 +44,7 @@ internal class ActivationApi(
 
         if (response.isSuccessful) {
             val json = JsonParser.parseString(responseBody).asJsonObject
-            val message = json.get("message")?.asString ?: "兑换成功"
+            val message = json.get("message")?.asString ?: "Success"
             val data = json.getAsJsonObject("data")
             AuthResult.Success(
                 RedeemResult(
@@ -172,7 +172,7 @@ internal class ActivationApi(
 
         if (response.isSuccessful) {
             val json = JsonParser.parseString(responseBody).asJsonObject
-            AuthResult.Success(json.get("message")?.asString ?: "设备已解绑")
+            AuthResult.Success(json.get("message")?.asString ?: "")
         } else {
             AuthResult.Error(support.parseError(responseBody, response.code))
         }
@@ -196,7 +196,7 @@ internal class ActivationApi(
 
         if (response.isSuccessful) {
             val json = JsonParser.parseString(responseBody).asJsonObject
-            AuthResult.Success(json.get("message")?.asString ?: "订阅已激活")
+            AuthResult.Success(json.get("message")?.asString ?: "")
         } else {
             AuthResult.Error(support.parseError(responseBody, response.code))
         }

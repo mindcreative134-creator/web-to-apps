@@ -7,48 +7,48 @@ import java.io.File
 import java.util.zip.ZipFile
 
 /**
- * 完整性检查器
- * 检测 APK 是否被篡改
+ * 
+ *  APK 
  */
 class IntegrityChecker(private val context: Context) {
     
     companion object {
         private const val TAG = "IntegrityChecker"
         
-        // 预期的签名哈希（在打包时设置）
-        // 这个值会被 ApkBuilder 替换为实际的签名哈希
+        // （BuildSettings）
+        //  ApkBuilder 
         private const val EXPECTED_SIGNATURE_PLACEHOLDER = "SIGNATURE_HASH_PLACEHOLDER_DO_NOT_MODIFY"
     }
     
     private val keyManager = KeyManager.getInstance(context)
     
     /**
-     * 执行完整性检查
-     * @return 检查结果
+     * 
+     * @return 
      */
     fun check(): IntegrityResult {
         val results = mutableListOf<CheckItem>()
         
-        // 1. 签名检查
+        // 1. 
         results.add(checkSignature())
         
-        // 2. 调试检查
+        // 2. 
         results.add(checkDebugMode())
         
-        // 3. 安装来源检查
+        // 3. 
         results.add(checkInstaller())
         
-        // 4. APK 完整性检查
+        // 4. APK 
         results.add(checkApkIntegrity())
         
-        // 5. 运行环境检查
+        // 5. 
         results.add(checkEnvironment())
         
         val passed = results.all { it.passed }
         val failedChecks = results.filter { !it.passed }
         
         if (!passed) {
-            AppLogger.w(TAG, "完整性检查失败: ${failedChecks.map { it.name }}")
+            AppLogger.w(TAG, "Failed: ${failedChecks.map { it.name }}")
         }
         
         return IntegrityResult(
@@ -60,18 +60,18 @@ class IntegrityChecker(private val context: Context) {
     }
     
     /**
-     * 执行所有验证
+     * 
      */
     fun verifyAll(): IntegrityResult {
         return check()
     }
     
     /**
-     * 快速检查（仅检查关键项）
-     * 在模拟器环境下跳过检查，避免误判
+     * （）
+     * ，
      */
     fun quickCheck(): Boolean {
-        // 模拟器环境下仍执行签名验证，仅跳过环境检查（root/frida等在模拟器上易误报）
+        // ，（root/frida）
         if (isEmulator()) {
             AppLogger.d(TAG, "Running in emulator, performing signature check only")
             return checkSignature().passed
@@ -80,17 +80,17 @@ class IntegrityChecker(private val context: Context) {
     }
     
     /**
-     * 检查应用签名
+     * App
      */
     private fun checkSignature(): CheckItem {
         return try {
             val currentSignature = keyManager.getAppSignature()
             val currentHash = currentSignature.toHexString()
             
-            // If it is占位符，说明是开发版本，跳过检查
+            // If it is，Version，
             if (EXPECTED_SIGNATURE_PLACEHOLDER.contains("PLACEHOLDER")) {
-                AppLogger.d(TAG, "开发版本，跳过签名检查")
-                return CheckItem("signature", true, "开发版本")
+                AppLogger.d(TAG, "Version，")
+                return CheckItem("signature", true, "Version")
             }
             
             val expectedHash = EXPECTED_SIGNATURE_PLACEHOLDER
@@ -99,22 +99,22 @@ class IntegrityChecker(private val context: Context) {
             CheckItem(
                 name = "signature",
                 passed = passed,
-                message = if (passed) "签名验证通过" else "签名不匹配"
+                message = if (passed) "" else ""
             )
         } catch (e: Exception) {
-            AppLogger.e(TAG, "签名检查失败", e)
-            CheckItem("signature", false, "签名检查异常: ${e.message}")
+            AppLogger.e(TAG, "Failed", e)
+            CheckItem("signature", false, ": ${e.message}")
         }
     }
     
     /**
-     * 检查调试模式
+     * 
      */
     private fun checkDebugMode(): CheckItem {
         val isDebuggable = (context.applicationInfo.flags and 
                 android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         
-        // Check是否有调试器连接
+        // Check
         val isDebuggerConnected = android.os.Debug.isDebuggerConnected()
         
         val passed = !isDebuggable && !isDebuggerConnected
@@ -123,15 +123,15 @@ class IntegrityChecker(private val context: Context) {
             name = "debug",
             passed = passed,
             message = when {
-                isDebuggerConnected -> "检测到调试器"
-                isDebuggable -> "应用处于调试模式"
-                else -> "非调试模式"
+                isDebuggerConnected -> ""
+                isDebuggable -> "App"
+                else -> ""
             }
         )
     }
     
     /**
-     * 检查安装来源
+     * 
      */
     private fun checkInstaller(): CheckItem {
         return try {
@@ -142,15 +142,15 @@ class IntegrityChecker(private val context: Context) {
                 context.packageManager.getInstallerPackageName(context.packageName)
             }
             
-            // Allow的安装来源
+            // Allow
             val allowedInstallers = setOf(
                 "com.android.vending",           // Google Play
-                "com.huawei.appmarket",          // 华为应用市场
-                "com.xiaomi.market",             // 小米应用商店
-                "com.oppo.market",               // OPPO 应用商店
-                "com.vivo.appstore",             // vivo 应用商店
-                "com.tencent.android.qqdownloader", // App宝
-                null                              // Allow adb 安装（开发用）
+                "com.huawei.appmarket",          // App
+                "com.xiaomi.market",             // App Store
+                "com.oppo.market",               // OPPO App Store
+                "com.vivo.appstore",             // vivo App Store
+                "com.tencent.android.qqdownloader", // App
+                null                              // Allow adb （）
             )
             
             val passed = installer in allowedInstallers || installer == null
@@ -158,16 +158,16 @@ class IntegrityChecker(private val context: Context) {
             CheckItem(
                 name = "installer",
                 passed = passed,
-                message = "安装来源: ${installer ?: "未知"}"
+                message = ": ${installer ?: "Unknown"}"
             )
         } catch (e: Exception) {
-            // 无法获取安装来源，允许通过
-            CheckItem("installer", true, "无法获取安装来源")
+            // None，
+            CheckItem("installer", true, "None")
         }
     }
     
     /**
-     * 检查 APK 完整性
+     *  APK 
      */
     private fun checkApkIntegrity(): CheckItem {
         return try {
@@ -175,12 +175,12 @@ class IntegrityChecker(private val context: Context) {
             val apkFile = File(apkPath)
             
             if (!apkFile.exists()) {
-                return CheckItem("apk_integrity", false, "APK 文件不存在")
+                return CheckItem("apk_integrity", false, "APK ")
             }
             
-            // Check APK 是否可以正常打开
+            // Check APK 
             ZipFile(apkFile).use { zip ->
-                // Check关键文件是否存在
+                // Check
                 val requiredEntries = listOf(
                     "AndroidManifest.xml",
                     "classes.dex",
@@ -193,43 +193,43 @@ class IntegrityChecker(private val context: Context) {
                     return CheckItem(
                         "apk_integrity",
                         false,
-                        "APK 缺少关键文件: $missingEntries"
+                        "APK : $missingEntries"
                     )
                 }
             }
             
-            CheckItem("apk_integrity", true, "APK 完整性验证通过")
+            CheckItem("apk_integrity", true, "APK ")
             
         } catch (e: Exception) {
-            AppLogger.e(TAG, "APK 完整性检查失败", e)
-            CheckItem("apk_integrity", false, "APK 完整性检查异常: ${e.message}")
+            AppLogger.e(TAG, "APK Failed", e)
+            CheckItem("apk_integrity", false, "APK : ${e.message}")
         }
     }
     
     /**
-     * 检查运行环境
+     * 
      */
     private fun checkEnvironment(): CheckItem {
         val issues = mutableListOf<String>()
         
-        // Check是否在模拟器中运行
+        // Check
         if (isEmulator()) {
-            issues.add("模拟器环境")
+            issues.add("")
         }
         
-        // Check是否 Root
+        // Check Root
         if (isRooted()) {
-            issues.add("Root 环境")
+            issues.add("Root ")
         }
         
-        // Check是否有 Xposed 框架
+        // Check Xposed 
         if (hasXposed()) {
-            issues.add("Xposed 框架")
+            issues.add("Xposed ")
         }
         
-        // Check是否有 Frida
+        // Check Frida
         if (hasFrida()) {
-            issues.add("Frida 检测")
+            issues.add("Frida ")
         }
         
         val passed = issues.isEmpty()
@@ -237,12 +237,12 @@ class IntegrityChecker(private val context: Context) {
         return CheckItem(
             name = "environment",
             passed = passed,
-            message = if (passed) "环境检查通过" else "检测到: ${issues.joinToString(", ")}"
+            message = if (passed) "" else ": ${issues.joinToString(", ")}"
         )
     }
     
     /**
-     * 检测模拟器
+     * 
      */
     private fun isEmulator(): Boolean {
         return (Build.FINGERPRINT.startsWith("generic")
@@ -258,7 +258,7 @@ class IntegrityChecker(private val context: Context) {
     }
     
     /**
-     * 检测 Root
+     *  Root
      */
     private fun isRooted(): Boolean {
         val rootPaths = arrayOf(
@@ -278,11 +278,11 @@ class IntegrityChecker(private val context: Context) {
     }
     
     /**
-     * 检测 Xposed 框架
+     *  Xposed 
      */
     private fun hasXposed(): Boolean {
         return try {
-            // Check Xposed 类是否存在
+            // Check Xposed 
             Class.forName("de.robv.android.xposed.XposedBridge")
             true
         } catch (e: ClassNotFoundException) {
@@ -291,10 +291,10 @@ class IntegrityChecker(private val context: Context) {
     }
     
     /**
-     * 检测 Frida
+     *  Frida
      */
     private fun hasFrida(): Boolean {
-        // Check Frida 默认端口
+        // Check Frida Default
         return try {
             java.net.Socket().use { socket ->
                 socket.connect(java.net.InetSocketAddress("127.0.0.1", 27042), 100)
@@ -307,7 +307,7 @@ class IntegrityChecker(private val context: Context) {
 }
 
 /**
- * 完整性检查结果
+ * 
  */
 data class IntegrityResult(
     val passed: Boolean,
@@ -319,7 +319,7 @@ data class IntegrityResult(
 }
 
 /**
- * 单项检查结果
+ * 
  */
 data class CheckItem(
     val name: String,

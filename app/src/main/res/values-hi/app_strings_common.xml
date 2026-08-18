@@ -1,4 +1,4 @@
-<?xml version="1.0" ?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="appstr_common_about" formatted="false">के बारे में</string>
     <string name="appstr_common_about_app_description" formatted="false">WebToApp मेरे द्वारा स्वतंत्र रूप से विकसित एक उपकरण है जो वेबसाइटों, छवियों और वीडियो को तेजी से स्वतंत्र एंड्रॉइड एप्लिकेशन में बदल सकता है।\n\nयदि आपके पास कोई प्रश्न, सुझाव या विचार हैं, तो बेझिझक मुझसे संपर्क करें!</string>
@@ -398,4 +398,4 @@
     <string name="appstr_common_video_tutorial" formatted="false">ट्यूटोरियल</string>
     <string name="appstr_common_video_tutorial_label" formatted="false">वीडियो ट्यूटोरियल</string>
     <string name="appstr_common_web_auto_translate" formatted="false">वेब अनुवाद: स्वचालित सामग्री अनुवाद</string>
-</resources>
+<string name="appstr_common_privacy_policy">गोपनीयता नीति</string><string name="appstr_common_terms_of_service">सेवा की शर्तें</string><string name="appstr_common_legal_info">कानूनी जानकारी</string></resources>

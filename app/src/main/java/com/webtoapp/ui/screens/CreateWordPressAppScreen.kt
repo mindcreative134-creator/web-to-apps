@@ -1196,7 +1196,7 @@ private fun WpLanguageCard(
     val languages = listOf(
         "hi_IN" to "हिन्दी",
         "en_US" to "English",
-        "ja" to "日本語",
+        "ja" to "",
         "ko_KR" to "한국어",
         "es_ES" to "Español",
         "fr_FR" to "Français",

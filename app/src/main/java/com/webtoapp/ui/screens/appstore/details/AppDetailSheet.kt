@@ -1035,7 +1035,7 @@ internal fun ReportDialog(
                 }
             }
         },
-        title = { Text("举报「$appName」", fontWeight = FontWeight.Bold) },
+        title = { Text("「$appName」", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(AppStringsProvider.current().storeReportSelectReason,

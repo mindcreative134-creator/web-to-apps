@@ -48,20 +48,20 @@ object NativeApkOptimizer {
         
         /** Note: brief English comment. */
         fun formatReport(): String = buildString {
-            appendLine("═══ APK 优化报告 ═══")
-            appendLine("原始大小: ${formatSize(originalSize)}")
-            appendLine("优化后: ${formatSize(optimizedSize)}")
-            appendLine("节省: ${formatSize(totalSavings)} (${String.format("%.1f", savingsPercent)}%)")
+            appendLine("═══ APK  ═══")
+            appendLine(": ${formatSize(originalSize)}")
+            appendLine(": ${formatSize(optimizedSize)}")
+            appendLine(": ${formatSize(totalSavings)} (${String.format("%.1f", savingsPercent)}%)")
             appendLine()
-            appendLine("── 优化明细 ──")
-            appendLine("条目总数: $entriesTotal")
-            appendLine("移除条目: $entriesStripped")
-            appendLine("重压缩: $entriesRecompressed 个条目, 节省 ${formatSize(recompressionSavings)}")
-            appendLine("CRC去重: $entriesDeduplicated 个条目, 节省 ${formatSize(dedupSavings)}")
-            appendLine("资源裁剪: ${formatSize(resourceSavings)}")
-            appendLine("未使用资源移除: ${formatSize(unusedResSavings)}")
+            appendLine("──  ──")
+            appendLine(": $entriesTotal")
+            appendLine(": $entriesStripped")
+            appendLine(": $entriesRecompressed ,  ${formatSize(recompressionSavings)}")
+            appendLine("CRC: $entriesDeduplicated ,  ${formatSize(dedupSavings)}")
+            appendLine(": ${formatSize(resourceSavings)}")
+            appendLine(": ${formatSize(unusedResSavings)}")
             if (dexFilesStripped > 0) {
-                appendLine("DEX 裁剪: $dexFilesStripped 个文件, 节省 ${formatSize(dexSavings)}")
+                appendLine("DEX : $dexFilesStripped ,  ${formatSize(dexSavings)}")
             }
         }
         
@@ -89,7 +89,7 @@ object NativeApkOptimizer {
         
         fun formatReport(): String = buildString {
             val t = total.toFloat()
-            appendLine("═══ APK 体积分析 ═══")
+            appendLine("═══ APK  ═══")
             appendLine(String.format("Native Libraries: %8s (%5.1f%%)", formatSize(nativeLibs), nativeLibs * 100f / t))
             appendLine(String.format("DEX (Code):       %8s (%5.1f%%)", formatSize(dex), dex * 100f / t))
             appendLine(String.format("Assets:           %8s (%5.1f%%)", formatSize(assets), assets * 100f / t))
@@ -99,7 +99,7 @@ object NativeApkOptimizer {
             appendLine(String.format("Other:            %8s (%5.1f%%)", formatSize(other), other * 100f / t))
             appendLine("───────────────────────────")
             appendLine(String.format("Total:            %8s", formatSize(total)))
-            appendLine(String.format("可优化:           %8s", formatSize(strippableTotal)))
+            appendLine(String.format(":           %8s", formatSize(strippableTotal)))
         }
         
         private fun formatSize(bytes: Long): String = when {

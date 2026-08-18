@@ -33,12 +33,12 @@ data class NodeJsProjectImportAnalysis(
 class NodeJsProjectImportAnalyzer {
     fun analyze(projectDir: File): NodeJsProjectImportAnalysis {
         if (!projectDir.exists() || !projectDir.isDirectory) {
-            throw ProjectImportException("Node.js 项目目录不存在")
+            throw ProjectImportException("Node.js ")
         }
 
         val packageJsonFile = File(projectDir, "package.json")
         if (!packageJsonFile.exists()) {
-            throw ProjectImportException("未找到 package.json")
+            throw ProjectImportException(" package.json")
         }
 
         val packageJson = GsonProvider.gson.fromJson(

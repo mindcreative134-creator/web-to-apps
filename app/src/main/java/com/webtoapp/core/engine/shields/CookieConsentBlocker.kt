@@ -118,7 +118,7 @@ class CookieConsentBlocker {
                     /essential\s*only/i, /only\s*essential/i,
                     /manage\s*preferences/i, /cookie\s*settings/i,
                     // Chinese
-                    /拒绝/i, /仅必要/i, /仅接受必要/i, /关闭/i,
+                    //i, //i, //i, /Close/i,
                     // German
                     /alle\s*ablehnen/i, /nur\s*notwendige/i,
                     // French
@@ -131,7 +131,7 @@ class CookieConsentBlocker {
                     // Fallback: if no reject button, accept to dismiss
                     /accept\s*all/i, /accept\s*cookies/i, /agree/i,
                     /i\s*agree/i, /got\s*it/i, /ok/i, /allow\s*all/i,
-                    /接受/i, /同意/i, /我同意/i, /知道了/i,
+                    //i, //i, //i, //i,
                     /alle\s*akzeptieren/i, /tout\s*accepter/i,
                     /aceptar\s*todo/i
                 ];

@@ -32,17 +32,17 @@ class DataBackupManager(private val context: Context) {
     
     companion object {
         private const val TAG = "DataBackupManager"
-        private const val BACKUP_VERSION = 2  // Version升级：支持更多资源类型
+        private const val BACKUP_VERSION = 2  // Version：
         private const val APPS_JSON = "apps.json"
         private const val RESOURCES_DIR = "resources/"
         private const val ICONS_DIR = "resources/icons/"
         private const val SPLASH_DIR = "resources/splash/"
         private const val BGM_DIR = "resources/bgm/"
-        private const val BGM_LRC_DIR = "resources/bgm_lrc/"      // BGM 歌词文件
-        private const val BGM_COVER_DIR = "resources/bgm_cover/"  // BGM 封面图片
+        private const val BGM_LRC_DIR = "resources/bgm_lrc/"      // BGM 
+        private const val BGM_COVER_DIR = "resources/bgm_cover/"  // BGM 
         private const val HTML_DIR = "resources/html/"
         private const val MEDIA_DIR = "resources/media/"
-        private const val STATUSBAR_DIR = "resources/statusbar/" // 状态栌背景图
+        private const val STATUSBAR_DIR = "resources/statusbar/" // 
         private const val EXTENSION_DIR = "extensions/"
         private const val EXTENSION_MODULES_FILE = "${EXTENSION_DIR}modules.json"
         private const val EXTENSION_BUILTIN_STATES_FILE = "${EXTENSION_DIR}builtin_states.json"
@@ -86,27 +86,27 @@ class DataBackupManager(private val context: Context) {
         onProgress: (Int, Int, String) -> Unit = { _, _, _ -> }
     ): Result<ExportResult> = withContext(Dispatchers.IO) {
         try {
-            onProgress(0, 100, "正在读取应用数据...")
-            coroutineContext.ensureActive() // Support取消
+            onProgress(0, 100, "App...")
+            coroutineContext.ensureActive() // SupportCancel
             
             // Note: brief English comment.
             val apps = repository.allWebApps.first()
             if (apps.isEmpty()) {
-                return@withContext Result.failure(Exception("没有可导出的应用数据"))
+                return@withContext Result.failure(Exception("ExportApp"))
             }
             
-            AppLogger.i(TAG, "准备导出 ${apps.size} 个应用")
+            AppLogger.i(TAG, "Export ${apps.size} App")
             
             // Note: brief English comment.
             val resourceFiles = mutableMapOf<String, String>() // zipPath -> localPath
             
             apps.forEachIndexed { index, app ->
                 coroutineContext.ensureActive()
-                onProgress(10 + (index * 30 / apps.size), 100, "正在收集资源: ${app.name}")
+                onProgress(10 + (index * 30 / apps.size), 100, ": ${app.name}")
                 collectAppResources(app, resourceFiles)
             }
             
-            AppLogger.i(TAG, "收集到 ${resourceFiles.size} 个资源文件")
+            AppLogger.i(TAG, " ${resourceFiles.size} ")
             
             // Note: brief English comment.
             val appsWithRelativePaths = apps.map { app ->
@@ -121,7 +121,7 @@ class DataBackupManager(private val context: Context) {
             )
             val extensionFiles = collectExtensionBackupFiles()
             
-            onProgress(50, 100, "正在创建备份文件...")
+            onProgress(50, 100, "Create...")
             coroutineContext.ensureActive()
             
             // Note: brief English comment.
@@ -141,7 +141,7 @@ class DataBackupManager(private val context: Context) {
                         onProgress(
                             50 + (processedFiles * 45 / resourceFiles.size),
                             100,
-                            "正在打包资源文件..."
+                            "Build..."
                         )
                         
                         try {
@@ -154,7 +154,7 @@ class DataBackupManager(private val context: Context) {
                                 zipOut.closeEntry()
                             }
                         } catch (e: Exception) {
-                            AppLogger.w(TAG, "无法打包资源文件: $localPath", e)
+                            AppLogger.w(TAG, "NoneBuild: $localPath", e)
                         }
                     }
                     
@@ -170,13 +170,13 @@ class DataBackupManager(private val context: Context) {
                                 zipOut.closeEntry()
                             }
                         } catch (e: Exception) {
-                            AppLogger.w(TAG, "无法打包扩展配置: ${file.absolutePath}", e)
+                            AppLogger.w(TAG, "NoneBuild: ${file.absolutePath}", e)
                         }
                     }
                 }
-            } ?: return@withContext Result.failure(Exception("无法创建输出文件"))
+            } ?: return@withContext Result.failure(Exception("NoneCreate"))
             
-            onProgress(100, 100, "导出完成")
+            onProgress(100, 100, "Export")
             
             Result.success(ExportResult(
                 appCount = apps.size,
@@ -201,10 +201,10 @@ class DataBackupManager(private val context: Context) {
         inputUri: Uri,
         onProgress: (Int, Int, String) -> Unit = { _, _, _ -> }
     ): Result<ImportResult> = withContext(Dispatchers.IO) {
-        val extractedFiles = mutableListOf<File>() // 用于失败时清理
+        val extractedFiles = mutableListOf<File>() // Failed
         
         try {
-            onProgress(0, 100, "正在读取备份文件...")
+            onProgress(0, 100, "...")
             coroutineContext.ensureActive()
             
             var backupData: BackupData? = null
@@ -221,7 +221,7 @@ class DataBackupManager(private val context: Context) {
                     while (entry != null) {
                         coroutineContext.ensureActive()
                         totalEntries++
-                        onProgress(10 + (totalEntries % 40), 100, "正在解压: ${entry.name}")
+                        onProgress(10 + (totalEntries % 40), 100, ": ${entry.name}")
                         
                         when {
                             entry.name == APPS_JSON -> {
@@ -229,7 +229,7 @@ class DataBackupManager(private val context: Context) {
                                 val jsonBytes = zipIn.readBytes()
                                 val jsonStr = String(jsonBytes, Charsets.UTF_8)
                                 backupData = parseBackupData(jsonStr)
-                                AppLogger.i(TAG, "读取到 ${backupData?.appCount} 个应用")
+                                AppLogger.i(TAG, " ${backupData?.appCount} App")
                             }
                             entry.name == EXTENSION_MODULES_FILE -> {
                                 modulesJsonBytes = zipIn.readBytes()
@@ -251,15 +251,15 @@ class DataBackupManager(private val context: Context) {
                         entry = zipIn.nextEntry
                     }
                 }
-            } ?: return@withContext Result.failure(Exception("无法读取备份文件"))
+            } ?: return@withContext Result.failure(Exception("None"))
             
             val data = backupData
             if (data == null) {
                 cleanupExtractedFiles(extractedFiles)
-                return@withContext Result.failure(Exception("备份文件格式无效"))
+                return@withContext Result.failure(Exception("None"))
             }
             
-            onProgress(60, 100, "正在导入应用数据...")
+            onProgress(60, 100, "ImportApp...")
             coroutineContext.ensureActive()
             
             // Note: brief English comment.
@@ -271,7 +271,7 @@ class DataBackupManager(private val context: Context) {
                 onProgress(
                     60 + (index * 35 / data.apps.size),
                     100,
-                    "正在导入: ${app.name}"
+                    "Import: ${app.name}"
                 )
                 
                 try {
@@ -288,7 +288,7 @@ class DataBackupManager(private val context: Context) {
                     repository.createWebApp(newApp)
                     importedCount++
                 } catch (e: Exception) {
-                    AppLogger.w(TAG, "导入应用失败: ${app.name}", e)
+                    AppLogger.w(TAG, "ImportAppFailed: ${app.name}", e)
                     skippedCount++
                 }
             }
@@ -296,7 +296,7 @@ class DataBackupManager(private val context: Context) {
             // Note: brief English comment.
             restoreExtensionFiles(modulesJsonBytes, builtInStatesJsonBytes)
             
-            onProgress(100, 100, "导入完成")
+            onProgress(100, 100, "Import")
             
             Result.success(ImportResult(
                 totalCount = data.appCount,
@@ -305,7 +305,7 @@ class DataBackupManager(private val context: Context) {
             ))
             
         } catch (e: Exception) {
-            AppLogger.e(TAG, "导入失败", e)
+            AppLogger.e(TAG, "ImportFailed", e)
             cleanupExtractedFiles(extractedFiles)
             Result.failure(e)
         }
@@ -325,7 +325,7 @@ class DataBackupManager(private val context: Context) {
             runCatching {
                 parseWebAppWithDefaults(element.asJsonObject)
             }.getOrElse {
-                AppLogger.w(TAG, "解析应用配置失败，已跳过一项", it)
+                AppLogger.w(TAG, "AppFailed，", it)
                 null
             }
         } ?: emptyList()
@@ -385,9 +385,9 @@ class DataBackupManager(private val context: Context) {
             // Force reload extension modules from restored files
             com.webtoapp.core.extension.ExtensionManager.release()
             com.webtoapp.core.extension.ExtensionManager.getInstance(context)
-            AppLogger.i(TAG, "扩展模块配置已恢复")
+            AppLogger.i(TAG, "Extension Modules")
         }.onFailure { e ->
-            AppLogger.w(TAG, "恢复扩展模块配置失败", e)
+            AppLogger.w(TAG, "Extension ModulesFailed", e)
         }
     }
     
@@ -401,7 +401,7 @@ class DataBackupManager(private val context: Context) {
                     file.delete()
                 }
             } catch (e: Exception) {
-                AppLogger.w(TAG, "清理文件失败: ${file.absolutePath}", e)
+                AppLogger.w(TAG, "Failed: ${file.absolutePath}", e)
             }
         }
     }
@@ -423,7 +423,7 @@ class DataBackupManager(private val context: Context) {
                     dir.deleteRecursively()
                 }
             } catch (e: Exception) {
-                AppLogger.w(TAG, "清理备份目录失败: $dirName", e)
+                AppLogger.w(TAG, "Failed: $dirName", e)
             }
         }
     }
@@ -650,7 +650,7 @@ class DataBackupManager(private val context: Context) {
             
             targetFile.absolutePath
         } catch (e: Exception) {
-            AppLogger.w(TAG, "解压资源文件失败: $zipPath", e)
+            AppLogger.w(TAG, "Failed: $zipPath", e)
             null
         }
     }

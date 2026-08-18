@@ -64,13 +64,10 @@ internal class WebViewUrlPolicy {
     }
 
     fun normalizeHttpUrlForSecurity(url: String): String {
-        return upgradeInsecureHttpUrl(url) ?: url
+        return url.trim()
     }
 
     fun upgradeInsecureHttpUrl(url: String): String? {
-        if (!url.startsWith("http://", ignoreCase = true)) return null
-        val host = runCatching { Uri.parse(url).host?.lowercase() }.getOrNull() ?: return null
-        if (host in WebViewManager.LOCAL_CLEARTEXT_HOSTS) return null
-        return url.replaceFirst(Regex("(?i)^http://"), "https://")
+        return null
     }
 }

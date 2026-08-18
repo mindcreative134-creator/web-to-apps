@@ -34,13 +34,13 @@ class ArscEditor {
         
         // Note: brief English comment.
         val oldNameVariants = listOf(
-            oldAppName,                                                    // 当前版本
-            "WebToApp - Convert Any Website to Android App",              // 当前版本明确值
-            "WebToApp" + "\u00A0".repeat(88),                             // 兼容旧版不间断空格填充
-            "WebToApp" + "\u00AD".repeat(88),                             // 兼容软连字符填充
-            "WebToApp" + "\u200B".repeat(57),                             // 兼容零宽度空格填充
-            "WebToApp",                                                   // 兼容简短版本
-            "webtoapp"                                                    // 兼容小写形式
+            oldAppName,                                                    // CurrentVersion
+            "WebToApp - Convert Any Website to Android App",              // CurrentVersion
+            "WebToApp" + "\u00A0".repeat(88),                             // 
+            "WebToApp" + "\u00AD".repeat(88),                             // 
+            "WebToApp" + "\u200B".repeat(57),                             // Width
+            "WebToApp",                                                   // Version
+            "webtoapp"                                                    // 
         ).distinct()
         
         var result = arscData
@@ -116,7 +116,7 @@ class ArscEditor {
             }
             else -> {
                 // Note: brief English comment.
-                AppLogger.w(TAG, "字节长度调整异常: expected=$targetByteLen, got=${newBytes.size}")
+                AppLogger.w(TAG, ": expected=$targetByteLen, got=${newBytes.size}")
                 newBytes.copyOf(targetByteLen)
             }
         }

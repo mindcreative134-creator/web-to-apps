@@ -8,24 +8,35 @@ This guide provides a step-by-step walkthrough for deploying your **Backend API*
 
 Since you have a Render account, we will use it to host the FastAPI server and a managed PostgreSQL database.
 
-### 1. Database Setup (Render Postgres)
-1.  Log in to [Render](https://dashboard.render.com).
-2.  Click **New +** and select **PostgreSQL**.
-3.  Give it a name (e.g., `webtoapp-db`).
-4.  Once created, find the **Internal Database URL** or **External Database URL**. 
-    - *Note: Render will automatically provide a `DATABASE_URL` environment variable if you link the database to your web service.*
+### Option A: 1-Click Blueprint (Recommended)
+1. In Render Dashboard, click **New +** and select **Blueprint**.
+2. Connect your GitHub repository (`mindcreative134-creator/webtoapp`).
+3. Render will read the `render.yaml` file and automatically configure:
+   - **FastAPI Web Service** (`webtoapp-api`)
+   - **PostgreSQL Database** (`webtoapp-db`)
+   - Automatic database connection linking and secret key generation.
+4. Click **Apply** to deploy!
 
-### 2. Web Service Setup (FastAPI)
-1.  Click **New +** and select **Web Service**.
-2.  Connect your GitHub repository.
-3.  Configure the following:
-    - **Name**: `webtoapp-api`
-    - **Environment**: `Python 3`
-    - **Build Command**: `pip install -r server/requirements.txt`
-    - **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT` (set the Root Directory to `server/`).
-4.  In the **Environment** tab, add:
-    - `DATABASE_URL`: (Your Render Postgres URL)
-    - `PYTHON_VERSION`: `3.10.0` or higher.
+### Option B: Manual Setup
+#### 1. Database Setup (Render Postgres)
+1. Log in to [Render](https://dashboard.render.com).
+2. Click **New +** and select **PostgreSQL**.
+3. Give it a name (e.g., `webtoapp-db`).
+4. Once created, find the **Internal Database URL**.
+
+#### 2. Web Service Setup (FastAPI)
+1. Click **New +** and select **Web Service**.
+2. Connect your GitHub repository.
+3. Configure the following:
+   - **Name**: `webtoapp-api`
+   - **Root Directory**: `server`
+   - **Environment**: `Python 3`
+   - **Build Command**: `pip install -r requirements.txt`
+   - **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
+4. In the **Environment** tab, add:
+   - `DATABASE_URL`: (Your Render Postgres Internal URL)
+   - `PYTHON_VERSION`: `3.11.0`
+   - `ALLOWED_ORIGINS`: `*` (or your Vercel URL)
 
 ---
 

@@ -7,8 +7,8 @@ import java.io.InputStream
 import javax.crypto.SecretKey
 
 /**
- * 资源解密器
- * 用于在运行时解密加密的资源文件
+ * 
+ * 
  */
 class AssetDecryptor(private val context: Context) {
     
@@ -25,8 +25,8 @@ class AssetDecryptor(private val context: Context) {
     private var cachedMetadata: EncryptionMetadataRuntime? = null
     
     /**
-     * 获取解密密钥
-     * 优先使用 encryption_meta.json 中存储的签名哈希
+     * 
+     *  encryption_meta.json 
      */
     private fun getKey(): SecretKey {
         cachedKey?.let { return it }
@@ -35,23 +35,23 @@ class AssetDecryptor(private val context: Context) {
             cachedKey?.let { return it }
             
             val key = try {
-                // 尝试从元数据文件获取签名哈希
+                // Note
                 val metadata = loadEncryptionMetadata()
                 if (metadata != null && metadata.signatureHash.isNotBlank()) {
-                    AppLogger.d(TAG, "使用元数据中的签名哈希派生密钥")
+                    AppLogger.d(TAG, "")
                     val signatureHash = metadata.signatureHash.hexToByteArray()
                     if (signatureHash.isNotEmpty()) {
                         keyManager.generateKeyForPackage(metadata.packageName, signatureHash)
                     } else {
-                        AppLogger.w(TAG, "签名哈希转换失败，使用当前应用签名派生密钥")
+                        AppLogger.w(TAG, "Failed，CurrentApp")
                         keyManager.getAppKey()
                     }
                 } else {
-                    AppLogger.d(TAG, "元数据不存在，使用当前应用签名派生密钥")
+                    AppLogger.d(TAG, "，CurrentApp")
                     keyManager.getAppKey()
                 }
             } catch (e: Exception) {
-                AppLogger.e(TAG, "获取密钥失败，使用当前应用签名派生密钥", e)
+                AppLogger.e(TAG, "Failed，CurrentApp", e)
                 keyManager.getAppKey()
             }
             
@@ -61,7 +61,7 @@ class AssetDecryptor(private val context: Context) {
     }
     
     /**
-     * 加载加密元数据（不加密存储）
+     * （）
      */
     private fun loadEncryptionMetadata(): EncryptionMetadataRuntime? {
         cachedMetadata?.let { return it }
@@ -72,42 +72,42 @@ class AssetDecryptor(private val context: Context) {
             }
             val metadata = gson.fromJson(metaJson, EncryptionMetadataRuntime::class.java)
             cachedMetadata = metadata
-            AppLogger.d(TAG, "加载加密元数据成功")
+            AppLogger.d(TAG, "Success")
             metadata
         } catch (e: Exception) {
-            AppLogger.d(TAG, "加密元数据不存在或无效: ${e.message}")
+            AppLogger.d(TAG, "None: ${e.message}")
             null
         }
     }
     
     /**
-     * 将十六进制字符串转换为字节数组
+     * 
      */
     private fun String.hexToByteArray(): ByteArray {
         if (length % 2 != 0) {
-            AppLogger.w(TAG, "十六进制字符串长度不是偶数: $length")
+            AppLogger.w(TAG, ": $length")
             return ByteArray(0)
         }
         return try {
             chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         } catch (e: Exception) {
-            AppLogger.e(TAG, "十六进制字符串转换失败", e)
+            AppLogger.e(TAG, "Failed", e)
             ByteArray(0)
         }
     }
     
     /**
-     * 解密资源数据
      * 
-     * @param encryptedData 加密的数据
-     * @return 解密后的数据
+     * 
+     * @param encryptedData 
+     * @return 
      */
     fun decrypt(encryptedData: ByteArray): ByteArray {
         return try {
-            // Parse加密资源包
+            // Parse
             val (assetPath, encrypted) = parseEncryptedAsset(encryptedData)
             
-            AppLogger.d(TAG, "解密资源: $assetPath")
+            AppLogger.d(TAG, ": $assetPath")
             
             // Decryption
             val decrypted = AesCryptoEngine.decryptWithKey(
@@ -116,35 +116,35 @@ class AssetDecryptor(private val context: Context) {
                 associatedData = assetPath.toByteArray(Charsets.UTF_8)
             )
             
-            AppLogger.d(TAG, "解密完成: $assetPath")
+            AppLogger.d(TAG, ": $assetPath")
             decrypted
             
         } catch (e: CryptoException) {
             throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "Decryption failed", e)
-            throw CryptoException("解密失败: ${e.message}", e)
+            throw CryptoException("Failed: ${e.message}", e)
         }
     }
     
     /**
-     * 解密为文本
+     * 
      */
     fun decryptToString(encryptedData: ByteArray): String {
         return String(decrypt(encryptedData), Charsets.UTF_8)
     }
     
     /**
-     * 从 assets 加载并解密资源
+     *  assets 
      * 
-     * @param assetPath 资源路径（不含 .enc 后缀）
-     * @return 解密后的数据，如果资源不存在或未加密则返回原始数据
+     * @param assetPath （ .enc ）
+     * @return ，Back
      */
     fun loadAsset(assetPath: String): ByteArray {
-        // 首先尝试加载加密版本
+        // Version
         val encryptedPath = assetPath + CryptoConstants.ENCRYPTED_EXTENSION
         
-        // 尝试加载加密版本
+        // Version
         val hasEncrypted = try {
             context.assets.open(encryptedPath).close()
             true
@@ -155,35 +155,35 @@ class AssetDecryptor(private val context: Context) {
         if (hasEncrypted) {
             try {
                 val encryptedData = context.assets.open(encryptedPath).use { it.readBytes() }
-                AppLogger.d(TAG, "加载加密资源: $encryptedPath")
+                AppLogger.d(TAG, ": $encryptedPath")
                 return try {
                     decrypt(encryptedData)
                 } catch (e: Exception) {
-                    AppLogger.e(TAG, "解密失败，尝试加载明文备份: $assetPath", e)
-                    // 解密失败，尝试加载明文备份（修复：加密构建时同时写入了明文兜底）
+                    AppLogger.e(TAG, "Failed，: $assetPath", e)
+                    // Failed，（：Build）
                     try {
                         loadOriginalAsset(assetPath)
                     } catch (e2: Exception) {
-                        AppLogger.e(TAG, "明文备份也不存在: $assetPath", e2)
-                        // 重新抛出原始解密异常，让调用方知道真正的失败原因
-                        throw CryptoException("解密失败且无明文备份: $assetPath (原因: ${e.message})", e)
+                        AppLogger.e(TAG, ": $assetPath", e2)
+                        // ，Failed
+                        throw CryptoException("FailedNone: $assetPath (: ${e.message})", e)
                     }
                 }
             } catch (e: CryptoException) {
                 throw e
             } catch (e: Exception) {
-                AppLogger.e(TAG, "读取加密文件失败: $encryptedPath", e)
-                // 加密文件读取异常，回退到明文
+                AppLogger.e(TAG, "Failed: $encryptedPath", e)
+                // ，
             }
         }
         
-        // 没有加密版本或读取失败，加载原始版本
-        AppLogger.d(TAG, "加载原始资源: $assetPath")
+        // VersionFailed，Version
+        AppLogger.d(TAG, ": $assetPath")
         return loadOriginalAsset(assetPath)
     }
     
     /**
-     * 加载原始（未加密）资源
+     * （）
      */
     private fun loadOriginalAsset(assetPath: String): ByteArray {
         return try {
@@ -195,15 +195,15 @@ class AssetDecryptor(private val context: Context) {
     }
     
     /**
-     * 从 assets 加载并解密为文本
+     *  assets 
      */
     fun loadAssetAsString(assetPath: String): String {
         return String(loadAsset(assetPath), Charsets.UTF_8)
     }
     
     /**
-     * 获取资源输入流（自动处理加密）
-     * 注意：对于加密资源，会先完全解密到内存
+     * （）
+     * ：，
      */
     fun openAsset(assetPath: String): InputStream {
         val data = loadAsset(assetPath)
@@ -228,7 +228,7 @@ class AssetDecryptor(private val context: Context) {
     }
     
     /**
-     * 检查资源是否为加密格式
+     * 
      */
     fun isEncrypted(assetPath: String): Boolean {
         return try {
@@ -240,40 +240,40 @@ class AssetDecryptor(private val context: Context) {
     }
     
     /**
-     * 解析加密资源包
-     * 格式：[4 bytes: path length][path bytes][encrypted data]
+     * 
+     * ：[4 bytes: path length][path bytes][encrypted data]
      */
     private fun parseEncryptedAsset(data: ByteArray): Pair<String, ByteArray> {
         if (data.size < 4) {
-            throw CryptoException("加密数据太短")
+            throw CryptoException("")
         }
         
-        // 读取路径长度（大端序）
+        // （）
         val pathLength = ((data[0].toInt() and 0xFF) shl 24) or
                 ((data[1].toInt() and 0xFF) shl 16) or
                 ((data[2].toInt() and 0xFF) shl 8) or
                 (data[3].toInt() and 0xFF)
         
         if (pathLength < 0 || pathLength > 1024) {
-            throw CryptoException("无效的路径长度: $pathLength")
+            throw CryptoException("None: $pathLength")
         }
         
         if (data.size < 4 + pathLength) {
-            throw CryptoException("加密数据不完整")
+            throw CryptoException("")
         }
         
-        // 读取路径
+        // Note
         val pathBytes = data.copyOfRange(4, 4 + pathLength)
         val assetPath = String(pathBytes, Charsets.UTF_8)
         
-        // 读取加密数据
+        // Note
         val encryptedData = data.copyOfRange(4 + pathLength, data.size)
         
         return assetPath to encryptedData
     }
     
     /**
-     * 清除缓存
+     * Clear Cache
      */
     fun clearCache() {
         cachedKey = null
@@ -283,7 +283,7 @@ class AssetDecryptor(private val context: Context) {
 }
 
 /**
- * 运行时加密元数据（从 encryption_meta.json 读取）
+ * （ encryption_meta.json ）
  */
 data class EncryptionMetadataRuntime(
     @SerializedName("version")

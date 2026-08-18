@@ -29,7 +29,7 @@ data class PythonProjectImportAnalysis(
 class PythonProjectImportAnalyzer {
     fun analyze(projectDir: File): PythonProjectImportAnalysis {
         if (!projectDir.exists() || !projectDir.isDirectory) {
-            throw ProjectImportException("Python 项目目录不存在")
+            throw ProjectImportException("Python ")
         }
 
         val framework = detectFramework(projectDir)

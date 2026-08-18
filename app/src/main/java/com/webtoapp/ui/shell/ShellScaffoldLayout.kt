@@ -324,10 +324,10 @@ private fun ShellContentArea(
                     tint = MaterialTheme.colorScheme.outline
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("请先激活应用")
+                Text("App")
                 Spacer(modifier = Modifier.height(16.dp))
                 PremiumButton(onClick = onShowActivationDialog) {
-                    Text("输入激活码")
+                    Text("Activation Code")
                 }
             }
         }

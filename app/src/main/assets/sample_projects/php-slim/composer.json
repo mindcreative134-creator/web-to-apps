@@ -1,6 +1,6 @@
 {
   "name": "demo/slim-api",
-  "description": "Slim REST API 示例",
+  "description": "Slim REST API ",
   "require": {
     "php": "^8.0",
     "slim/slim": "^4.12",

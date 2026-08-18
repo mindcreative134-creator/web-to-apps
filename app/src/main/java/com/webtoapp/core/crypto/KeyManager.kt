@@ -9,8 +9,8 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.SecretKey
 
 /**
- * 密钥管理器
- * 负责生成、派生和管理加密密钥
+ * 
+ * 、
  */
 class KeyManager(private val context: Context) {
     
@@ -21,8 +21,8 @@ class KeyManager(private val context: Context) {
         private var INSTANCE: KeyManager? = null
         
         /**
-         * 获取共享单例实例（推荐使用）
-         * 所有组件共享同一个 KeyManager，密钥缓存得以复用，避免重复 PBKDF2 派生
+         * （）
+         *  KeyManager，， PBKDF2 
          */
         fun getInstance(context: Context): KeyManager {
             return INSTANCE ?: synchronized(this) {
@@ -39,19 +39,19 @@ class KeyManager(private val context: Context) {
         }
     }
     
-    // Cache的密钥（避免重复派生）
+    // Cache（）
     @Volatile
     private var cachedKey: SecretKey? = null
     
     @Volatile
     private var cachedIterations: Int = CryptoConstants.PBKDF2_ITERATIONS
     
-    // 按迭代次数缓存密钥，避免不同组件使用不同迭代次数时反复重新派生
+    // ，
     private val keysByIterations = ConcurrentHashMap<Int, SecretKey>()
     
     /**
-     * 获取当前应用的加密密钥
-     * 基于包名和签名派生，确保每个 APK 有唯一密钥
+     * CurrentApp
+     * Package Name， APK 
      */
     fun getAppKey(): SecretKey {
         cachedKey?.let { return it }
@@ -62,7 +62,7 @@ class KeyManager(private val context: Context) {
             val packageName = context.packageName
             val signature = getAppSignature()
             
-            AppLogger.d(TAG, "派生应用密钥: package=$packageName")
+            AppLogger.d(TAG, "App: package=$packageName")
             
             val key = AesCryptoEngine.deriveKeyFromPackage(packageName, signature)
             cachedKey = key
@@ -71,10 +71,10 @@ class KeyManager(private val context: Context) {
     }
     
     /**
-     * 获取当前应用的加密密钥（指定迭代次数）
+     * CurrentApp（）
      */
     fun getAppKey(iterations: Int): SecretKey {
-        // 优先从按迭代次数索引的缓存中查找
+        // Note
         keysByIterations[iterations]?.let { return it }
         
         synchronized(this) {
@@ -83,11 +83,11 @@ class KeyManager(private val context: Context) {
             val packageName = context.packageName
             val signature = getAppSignature()
             
-            AppLogger.d(TAG, "派生应用密钥: package=$packageName, iterations=$iterations")
+            AppLogger.d(TAG, "App: package=$packageName, iterations=$iterations")
             
             val key = AesCryptoEngine.deriveKeyFromPackage(packageName, signature, iterations)
             keysByIterations[iterations] = key
-            // 也更新默认缓存以保持向后兼容
+            // Default
             cachedKey = key
             cachedIterations = iterations
             return key
@@ -95,22 +95,22 @@ class KeyManager(private val context: Context) {
     }
     
     /**
-     * 为指定包名生成加密密钥（用于打包时）
+     * Package Name（Build）
      */
     fun generateKeyForPackage(packageName: String, signatureHash: ByteArray): SecretKey {
-        AppLogger.d(TAG, "为包名生成密钥: $packageName")
+        AppLogger.d(TAG, "Package Name: $packageName")
         return AesCryptoEngine.deriveKeyFromPackage(packageName, signatureHash)
     }
     
     /**
-     * 为指定包名生成加密密钥（指定加密级别）
+     * Package Name（）
      */
     fun generateKeyForPackage(
         packageName: String, 
         signatureHash: ByteArray,
         encryptionLevel: EncryptionLevel
     ): SecretKey {
-        AppLogger.d(TAG, "为包名生成密钥: $packageName, level=${encryptionLevel.name}")
+        AppLogger.d(TAG, "Package Name: $packageName, level=${encryptionLevel.name}")
         return AesCryptoEngine.deriveKeyFromPackage(
             packageName, 
             signatureHash, 
@@ -119,7 +119,7 @@ class KeyManager(private val context: Context) {
     }
     
     /**
-     * 使用增强版 HKDF 派生密钥
+     *  HKDF 
      */
     fun deriveKeyWithHKDF(
         packageName: String,
@@ -130,7 +130,7 @@ class KeyManager(private val context: Context) {
     }
     
     /**
-     * Get app签名
+     * Get app
      */
     @Suppress("DEPRECATION")
     fun getAppSignature(): ByteArray {
@@ -155,30 +155,30 @@ class KeyManager(private val context: Context) {
             }
             
             if (signatures.isNullOrEmpty()) {
-                AppLogger.w(TAG, "无法获取应用签名，使用默认值")
+                AppLogger.w(TAG, "NoneApp，Default")
                 return getDefaultSignature()
             }
             
-            // 使用第一个签名的 SHA-256 哈希
+            //  SHA-256 
             val signature = signatures[0]
             MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
             
         } catch (e: Exception) {
-            AppLogger.e(TAG, "获取应用签名失败", e)
+            AppLogger.e(TAG, "AppFailed", e)
             getDefaultSignature()
         }
     }
     
     /**
-     * 获取用于打包的签名哈希
-     * 这个值会在打包时嵌入到 APK 中
+     * Build
+     * Build APK 
      */
     fun getSignatureHashForBuild(): ByteArray {
         return getAppSignature()
     }
     
     /**
-     * 验证当前应用签名是否与预期一致
+     * CurrentApp
      */
     fun verifySignature(expectedHash: ByteArray): Boolean {
         val currentHash = getAppSignature()
@@ -186,7 +186,7 @@ class KeyManager(private val context: Context) {
     }
     
     /**
-     * 清除缓存的密钥
+     * Clear Cache
      */
     fun clearCache() {
         cachedKey = null
@@ -195,26 +195,26 @@ class KeyManager(private val context: Context) {
     }
     
     /**
-     * 默认签名（用于调试或签名获取失败时）
+     * Default（Failed）
      */
     private fun getDefaultSignature(): ByteArray {
-        // SECURITY WARNING: 使用后备签名时加密强度大幅下降，
-        // 因为包名和设备信息都是可枚举/可预测的。
-        AppLogger.e(TAG, "SECURITY: 无法获取真实应用签名，使用后备签名。加密强度已降低！")
-        // 使用包名的哈希作为后备
+        // SECURITY WARNING: ，
+        // Package Name/。
+        AppLogger.e(TAG, "SECURITY: NoneApp，。！")
+        // Package Name
         val packageHash = context.packageName.toByteArray().sha256()
-        // 添加一些设备特征
+        // Note
         val deviceInfo = "${Build.MANUFACTURER}:${Build.MODEL}:${Build.FINGERPRINT}"
         val deviceHash = deviceInfo.toByteArray().sha256()
         
-        // 组合两个哈希
+        // Note
         return (packageHash + deviceHash).sha256()
     }
 }
 
 /**
- * 密钥派生参数
- * 用于在打包时传递密钥信息
+ * 
+ * Build
  */
 data class KeyDerivationParams(
     val packageName: String,

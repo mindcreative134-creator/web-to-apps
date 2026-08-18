@@ -1,14 +1,14 @@
 <?php
 /**
- * PHP 能力展示 — 系统信息仪表盘
+ * PHP  — 
  * 
- * 无框架纯 PHP 应用，展示 PHP 在 Android 上的完整能力
- * 特性: 系统信息 | 扩展检测 | 表单处理 | 会话管理 | 性能测试
+ *  PHP ， PHP  Android 
+ * :  |  |  |  | 
  */
 error_reporting(E_ALL & ~E_NOTICE & ~E_WARNING);
 @session_start();
 
-// 表单处理
+// 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['session_key'], $_POST['session_val'])) {
         $_SESSION[$_POST['session_key']] = $_POST['session_val'];
@@ -19,27 +19,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Location: /'); exit;
 }
 
-// 收集系统信息
+// 
 $info = [
-    'PHP 版本' => phpversion(),
+    'PHP ' => phpversion(),
     'SAPI' => php_sapi_name(),
-    '操作系统' => PHP_OS . ' (' . php_uname('m') . ')',
-    '服务器软件' => $_SERVER['SERVER_SOFTWARE'] ?? 'N/A',
-    'Zend 版本' => zend_version(),
-    '最大执行时间' => ini_get('max_execution_time') . 's',
-    '内存限制' => ini_get('memory_limit'),
-    '当前内存' => round(memory_get_usage(true) / 1024 / 1024, 2) . ' MB',
-    '峰值内存' => round(memory_get_peak_usage(true) / 1024 / 1024, 2) . ' MB',
-    '服务器时间' => date('Y-m-d H:i:s'),
-    '时区' => date_default_timezone_get(),
-    '进程 ID' => getmypid(),
+    '' => PHP_OS . ' (' . php_uname('m') . ')',
+    '' => $_SERVER['SERVER_SOFTWARE'] ?? 'N/A',
+    'Zend ' => zend_version(),
+    '' => ini_get('max_execution_time') . 's',
+    '' => ini_get('memory_limit'),
+    '' => round(memory_get_usage(true) / 1024 / 1024, 2) . ' MB',
+    '' => round(memory_get_peak_usage(true) / 1024 / 1024, 2) . ' MB',
+    '' => date('Y-m-d H:i:s'),
+    '' => date_default_timezone_get(),
+    ' ID' => getmypid(),
 ];
 
 $extensions = get_loaded_extensions();
 sort($extensions);
 $extCount = count($extensions);
 
-// 功能检测
+// 
 $features = [
     'PDO' => extension_loaded('pdo'),
     'SQLite3' => extension_loaded('pdo_sqlite') || extension_loaded('sqlite3'),
@@ -55,7 +55,7 @@ $features = [
     'BCMath' => extension_loaded('bcmath'),
 ];
 
-// 性能基准
+// 
 $benchStart = hrtime(true);
 $n = 0; for ($i = 0; $i < 1000000; $i++) $n += $i;
 $intTime = round((hrtime(true) - $benchStart) / 1e6, 2);
@@ -76,7 +76,7 @@ $sessionData = $_SESSION ?? [];
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PHP 能力展示</title>
+<title>PHP </title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--primary:#8b5cf6;--primary-dark:#7c3aed;--bg:#0a0a1a;--card:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.07);--text:#f0f0ff;--text2:rgba(240,240,255,0.55);--text3:rgba(240,240,255,0.3);--radius:14px}
@@ -125,28 +125,28 @@ footer{text-align:center;padding:16px;color:var(--text3);font-size:.75em}
 </head>
 <body>
 <div class="hero">
-    <h1>🐘 PHP 能力展示</h1>
-    <p>探索 PHP <?=phpversion()?> 在 Android 设备上的完整能力</p>
+    <h1>🐘 PHP </h1>
+    <p> PHP <?=phpversion()?>  Android </p>
     <div class="stats">
-        <div class="stat"><div class="stat-num"><?=phpversion()?></div><div class="stat-label">PHP 版本</div></div>
-        <div class="stat"><div class="stat-num"><?=$extCount?></div><div class="stat-label">已加载扩展</div></div>
-        <div class="stat"><div class="stat-num"><?=PHP_INT_SIZE * 8?>bit</div><div class="stat-label">架构</div></div>
-        <div class="stat"><div class="stat-num"><?=PHP_OS?></div><div class="stat-label">操作系统</div></div>
+        <div class="stat"><div class="stat-num"><?=phpversion()?></div><div class="stat-label">PHP </div></div>
+        <div class="stat"><div class="stat-num"><?=$extCount?></div><div class="stat-label"></div></div>
+        <div class="stat"><div class="stat-num"><?=PHP_INT_SIZE * 8?>bit</div><div class="stat-label"></div></div>
+        <div class="stat"><div class="stat-num"><?=PHP_OS?></div><div class="stat-label"></div></div>
     </div>
 </div>
 <div class="container">
     <div class="section">
-        <h2>📊 系统信息</h2>
+        <h2>📊 </h2>
         <?php foreach ($info as $k => $v): ?>
         <div class="info-row"><span class="info-key"><?=$k?></span><span class="info-val"><?=$v?></span></div>
         <?php endforeach; ?>
     </div>
 
     <div class="section">
-        <h2>⚡ 性能基准测试</h2>
+        <h2>⚡ </h2>
         <?php
         $maxTime = max($intTime, $strTime, $sortTime, 1);
-        $benchmarks = ["整数运算 (100万次)" => $intTime, "字符串操作 (5万次)" => $strTime, "数组排序 (1万元素)" => $sortTime];
+        $benchmarks = [" (100)" => $intTime, " (5)" => $strTime, " (1)" => $sortTime];
         foreach ($benchmarks as $name => $time):
             $pct = min(($time / $maxTime) * 100, 100);
         ?>
@@ -159,33 +159,33 @@ footer{text-align:center;padding:16px;color:var(--text3);font-size:.75em}
     </div>
 
     <div class="section">
-        <h2>✅ 功能检测</h2>
+        <h2>✅ </h2>
         <div class="grid2">
         <?php foreach ($features as $name => $ok): ?>
-            <div class="feat"><span><?=$name?></span><span class="<?=$ok?'feat-yes':'feat-no'?>"><?=$ok?'✓ 可用':'✗ 不可用'?></span></div>
+            <div class="feat"><span><?=$name?></span><span class="<?=$ok?'feat-yes':'feat-no'?>"><?=$ok?'✓ ':'✗ '?></span></div>
         <?php endforeach; ?>
         </div>
     </div>
 
     <div class="section">
-        <h2>🔐 会话管理 (Session)</h2>
+        <h2>🔐  (Session)</h2>
         <form method="POST">
-            <input name="session_key" placeholder="键" required>
-            <input name="session_val" placeholder="值" required>
-            <button class="btn" type="submit">保存</button>
+            <input name="session_key" placeholder="" required>
+            <input name="session_val" placeholder="" required>
+            <button class="btn" type="submit"></button>
         </form>
         <?php if ($sessionData): ?>
             <?php foreach ($sessionData as $k => $v): ?>
             <div class="session-item"><span style="color:var(--primary);font-weight:600"><?=htmlspecialchars($k)?></span><span><?=htmlspecialchars($v)?></span></div>
             <?php endforeach; ?>
-            <form method="POST" style="margin-top:8px"><input type="hidden" name="clear_session" value="1"><button class="btn btn-danger" type="submit">清空 Session</button></form>
+            <form method="POST" style="margin-top:8px"><input type="hidden" name="clear_session" value="1"><button class="btn btn-danger" type="submit"> Session</button></form>
         <?php else: ?>
-            <p style="color:var(--text2);font-size:.9em;padding:8px 0">暂无会话数据，试试添加一个！</p>
+            <p style="color:var(--text2);font-size:.9em;padding:8px 0">，！</p>
         <?php endif; ?>
     </div>
 
     <div class="section">
-        <h2>🧩 已加载扩展 (<?=$extCount?>)</h2>
+        <h2>🧩  (<?=$extCount?>)</h2>
         <div>
         <?php foreach ($extensions as $ext): ?>
             <span class="ext-badge loaded"><?=$ext?></span>
@@ -193,6 +193,6 @@ footer{text-align:center;padding:16px;color:var(--text3);font-size:.75em}
         </div>
     </div>
 </div>
-<footer>PHP 能力展示 · PHP <?=phpversion()?> · 运行在 Android 设备上</footer>
+<footer>PHP  · PHP <?=phpversion()?> ·  Android </footer>
 </body>
 </html>

@@ -8,9 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * 安全初始化器
  * 
- * 在应用启动时初始化安全保护机制
+ * 
+ * App
  */
 @SuppressLint("StaticFieldLeak")
 object SecurityInitializer {
@@ -27,7 +27,7 @@ object SecurityInitializer {
     private var runtimeProtection: RuntimeProtection? = null
     
     /**
-     * 安全配置
+     * 
      */
     data class SecurityConfig(
         val enableIntegrityCheck: Boolean = true,
@@ -41,11 +41,11 @@ object SecurityInitializer {
     )
     
     /**
-     * 初始化安全保护
      * 
-     * @param context 应用上下文
-     * @param onThreatDetected 威胁检测回调
-     * @return 是否初始化成功
+     * 
+     * @param context App
+     * @param onThreatDetected 
+     * @return Success
      */
     fun initialize(
         context: Context,
@@ -57,7 +57,7 @@ object SecurityInitializer {
         }
         
         try {
-            // 读取加密元数据
+            // Note
             val config = loadSecurityConfig(context)
             securityConfig = config
             
@@ -69,23 +69,23 @@ object SecurityInitializer {
             
             AppLogger.d(TAG, "Initializing security with config: $config")
             
-            // Initialize运行时保护
+            // Initialize
             if (config.enableRuntimeProtection) {
                 runtimeProtection = RuntimeProtection.getInstance(context)
                 
-                // Set威胁回调
+                // Set
                 runtimeProtection?.setThreatCallback { result ->
                     AppLogger.w(TAG, "Threat detected: level=${result.threatLevel}, threats=${result.threats}")
                     onThreatDetected?.invoke(result)
                     
-                    // 如果配置为阻止运行
+                    // Note
                     if (config.blockOnThreat && result.shouldBlock) {
                         AppLogger.e(TAG, "Blocking due to high threat level")
-                        // 可以在这里执行阻止逻辑
+                        // Note
                     }
                 }
                 
-                // Execute初始检查
+                // Execute
                 val initialResult = runtimeProtection?.performCheck(forceRefresh = true)
                 if (initialResult != null) {
                     AppLogger.d(TAG, "Initial security check: level=${initialResult.threatLevel}")
@@ -96,11 +96,11 @@ object SecurityInitializer {
                     }
                 }
                 
-                // Start持续监控
+                // Start
                 runtimeProtection?.startMonitoring()
             }
             
-            // 完整性检查
+            // Note
             if (config.enableIntegrityCheck) {
                 CoroutineScope(Dispatchers.IO).launch {
                     performIntegrityCheck(context)
@@ -118,7 +118,7 @@ object SecurityInitializer {
     }
     
     /**
-     * 从 assets 加载安全配置
+     *  assets 
      */
     private fun loadSecurityConfig(context: Context): SecurityConfig? {
         return try {
@@ -144,7 +144,7 @@ object SecurityInitializer {
     }
     
     /**
-     * 执行完整性检查
+     * 
      */
     private fun performIntegrityCheck(context: Context) {
         try {
@@ -162,28 +162,28 @@ object SecurityInitializer {
     }
     
     /**
-     * 执行快速安全检查
+     * 
      */
     fun quickCheck(): Boolean {
         return runtimeProtection?.quickCheck() ?: true
     }
     
     /**
-     * 获取当前威胁等级
+     * Current
      */
     fun getThreatLevel(): Int {
         return runtimeProtection?.getThreatLevel() ?: RuntimeProtection.THREAT_NONE
     }
     
     /**
-     * 执行完整安全检查
+     * 
      */
     fun performFullCheck(): ProtectionResult? {
         return runtimeProtection?.performCheck(forceRefresh = true)
     }
     
     /**
-     * 停止安全监控
+     * 
      */
     fun shutdown() {
         runtimeProtection?.stopMonitoring()
@@ -192,12 +192,12 @@ object SecurityInitializer {
     }
     
     /**
-     * 检查是否已初始化
+     * 
      */
     fun isInitialized(): Boolean = isInitialized
     
     /**
-     * 获取当前安全配置
+     * Current
      */
     fun getConfig(): SecurityConfig? = securityConfig
 }

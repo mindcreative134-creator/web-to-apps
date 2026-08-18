@@ -21,7 +21,7 @@ internal fun utilityFunctions() = CodeSnippetCategory(
 }
 // use.
 const debouncedSearch = debounce((query) => {
-    console.log('搜索:', query);
+    console.log(':', query);
 }, 500);""",
                 tags = listOf(AppStringsProvider.current().tagDebounce, AppStringsProvider.current().tagPerformance)
             ),
@@ -41,7 +41,7 @@ const debouncedSearch = debounce((query) => {
 }
 // use.
 const throttledScroll = throttle(() => {
-    console.log('滚动位置:', window.scrollY);
+    console.log(':', window.scrollY);
 }, 100);""",
                 tags = listOf(AppStringsProvider.current().tagThrottle, AppStringsProvider.current().tagPerformance)
             ),
@@ -69,11 +69,11 @@ const throttledScroll = throttle(() => {
         
         setTimeout(() => {
             observer.disconnect();
-            reject(new Error('元素未找到: ' + selector));
+            reject(new Error(': ' + selector));
         }, timeout);
     });
 }
-waitForElement('.target-class').then(el => console.log('找到元素:', el));""",
+waitForElement('.target-class').then(el => console.log(':', el));""",
                 tags = listOf(AppStringsProvider.current().tagWait, AppStringsProvider.current().tagAsync)
             ),
             CodeSnippet(
@@ -83,7 +83,7 @@ waitForElement('.target-class').then(el => console.log('找到元素:', el));"""
                 code = """async function copyToClipboard(text) {
     try {
         await navigator.clipboard.writeText(text);
-        console.log('复制成功');
+        console.log('Copied successfully');
         return true;
     } catch (err) {
         // level Approach.
@@ -97,7 +97,7 @@ waitForElement('.target-class').then(el => console.log('找到元素:', el));"""
         return true;
     }
 }
-copyToClipboard('要复制的文本');""",
+copyToClipboard('Copy');""",
                 tags = listOf(AppStringsProvider.current().tagCopy, AppStringsProvider.current().tagClipboard)
             ),
             CodeSnippet(
@@ -144,9 +144,9 @@ console.log(randomString(16));""",
 
 // use.
 async function example() {
-    console.log('开始');
+    console.log('');
     await sleep(2000);
-    console.log('2秒后');
+    console.log('2');
 }""",
                 tags = listOf(AppStringsProvider.current().tagDelay, AppStringsProvider.current().tagAsync)
             ),
@@ -160,7 +160,7 @@ async function example() {
             return await fn();
         } catch (error) {
             if (i === retries - 1) throw error;
-            console.log('重试 ' + (i + 1) + '/' + retries);
+            console.log(' ' + (i + 1) + '/' + retries);
             await new Promise(r => setTimeout(r, delay));
         }
     }
@@ -271,7 +271,7 @@ autoFillAndSubmit({
         clearInterval(timer);
         display.remove();
     };
-    display.title = '点击取消';
+    display.title = 'Cancel';
     
     return timer;
 }
@@ -293,16 +293,16 @@ autoRefresh(60);""",
         
         const newHeight = document.documentElement.scrollHeight;
         if (newHeight === prevHeight) {
-            console.log('已到达底部');
+            console.log('');
             break;
         }
         
         scrollCount++;
-        console.log('已滚动 ' + scrollCount + ' 次');
+        console.log(' ' + scrollCount + ' ');
     }
     
     window.scrollTo(0, 0);
-    console.log('加载完成');
+    console.log('');
 }
 autoScrollLoad(10, 2000);""",
                 tags = listOf(AppStringsProvider.current().tagScroll, AppStringsProvider.current().tagLoading)
@@ -315,7 +315,7 @@ autoScrollLoad(10, 2000);""",
     const isLoggedIn = !!document.querySelector(loggedInSelector);
     
     if (!isLoggedIn) {
-        const shouldLogin = confirm('检测到未登录，是否跳转到登录页面？');
+        const shouldLogin = confirm('Login，Login？');
         if (shouldLogin) {
             location.href = loginUrl;
         }
@@ -421,13 +421,13 @@ document.addEventListener('keydown', (e) => {
     const firstPaint = performance.getEntriesByType('paint')[0]?.startTime || 0;
     
     const info = `
-        📊 性能信息
+        📊 
         ─────────────
-        页面加载: ${"$"}{loadTime}ms
-        DOM 就绪: ${"$"}{domReady}ms
-        首次绘制: ${"$"}{Math.round(firstPaint)}ms
-        资源数量: ${"$"}{performance.getEntriesByType('resource').length}
-        内存使用: ${"$"}{Math.round((performance.memory?.usedJSHeapSize || 0) / 1024 / 1024)}MB
+        : ${"$"}{loadTime}ms
+        DOM : ${"$"}{domReady}ms
+        : ${"$"}{Math.round(firstPaint)}ms
+        : ${"$"}{performance.getEntriesByType('resource').length}
+        : ${"$"}{Math.round((performance.memory?.usedJSHeapSize || 0) / 1024 / 1024)}MB
     `;
     
     console.log(info);

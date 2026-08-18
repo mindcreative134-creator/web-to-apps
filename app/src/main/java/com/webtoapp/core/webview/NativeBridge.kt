@@ -25,10 +25,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 原生能力桥接
  * 
- * 为扩展模块提供调用 Android 原生能力的 JavaScript API
- * 在 WebView 中通过 window.NativeBridge 访问
+ * 
+ * Extension Modules Android  JavaScript API
+ *  WebView  window.NativeBridge 
  */
 class NativeBridge(
     private val context: Context,
@@ -38,127 +38,127 @@ class NativeBridge(
         const val JS_INTERFACE_NAME = "NativeBridge"
         
         /**
-         * 获取 API 文档（供 AI 生成代码时参考）
+         *  API （ AI ）
          */
         fun getApiDocumentation(): String = """
-## NativeBridge API 文档
+## NativeBridge API 
 
-扩展模块可以通过 `window.NativeBridge` 调用以下原生能力：
+Extension Modules `window.NativeBridge` ：
 
-### 基础功能
+### 
 
 #### showToast(message, duration?)
-显示 Toast 提示
-- `message`: string - 提示内容
-- `duration`: string - 可选，"short"(默认) 或 "long"
+ Toast Notice
+- `message`: string - Notice
+- `duration`: string - ，"short"(Default)  "long"
 ```javascript
-NativeBridge.showToast('操作成功');
-NativeBridge.showToast('请稍候...', 'long');
+NativeBridge.showToast('Success');
+NativeBridge.showToast('Please wait...', 'long');
 ```
 
 #### vibrate(milliseconds?)
-触发震动反馈
-- `milliseconds`: number - 震动时长，默认 100ms
+
+- `milliseconds`: number - ，Default 100ms
 ```javascript
-NativeBridge.vibrate(); // 短震动
-NativeBridge.vibrate(500); // 震动 500ms
+NativeBridge.vibrate(); // 
+NativeBridge.vibrate(500); //  500ms
 ```
 
 #### vibratePattern(pattern, repeat?)
-触发模式震动
-- `pattern`: string - 震动模式，逗号分隔的毫秒数，如 "100,200,100"
-- `repeat`: number - 重复次数，-1 表示不重复
+
+- `pattern`: string - ，， "100,200,100"
+- `repeat`: number - ，-1 
 ```javascript
-NativeBridge.vibratePattern('100,200,100,200'); // 震动-暂停-震动-暂停
+NativeBridge.vibratePattern('100,200,100,200'); // ---
 ```
 
-### 剪贴板
+### 
 
 #### copyToClipboard(text)
-复制文本到剪贴板
-- `text`: string - 要复制的文本
-- 返回: boolean - 是否成功
+Copy
+- `text`: string - Copy
+- Back: boolean - Success
 ```javascript
-const success = NativeBridge.copyToClipboard('要复制的内容');
-if (success) NativeBridge.showToast('已复制');
+const success = NativeBridge.copyToClipboard('Copy');
+if (success) NativeBridge.showToast('Copied');
 ```
 
 #### getClipboardText()
-获取剪贴板文本（需要用户授权）
-- 返回: string - 剪贴板内容，失败返回空字符串
+（）
+- Back: string - ，FailedBack
 ```javascript
 const text = NativeBridge.getClipboardText();
 ```
 
-### 分享
+### Share
 
 #### share(title, text, url?)
-调用系统分享
-- `title`: string - 分享标题
-- `text`: string - 分享内容
-- `url`: string - 可选，分享链接
+Share
+- `title`: string - Share
+- `text`: string - Share
+- `url`: string - ，ShareLink
 ```javascript
-NativeBridge.share('分享标题', '分享内容', 'https://example.com');
+NativeBridge.share('Share', 'Share', 'https://example.com');
 ```
 
 #### shareImage(imageUrl, title?)
-分享图片
-- `imageUrl`: string - 图片 URL
-- `title`: string - 可选，分享标题
+Share
+- `imageUrl`: string -  URL
+- `title`: string - ，Share
 ```javascript
-NativeBridge.shareImage('https://example.com/image.jpg', '分享图片');
+NativeBridge.shareImage('https://example.com/image.jpg', 'Share');
 ```
 
-### 外部操作
+### 
 
 #### openUrl(url)
-用系统浏览器打开链接
-- `url`: string - 要打开的 URL
+Link
+- `url`: string -  URL
 ```javascript
 NativeBridge.openUrl('https://www.google.com');
 ```
 
 #### openApp(packageName)
-打开其他应用
-- `packageName`: string - 应用包名
-- 返回: boolean - 是否成功
+App
+- `packageName`: string - AppPackage Name
+- Back: boolean - Success
 ```javascript
-NativeBridge.openApp('com.tencent.mm'); // 打开微信
+NativeBridge.openApp('com.tencent.mm'); // 
 ```
 
-### 媒体保存
+### Save
 
 #### saveImageToGallery(imageUrl, filename?)
-保存图片到相册
-- `imageUrl`: string - 图片 URL
-- `filename`: string - 可选，文件名
+Save
+- `imageUrl`: string -  URL
+- `filename`: string - ，
 ```javascript
 NativeBridge.saveImageToGallery('https://example.com/image.jpg', 'my_image.jpg');
 ```
 
 #### saveVideoToGallery(videoUrl, filename?)
-保存视频到相册
-- `videoUrl`: string - 视频 URL
-- `filename`: string - 可选，文件名
+Save
+- `videoUrl`: string -  URL
+- `filename`: string - ，
 ```javascript
 NativeBridge.saveVideoToGallery('https://example.com/video.mp4', 'my_video.mp4');
 ```
 
-### 下载功能
+### 
 
 #### downloadVideo(url, filename)
-下载视频文件
-- `url`: string - 视频 URL
-- `filename`: string - 文件名
+
+- `url`: string -  URL
+- `filename`: string - 
 ```javascript
 NativeBridge.downloadVideo('https://example.com/video.mp4', 'my_video.mp4');
 ```
 
 #### downloadWithHeaders(url, filename, headersJson)
-带自定义 Headers 下载文件（用于需要 Referer 等的资源）
-- `url`: string - 文件 URL
-- `filename`: string - 文件名
-- `headersJson`: string - JSON 格式的 Headers
+Custom Headers （ Referer ）
+- `url`: string -  URL
+- `filename`: string - 
+- `headersJson`: string - JSON  Headers
 ```javascript
 NativeBridge.downloadWithHeaders(
     'https://example.com/video.mp4',
@@ -167,136 +167,136 @@ NativeBridge.downloadWithHeaders(
 );
 ```
 
-### 设备信息
+### 
 
 #### getDeviceInfo()
-获取设备信息
-- 返回: string - JSON 格式的设备信息
+
+- Back: string - JSON 
 ```javascript
 const info = JSON.parse(NativeBridge.getDeviceInfo());
 console.log(info.model, info.sdkVersion, info.screenWidth);
 ```
 
 #### getAppInfo()
-获取应用信息
-- 返回: string - JSON 格式的应用信息
+App
+- Back: string - JSON App
 ```javascript
 const info = JSON.parse(NativeBridge.getAppInfo());
 console.log(info.packageName, info.versionName);
 ```
 
-### 网络状态
+### 
 
 #### isNetworkAvailable()
-检查网络是否可用
-- 返回: boolean
+
+- Back: boolean
 ```javascript
 if (NativeBridge.isNetworkAvailable()) {
-    // 有网络
+    // Note
 }
 ```
 
 #### getNetworkType()
-获取网络类型
-- 返回: string - "wifi", "mobile", "none", "unknown"
+
+- Back: string - "wifi", "mobile", "none", "unknown"
 ```javascript
 const type = NativeBridge.getNetworkType();
 ```
 
-### 存储
+### 
 
 #### saveToFile(content, filename, mimeType?)
-保存内容到文件
-- `content`: string - 文件内容
-- `filename`: string - 文件名
-- `mimeType`: string - 可选，MIME 类型
+Save
+- `content`: string - 
+- `filename`: string - 
+- `mimeType`: string - ，MIME 
 ```javascript
-NativeBridge.saveToFile('文件内容', 'note.txt', 'text/plain');
+NativeBridge.saveToFile('', 'note.txt', 'text/plain');
 ```
 
-### 日志
+### 
 
 #### log(message)
-输出日志到 Android Logcat
-- `message`: string - 日志内容
+ Android Logcat
+- `message`: string - 
 ```javascript
-NativeBridge.log('调试信息');
+NativeBridge.log('');
 ```
 
-### 屏幕方向控制
+### 
 
 #### setOrientation(orientation)
-设置屏幕方向
-- `orientation`: string - "portrait"(竖屏), "landscape"(横屏), "auto"(跟随传感器)
+Settings
+- `orientation`: string - "portrait"(), "landscape"(), "auto"()
 ```javascript
-NativeBridge.setOrientation('landscape'); // 切换到横屏
-NativeBridge.setOrientation('portrait');  // 切换回竖屏
-NativeBridge.setOrientation('auto');      // 跟随传感器
+NativeBridge.setOrientation('landscape'); // 
+NativeBridge.setOrientation('portrait');  // 
+NativeBridge.setOrientation('auto');      // 
 ```
 
 #### getOrientation()
-获取当前屏幕方向
-- 返回: string - "portrait", "landscape", "unknown"
+Current
+- Back: string - "portrait", "landscape", "unknown"
 ```javascript
 const orientation = NativeBridge.getOrientation();
 ```
 
 #### lockOrientation()
-锁定当前屏幕方向
+Current
 ```javascript
 NativeBridge.lockOrientation();
 ```
 
 #### unlockOrientation()
-解锁屏幕方向
+
 ```javascript
 NativeBridge.unlockOrientation();
 ```
 
-### 屏幕控制
+### 
 
 #### setScreenBrightness(brightness)
-设置屏幕亮度
-- `brightness`: number - 亮度值 0.0-1.0，-1 表示跟随系统
+Settings
+- `brightness`: number -  0.0-1.0，-1 
 ```javascript
-NativeBridge.setScreenBrightness(0.8); // Set为 80% 亮度
-NativeBridge.setScreenBrightness(-1);  // 跟随系统
+NativeBridge.setScreenBrightness(0.8); // Set 80% 
+NativeBridge.setScreenBrightness(-1);  // 
 ```
 
 #### setKeepScreenOn(keepOn)
-保持屏幕常亮
-- `keepOn`: boolean - true 保持常亮，false 恢复正常
+
+- `keepOn`: boolean - true ，false 
 ```javascript
-NativeBridge.setKeepScreenOn(true);  // 保持常亮
-NativeBridge.setKeepScreenOn(false); // 恢复正常
+NativeBridge.setKeepScreenOn(true);  // 
+NativeBridge.setKeepScreenOn(false); // 
 ```
 
-### 全屏控制
+### Fullscreen
 
 #### enterFullscreen()
-进入全屏模式（隐藏状态栏和导航栏）
+Fullscreen（）
 ```javascript
 NativeBridge.enterFullscreen();
 ```
 
 #### exitFullscreen()
-退出全屏模式
+Exit Fullscreen
 ```javascript
 NativeBridge.exitFullscreen();
 ```
 
 #### isFullscreen()
-检查是否处于全屏模式
-- 返回: boolean
+Fullscreen
+- Back: boolean
 ```javascript
 if (NativeBridge.isFullscreen()) {
-    // 当前是全屏模式
+    // CurrentFullscreen
 }
 ```
         """.trimIndent()
     }
     
-    // ==================== 基础功能 ====================
+    // ====================  ====================
     
     @JavascriptInterface
     fun showToast(message: String, duration: String = "short") {
@@ -324,7 +324,7 @@ if (NativeBridge.isFullscreen()) {
                 vibrator.vibrate(milliseconds)
             }
         } catch (e: Exception) {
-            AppLogger.e("NativeBridge", "震动失败", e)
+            AppLogger.e("NativeBridge", "Failed", e)
         }
     }
     
@@ -349,12 +349,12 @@ if (NativeBridge.isFullscreen()) {
                 vibrator.vibrate(timings, repeat)
             }
         } catch (e: Exception) {
-            AppLogger.e("NativeBridge", "模式震动失败", e)
+            AppLogger.e("NativeBridge", "Failed", e)
         }
     }
 
     
-    // ==================== 剪贴板 ====================
+    // ====================  ====================
     
     @JavascriptInterface
     fun copyToClipboard(text: String): Boolean {
@@ -375,12 +375,12 @@ if (NativeBridge.isFullscreen()) {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
         } catch (e: Exception) {
-            AppLogger.e("NativeBridge", "获取剪贴板失败", e)
+            AppLogger.e("NativeBridge", "Failed", e)
             ""
         }
     }
     
-    // ==================== 分享 ====================
+    // ==================== Share ====================
     
     @JavascriptInterface
     fun share(title: String, text: String, url: String = "") {
@@ -408,11 +408,11 @@ if (NativeBridge.isFullscreen()) {
         scope.launch(Dispatchers.Main) {
             Toast.makeText(context, AppStringsProvider.current().preparingShare, Toast.LENGTH_SHORT).show()
         }
-        // Image分享需要先下载，这里简化处理
+        // ImageShare，
         share(title, imageUrl)
     }
     
-    // ==================== 外部操作 ====================
+    // ====================  ====================
     
     // Allowed URL schemes for openUrl — block dangerous protocols like intent://, file://, content://
     private val ALLOWED_SCHEMES = setOf("http", "https", "tel", "mailto", "sms", "geo")
@@ -438,7 +438,7 @@ if (NativeBridge.isFullscreen()) {
                 }
                 context.startActivity(intent)
             } catch (e: Exception) {
-                AppLogger.e("NativeBridge", "打开链接失败", e)
+                AppLogger.e("NativeBridge", "LinkFailed", e)
                 Toast.makeText(context, AppStringsProvider.current().cannotOpenLink, Toast.LENGTH_SHORT).show()
             }
         }
@@ -456,12 +456,12 @@ if (NativeBridge.isFullscreen()) {
                 false
             }
         } catch (e: Exception) {
-            AppLogger.e("NativeBridge", "打开应用失败", e)
+            AppLogger.e("NativeBridge", "AppFailed", e)
             false
         }
     }
     
-    // ==================== 媒体保存 ====================
+    // ==================== Save ====================
     
     @JavascriptInterface
     fun saveImageToGallery(imageUrl: String, filename: String = "") {
@@ -511,7 +511,7 @@ if (NativeBridge.isFullscreen()) {
         }
     }
     
-    // ==================== 设备信息 ====================
+    // ====================  ====================
     
     @JavascriptInterface
     fun getDeviceInfo(): String {
@@ -548,7 +548,7 @@ if (NativeBridge.isFullscreen()) {
         }
     }
     
-    // ==================== 网络状态 ====================
+    // ====================  ====================
     
     @JavascriptInterface
     fun isNetworkAvailable(): Boolean {
@@ -578,9 +578,9 @@ if (NativeBridge.isFullscreen()) {
         }
     }
     
-    // ==================== 存储 ====================
+    // ====================  ====================
     
-    // 复用 DownloadBridge 实例，避免每次 saveToFile 都新建对象
+    //  DownloadBridge ， saveToFile New
     private val downloadBridge by lazy { DownloadBridge(context, scope) }
     
     @JavascriptInterface
@@ -593,7 +593,7 @@ if (NativeBridge.isFullscreen()) {
                 )
                 downloadBridge.saveBase64File(base64Data, filename, mimeType)
             } catch (e: Exception) {
-                AppLogger.e("NativeBridge", "保存文件失败", e)
+                AppLogger.e("NativeBridge", "SaveFailed", e)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(context, AppStringsProvider.current().saveFailed, Toast.LENGTH_SHORT).show()
                 }
@@ -601,18 +601,18 @@ if (NativeBridge.isFullscreen()) {
         }
     }
     
-    // ==================== 日志 ====================
+    // ====================  ====================
     
     @JavascriptInterface
     fun log(message: String) {
         AppLogger.d("NativeBridge", "[JS] $message")
     }
     
-    // ==================== 屏幕方向控制 ====================
+    // ====================  ====================
     
     /**
-     * 设置屏幕方向
-     * @param orientation "portrait"(竖屏), "landscape"(横屏), "auto"(跟随传感器)
+     * Settings
+     * @param orientation "portrait"(), "landscape"(), "auto"()
      */
     @JavascriptInterface
     fun setOrientation(orientation: String) {
@@ -628,15 +628,15 @@ if (NativeBridge.isFullscreen()) {
                     "reverse_portrait" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
                     else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 }
-                AppLogger.d("NativeBridge", "屏幕方向已设置为: $orientation")
+                AppLogger.d("NativeBridge", "Settings: $orientation")
             } catch (e: Exception) {
-                AppLogger.e("NativeBridge", "设置屏幕方向失败", e)
+                AppLogger.e("NativeBridge", "SettingsFailed", e)
             }
         }
     }
     
     /**
-     * 获取当前屏幕方向
+     * Current
      * @return "portrait", "landscape", "unknown"
      */
     @JavascriptInterface
@@ -654,7 +654,7 @@ if (NativeBridge.isFullscreen()) {
     }
     
     /**
-     * 锁定当前屏幕方向
+     * Current
      */
     @JavascriptInterface
     fun lockOrientation() {
@@ -667,15 +667,15 @@ if (NativeBridge.isFullscreen()) {
                 } else {
                     ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 }
-                AppLogger.d("NativeBridge", "屏幕方向已锁定")
+                AppLogger.d("NativeBridge", "")
             } catch (e: Exception) {
-                AppLogger.e("NativeBridge", "锁定屏幕方向失败", e)
+                AppLogger.e("NativeBridge", "Failed", e)
             }
         }
     }
     
     /**
-     * 解锁屏幕方向（允许自动旋转）
+     * （）
      */
     @JavascriptInterface
     fun unlockOrientation() {
@@ -683,19 +683,19 @@ if (NativeBridge.isFullscreen()) {
             try {
                 val activity = context as? Activity ?: return@launch
                 activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER
-                AppLogger.d("NativeBridge", "屏幕方向已解锁")
+                AppLogger.d("NativeBridge", "")
             } catch (e: Exception) {
-                AppLogger.e("NativeBridge", "解锁屏幕方向失败", e)
+                AppLogger.e("NativeBridge", "Failed", e)
             }
         }
     }
     
-    // ==================== 下载功能 ====================
+    // ====================  ====================
     
     /**
-     * 下载视频文件
-     * @param url 视频 URL
-     * @param filename 文件名
+     * 
+     * @param url  URL
+     * @param filename 
      */
     @JavascriptInterface
     fun downloadVideo(url: String, filename: String) {
@@ -717,7 +717,7 @@ if (NativeBridge.isFullscreen()) {
                     }
                 }
             } catch (e: Exception) {
-                AppLogger.e("NativeBridge", "下载视频失败", e)
+                AppLogger.e("NativeBridge", "Failed", e)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(context, AppStringsProvider.current().downloadFailed, Toast.LENGTH_SHORT).show()
                 }
@@ -726,10 +726,10 @@ if (NativeBridge.isFullscreen()) {
     }
     
     /**
-     * 带自定义 Headers 下载文件
-     * @param url 文件 URL
-     * @param filename 文件名
-     * @param headersJson JSON 格式的 Headers，如 {"Referer": "https://example.com"}
+     * Custom Headers 
+     * @param url  URL
+     * @param filename 
+     * @param headersJson JSON  Headers， {"Referer": "https://example.com"}
      */
     @JavascriptInterface
     fun downloadWithHeaders(url: String, filename: String, headersJson: String) {
@@ -771,11 +771,11 @@ if (NativeBridge.isFullscreen()) {
         }
     }
     
-    // ==================== 屏幕亮度控制 ====================
+    // ====================  ====================
     
     /**
-     * 设置屏幕亮度
-     * @param brightness 亮度值 0.0-1.0，-1 表示跟随系统
+     * Settings
+     * @param brightness  0.0-1.0，-1 
      */
     @JavascriptInterface
     fun setScreenBrightness(brightness: Float) {
@@ -789,16 +789,16 @@ if (NativeBridge.isFullscreen()) {
                     brightness.coerceIn(0f, 1f)
                 }
                 activity.window.attributes = layoutParams
-                AppLogger.d("NativeBridge", "屏幕亮度已设置为: $brightness")
+                AppLogger.d("NativeBridge", "Settings: $brightness")
             } catch (e: Exception) {
-                AppLogger.e("NativeBridge", "设置屏幕亮度失败", e)
+                AppLogger.e("NativeBridge", "SettingsFailed", e)
             }
         }
     }
     
     /**
-     * 保持屏幕常亮
-     * @param keepOn true 保持常亮，false 恢复正常
+     * 
+     * @param keepOn true ，false 
      */
     @JavascriptInterface
     fun setKeepScreenOn(keepOn: Boolean) {
@@ -810,17 +810,17 @@ if (NativeBridge.isFullscreen()) {
                 } else {
                     activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
-                AppLogger.d("NativeBridge", "屏幕常亮: $keepOn")
+                AppLogger.d("NativeBridge", ": $keepOn")
             } catch (e: Exception) {
-                AppLogger.e("NativeBridge", "设置屏幕常亮失败", e)
+                AppLogger.e("NativeBridge", "SettingsFailed", e)
             }
         }
     }
     
-    // ==================== 全屏控制 ====================
+    // ==================== Fullscreen ====================
     
     /**
-     * 进入全屏模式
+     * Fullscreen
      */
     @JavascriptInterface
     fun enterFullscreen() {
@@ -845,15 +845,15 @@ if (NativeBridge.isFullscreen()) {
                         or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                     )
                 }
-                AppLogger.d("NativeBridge", "已进入全屏模式")
+                AppLogger.d("NativeBridge", "Fullscreen")
             } catch (e: Exception) {
-                AppLogger.e("NativeBridge", "进入全屏失败", e)
+                AppLogger.e("NativeBridge", "FullscreenFailed", e)
             }
         }
     }
     
     /**
-     * 退出全屏模式
+     * Exit Fullscreen
      */
     @JavascriptInterface
     fun exitFullscreen() {
@@ -871,15 +871,15 @@ if (NativeBridge.isFullscreen()) {
                     @Suppress("DEPRECATION")
                     decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_VISIBLE
                 }
-                AppLogger.d("NativeBridge", "已退出全屏模式")
+                AppLogger.d("NativeBridge", "Exit Fullscreen")
             } catch (e: Exception) {
-                AppLogger.e("NativeBridge", "退出全屏失败", e)
+                AppLogger.e("NativeBridge", "Exit FullscreenFailed", e)
             }
         }
     }
     
     /**
-     * 检查是否处于全屏模式
+     * Fullscreen
      */
     @JavascriptInterface
     fun isFullscreen(): Boolean {

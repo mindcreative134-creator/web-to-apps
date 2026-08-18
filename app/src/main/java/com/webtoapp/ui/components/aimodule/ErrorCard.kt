@@ -40,37 +40,37 @@ sealed class RecoveryAction(
     object Retry : RecoveryAction(
         title = "Retry",
         icon = Icons.Default.Refresh,
-        description = "重新尝试上一次操作"
+        description = ""
     )
     
     object RetryWithDifferentModel : RecoveryAction(
-        title = "换个模型重试",
+        title = "",
         icon = Icons.Default.SwapHoriz,
-        description = "使用其他 AI 模型重试"
+        description = " AI "
     )
     
     object ShowRawResponse : RecoveryAction(
-        title = "查看原始响应",
+        title = "",
         icon = Icons.Default.Code,
-        description = "显示 AI 返回的原始内容"
+        description = " AI Back"
     )
     
     object GoToSettings : RecoveryAction(
-        title = "前往设置",
+        title = "Settings",
         icon = Icons.Default.Settings,
-        description = "检查 API Key 配置"
+        description = " API Key "
     )
     
     object ManualEdit : RecoveryAction(
-        title = "手动编辑",
+        title = "Edit",
         icon = Icons.Default.Edit,
-        description = "手动修改代码"
+        description = ""
     )
     
     object Dismiss : RecoveryAction(
         title = "Close",
         icon = Icons.Default.Close,
-        description = "关闭错误提示"
+        description = "CloseErrorNotice"
     )
 }
 
@@ -95,7 +95,7 @@ fun getRecoveryActions(error: ErrorInfo): List<RecoveryAction> {
         )
         
         // Networkerror
-        error.code == "NETWORK_ERROR" || error.message.contains("网络", ignoreCase = true) -> listOf(
+        error.code == "NETWORK_ERROR" || error.message.contains("", ignoreCase = true) -> listOf(
             RecoveryAction.Retry
         )
         
@@ -137,14 +137,14 @@ fun formatErrorMessage(error: ErrorInfo): String {
  */
 private fun getErrorTypeDescription(error: ErrorInfo): String {
     return when {
-        error.code == "401" || error.code == "403" -> "认证错误"
-        error.code == "429" -> "请求限流"
-        error.code == "500" || error.code == "502" || error.code == "503" -> "服务器错误"
-        error.code == "NETWORK_ERROR" -> "网络错误"
-        error.code == "PARSE_ERROR" -> "解析错误"
-        error.code == "TIMEOUT" -> "请求超时"
-        error.rawResponse != null -> "响应解析失败"
-        !error.recoverable -> "严重错误"
+        error.code == "401" || error.code == "403" -> "Error"
+        error.code == "429" -> ""
+        error.code == "500" || error.code == "502" || error.code == "503" -> "Error"
+        error.code == "NETWORK_ERROR" -> "Error"
+        error.code == "PARSE_ERROR" -> "Error"
+        error.code == "TIMEOUT" -> ""
+        error.rawResponse != null -> "Failed"
+        !error.recoverable -> "Error"
         else -> "Operation failed"
     }
 }
@@ -287,7 +287,7 @@ private fun ErrorHeader(error: ErrorInfo) {
             // Error( if)
             if (error.code != null) {
                 Text(
-                    text = "错误码: ${error.code}",
+                    text = "Error: ${error.code}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f)
                 )
@@ -301,7 +301,7 @@ private fun ErrorHeader(error: ErrorInfo) {
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
             ) {
                 Text(
-                    text = "可恢复",
+                    text = "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -554,13 +554,13 @@ fun OfflineIndicator(
             
             Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
                 Text(
-                    text = "网络连接不可用",
+                    text = "",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "请检查网络后重试",
+                    text = "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                 )
@@ -623,13 +623,13 @@ fun RateLimitIndicator(
             
             Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
                 Text(
-                    text = "请求过于频繁",
+                    text = "",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
                 Text(
-                    text = if (remainingSeconds > 0) "${remainingSeconds}秒后自动重试" else "正在重试...",
+                    text = if (remainingSeconds > 0) "${remainingSeconds}" else "...",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.7f)
                 )

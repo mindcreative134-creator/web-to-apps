@@ -43,7 +43,7 @@ object OnlineMusicDownloader {
                 
                 val playUrl = track.playUrl
                 if (playUrl.isNullOrBlank()) {
-                    AppLogger.e(TAG, "无播放链接")
+                    AppLogger.e(TAG, "NoneLink")
                     return@withContext null
                 }
                 
@@ -51,18 +51,18 @@ object OnlineMusicDownloader {
                 val musicFile = File(bgmDir, "$safeName.$ext")
                 
                 if (musicFile.exists() && musicFile.length() > 0) {
-                    AppLogger.i(TAG, "音乐文件已存在: ${musicFile.absolutePath}")
+                    AppLogger.i(TAG, ": ${musicFile.absolutePath}")
                     return@withContext createBgmItem(track, musicFile, bgmDir, safeName)
                 }
 
                 
-                AppLogger.i(TAG, "开始下载音乐: $playUrl")
+                AppLogger.i(TAG, ": $playUrl")
                 val downloadSuccess = downloadFile(playUrl, musicFile) { progress ->
                     onProgress?.invoke(progress * 0.8f)
                 }
                 
                 if (!downloadSuccess) {
-                    AppLogger.e(TAG, "音乐下载失败")
+                    AppLogger.e(TAG, "Download failed")
                     return@withContext null
                 }
                 
@@ -74,7 +74,7 @@ object OnlineMusicDownloader {
                         onProgress?.invoke(0.8f + progress * 0.2f)
                     }
                     if (!coverSuccess) {
-                        AppLogger.w(TAG, "封面下载失败，继续使用无封面")
+                        AppLogger.w(TAG, "Download failed，None")
                         coverFile = null
                     }
                 }
@@ -84,7 +84,7 @@ object OnlineMusicDownloader {
                         val lrcFile = File(bgmDir, "$safeName.lrc")
                         lrcFile.writeText(track.lrcText)
                     } catch (e: Exception) {
-                        AppLogger.w(TAG, "保存歌词失败", e)
+                        AppLogger.w(TAG, "SaveFailed", e)
                     }
                 }
                 
@@ -92,7 +92,7 @@ object OnlineMusicDownloader {
                 createBgmItem(track, musicFile, bgmDir, safeName, coverFile)
                 
             } catch (e: Exception) {
-                AppLogger.e(TAG, "下载音乐异常", e)
+                AppLogger.e(TAG, "", e)
                 null
             }
         }
@@ -115,7 +115,7 @@ object OnlineMusicDownloader {
             val response = client.newCall(request).execute()
             
             if (!response.isSuccessful) {
-                AppLogger.e(TAG, "下载失败: ${response.code}")
+                AppLogger.e(TAG, "Download failed: ${response.code}")
                 return false
             }
             
@@ -141,7 +141,7 @@ object OnlineMusicDownloader {
             
             destFile.exists() && destFile.length() > 0
         } catch (e: Exception) {
-            AppLogger.e(TAG, "下载文件异常: $url", e)
+            AppLogger.e(TAG, ": $url", e)
             false
         }
     }

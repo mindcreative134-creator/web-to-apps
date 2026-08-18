@@ -52,13 +52,13 @@ fun BlackTechConfigCard(
     
     // modeselectstate
     val flashlightModes = listOf(
-        "常亮" to "持续打开闪光灯",
-        "爆闪" to "快速闪烁，每秒10次",
-        "摩斯电码" to "输入文本，闪光灯发送摩斯电码",
-        "SOS 求救" to "国际紧急求救信号 (... --- ...)",
-        "心跳" to "模拟心跳节奏的双闪效果",
-        "呼吸灯" to "渐快渐慢，模拟呼吸节奏",
-        "紧急三闪" to "连续三次快闪，紧急信号"
+        "" to "",
+        "" to "，10",
+        "" to "，Send",
+        "SOS " to " (... --- ...)",
+        "" to "",
+        "" to "，",
+        "" to "，"
     )
     
     // current inmode
@@ -307,7 +307,7 @@ fun BlackTechConfigCard(
                                 Column(modifier = Modifier.padding(start = 16.dp)) {
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        "闪光灯模式",
+                                        "",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -371,11 +371,11 @@ fun BlackTechConfigCard(
                                                     flashlightMorseText = it
                                                     updateConfig()
                                                 },
-                                                label = { Text("摩斯电码文本") },
-                                                placeholder = { Text("例如: SOS, HELLO") },
+                                                label = { Text("") },
+                                                placeholder = { Text(": SOS, HELLO") },
                                                 supportingText = {
                                                     Text(
-                                                        "支持 A-Z、0-9、空格和常见标点",
+                                                        " A-Z、0-9、",
                                                         style = MaterialTheme.typography.labelSmall
                                                     )
                                                 },
@@ -388,7 +388,7 @@ fun BlackTechConfigCard(
                                             
                                             // settings
                                             Text(
-                                                "发送速度: ${flashlightMorseUnitMs}ms/单位",
+                                                "Send: ${flashlightMorseUnitMs}ms/",
                                                 style = MaterialTheme.typography.labelMedium
                                             )
                                             Slider(
@@ -404,9 +404,9 @@ fun BlackTechConfigCard(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Text("快 (50ms)", style = MaterialTheme.typography.labelSmall,
+                                                Text(" (50ms)", style = MaterialTheme.typography.labelSmall,
                                                      color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                Text("慢 (500ms)", style = MaterialTheme.typography.labelSmall,
+                                                Text(" (500ms)", style = MaterialTheme.typography.labelSmall,
                                                      color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }

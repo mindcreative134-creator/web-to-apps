@@ -181,8 +181,8 @@ object MediaSaver {
             
             val responseCode = connection.responseCode
             if (responseCode != java.net.HttpURLConnection.HTTP_OK) {
-                progressCallback?.onError("HTTP 错误: $responseCode")
-                return@withContext SaveResult.Error("HTTP 错误: $responseCode")
+                progressCallback?.onError("HTTP Error: $responseCode")
+                return@withContext SaveResult.Error("HTTP Error: $responseCode")
             }
             
             val actualMimeType = mimeType ?: connection.contentType ?: guessMimeType(fileName)

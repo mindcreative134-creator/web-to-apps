@@ -391,7 +391,7 @@ internal fun importFolderFromSaf(
         
     } catch (e: Exception) {
         tempDir.deleteRecursively()
-        AppLogger.e("FolderImport", "文件夹导入失败", e)
+        AppLogger.e("FolderImport", "ImportFailed", e)
         throw RuntimeException(AppStringsProvider.current().folderImportFailed.replace("%s", e.message ?: "Unknown"), e)
     }
 }
@@ -446,7 +446,7 @@ internal fun copyDocumentTree(
                         }
                     }
                 } catch (e: Exception) {
-                    AppLogger.w("FolderImport", "复制文件失败: $childName", e)
+                    AppLogger.w("FolderImport", "CopyFailed: $childName", e)
                 }
             }
         }
@@ -515,7 +515,7 @@ internal fun analyzeFolder(
     }
     
     if (allFiles.any { it.size > 50 * 1024 * 1024 }) {
-        warnings.add("存在超过 50MB 的大文件，打包 APK 时可能影响安装包大小")
+        warnings.add(" 50MB ，Build APK ")
     }
     
     val stats = ZipProjectImporter.ResourceType.entries

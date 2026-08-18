@@ -183,7 +183,7 @@ class AxmlEditor {
                 if (brokenUtf8.size == originalUtf8.size) {
                     if (replaceBytesInData(data, brokenUtf8, originalUtf8)) {
                         restored = true
-                        AppLogger.d(TAG, "恢复类名(UTF8): $broken -> $original")
+                        AppLogger.d(TAG, "(UTF8): $broken -> $original")
                     }
                 }
 
@@ -193,7 +193,7 @@ class AxmlEditor {
                 if (brokenUtf16.size == originalUtf16.size) {
                     if (replaceBytesInData(data, brokenUtf16, originalUtf16)) {
                         restored = true
-                        AppLogger.d(TAG, "恢复类名(UTF16): $broken -> $original")
+                        AppLogger.d(TAG, "(UTF16): $broken -> $original")
                     }
                 }
             }
@@ -245,7 +245,7 @@ class AxmlEditor {
                 System.arraycopy(replacement, 0, data, i, replacement.size)
                 found = true
                 i += pattern.size
-                AppLogger.d(TAG, "替换包名成功 at offset $i")
+                AppLogger.d(TAG, "Package NameSuccess at offset $i")
             } else {
                 i++
             }

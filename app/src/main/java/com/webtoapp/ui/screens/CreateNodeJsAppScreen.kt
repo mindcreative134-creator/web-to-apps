@@ -235,7 +235,7 @@ fun CreateNodeJsAppScreen(
                     applyImportAnalysis(imported)
                     creationPhase = AppStringsProvider.current().njsProjectReady
                 } catch (e: Exception) {
-                    errorMessage = e.message ?: "项目导入失败"
+                    errorMessage = e.message ?: "ImportFailed"
                 } finally {
                     isCreating = false
                 }
@@ -834,12 +834,12 @@ fun CreateNodeJsAppScreen(
                             )
                         }
                         is NodeDependencyManager.DownloadState.Extracting -> {
-                            Text("正在解压 ${state.fileName}...")
+                            Text(" ${state.fileName}...")
                             Spacer(modifier = Modifier.height(12.dp))
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         }
                         is NodeDependencyManager.DownloadState.Verifying -> {
-                            Text("正在验证 ${state.fileName}...")
+                            Text(" ${state.fileName}...")
                             Spacer(modifier = Modifier.height(12.dp))
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         }
@@ -1491,44 +1491,44 @@ private fun NodeJsFrameworkTipsCard(
 ) {
     val tips = when (framework) {
         "Express" -> listOf(
-            "[Tip] 确保 app.listen() 绑定到 0.0.0.0 而非 localhost",
-            "[Package] 静态文件使用 express.static() 中间件",
-            "[Config] 生产模式设置 NODE_ENV=production 以优化性能"
+            "[Tip]  app.listen()  0.0.0.0  localhost",
+            "[Package]  express.static() ",
+            "[Config] Settings NODE_ENV=production "
         )
         "Fastify" -> listOf(
-            "[Tip] 使用 host: '0.0.0.0' 配置监听地址",
-            "[Perf] Fastify 原生支持 JSON Schema 验证",
-            "[Note] 推荐使用 @fastify/static 插件服务静态文件"
+            "[Tip]  host: '0.0.0.0' ",
+            "[Perf] Fastify  JSON Schema ",
+            "[Note]  @fastify/static "
         )
         "Koa" -> listOf(
-            "[Tip] Koa 需要显式安装路由中间件 (koa-router)",
-            "[Config] 使用 koa-static 服务静态资源",
-            "[Package] Koa 的洋葱模型适合复杂中间件编排"
+            "[Tip] Koa  (koa-router)",
+            "[Config]  koa-static ",
+            "[Package] Koa "
         )
         "NestJS" -> listOf(
-            "[Tip] NestJS 入口文件通常为 dist/main.js",
-            "[Build] 确保先运行 nest build 生成 dist 目录",
-            "[Config] 在 main.ts 中设置 app.listen(port, '0.0.0.0')"
+            "[Tip] NestJS  dist/main.js",
+            "[Build]  nest build  dist ",
+            "[Config]  main.ts Settings app.listen(port, '0.0.0.0')"
         )
         "Next.js" -> listOf(
-            "[Tip] Next.js 使用 next start 启动生产服务器",
-            "[Package] 确保已运行 next build 生成 .next 目录",
-            "[API] API 路由位于 pages/api 或 app/api 目录"
+            "[Tip] Next.js  next start ",
+            "[Package]  next build  .next ",
+            "[API] API  pages/api  app/api "
         )
         "Nuxt.js" -> listOf(
-            "[Tip] Nuxt 3 使用 .output 目录作为生产输出",
-            "[Config] 运行 nuxi build 生成服务端产物",
-            "[API] Nitro 服务引擎自动处理 API 路由"
+            "[Tip] Nuxt 3  .output ",
+            "[Config]  nuxi build ",
+            "[API] Nitro  API "
         )
         "Hapi" -> listOf(
-            "[Tip] Hapi 使用 server.start() 启动服务",
-            "[Config] 配置 host: '0.0.0.0' 以允许外部访问",
-            "[Package] 使用 @hapi/inert 插件服务静态文件"
+            "[Tip] Hapi  server.start() ",
+            "[Config]  host: '0.0.0.0' ",
+            "[Package]  @hapi/inert "
         )
         else -> listOf(
-            "[Tip] 确保服务器监听 0.0.0.0 而非 127.0.0.1",
-            "[Config] 使用 PORT 环境变量配置端口号",
-            "[Package] 生产模式请设置 NODE_ENV=production"
+            "[Tip]  0.0.0.0  127.0.0.1",
+            "[Config]  PORT ",
+            "[Package] Settings NODE_ENV=production"
         )
     }
     

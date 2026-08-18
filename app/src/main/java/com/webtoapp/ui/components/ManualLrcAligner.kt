@@ -148,7 +148,7 @@ fun ManualLrcAlignerDialog(
                 duration = this.duration.toLong()
             }
         } catch (e: Exception) {
-            AppLogger.e("ManualLrcAligner", "初始化播放器失败", e)
+            AppLogger.e("ManualLrcAligner", "Failed", e)
         }
     }
     

@@ -19,16 +19,16 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Cloud SDK 运行时管理器
+ * Cloud SDK 
  *
- * 在导出的 APK (Shell 模式) 中运行，负责:
- * 1. 更新检查 — 启动时检查新版本
- * 2. 公告展示 — 获取活跃公告并弹窗展示
- * 3. 远程配置 — 下载远程 KV 配置并缓存
- * 4. 激活码验证 — 通过服务器验证激活码
- * 5. 统计上报 — 上报设备信息和使用数据
+ * Export APK (Shell ) ，:
+ * 1.  — Version
+ * 2. Announcement — Announcement
+ * 3.  —  KV 
+ * 4. Activation Code — Activation Code
+ * 5.  — 
  *
- * 仅使用 android.* 和 java.* API，不依赖三方库（减少 APK 体积影响）。
+ *  android.*  java.* API，（ APK ）。
  */
 class CloudSdkManager(
     private val context: Context,
@@ -55,7 +55,7 @@ class CloudSdkManager(
     private var activity: Activity? = null
     private var updateManager: AppUpdateManager? = null
 
-    /** 当前设备唯一 ID（安装 UUID） */
+    /** Current ID（ UUID） */
     val deviceId: String
         get() {
             var id = prefs.getString(KEY_DEVICE_ID, null)
@@ -67,11 +67,11 @@ class CloudSdkManager(
         }
 
     // ═══════════════════════════════════════════
-    //  初始化（Shell 启动时调用）
+    //  （Shell ）
     // ═══════════════════════════════════════════
 
     /**
-     * 初始化 SDK — 在 ShellActivity.onCreate 中调用
+     *  SDK —  ShellActivity.onCreate 
      */
     fun initialize(activity: Activity) {
         if (!config.isValid()) {
@@ -82,53 +82,53 @@ class CloudSdkManager(
         this.activity = activity
         AppLogger.i(TAG, "Cloud SDK initializing for project: ${config.projectKey}")
 
-        // 记录一次打开
+        // Note
         val openCount = prefs.getInt(KEY_OPEN_COUNT, 0) + 1
         prefs.edit().putInt(KEY_OPEN_COUNT, openCount).apply()
 
-        // 安装未捕获异常处理器（崩溃统计）
+        // （）
         if (config.reportCrashes) {
             installCrashHandler()
         }
 
-        // 并行执行各项 SDK 功能
+        //  SDK 
         scope.launch {
             val jobs = mutableListOf<Job>()
 
-            // 1. 更新检查
+            // 1. 
             if (config.updateCheckEnabled) {
                 jobs += launch { checkUpdateIfNeeded() }
             }
 
-            // 2. 公告
+            // 2. Announcement
             if (config.announcementEnabled) {
                 jobs += launch { fetchAndShowAnnouncements() }
             }
 
-            // 3. 远程配置
+            // 3. 
             if (config.remoteConfigEnabled) {
                 jobs += launch { fetchRemoteConfig() }
             }
 
-            // 4. 统计上报
+            // 4. 
             if (config.statsReportEnabled) {
                 jobs += launch { reportStatsIfNeeded() }
             }
 
-            // 5. 远程脚本热更
+            // 5. 
             if (config.remoteScriptEnabled) {
                 jobs += launch { fetchRemoteScripts() }
             }
 
-            // 等待所有任务完成（不阻塞 Activity）
+            // （ Activity）
             jobs.joinAll()
             AppLogger.i(TAG, "Cloud SDK initialization complete")
         }
     }
 
     /**
-     * 检查是否需要激活码验证（在页面显示前调用）
-     * @return true = 已激活或不需要激活，false = 需要激活
+     * Activation Code（）
+     * @return true = ，false = 
      */
     fun isActivated(): Boolean {
         if (!config.isValid() || !config.activationCodeEnabled) return true
@@ -136,7 +136,7 @@ class CloudSdkManager(
     }
 
     /**
-     * 验证激活码
+     * Activation Code
      */
     suspend fun verifyActivationCode(code: String): ActivationResult {
         if (!config.isValid()) return ActivationResult(false, "SDK not configured")
@@ -169,7 +169,7 @@ class CloudSdkManager(
     }
 
     /**
-     * 获取远程配置值
+     * 
      */
     fun getConfigValue(key: String, default: String = ""): String {
         val cache = prefs.getString(KEY_REMOTE_CONFIG, null) ?: return default
@@ -182,7 +182,7 @@ class CloudSdkManager(
     }
 
     /**
-     * 释放资源
+     * 
      */
     fun destroy() {
         scope.cancel()
@@ -192,7 +192,7 @@ class CloudSdkManager(
     }
 
     // ═══════════════════════════════════════════
-    //  更新检查
+    // Note
     // ═══════════════════════════════════════════
 
     private suspend fun checkUpdateIfNeeded() {
@@ -216,14 +216,14 @@ class CloudSdkManager(
                 val hasUpdate = json.optBoolean("has_update", false)
 
                 if (hasUpdate) {
-                    // 服务端返回嵌套的 latest 对象
+                    // Back latest 
                     val latest = json.optJSONObject("latest")
                     if (latest != null) {
                         val latestVersion = latest.optString("version_name", "")
                         val changelog = latest.optString("changelog", "")
                         val isForce = latest.optBoolean("is_force_update", false)
                         
-                        // 下载链接优先级: R2 > GitHub > Gitee
+                        // Link: R2 > GitHub > Gitee
                         val downloadUrls = latest.optJSONObject("download_urls")
                         val downloadUrl = downloadUrls?.optString("r2", "")?.ifBlank {
                             downloadUrls.optString("github", "").ifBlank {
@@ -235,7 +235,7 @@ class CloudSdkManager(
                             showUpdateDialog(latestVersion, changelog, downloadUrl, isForce)
                         }
                     } else {
-                        // 兼容旧的扁平格式
+                        // Note
                         val latestVersion = json.optString("latest_version_name", "")
                         val changelog = json.optString("changelog", "")
                         val downloadUrlGithub = json.optString("download_url_github", "")
@@ -258,39 +258,23 @@ class CloudSdkManager(
         val act = activity ?: return
         act.runOnUiThread {
             try {
-                val title = config.updateDialogTitle.ifBlank { "发现新版本 v$version" }
-                val message = if (changelog.isNotBlank()) changelog else "有新版本可用，建议更新。"
-                val buttonText = config.updateDialogButtonText.ifBlank { "立即更新" }
+                val title = config.updateDialogTitle.ifBlank { "New Version Available v$version" }
+                val message = if (changelog.isNotBlank()) changelog else "A new version is available. It is recommended to update."
+                val buttonText = config.updateDialogButtonText.ifBlank { "Update Now" }
 
                 val builder = AlertDialog.Builder(act)
                     .setTitle(title)
                     .setMessage(message)
                     .setPositiveButton(buttonText) { _, _ ->
-                        if (config.inAppDownload) {
-                            // 应用内下载 + 自动安装
-                            try {
-                                if (updateManager == null) {
-                                    updateManager = AppUpdateManager(context)
-                                }
-                                updateManager?.downloadAndInstall(
-                                    downloadUrl = downloadUrl,
-                                    versionName = version,
-                                    showNotification = config.showDownloadNotification,
-                                    autoInstall = config.autoInstallAfterDownload
-                                )
-                                AppLogger.i(TAG, "In-app download started for v$version")
-                            } catch (e: Exception) {
-                                AppLogger.e(TAG, "In-app download failed, falling back to browser", e)
-                                openInBrowser(act, downloadUrl)
-                            }
-                        } else {
-                            // 跳转浏览器下载
+                        if (downloadUrl.isNotBlank() && (downloadUrl.startsWith("http://") || downloadUrl.startsWith("https://"))) {
                             openInBrowser(act, downloadUrl)
+                        } else {
+                            AppUpdateManager.openPlayStore(act, context.packageName)
                         }
                     }
 
                 if (!isForce) {
-                    builder.setNegativeButton("稍后") { d, _ -> d.dismiss() }
+                    builder.setNegativeButton("Later") { d, _ -> d.dismiss() }
                 }
                 builder.setCancelable(!isForce)
                 builder.show()
@@ -301,22 +285,25 @@ class CloudSdkManager(
     }
 
     /**
-     * 在浏览器中打开下载链接（回退方案）
+     * Open URL in browser or Google Play
      */
     private fun openInBrowser(act: Activity, url: String) {
         try {
             val intent = android.content.Intent(
                 android.content.Intent.ACTION_VIEW,
                 android.net.Uri.parse(url)
-            )
+            ).apply {
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
             act.startActivity(intent)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to open download URL in browser", e)
+            AppLogger.e(TAG, "Failed to open update URL in browser", e)
+            AppUpdateManager.openPlayStore(act, context.packageName)
         }
     }
 
     // ═══════════════════════════════════════════
-    //  公告
+    //  Announcement
     // ═══════════════════════════════════════════
 
     private suspend fun fetchAndShowAnnouncements() {
@@ -342,16 +329,16 @@ class CloudSdkManager(
 
                     if (id.isBlank() || title.isBlank()) continue
 
-                    // 是否只显示一次
+                    // Note
                     if (config.announcementShowOnce && seenIds.contains(id)) continue
 
-                    // 展示公告
+                    // Announcement
                     showAnnouncementDialog(title, content)
 
                     seenIds.add(id)
                     prefs.edit().putStringSet(KEY_SEEN_ANNOUNCEMENTS, seenIds).apply()
 
-                    // 只显示第一条未读公告
+                    // Announcement
                     break
                 }
             }
@@ -367,7 +354,7 @@ class CloudSdkManager(
                 AlertDialog.Builder(act)
                     .setTitle(title)
                     .setMessage(content)
-                    .setPositiveButton("知道了") { d, _ -> d.dismiss() }
+                    .setPositiveButton("") { d, _ -> d.dismiss() }
                     .setCancelable(true)
                     .show()
             } catch (e: Exception) {
@@ -377,7 +364,7 @@ class CloudSdkManager(
     }
 
     // ═══════════════════════════════════════════
-    //  远程配置
+    // Note
     // ═══════════════════════════════════════════
 
     private suspend fun fetchRemoteConfig() {
@@ -408,7 +395,7 @@ class CloudSdkManager(
     }
 
     // ═══════════════════════════════════════════
-    //  统计上报
+    // Note
     // ═══════════════════════════════════════════
 
     private suspend fun reportStatsIfNeeded() {
@@ -437,7 +424,7 @@ class CloudSdkManager(
             val response = httpPost(url, "")
 
             if (response.statusCode == 200) {
-                // 重置计数
+                // Note
                 prefs.edit()
                     .putLong(KEY_LAST_STATS_REPORT, now)
                     .putInt(KEY_OPEN_COUNT, 0)
@@ -451,7 +438,7 @@ class CloudSdkManager(
     }
 
     // ═══════════════════════════════════════════
-    //  崩溃捕获
+    // Note
     // ═══════════════════════════════════════════
 
     private fun installCrashHandler() {
@@ -465,7 +452,7 @@ class CloudSdkManager(
     }
 
     // ═══════════════════════════════════════════
-    //  工具方法
+    // Note
     // ═══════════════════════════════════════════
 
     private fun getAppVersionCode(): Int {
@@ -526,11 +513,11 @@ class CloudSdkManager(
     private data class HttpResponse(val statusCode: Int, val body: String)
 
     // ═══════════════════════════════════════════
-    //  远程脚本热更
+    // Note
     // ═══════════════════════════════════════════
 
     /**
-     * 从服务端获取远程脚本并缓存
+     * 
      */
     private fun fetchRemoteScripts() {
         try {
@@ -548,10 +535,10 @@ class CloudSdkManager(
     }
 
     /**
-     * 获取缓存的远程脚本代码用于 WebView 注入
-     * @param runAt 运行时机 (document_start / document_end / document_idle)
-     * @param url 当前页面 URL，用于匹配 url_pattern
-     * @return 拼接后的 JavaScript 代码，空字符串表示无脚本
+     *  WebView 
+     * @param runAt  (document_start / document_end / document_idle)
+     * @param url Current URL， url_pattern
+     * @return  JavaScript ，None
      */
     fun getRemoteScriptCode(runAt: String, url: String = ""): String {
         val cached = prefs.getString(KEY_REMOTE_SCRIPTS, null) ?: return ""
@@ -565,7 +552,7 @@ class CloudSdkManager(
                 if (scriptRunAt != runAt) continue
                 val pattern = script.optString("url_pattern", "")
                 if (pattern.isNotBlank() && url.isNotBlank()) {
-                    // 简单的 glob 匹配：支持 * 通配符
+                    //  glob ： * 
                     val regex = pattern.replace(".", "\\.").replace("*", ".*")
                     if (!url.matches(Regex(regex, RegexOption.IGNORE_CASE))) continue
                 }
@@ -587,7 +574,7 @@ class CloudSdkManager(
 }
 
 /**
- * 激活码验证结果
+ * Activation Code
  */
 data class ActivationResult(
     val success: Boolean,

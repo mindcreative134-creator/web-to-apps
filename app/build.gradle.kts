@@ -280,7 +280,12 @@ android {
             // Keep shrinkers on, but preserve class names for template reuse.
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("shiaho")
+            val storeFilePath = localProperties.getProperty("signing.storeFile")
+            if (!storeFilePath.isNullOrBlank() && file(storeFilePath).exists()) {
+                signingConfig = signingConfigs.getByName("shiaho")
+            } else {
+                signingConfig = signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

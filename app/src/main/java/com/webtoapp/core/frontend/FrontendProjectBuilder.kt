@@ -9,14 +9,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 前端项目构建器
+ * Build
  * 
- * 负责导入已构建的前端项目：
- * 1. 检测项目类型和依赖
- * 2. 查找构建输出目录
- * 3. 复制静态文件
+ * ImportBuild：
+ * 1. 
+ * 2. Build
+ * 3. Copy
  * 
- * 注意：不支持在设备上构建，需要用户先在电脑上构建好项目
+ * ：Build，Build
  */
 class FrontendProjectBuilder(private val context: Context) {
     
@@ -24,43 +24,43 @@ class FrontendProjectBuilder(private val context: Context) {
         private const val TAG = "FrontendProjectBuilder"
     }
     
-    // Build状态
+    // Build
     private val _buildState = MutableStateFlow<BuildState>(BuildState.Idle)
     val buildState: StateFlow<BuildState> = _buildState
     
-    // Build日志
+    // Build
     private val _buildLogs = MutableStateFlow<List<BuildLogEntry>>(emptyList())
     val buildLogs: StateFlow<List<BuildLogEntry>> = _buildLogs
     
     /**
-     * 导入前端项目
+     * Import
      * 
-     * @param projectPath 项目路径（可以是项目根目录或 dist 目录）
-     * @return 导入结果
+     * @param projectPath （ dist ）
+     * @return Import
      */
     suspend fun importProject(projectPath: String): Result<ImportResult> = withContext(Dispatchers.IO) {
         _buildLogs.value = emptyList()
         
         try {
             _buildState.value = BuildState.Scanning
-            addLog(LogLevel.INFO, "开始扫描项目...")
+            addLog(LogLevel.INFO, "...")
             
             val projectDir = File(projectPath)
             if (!projectDir.exists()) {
-                throw Exception("项目目录不存在: $projectPath")
+                throw Exception(": $projectPath")
             }
             
-            // 检测项目
-            addLog(LogLevel.INFO, "检测项目类型...")
+            // Note
+            addLog(LogLevel.INFO, "...")
             val detection = ProjectDetector.detectProject(projectPath)
             
-            addLog(LogLevel.INFO, "框架: ${getFrameworkDisplayName(detection.framework)}")
+            addLog(LogLevel.INFO, ": ${getFrameworkDisplayName(detection.framework)}")
             if (detection.frameworkVersion != null) {
-                addLog(LogLevel.INFO, "版本: ${detection.frameworkVersion}")
+                addLog(LogLevel.INFO, "Version: ${detection.frameworkVersion}")
             }
 
             
-            // Check问题
+            // Check
             detection.issues.forEach { issue ->
                 when (issue.severity) {
                     IssueSeverity.ERROR -> {
@@ -72,29 +72,29 @@ class FrontendProjectBuilder(private val context: Context) {
                 }
             }
             
-            // 确定输出目录
+            // OK
             val outputDir = File(detection.outputDir)
             if (!outputDir.exists() || !outputDir.isDirectory) {
-                throw Exception("未找到构建输出目录，请先在电脑上运行 npm run build")
+                throw Exception("Build， npm run build")
             }
             
-            // Check是否有 index.html
+            // Check index.html
             val indexHtml = File(outputDir, "index.html")
             if (!indexHtml.exists()) {
-                throw Exception("输出目录中未找到 index.html")
+                throw Exception(" index.html")
             }
             
-            addLog(LogLevel.INFO, "找到输出目录: ${outputDir.name}")
+            addLog(LogLevel.INFO, ": ${outputDir.name}")
             
-            // 统计文件
+            // Note
             val files = outputDir.walkTopDown().filter { it.isFile }.toList()
-            addLog(LogLevel.INFO, "共 ${files.size} 个文件")
+            addLog(LogLevel.INFO, " ${files.size} ")
             
-            _buildState.value = BuildState.Importing(0f, "准备导入...")
+            _buildState.value = BuildState.Importing(0f, "Import...")
             
-            // Return result（实际复制在 ViewModel 中完成）
+            // Return result（Copy ViewModel ）
             _buildState.value = BuildState.Success(outputDir.absolutePath, files.size)
-            addLog(LogLevel.INFO, "扫描完成，准备导入")
+            addLog(LogLevel.INFO, "，Import")
             
             Result.success(ImportResult(
                 outputPath = outputDir.absolutePath,
@@ -105,15 +105,15 @@ class FrontendProjectBuilder(private val context: Context) {
             ))
             
         } catch (e: Exception) {
-            AppLogger.d(TAG, "导入失败", e)
-            addLog(LogLevel.ERROR, "导入失败: ${e.message}")
-            _buildState.value = BuildState.Error(e.message ?: "未知错误")
+            AppLogger.d(TAG, "ImportFailed", e)
+            addLog(LogLevel.ERROR, "ImportFailed: ${e.message}")
+            _buildState.value = BuildState.Error(e.message ?: "UnknownError")
             Result.failure(e)
         }
     }
     
     /**
-     * 添加日志
+     * 
      */
     private fun addLog(level: LogLevel, message: String) {
         val entry = BuildLogEntry(
@@ -125,7 +125,7 @@ class FrontendProjectBuilder(private val context: Context) {
     }
     
     /**
-     * 重置状态
+     * 
      */
     fun reset() {
         _buildState.value = BuildState.Idle
@@ -133,7 +133,7 @@ class FrontendProjectBuilder(private val context: Context) {
     }
     
     /**
-     * 获取框架显示名称
+     * 
      */
     private fun getFrameworkDisplayName(framework: FrontendFramework): String {
         return when (framework) {
@@ -144,13 +144,13 @@ class FrontendProjectBuilder(private val context: Context) {
             FrontendFramework.ANGULAR -> "Angular"
             FrontendFramework.SVELTE -> "Svelte"
             FrontendFramework.VITE -> "Vite"
-            FrontendFramework.UNKNOWN -> "静态网站"
+            FrontendFramework.UNKNOWN -> "Website"
         }
     }
 }
 
 /**
- * 导入结果
+ * Import
  */
 data class ImportResult(
     val outputPath: String,

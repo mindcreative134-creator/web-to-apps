@@ -373,7 +373,7 @@ class AxmlRebuilder {
             val chunk = parsed.chunks[i]
             if (chunk.type == CHUNK_END_ELEMENT) {
                 val buffer = ByteBuffer.wrap(chunk.data).order(ByteOrder.LITTLE_ENDIAN)
-                buffer.position(16) // 跳过 header (8) + lineNumber (4) + comment (4)
+                buffer.position(16) //  header (8) + lineNumber (4) + comment (4)
                 val namespaceUri = buffer.int
                 val name = buffer.int
                 if (name == applicationStrIndex) {
@@ -639,7 +639,7 @@ class AxmlRebuilder {
         val attrCount = 5
         val attrSize = 20
         val headerSize = 16
-        val attrStart = 20 // 从 chunk 开始的偏移
+        val attrStart = 20 //  chunk 
         val chunkSize = 36 + attrCount * attrSize  // 36 = header(16) + element info(20)
         
         val buffer = ByteBuffer.allocate(chunkSize).order(ByteOrder.LITTLE_ENDIAN)
@@ -654,7 +654,7 @@ class AxmlRebuilder {
         buffer.putInt(-1) // comment (0xFFFFFFFF)
         
         // Element info
-        buffer.putInt(-1) // namespaceUri = -1（元素本身无命名空间）
+        buffer.putInt(-1) // namespaceUri = -1（None）
         buffer.putInt(elementNameIndex) // name
         buffer.putShort(attrStart.toShort()) // attributeStart
         buffer.putShort(attrSize.toShort()) // attributeSize
@@ -682,11 +682,11 @@ class AxmlRebuilder {
         buffer.putShort(8)
         buffer.put(0)
         buffer.put(0x01) // TYPE_REFERENCE
-        buffer.putInt(0x7f0d0000) // ic_launcher 资源 ID
+        buffer.putInt(0x7f0d0000) // ic_launcher  ID
         
         // Note: brief English comment.
         buffer.putInt(androidNsIndex) // namespace
-        buffer.putInt(nameAttrIndex) // name (Resource Map 索引)
+        buffer.putInt(nameAttrIndex) // name (Resource Map )
         buffer.putInt(nameValueIndex) // rawValue
         buffer.putShort(8) // valueSize
         buffer.put(0) // res0
@@ -729,7 +729,7 @@ class AxmlRebuilder {
         buffer.putInt(chunkSize)
         buffer.putInt(0)  // lineNumber
         buffer.putInt(-1) // comment
-        buffer.putInt(-1) // namespaceUri = -1 表示无命名空间
+        buffer.putInt(-1) // namespaceUri = -1 None
         buffer.putInt(elementNameIndex)
         buffer.putShort(20) // attributeStart
         buffer.putShort(attrSize.toShort())
@@ -797,7 +797,7 @@ class AxmlRebuilder {
         buffer.putInt(chunkSize)
         buffer.putInt(0)  // lineNumber
         buffer.putInt(-1) // comment
-        buffer.putInt(-1) // namespaceUri (使用 -1，与原始 manifest 保持一致)
+        buffer.putInt(-1) // namespaceUri ( -1， manifest )
         buffer.putInt(elementNameIndex)
         
         return Chunk(CHUNK_END_ELEMENT, 0, chunkSize, buffer.array())
@@ -1175,7 +1175,7 @@ class AxmlRebuilder {
                 }
             }
             
-            break // manifest 只有一个
+            break // manifest 
         }
     }
 
@@ -1369,7 +1369,7 @@ class AxmlRebuilder {
      */
     private fun parseResourceMap(data: ByteArray, offset: Int, size: Int): IntArray {
         val buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
-        buffer.position(offset + 8) // 跳过 chunk header
+        buffer.position(offset + 8) //  chunk header
         val count = (size - 8) / 4
         return IntArray(count) { buffer.int }
     }
@@ -1393,7 +1393,7 @@ class AxmlRebuilder {
             if (chunk.type != CHUNK_START_ELEMENT) continue
             
             val buffer = ByteBuffer.wrap(chunk.data).order(ByteOrder.LITTLE_ENDIAN)
-            buffer.position(16) // 跳过 header 和 line number, comment
+            buffer.position(16) //  header  line number, comment
             
             val namespaceUri = buffer.int
             val elementName = buffer.int
@@ -1886,7 +1886,7 @@ class AxmlRebuilder {
     private data class ParsedAxml(
         val fileHeaderSize: Int,
         val stringPool: StringPool,
-        var resourceMap: IntArray?,  // var 以便在添加 activity-alias 时扩展
+        var resourceMap: IntArray?,  // var  activity-alias 
         val chunks: MutableList<Chunk>
     )
 

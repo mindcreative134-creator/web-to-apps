@@ -4,21 +4,21 @@ import com.webtoapp.data.model.UserAgentMode
 import com.webtoapp.data.model.UserAgentVersions
 
 /**
- * 设备伪装配置 v2.0
+ * Disguise v2.0
  *
- * 伪装为不同的设备类型、操作系统、品牌和型号，
- * 自动生成对应的 User-Agent 和 WebView 行为参数。
+ * Disguise、、，
+ *  User-Agent  WebView 。
  *
- * ## 设备分类体系
+ * ## 
  *
  * ```
  * DeviceType
- * ├── PHONE      (手机)
- * ├── TABLET     (平板)
- * ├── DESKTOP    (桌面)
- * ├── LAPTOP     (笔记本)
- * ├── WATCH      (手表)
- * └── TV         (电视)
+ * ├── PHONE      ()
+ * ├── TABLET     ()
+ * ├── DESKTOP    ()
+ * ├── LAPTOP     ()
+ * ├── WATCH      ()
+ * └── TV         ()
  *
  * DeviceOS
  * ├── ANDROID, IOS, HARMONYOS
@@ -26,14 +26,14 @@ import com.webtoapp.data.model.UserAgentVersions
  * └── WATCHOS, WEAROS, TVOS
  *
  * DeviceBrand (30+)
- * └── 品牌归属到对应设备类型，每个品牌有 1-4 个最新型号预设
+ * └── ， 1-4 
  * ```
  *
- * v2.0 变更:
- * - 仅设备类型分类保留 emoji，品牌和预设不再使用 emoji（极客美学）
- * - 所有设备更新至 2025-2026 最新发布型号
- * - 新增自定义设备功能
- * - 修复桌面预设选择 bug (空 model 导致多重匹配)
+ * v2.0 :
+ * -  emoji， emoji（）
+ * -  2025-2026 
+ * - Custom
+ * -  bug ( model )
  */
 data class DeviceDisguiseConfig(
     val enabled: Boolean = false,
@@ -42,15 +42,15 @@ data class DeviceDisguiseConfig(
     val deviceBrand: DeviceBrand = DeviceBrand.SAMSUNG,
     val deviceModel: String = "",           // e.g. "SM-S938B" (Galaxy S26 Ultra)
     val deviceModelName: String = "",       // e.g. "Galaxy S26 Ultra" (display)
-    val customUserAgent: String? = null,    // 完全自定义 UA (覆盖自动生成)
-    val screenWidth: Int = 0,               // 0 = 使用预设
+    val customUserAgent: String? = null,    // Custom UA ()
+    val screenWidth: Int = 0,               // 0 = 
     val screenHeight: Int = 0,
-    val pixelDensity: Float = 0f,           // 0 = 使用预设
-    val isDesktopViewport: Boolean = false,  // 强制桌面视口
-    val isCustomDevice: Boolean = false      // 标记为用户自定义设备
+    val pixelDensity: Float = 0f,           // 0 = 
+    val isDesktopViewport: Boolean = false,  // 
+    val isCustomDevice: Boolean = false      // Custom
 ) {
     /**
-     * 获取解析后的 UserAgentMode（向后兼容）
+     *  UserAgentMode（）
      */
     fun toUserAgentMode(): UserAgentMode {
         if (!enabled) return UserAgentMode.DEFAULT
@@ -75,7 +75,7 @@ data class DeviceDisguiseConfig(
     }
 
     /**
-     * 生成精确的 User-Agent 字符串
+     *  User-Agent 
      */
     fun generateUserAgent(): String {
         if (!enabled) return ""
@@ -155,7 +155,7 @@ data class DeviceDisguiseConfig(
     private fun getIOSVersion(): String = "19.0"
 
     /**
-     * 是否需要桌面视口
+     * 
      */
     fun requiresDesktopViewport(): Boolean {
         if (!enabled) return false
@@ -165,7 +165,7 @@ data class DeviceDisguiseConfig(
 }
 
 /**
- * 设备类型 — 仅此处保留 emoji 作为分类图标
+ *  —  emoji Icon
  */
 enum class DeviceType(val emoji: String, val displayOrder: Int) {
     PHONE("📱", 0),
@@ -177,7 +177,7 @@ enum class DeviceType(val emoji: String, val displayOrder: Int) {
 }
 
 /**
- * 操作系统 — 纯文字，无 emoji
+ *  — ，None emoji
  */
 enum class DeviceOS(val displayName: String) {
     ANDROID("Android"),
@@ -193,14 +193,14 @@ enum class DeviceOS(val displayName: String) {
 }
 
 /**
- * 设备品牌 — 纯文字显示，无 emoji
+ *  — ，None emoji
  */
 enum class DeviceBrand(
     val displayName: String,
     val supportedTypes: Set<DeviceType>,
     val supportedOS: Set<DeviceOS>
 ) {
-    // ── 手机品牌 ──
+    // ──  ──
     SAMSUNG("Samsung", setOf(DeviceType.PHONE), setOf(DeviceOS.ANDROID)),
     GOOGLE_PIXEL("Google Pixel", setOf(DeviceType.PHONE), setOf(DeviceOS.ANDROID)),
     HUAWEI("Huawei", setOf(DeviceType.PHONE), setOf(DeviceOS.ANDROID, DeviceOS.HARMONYOS)),
@@ -214,13 +214,13 @@ enum class DeviceBrand(
     HONOR("HONOR", setOf(DeviceType.PHONE), setOf(DeviceOS.ANDROID)),
     APPLE("Apple", setOf(DeviceType.PHONE), setOf(DeviceOS.IOS)),
 
-    // ── 平板品牌 ──
+    // ──  ──
     SAMSUNG_TAB("Samsung Tab", setOf(DeviceType.TABLET), setOf(DeviceOS.ANDROID)),
     IPAD("iPad", setOf(DeviceType.TABLET), setOf(DeviceOS.IOS)),
     HUAWEI_PAD("Huawei MatePad", setOf(DeviceType.TABLET), setOf(DeviceOS.ANDROID, DeviceOS.HARMONYOS)),
     XIAOMI_PAD("Xiaomi Pad", setOf(DeviceType.TABLET), setOf(DeviceOS.ANDROID)),
 
-    // ── 桌面/笔记本品牌 ──
+    // ── / ──
     GENERIC_WINDOWS("Windows PC", setOf(DeviceType.DESKTOP, DeviceType.LAPTOP), setOf(DeviceOS.WINDOWS)),
     GENERIC_MAC("Mac", setOf(DeviceType.DESKTOP, DeviceType.LAPTOP), setOf(DeviceOS.MACOS)),
     GENERIC_LINUX("Linux PC", setOf(DeviceType.DESKTOP, DeviceType.LAPTOP), setOf(DeviceOS.LINUX)),
@@ -230,7 +230,7 @@ enum class DeviceBrand(
     HP("HP", setOf(DeviceType.LAPTOP), setOf(DeviceOS.WINDOWS)),
     CHROMEBOOK("Chromebook", setOf(DeviceType.LAPTOP), setOf(DeviceOS.CHROMEOS)),
 
-    // ── 手表品牌 ──
+    // ──  ──
     APPLE_WATCH("Apple Watch", setOf(DeviceType.WATCH), setOf(DeviceOS.WATCHOS)),
     SAMSUNG_WATCH("Samsung Watch", setOf(DeviceType.WATCH), setOf(DeviceOS.WEAROS)),
     GOOGLE_WATCH("Pixel Watch", setOf(DeviceType.WATCH), setOf(DeviceOS.WEAROS)),
@@ -243,20 +243,20 @@ enum class DeviceBrand(
 }
 
 /**
- * 预设设备配置 — 一键选择热门设备
+ *  — 
  *
- * 全部设备已更新至 2025-2026 年最新发布型号。
- * 每个预设有唯一 model 标识符，避免选择冲突。
+ *  2025-2026 。
+ *  model ，。
  */
 object DevicePresets {
 
     data class DevicePreset(
-        val name: String,         // 显示名称 (纯文字)
+        val name: String,         //  ()
         val type: DeviceType,
         val os: DeviceOS,
         val brand: DeviceBrand,
-        val model: String,        // 唯一型号标识 (如 SM-S938B)
-        val modelName: String,    // 人类可读型号名 (如 Galaxy S26 Ultra)
+        val model: String,        //  ( SM-S938B)
+        val modelName: String,    //  ( Galaxy S26 Ultra)
         val screenWidth: Int,
         val screenHeight: Int,
         val pixelDensity: Float
@@ -276,41 +276,41 @@ object DevicePresets {
     }
 
     // ════════════════════════════════════════
-    //   手机预设 (2025-2026 最新型号)
+    //    (2025-2026 )
     // ════════════════════════════════════════
     val PHONES = listOf(
-        // Apple — iPhone 17 系列 (2025.09)
+        // Apple — iPhone 17  (2025.09)
         DevicePreset("iPhone 17 Pro Max", DeviceType.PHONE, DeviceOS.IOS, DeviceBrand.APPLE, "iPhone18,2", "iPhone 17 Pro Max", 440, 956, 3f),
         DevicePreset("iPhone 17 Pro", DeviceType.PHONE, DeviceOS.IOS, DeviceBrand.APPLE, "iPhone18,1", "iPhone 17 Pro", 402, 874, 3f),
         DevicePreset("iPhone Air", DeviceType.PHONE, DeviceOS.IOS, DeviceBrand.APPLE, "iPhone18,3", "iPhone Air", 393, 852, 3f),
 
-        // Samsung — Galaxy S26 系列 (2026.03)
+        // Samsung — Galaxy S26  (2026.03)
         DevicePreset("Galaxy S26 Ultra", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.SAMSUNG, "SM-S938B", "Galaxy S26 Ultra", 412, 915, 3.5f),
         DevicePreset("Galaxy S26+", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.SAMSUNG, "SM-S936B", "Galaxy S26+", 412, 892, 3f),
         DevicePreset("Galaxy S26", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.SAMSUNG, "SM-S931B", "Galaxy S26", 360, 780, 3f),
 
-        // Google — Pixel 10 系列 (2025.08)
+        // Google — Pixel 10  (2025.08)
         DevicePreset("Pixel 10 Pro XL", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.GOOGLE_PIXEL, "Pixel 10 Pro XL", "Pixel 10 Pro XL", 412, 915, 3.5f),
         DevicePreset("Pixel 10 Pro", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.GOOGLE_PIXEL, "Pixel 10 Pro", "Pixel 10 Pro", 412, 892, 2.75f),
         DevicePreset("Pixel 10a", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.GOOGLE_PIXEL, "Pixel 10a", "Pixel 10a", 412, 892, 2.625f),
 
-        // Xiaomi — 小米 17 系列 (2026)
+        // Xiaomi —  17  (2026)
         DevicePreset("Xiaomi 17 Ultra", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.XIAOMI, "25015PN20G", "Xiaomi 17 Ultra", 412, 915, 3.5f),
         DevicePreset("Xiaomi 17", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.XIAOMI, "25015PN10G", "Xiaomi 17", 393, 873, 3f),
 
-        // Huawei — Pura 90 系列 (2026.04) & Mate 70 Pro (2024.11)
+        // Huawei — Pura 90  (2026.04) & Mate 70 Pro (2024.11)
         DevicePreset("Pura 90 Pro", DeviceType.PHONE, DeviceOS.HARMONYOS, DeviceBrand.HUAWEI, "ALT-AL10", "Pura 90 Pro", 412, 915, 3.5f),
         DevicePreset("Mate 70 Pro+", DeviceType.PHONE, DeviceOS.HARMONYOS, DeviceBrand.HUAWEI, "BRN-AL00", "Mate 70 Pro+", 412, 915, 3f),
 
-        // OnePlus — OnePlus 15 系列 (2025)
+        // OnePlus — OnePlus 15  (2025)
         DevicePreset("OnePlus 15", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.ONEPLUS, "CPH2691", "OnePlus 15", 412, 915, 3.5f),
         DevicePreset("OnePlus 15T", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.ONEPLUS, "CPH2711", "OnePlus 15T", 393, 873, 3f),
 
-        // OPPO — Find X9 系列 (2025-2026)
+        // OPPO — Find X9  (2025-2026)
         DevicePreset("Find X9 Ultra", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.OPPO, "PHH110", "Find X9 Ultra", 412, 915, 3.5f),
         DevicePreset("Find X9 Pro", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.OPPO, "PHG110", "Find X9 Pro", 412, 915, 3f),
 
-        // vivo — X300 系列 (2026)
+        // vivo — X300  (2026)
         DevicePreset("X300 Ultra", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.VIVO, "V2432A", "X300 Ultra", 412, 915, 3.5f),
         DevicePreset("X300 Pro", DeviceType.PHONE, DeviceOS.ANDROID, DeviceBrand.VIVO, "V2431A", "X300 Pro", 412, 892, 3f),
 
@@ -328,7 +328,7 @@ object DevicePresets {
     )
 
     // ════════════════════════════════════════
-    //   平板预设 (2025-2026 最新型号)
+    //    (2025-2026 )
     // ════════════════════════════════════════
     val TABLETS = listOf(
         // Apple — iPad Pro M5 (2025.10) & iPad Air M3
@@ -336,7 +336,7 @@ object DevicePresets {
         DevicePreset("iPad Pro 11\" M5", DeviceType.TABLET, DeviceOS.IOS, DeviceBrand.IPAD, "iPad17,3", "iPad Pro 11-inch (M5)", 834, 1194, 2f),
         DevicePreset("iPad Air 13\" M3", DeviceType.TABLET, DeviceOS.IOS, DeviceBrand.IPAD, "iPad16,1", "iPad Air 13-inch (M3)", 1032, 1376, 2f),
 
-        // Samsung — Galaxy Tab S11 系列 (2025.09)
+        // Samsung — Galaxy Tab S11  (2025.09)
         DevicePreset("Galaxy Tab S11 Ultra", DeviceType.TABLET, DeviceOS.ANDROID, DeviceBrand.SAMSUNG_TAB, "SM-X910N", "Galaxy Tab S11 Ultra", 1200, 1848, 2f),
         DevicePreset("Galaxy Tab S11", DeviceType.TABLET, DeviceOS.ANDROID, DeviceBrand.SAMSUNG_TAB, "SM-X810N", "Galaxy Tab S11", 1200, 1600, 2f),
 
@@ -348,21 +348,21 @@ object DevicePresets {
     )
 
     // ════════════════════════════════════════
-    //   桌面预设 (每个预设有唯一 model ID)
+    //    ( model ID)
     // ════════════════════════════════════════
     val DESKTOPS = listOf(
-        // Windows 桌面
+        // Windows 
         DevicePreset("Windows PC 1080p", DeviceType.DESKTOP, DeviceOS.WINDOWS, DeviceBrand.GENERIC_WINDOWS, "WIN-DESKTOP-FHD", "Windows Desktop 1080p", 1920, 1080, 1f),
         DevicePreset("Windows PC 1440p", DeviceType.DESKTOP, DeviceOS.WINDOWS, DeviceBrand.GENERIC_WINDOWS, "WIN-DESKTOP-QHD", "Windows Desktop 1440p", 2560, 1440, 1.5f),
         DevicePreset("Windows PC 4K", DeviceType.DESKTOP, DeviceOS.WINDOWS, DeviceBrand.GENERIC_WINDOWS, "WIN-DESKTOP-4K", "Windows Desktop 4K", 3840, 2160, 2f),
-        // Mac 桌面
+        // Mac 
         DevicePreset("iMac 24\" M4", DeviceType.DESKTOP, DeviceOS.MACOS, DeviceBrand.GENERIC_MAC, "iMac21,1-M4", "iMac 24\" (M4)", 2560, 1440, 2f),
-        // Linux 桌面
+        // Linux 
         DevicePreset("Linux Workstation", DeviceType.DESKTOP, DeviceOS.LINUX, DeviceBrand.GENERIC_LINUX, "LINUX-WS-FHD", "Linux Workstation", 1920, 1080, 1f)
     )
 
     // ════════════════════════════════════════
-    //   笔记本预设 (2025-2026 最新型号)
+    //    (2025-2026 )
     // ════════════════════════════════════════
     val LAPTOPS = listOf(
         // Apple — MacBook Pro M5 (2026.03)
@@ -382,7 +382,7 @@ object DevicePresets {
     )
 
     // ════════════════════════════════════════
-    //   手表预设 (2025 最新型号)
+    //    (2025 )
     // ════════════════════════════════════════
     val WATCHES = listOf(
         // Apple Watch — Series 11 & Ultra 3 (2025.09)
@@ -400,10 +400,10 @@ object DevicePresets {
     val ALL = PHONES + TABLETS + DESKTOPS + LAPTOPS + WATCHES
 
     /**
-     * 获取指定设备类型的预设列表
+     * 
      *
-     * 注意: DESKTOP 和 LAPTOP 分别返回各自类型的预设 + 跨类型的通用预设，
-     * 不再合并为同一列表，避免选择冲突。
+     * : DESKTOP  LAPTOP Back + ，
+     * ，。
      */
     fun getPresetsForType(type: DeviceType): List<DevicePreset> = when (type) {
         DeviceType.PHONE -> PHONES

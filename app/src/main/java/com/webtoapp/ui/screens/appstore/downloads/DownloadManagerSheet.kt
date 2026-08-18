@@ -438,7 +438,7 @@ internal fun DownloadManagerSheet(
                                                 .background(Color(0xFF10B981), CircleShape)
                                         )
                                         Text(
-                                            "已下载",
+                                            "",
                                             style = MaterialTheme.typography.titleSmall,
                                             color = Color(0xFF10B981),
                                             fontWeight = FontWeight.Bold

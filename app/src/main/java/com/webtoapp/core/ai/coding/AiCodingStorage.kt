@@ -167,7 +167,7 @@ class AiCodingStorage(private val context: Context) {
                 if (messageIndex >= 0) {
                     val oldMessage = session.messages[messageIndex]
                     
-                    val checkpoint = createCheckpointFromSession(session, messageIndex, "编辑前自动保存")
+                    val checkpoint = createCheckpointFromSession(session, messageIndex, "EditSave")
                     
                     val editedMessage = oldMessage.copy(
                         content = newContent,
@@ -341,7 +341,7 @@ class AiCodingStorage(private val context: Context) {
                 targetFile.parentFile?.mkdirs()
                 
                 if (targetFile.exists() && !config.overwrite) {
-                    throw Exception("文件已存在: ${file.name}")
+                    throw Exception(": ${file.name}")
                 }
                 
                 targetFile.writeText(file.content)
@@ -399,17 +399,17 @@ class AiCodingStorage(private val context: Context) {
     fun getAvailableSaveDirectories(): List<Pair<String, File>> {
         val dirs = mutableListOf<Pair<String, File>>()
         
-        dirs.add("应用目录" to getProjectsDir())
+        dirs.add("App" to getProjectsDir())
         
         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)?.let {
             if (it.exists() || it.mkdirs()) {
-                dirs.add("下载目录" to it)
+                dirs.add("" to it)
             }
         }
         
         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)?.let {
             if (it.exists() || it.mkdirs()) {
-                dirs.add("文档目录" to it)
+                dirs.add("" to it)
             }
         }
         
@@ -555,7 +555,7 @@ class AiCodingStorage(private val context: Context) {
 
     suspend fun createConversationCheckpoint(
         sessionId: String,
-        name: String = "自动保存"
+        name: String = "Save"
     ): ConversationCheckpoint? {
         val session = getSession(sessionId) ?: return null
         
@@ -662,7 +662,7 @@ class AiCodingStorage(private val context: Context) {
 
     private fun extractTitle(prompt: String): String {
         // Note.
-        val firstLine = prompt.lines().firstOrNull()?.take(30) ?: "未命名项目"
+        val firstLine = prompt.lines().firstOrNull()?.take(30) ?: "Untitled"
         return if (firstLine.length < prompt.length) "$firstLine..." else firstLine
     }
 }
@@ -705,7 +705,7 @@ object CodeBlockParser {
     // [^\n]+ [^\n]+?
     // File.
     private val filenameCommentRegex = Regex(
-        """^(?:<!--\s*文件名[:：]\s*([^\n]+)\s*-->\s*\r?\n|/\*\s*文件名[:：]\s*([^\n]+)\s*\*/\s*\r?\n|//\s*文件名[:：]\s*([^\n]+)\s*\r?\n|#\s*文件名[:：]\s*([^\n]+)\s*\r?\n)""",
+        """^(?:<!--\s*[:：]\s*([^\n]+)\s*-->\s*\r?\n|/\*\s*[:：]\s*([^\n]+)\s*\*/\s*\r?\n|//\s*[:：]\s*([^\n]+)\s*\r?\n|#\s*[:：]\s*([^\n]+)\s*\r?\n)""",
         setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE)
     )
     
@@ -723,10 +723,10 @@ object CodeBlockParser {
     
     // filenamePatterns (parseResponseLegacy per-code-block)
     private val FILENAME_PATTERNS = listOf(
-        Regex("""^<!--\s*文件名[:：]\s*([^\n>]+?)\s*-->\s*\r?\n""", RegexOption.IGNORE_CASE),
-        Regex("""^/\*\s*文件名[:：]\s*([^\n*]+?)\s*\*/\s*\r?\n""", RegexOption.IGNORE_CASE),
-        Regex("""^//\s*文件名[:：]\s*(\S+)\s*\r?\n""", RegexOption.IGNORE_CASE),
-        Regex("""^#\s*文件名[:：]\s*(\S+)\s*\r?\n""", RegexOption.IGNORE_CASE)
+        Regex("""^<!--\s*[:：]\s*([^\n>]+?)\s*-->\s*\r?\n""", RegexOption.IGNORE_CASE),
+        Regex("""^/\*\s*[:：]\s*([^\n*]+?)\s*\*/\s*\r?\n""", RegexOption.IGNORE_CASE),
+        Regex("""^//\s*[:：]\s*(\S+)\s*\r?\n""", RegexOption.IGNORE_CASE),
+        Regex("""^#\s*[:：]\s*(\S+)\s*\r?\n""", RegexOption.IGNORE_CASE)
     )
     private val EXCESS_NEWLINES_REGEX = Regex("\n{3,}")
     
@@ -769,7 +769,7 @@ object CodeBlockParser {
         RegexOption.IGNORE_CASE
     )
     private val CSS_CONTENT_PATTERN = Regex(
-        """(/\*[\s\S]*?\*/\s*)?([\w\-\.\#\[\]:\s,]+\s*\{[\s\S]*?\}[\s\S]*?)(?=\n\n|\z|/\*|//\s*文件名)"""
+        """(/\*[\s\S]*?\*/\s*)?([\w\-\.\#\[\]:\s,]+\s*\{[\s\S]*?\}[\s\S]*?)(?=\n\n|\z|/\*|//\s*)"""
     )
     private val JS_CONTENT_PATTERN = Regex(
         """(//[^\n]*\n)?((?:function\s+\w+|const\s+\w+|let\s+\w+|var\s+\w+|document\.|window\.)[\s\S]*?)(?=\n\n\n|\z)"""
@@ -793,18 +793,18 @@ object CodeBlockParser {
     // cleanCodeBlockContent Regex.
     private val CLEAN_FILENAME_PATTERNS: Map<String, List<Regex>> = mapOf(
         "js" to listOf(
-            Regex("""^//\s*文件名[:：]\s*[\w\-.]+\.js\s*""", RegexOption.IGNORE_CASE),
-            Regex("""^/\*\s*文件名[:：]\s*[\w\-.]+\.js\s*\*/\s*""", RegexOption.IGNORE_CASE)
+            Regex("""^//\s*[:：]\s*[\w\-.]+\.js\s*""", RegexOption.IGNORE_CASE),
+            Regex("""^/\*\s*[:：]\s*[\w\-.]+\.js\s*\*/\s*""", RegexOption.IGNORE_CASE)
         ),
         "javascript" to listOf(
-            Regex("""^//\s*文件名[:：]\s*[\w\-.]+\.js\s*""", RegexOption.IGNORE_CASE),
-            Regex("""^/\*\s*文件名[:：]\s*[\w\-.]+\.js\s*\*/\s*""", RegexOption.IGNORE_CASE)
+            Regex("""^//\s*[:：]\s*[\w\-.]+\.js\s*""", RegexOption.IGNORE_CASE),
+            Regex("""^/\*\s*[:：]\s*[\w\-.]+\.js\s*\*/\s*""", RegexOption.IGNORE_CASE)
         ),
         "css" to listOf(
-            Regex("""^/\*\s*文件名[:：]\s*[\w\-.]+\.css\s*\*/\s*""", RegexOption.IGNORE_CASE)
+            Regex("""^/\*\s*[:：]\s*[\w\-.]+\.css\s*\*/\s*""", RegexOption.IGNORE_CASE)
         ),
         "html" to listOf(
-            Regex("""^<!--\s*文件名[:：]\s*[\w\-.]+\.html?\s*-->\s*""", RegexOption.IGNORE_CASE)
+            Regex("""^<!--\s*[:：]\s*[\w\-.]+\.html?\s*-->\s*""", RegexOption.IGNORE_CASE)
         )
     )
     
@@ -960,7 +960,7 @@ object CodeBlockParser {
             } catch (e: Exception) {
                 // Note.
             }
-            textContent = textContent.replace(match.value, "[图像生成请求]")
+            textContent = textContent.replace(match.value, "[]")
         }
         
         // Note.
@@ -1496,7 +1496,7 @@ object CodeBlockParser {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>预览</title>
+    <title></title>
     ${if (css.isNotBlank()) "<style>\n$css\n</style>" else ""}
 </head>
 <body>
@@ -1668,7 +1668,7 @@ ${if (js.isNotBlank()) "<script>\n$js\n</script>" else ""}
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>预览</title>
+    <title></title>
     ${if (css.isNotEmpty()) "<style>\n$css\n</style>" else ""}
 </head>
 <body>

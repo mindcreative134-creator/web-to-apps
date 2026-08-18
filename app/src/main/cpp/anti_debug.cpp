@@ -240,7 +240,7 @@ bool AntiDebug::detectXposed() {
 bool AntiDebug::isRunningInEmulator() {
     // Skip emulator checks when not in strict mode to avoid false positives
     if (!g_strictMode.load()) {
-        LOGD("模拟器检测已跳过（非严格模式）");
+        LOGD("（）");
         return false;
     }
     

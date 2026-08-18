@@ -12,17 +12,17 @@ internal fun nativeBridgeOperations() = CodeSnippetCategory(
                 id = "native-toast",
                 name = AppStringsProvider.current().snippetShowToast,
                 description = AppStringsProvider.current().snippetShowToastDesc,
-                code = """// 短提示
-NativeBridge.showToast('操作成功');
+                code = """// Notice
+NativeBridge.showToast('Success');
 
-NativeBridge.showToast('请稍候，正在处理...', 'long');""",
+NativeBridge.showToast('Please wait，...', 'long');""",
                 tags = listOf(AppStringsProvider.current().tagToast, AppStringsProvider.current().tagToast, AppStringsProvider.current().tagMessage)
             ),
             CodeSnippet(
                 id = "native-vibrate",
                 name = AppStringsProvider.current().snippetVibrate,
                 description = AppStringsProvider.current().snippetVibrateDesc,
-                code = """// 短震动（100ms）
+                code = """// （100ms）
 NativeBridge.vibrate();
 
 // Custom when.
@@ -38,10 +38,10 @@ NativeBridge.vibratePattern('100,200,100,200');""",
                 code = """function copyText(text) {
     const success = NativeBridge.copyToClipboard(text);
     if (success) {
-        NativeBridge.showToast('已复制到剪贴板');
+        NativeBridge.showToast('Copied');
         NativeBridge.vibrate(50);
     } else {
-        NativeBridge.showToast('复制失败');
+        NativeBridge.showToast('CopyFailed');
     }
 }
 
@@ -58,7 +58,7 @@ document.addEventListener('click', (e) => {
                 id = "native-share",
                 name = AppStringsProvider.current().snippetShareContent,
                 description = AppStringsProvider.current().snippetShareContentDesc,
-                code = """// 分享文本和链接
+                code = """// ShareLink
 function shareContent(title, text, url) {
     NativeBridge.share(title, text, url);
 }
@@ -67,14 +67,14 @@ function shareContent(title, text, url) {
 function shareCurrentPage() {
     NativeBridge.share(
         document.title,
-        '我发现了一个有趣的页面',
+        '',
         location.href
     );
 }
 
 // by.
 const shareBtn = document.createElement('button');
-shareBtn.textContent = '分享';
+shareBtn.textContent = 'Share';
 shareBtn.onclick = shareCurrentPage;""",
                 tags = listOf(AppStringsProvider.current().tagShare, AppStringsProvider.current().tagShare, AppStringsProvider.current().tagSocial)
             ),
@@ -82,7 +82,7 @@ shareBtn.onclick = shareCurrentPage;""",
                 id = "native-save-image",
                 name = AppStringsProvider.current().snippetSaveImageToGallery,
                 description = AppStringsProvider.current().snippetSaveImageToGalleryDesc,
-                code = """// Save图片到相册
+                code = """// Save
 function saveImage(imageUrl, filename) {
     NativeBridge.saveImageToGallery(imageUrl, filename || '');
 }
@@ -91,7 +91,7 @@ function saveImage(imageUrl, filename) {
 document.querySelectorAll('img').forEach(img => {
     img.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        if (confirm('保存图片到相册？')) {
+        if (confirm('Save？')) {
             saveImage(img.src);
         }
     });
@@ -102,7 +102,7 @@ document.querySelectorAll('img').forEach(img => {
                 id = "native-save-video",
                 name = AppStringsProvider.current().snippetSaveVideoToGallery,
                 description = AppStringsProvider.current().snippetSaveVideoToGalleryDesc,
-                code = """// Save视频到相册
+                code = """// Save
 function saveVideo(videoUrl, filename) {
     NativeBridge.saveVideoToGallery(videoUrl, filename || '');
 }
@@ -110,7 +110,7 @@ function saveVideo(videoUrl, filename) {
 // as by.
 document.querySelectorAll('video').forEach(video => {
     const btn = document.createElement('button');
-    btn.textContent = '保存视频';
+    btn.textContent = 'Save';
     btn.style.cssText = 'position:absolute;top:10px;right:10px;z-index:999;';
     btn.onclick = () => saveVideo(video.src);
     video.parentElement.style.position = 'relative';
@@ -122,7 +122,7 @@ document.querySelectorAll('video').forEach(video => {
                 id = "native-open-url",
                 name = AppStringsProvider.current().snippetOpenInBrowser,
                 description = AppStringsProvider.current().snippetOpenInBrowserDesc,
-                code = """// 用系统浏览器打开链接
+                code = """// Link
 function openInBrowser(url) {
     NativeBridge.openUrl(url);
 }
@@ -141,15 +141,15 @@ document.addEventListener('click', (e) => {
                 id = "native-device-info",
                 name = AppStringsProvider.current().snippetDeviceInfo,
                 description = AppStringsProvider.current().snippetDeviceInfoDesc,
-                code = """// Get设备信息
+                code = """// Get
 const deviceInfo = JSON.parse(NativeBridge.getDeviceInfo());
-console.log('设备型号:', deviceInfo.model);
-console.log('Android 版本:', deviceInfo.androidVersion);
-console.log('屏幕尺寸:', deviceInfo.screenWidth, 'x', deviceInfo.screenHeight);
+console.log(':', deviceInfo.model);
+console.log('Android Version:', deviceInfo.androidVersion);
+console.log(':', deviceInfo.screenWidth, 'x', deviceInfo.screenHeight);
 
 // Get use.
 const appInfo = JSON.parse(NativeBridge.getAppInfo());
-console.log('应用版本:', appInfo.versionName);
+console.log('AppVersion:', appInfo.versionName);
 
 if (deviceInfo.screenWidth < 400) {
     document.body.classList.add('small-screen');
@@ -160,16 +160,16 @@ if (deviceInfo.screenWidth < 400) {
                 id = "native-network",
                 name = AppStringsProvider.current().snippetNetworkStatus,
                 description = AppStringsProvider.current().snippetNetworkStatusDesc,
-                code = """// Check网络是否可用
+                code = """// Check
 if (NativeBridge.isNetworkAvailable()) {
-    console.log('网络可用');
+    console.log('');
 } else {
-    NativeBridge.showToast('当前无网络连接');
+    NativeBridge.showToast('CurrentNone');
 }
 
 // Get.
 const networkType = NativeBridge.getNetworkType();
-console.log('网络类型:', networkType); // wifi, mobile, none
+console.log(':', networkType); // wifi, mobile, none
 
 // as.
 if (networkType === 'mobile') {
@@ -182,7 +182,7 @@ if (networkType === 'mobile') {
                 id = "native-save-file",
                 name = AppStringsProvider.current().snippetSaveFile,
                 description = AppStringsProvider.current().snippetSaveFileDesc,
-                code = """// Save文本文件
+                code = """// Save
 function saveTextFile(content, filename) {
     NativeBridge.saveToFile(content, filename, 'text/plain');
 }
@@ -206,7 +206,7 @@ saveJsonFile(pageData, 'page_data.json');""",
                 id = "native-image-download-btn",
                 name = AppStringsProvider.current().snippetImageDownloadBtn,
                 description = AppStringsProvider.current().snippetImageDownloadBtnDesc,
-                code = """// 为所有图片添加下载按钮
+                code = """// 
 function addImageDownloadButtons() {
     document.querySelectorAll('img').forEach(img => {
         if (img.dataset.downloadBtn) return;
@@ -263,7 +263,7 @@ internal fun domOperations() = CodeSnippetCategory(
                 id = "dom-query-single",
                 name = AppStringsProvider.current().snippetQuerySingle,
                 description = AppStringsProvider.current().snippetQuerySingleDesc,
-                code = """const element = document.querySelector('选择器');
+                code = """const element = document.querySelector('');
 if (element) {
 }""",
                 tags = listOf(AppStringsProvider.current().tagQuery, AppStringsProvider.current().tagSelector)
@@ -272,7 +272,7 @@ if (element) {
                 id = "dom-query-all",
                 name = AppStringsProvider.current().snippetQueryAll,
                 description = AppStringsProvider.current().snippetQueryAllDesc,
-                code = """document.querySelectorAll('选择器').forEach(el => {
+                code = """document.querySelectorAll('').forEach(el => {
 });""",
                 tags = listOf(AppStringsProvider.current().tagQuery, AppStringsProvider.current().tagIterate)
             ),
@@ -285,7 +285,7 @@ if (element) {
         el.style.setProperty('display', 'none', 'important');
     });
 }
-hideElement('选择器');""",
+hideElement('');""",
                 tags = listOf(AppStringsProvider.current().tagHide, AppStringsProvider.current().tagStyle)
             ),
             CodeSnippet(
@@ -295,7 +295,7 @@ hideElement('选择器');""",
                 code = """function removeElement(selector) {
     document.querySelectorAll(selector).forEach(el => el.remove());
 }
-removeElement('选择器');""",
+removeElement('');""",
                 tags = listOf(AppStringsProvider.current().tagDelete, AppStringsProvider.current().tagRemove)
             ),
             CodeSnippet(
@@ -305,7 +305,7 @@ removeElement('选择器');""",
                 code = """const newElement = document.createElement('div');
 newElement.id = 'my-element';
 newElement.className = 'my-class';
-newElement.textContent = '内容';
+newElement.textContent = '';
 newElement.style.cssText = 'color: red; font-size: 14px;';
 document.body.appendChild(newElement);""",
                 tags = listOf(AppStringsProvider.current().tagCreate, AppStringsProvider.current().tagAdd)
@@ -314,9 +314,9 @@ document.body.appendChild(newElement);""",
                 id = "dom-modify-text",
                 name = AppStringsProvider.current().snippetModifyText,
                 description = AppStringsProvider.current().snippetModifyTextDesc,
-                code = """const element = document.querySelector('选择器');
+                code = """const element = document.querySelector('');
 if (element) {
-    element.textContent = '新的文本内容';
+    element.textContent = '';
     // or use innerHTML Supports HTML.
     // element.innerHTML = '<strong> </strong>';.
 }""",
@@ -326,11 +326,11 @@ if (element) {
                 id = "dom-modify-attribute",
                 name = AppStringsProvider.current().snippetModifyAttr,
                 description = AppStringsProvider.current().snippetModifyAttrDesc,
-                code = """const element = document.querySelector('选择器');
+                code = """const element = document.querySelector('');
 if (element) {
-    element.setAttribute('属性名', '属性值');
-    const value = element.getAttribute('属性名');
-    element.removeAttribute('属性名');
+    element.setAttribute('', '');
+    const value = element.getAttribute('');
+    element.removeAttribute('');
 }""",
                 tags = listOf(AppStringsProvider.current().tagAttribute, AppStringsProvider.current().tagModify)
             ),
@@ -338,9 +338,9 @@ if (element) {
                 id = "dom-insert-before",
                 name = AppStringsProvider.current().snippetInsertBefore,
                 description = AppStringsProvider.current().snippetInsertBeforeDesc,
-                code = """const target = document.querySelector('目标选择器');
+                code = """const target = document.querySelector('');
 const newEl = document.createElement('div');
-newEl.textContent = '新内容';
+newEl.textContent = '';
 target.parentNode.insertBefore(newEl, target);""",
                 tags = listOf(AppStringsProvider.current().tagInsert, AppStringsProvider.current().tagPosition)
             ),
@@ -348,9 +348,9 @@ target.parentNode.insertBefore(newEl, target);""",
                 id = "dom-insert-after",
                 name = AppStringsProvider.current().snippetInsertAfter,
                 description = AppStringsProvider.current().snippetInsertAfterDesc,
-                code = """const target = document.querySelector('目标选择器');
+                code = """const target = document.querySelector('');
 const newEl = document.createElement('div');
-newEl.textContent = '新内容';
+newEl.textContent = '';
 target.parentNode.insertBefore(newEl, target.nextSibling);""",
                 tags = listOf(AppStringsProvider.current().tagInsert, AppStringsProvider.current().tagPosition)
             ),
@@ -358,7 +358,7 @@ target.parentNode.insertBefore(newEl, target.nextSibling);""",
                 id = "dom-clone-element",
                 name = AppStringsProvider.current().snippetCloneElement,
                 description = AppStringsProvider.current().snippetCloneElementDesc,
-                code = """const original = document.querySelector('选择器');
+                code = """const original = document.querySelector('');
 const clone = original.cloneNode(true);
 clone.id = 'cloned-element';
 document.body.appendChild(clone);""",
@@ -389,7 +389,7 @@ wrapElement('img', 'figure');""",
         el.replaceWith(temp.firstChild);
     });
 }
-replaceElement('.old-class', '<div class="new-class">新内容</div>');""",
+replaceElement('.old-class', '<div class="new-class"></div>');""",
                 tags = listOf(AppStringsProvider.current().tagReplace, AppStringsProvider.current().tagModify)
             )
         )
@@ -419,7 +419,7 @@ document.head.appendChild(style);""",
                 id = "style-modify-inline",
                 name = AppStringsProvider.current().snippetModifyInline,
                 description = AppStringsProvider.current().snippetModifyInlineDesc,
-                code = """const element = document.querySelector('选择器');
+                code = """const element = document.querySelector('');
 if (element) {
     element.style.color = 'red';
     element.style.fontSize = '16px';
@@ -431,7 +431,7 @@ if (element) {
                 id = "style-add-class",
                 name = AppStringsProvider.current().snippetAddClass,
                 description = AppStringsProvider.current().snippetAddClassDesc,
-                code = """const element = document.querySelector('选择器');
+                code = """const element = document.querySelector('');
 if (element) {
     element.classList.add('new-class');
     element.classList.remove('old-class');

@@ -182,26 +182,26 @@ object BgmStorage {
             // Copy
             val inputStream = context.contentResolver.openInputStream(uri)
             if (inputStream == null) {
-                AppLogger.e(TAG, "无法打开音频文件: $uri")
+                AppLogger.e(TAG, "None: $uri")
                 return null
             }
             
             inputStream.use { input ->
                 FileOutputStream(destFile).use { output ->
                     val bytes = input.copyTo(output)
-                    AppLogger.d(TAG, "音频文件已保存: ${destFile.absolutePath}, 大小: $bytes bytes")
+                    AppLogger.d(TAG, "Save: ${destFile.absolutePath}, : $bytes bytes")
                 }
             }
             
             // Verify
             if (!destFile.exists() || destFile.length() == 0L) {
-                AppLogger.e(TAG, "音频文件保存失败或为空: ${destFile.absolutePath}")
+                AppLogger.e(TAG, "Failed to save: ${destFile.absolutePath}")
                 return null
             }
             
             destFile.absolutePath
         } catch (e: Exception) {
-            AppLogger.e(TAG, "保存音频文件异常", e)
+            AppLogger.e(TAG, "Save", e)
             null
         }
     }
@@ -327,10 +327,10 @@ object BgmStorage {
             }
             
             lrcFile.writeText(lrcContent, Charsets.UTF_8)
-            AppLogger.d(TAG, "LRC 保存成功: $lrcPath")
+            AppLogger.d(TAG, "LRC Saved successfully: $lrcPath")
             true
         } catch (e: Exception) {
-            AppLogger.e(TAG, "保存 LRC 失败", e)
+            AppLogger.e(TAG, "Save LRC Failed", e)
             false
         }
     }
@@ -343,7 +343,7 @@ object BgmStorage {
             if (!lrcFile.exists()) return null
             parseLrcText(lrcFile.readText(Charsets.UTF_8))
         } catch (e: Exception) {
-            AppLogger.e(TAG, "加载 LRC 失败: ${lrcFile.path}", e)
+            AppLogger.e(TAG, " LRC Failed: ${lrcFile.path}", e)
             null
         }
     }
@@ -356,7 +356,7 @@ object BgmStorage {
             val text = context.assets.open(assetPath).bufferedReader().readText()
             parseLrcText(text)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "从 assets 加载 LRC 失败: $assetPath", e)
+            AppLogger.e(TAG, " assets  LRC Failed: $assetPath", e)
             null
         }
     }

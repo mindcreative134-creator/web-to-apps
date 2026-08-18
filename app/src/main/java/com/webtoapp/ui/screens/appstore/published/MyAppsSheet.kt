@@ -122,18 +122,18 @@ internal fun MyAppsSheet(
     val totalLikes = remember(myApps) { myApps.sumOf { it.likeCount } }
 
     val categoryLabels = mapOf(
-        "tools" to AppStringsProvider.current().catTools, "social" to AppStringsProvider.current().catSocial, "education" to "教育",
-        "entertainment" to "娱乐", "productivity" to "效率",
-        "lifestyle" to "生活", "business" to "商务",
-        "news" to "新闻", "finance" to "金融",
-        "health" to "健康", "other" to AppStringsProvider.current().catOther
+        "tools" to AppStringsProvider.current().catTools, "social" to AppStringsProvider.current().catSocial, "education" to "",
+        "entertainment" to "", "productivity" to "",
+        "lifestyle" to "", "business" to "",
+        "news" to "", "finance" to "",
+        "health" to "", "other" to AppStringsProvider.current().catOther
     )
 
     // delete( )
     appToDelete?.let { app ->
         ItemDeleteConfirmDialog(
             itemName = app.name,
-            storeName = "商店",
+            storeName = "",
             actionVerb = "Download this app",
             isDeleting = isDeleting,
             onConfirm = {
@@ -230,7 +230,7 @@ internal fun MyAppsSheet(
                 PublishedItemEmptyState(
                     icon = Icons.Outlined.RocketLaunch,
                     title = AppStringsProvider.current().storeNoPublishedApps,
-                    subtitle = "将你制作的 APP 发布到商店\n让更多人发现和使用你的作品",
+                    subtitle = " APP \n",
                     onAction = onDismiss
                 )
             } else {

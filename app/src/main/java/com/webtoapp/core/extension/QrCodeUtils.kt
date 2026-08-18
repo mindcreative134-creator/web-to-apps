@@ -14,22 +14,22 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.webtoapp.core.logging.AppLogger
 
 /**
- * 二维码工具类
+ * 
  */
 object QrCodeUtils {
     
     private const val TAG = "QrCodeUtils"
     
-    // L 级别纠错容量约 4296 字节，M 级别约 2953 字节
-    // 使用 L 级别可以容纳更大的模块数据
+    // L  4296 ，M  2953 
+    //  L 
     private const val QR_MAX_BYTES = 4200
     
     /**
-     * 生成二维码 Bitmap
-     * @param content 要编码的内容
-     * @param size 二维码尺寸（像素）
-     * @param margin 边距
-     * @return 二维码 Bitmap，失败返回 null
+     *  Bitmap
+     * @param content 
+     * @param size （）
+     * @param margin 
+     * @return  Bitmap，FailedBack null
      */
     fun generateQrCode(
         content: String,
@@ -37,7 +37,7 @@ object QrCodeUtils {
         margin: Int = 1
     ): Bitmap? {
         return try {
-            // 使用 L 级别纠错，容量更大（约 4296 字节）
+            //  L ，（ 4296 ）
             val hints = mapOf(
                 EncodeHintType.CHARACTER_SET to "UTF-8",
                 EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.L,
@@ -64,11 +64,11 @@ object QrCodeUtils {
     }
     
     /**
-     * 生成带颜色的二维码
-     * @param content 要编码的内容
-     * @param size 二维码尺寸
-     * @param foregroundColor 前景色（二维码点的颜色）
-     * @param backgroundColor 背景色
+     * 
+     * @param content 
+     * @param size 
+     * @param foregroundColor （）
+     * @param backgroundColor 
      */
     fun generateColoredQrCode(
         content: String,
@@ -104,25 +104,25 @@ object QrCodeUtils {
     }
     
     /**
-     * 检查内容是否可以生成二维码
-     * 二维码有容量限制，取决于纠错级别
-     * L 级别约可容纳 4296 字节
+     * 
+     * ，
+     * L  4296 
      */
     fun canGenerateQrCode(content: String): Boolean {
         return content.toByteArray(Charsets.UTF_8).size <= QR_MAX_BYTES
     }
     
     /**
-     * 获取内容大小信息
+     * 
      */
     fun getContentSize(content: String): Int {
         return content.toByteArray(Charsets.UTF_8).size
     }
     
     /**
-     * 从 Bitmap 解析二维码
-     * @param bitmap 包含二维码的图片
-     * @return 解析出的内容，失败返回 null
+     *  Bitmap 
+     * @param bitmap 
+     * @return ，FailedBack null
      */
     fun decodeQrCode(bitmap: Bitmap): String? {
         return try {

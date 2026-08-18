@@ -9,8 +9,8 @@ import com.webtoapp.data.repository.WebAppRepository
 import java.io.InputStream
 
 /**
- * 批量导入服务
- * 支持从文本、书签文件、模板文件导入
+ * Import
+ * 、、Import
  */
 class BatchImportService(
     private val context: Context,
@@ -23,7 +23,7 @@ class BatchImportService(
     private val gson: Gson by lazy { GsonBuilder().setPrettyPrinting().create() }
     
     /**
-     * 解析的 URL 条目
+     *  URL 
      */
     data class ParsedEntry(
         val name: String,
@@ -31,11 +31,11 @@ class BatchImportService(
     )
     
     /**
-     * 从文本解析 URL 列表
-     * 支持格式：
-     *   - 纯 URL（每行一个）
-     *   - 名称|URL（竖线分隔）
-     *   - 名称 URL（空格分隔，URL 以 http 开头）
+     *  URL 
+     * ：
+     *   -  URL（）
+     *   - |URL（）
+     *   -  URL（，URL  http ）
      */
     fun parseFromText(text: String): List<ParsedEntry> {
         return text.lines()
@@ -43,7 +43,7 @@ class BatchImportService(
             .filter { it.isNotBlank() && !it.startsWith("#") && !it.startsWith("//") }
             .mapNotNull { line ->
                 when {
-                    // 格式: 名称|URL
+                    // : |URL
                     line.contains("|") -> {
                         val parts = line.split("|", limit = 2)
                         val name = parts[0].trim()
@@ -51,11 +51,11 @@ class BatchImportService(
                         if (url.isValidUrl()) ParsedEntry(name.ifBlank { extractName(url) }, normalizeUrl(url))
                         else null
                     }
-                    // 纯 URL
+                    //  URL
                     line.isValidUrl() -> {
                         ParsedEntry(extractName(line), normalizeUrl(line))
                     }
-                    // 格式: 名称 URL（空格分隔）
+                    // :  URL（）
                     line.contains(" ") -> {
                         val lastSpace = line.lastIndexOf(" ")
                         val possibleUrl = line.substring(lastSpace + 1).trim()
@@ -71,8 +71,8 @@ class BatchImportService(
     }
     
     /**
-     * 从 HTML 书签文件解析
-     * 支持 Netscape 书签格式（Chrome/Firefox 导出）
+     *  HTML 
+     *  Netscape （Chrome/Firefox Export）
      */
     fun parseFromBookmarksHtml(input: InputStream): List<ParsedEntry> {
         return try {
@@ -86,13 +86,13 @@ class BatchImportService(
                 } else null
             }.distinctBy { it.url }.toList()
         } catch (e: Exception) {
-            AppLogger.e(TAG, "解析书签文件失败: ${e.message}")
+            AppLogger.e(TAG, "Failed: ${e.message}")
             emptyList()
         }
     }
     
     /**
-     * 批量创建 WebApp
+     * Create WebApp
      */
     suspend fun importEntries(entries: List<ParsedEntry>): Int {
         if (entries.isEmpty()) return 0
@@ -105,12 +105,12 @@ class BatchImportService(
         }
         
         val ids = repository.createWebApps(webApps)
-        AppLogger.i(TAG, "批量导入 ${ids.size} 个应用")
+        AppLogger.i(TAG, "Import ${ids.size} App")
         return ids.size
     }
     
     /**
-     * 导出 WebApp 配置为 JSON 模板
+     * Export WebApp  JSON 
      */
     fun exportAsTemplate(app: WebApp): String {
         val template = AppTemplate(
@@ -129,19 +129,19 @@ class BatchImportService(
     }
     
     /**
-     * 从 JSON 模板导入
+     *  JSON Import
      */
     fun parseTemplate(json: String): AppTemplate? {
         return try {
             gson.fromJson(json, AppTemplate::class.java)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "解析模板失败: ${e.message}")
+            AppLogger.e(TAG, "Failed: ${e.message}")
             null
         }
     }
     
     /**
-     * 从模板创建 WebApp
+     * Create WebApp
      */
     suspend fun importFromTemplate(template: AppTemplate): Long {
         val app = WebApp(
@@ -154,7 +154,7 @@ class BatchImportService(
         return repository.createWebApp(app)
     }
     
-    // ==================== 辅助方法 ====================
+    // ====================  ====================
     
     private fun String.isValidUrl(): Boolean {
         return startsWith("http://") || startsWith("https://") || 
@@ -180,7 +180,7 @@ class BatchImportService(
 }
 
 /**
- * App 模板数据（用于导出/导入/分享）
+ * App （Export/Import/Share）
  */
 data class AppTemplate(
     val name: String,

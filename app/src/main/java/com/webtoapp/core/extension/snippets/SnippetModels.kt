@@ -1,7 +1,7 @@
 package com.webtoapp.core.extension.snippets
 
 /**
- * 代码块分类
+ * 
  */
 data class CodeSnippetCategory(
     val id: String,
@@ -12,7 +12,7 @@ data class CodeSnippetCategory(
 )
 
 /**
- * 代码块
+ * 
  */
 data class CodeSnippet(
     val id: String,

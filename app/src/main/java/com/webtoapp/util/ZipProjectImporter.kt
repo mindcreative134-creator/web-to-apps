@@ -51,12 +51,12 @@ object ZipProjectImporter {
         HTML("globe", "HTML"),
         CSS("palette", "CSS"),
         JS("bolt", "JavaScript"),
-        IMAGE("image", "图片"),
-        FONT("font_download", "字体"),
-        AUDIO("music_note", "音频"),
-        VIDEO("movie", "视频"),
-        DATA("file", "数据"),
-        OTHER("attachment", "其他")
+        IMAGE("image", ""),
+        FONT("font_download", ""),
+        AUDIO("music_note", ""),
+        VIDEO("movie", ""),
+        DATA("file", ""),
+        OTHER("attachment", "")
     }
 
     /** Note. */
@@ -124,18 +124,18 @@ object ZipProjectImporter {
      */
     suspend fun importZip(context: Context, zipUri: Uri): ZipProjectAnalysis {
         val zipFileName = getZipFileName(context, zipUri) ?: "project.zip"
-        AppLogger.i(TAG, "开始导入 ZIP: $zipFileName")
+        AppLogger.i(TAG, "Import ZIP: $zipFileName")
 
         // 1.
         val extractDir = extractZip(context, zipUri)
-        AppLogger.i(TAG, "解压完成: ${extractDir.absolutePath}")
+        AppLogger.i(TAG, ": ${extractDir.absolutePath}")
 
         // 2. （ ZIP ）
         val projectRoot = unwrapSingleRootDir(extractDir)
 
         // 3.
         val analysis = analyzeProject(projectRoot, zipFileName)
-        AppLogger.i(TAG, "分析完成: ${analysis.totalFileCount} 个文件, ${analysis.formattedTotalSize}")
+        AppLogger.i(TAG, ": ${analysis.totalFileCount} , ${analysis.formattedTotalSize}")
 
         return analysis
     }
@@ -160,7 +160,7 @@ object ZipProjectImporter {
                         // Note.
                         entryCount++
                         if (entryCount > MAX_ENTRY_COUNT) {
-                            throw ZipImportException("ZIP 文件包含过多条目（超过 $MAX_ENTRY_COUNT）")
+                            throw ZipImportException("ZIP （ $MAX_ENTRY_COUNT）")
                         }
 
                         val entryName = entry.name
@@ -175,7 +175,7 @@ object ZipProjectImporter {
                         // Zip Slip
                         val targetFile = File(tempDir, entryName).canonicalFile
                         if (!targetFile.path.startsWith(tempDir.canonicalPath)) {
-                            AppLogger.w(TAG, "跳过不安全的 ZIP 条目: $entryName")
+                            AppLogger.w(TAG, " ZIP : $entryName")
                             zis.closeEntry()
                             entry = zis.nextEntry
                             continue
@@ -191,7 +191,7 @@ object ZipProjectImporter {
                                 while (zis.read(buffer).also { bytesRead = it } != -1) {
                                     totalBytes += bytesRead
                                     if (totalBytes > MAX_ZIP_SIZE) {
-                                        throw ZipImportException("解压后文件大小超过限制（${MAX_ZIP_SIZE / 1024 / 1024}MB）")
+                                        throw ZipImportException("（${MAX_ZIP_SIZE / 1024 / 1024}MB）")
                                     }
                                     fos.write(buffer, 0, bytesRead)
                                 }
@@ -202,20 +202,20 @@ object ZipProjectImporter {
                         entry = zis.nextEntry
                     }
                 }
-            } ?: throw ZipImportException("无法打开 ZIP 文件")
+            } ?: throw ZipImportException("None ZIP ")
 
         } catch (e: ZipImportException) {
             tempDir.deleteRecursively()
             throw e
         } catch (e: Exception) {
             tempDir.deleteRecursively()
-            AppLogger.e(TAG, "解压 ZIP 失败", e)
-            throw ZipImportException("解压失败: ${e.message}", e)
+            AppLogger.e(TAG, " ZIP Failed", e)
+            throw ZipImportException("Failed: ${e.message}", e)
         }
 
         if (entryCount == 0) {
             tempDir.deleteRecursively()
-            throw ZipImportException("ZIP 文件为空")
+            throw ZipImportException("ZIP ")
         }
 
         return tempDir
@@ -263,7 +263,7 @@ object ZipProjectImporter {
         // Note.
         val entryFile = detectEntryFile(htmlFiles)
         if (entryFile == null && htmlFiles.isEmpty()) {
-            warnings.add("未找到 HTML 文件，请确认 ZIP 内容正确")
+            warnings.add(" HTML ， ZIP ")
         }
 
         // Note.
@@ -280,7 +280,7 @@ object ZipProjectImporter {
 
         // Note.
         if (allFiles.any { it.size > 50 * 1024 * 1024 }) {
-            warnings.add("存在超过 50MB 的大文件，打包 APK 时可能影响安装包大小")
+            warnings.add(" 50MB ，Build APK ")
         }
 
         return ZipProjectAnalysis(
@@ -372,7 +372,7 @@ object ZipProjectImporter {
                 }
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, "清理 ZIP 临时文件失败", e)
+            AppLogger.e(TAG, " ZIP Failed", e)
         }
     }
 

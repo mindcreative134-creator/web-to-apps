@@ -5,21 +5,21 @@ import com.webtoapp.core.logging.AppLogger
 import java.security.SecureRandom
 
 /**
- * 优化版 Native 加密引擎 JNI 桥接
+ *  Native  JNI 
  *
- * 相比原始 NativeCrypto 的改进：
+ *  NativeCrypto ：
  *
- * 1. **恒定时间 AES S-Box** — 防止缓存时序攻击
- * 2. **标准 PBKDF2-HMAC-SHA256** — 修复原始错误的密钥派生
- * 3. **HKDF (RFC 5869)** — 现代密钥派生函数
- * 4. **4 块并行 AES-GCM-CTR** — 提升吞吐量
- * 5. **双向加密支持** — 同时暴露 encrypt 和 decrypt
- * 6. **ARMv8 硬件 AES 检测** — 自动利用 CPU 加速
+ * 1. ** AES S-Box** — 
+ * 2. ** PBKDF2-HMAC-SHA256** — Error
+ * 3. **HKDF (RFC 5869)** — 
+ * 4. **4  AES-GCM-CTR** — 
+ * 5. **** —  encrypt  decrypt
+ * 6. **ARMv8  AES ** —  CPU 
  *
- * 使用策略：
- * - 优先使用本优化引擎执行加解密
- * - 如果 native 库不可用，回退到 Java 的 AesCryptoEngine
- * - 密钥派生使用标准 PBKDF2，确保与 Java 层的密钥兼容
+ * ：
+ * - 
+ * -  native ， Java  AesCryptoEngine
+ * -  PBKDF2， Java 
  */
 object NativeCryptoOptimized {
 
@@ -58,24 +58,24 @@ object NativeCryptoOptimized {
     }
 
     /**
-     * 检查优化引擎是否可用
+     * 
      */
     fun isAvailable(): Boolean = isAvailable
 
     /**
-     * 检查是否拥有硬件 AES 加速
+     *  AES 
      */
     fun hasHardwareAes(): Boolean = hasHwAes
 
-    // ==================== AES-256-GCM 加解密 ====================
+    // ==================== AES-256-GCM  ====================
 
     /**
-     * AES-256-GCM 加密
+     * AES-256-GCM 
      *
-     * @param plaintext 明文数据
-     * @param key       32 字节密钥
-     * @param aad       关联数据 (可选)
-     * @return IV(12) + 密文 + Tag(16)，失败返回 null
+     * @param plaintext 
+     * @param key       32 
+     * @param aad        ()
+     * @return IV(12) +  + Tag(16)，FailedBack null
      */
     fun encrypt(plaintext: ByteArray, key: ByteArray, aad: ByteArray? = null): ByteArray? {
         if (!isAvailable) return null
@@ -88,7 +88,7 @@ object NativeCryptoOptimized {
             val iv = ByteArray(12).also { secureRandom.nextBytes(it) }
             val encrypted = nativeEncrypt(plaintext, key, iv, aad)
             if (encrypted != null) {
-                // 返回格式: IV(12) + encrypted(密文+tag)
+                // Back: IV(12) + encrypted(+tag)
                 iv + encrypted
             } else {
                 null
@@ -100,17 +100,17 @@ object NativeCryptoOptimized {
     }
 
     /**
-     * AES-256-GCM 解密
+     * AES-256-GCM 
      *
-     * @param data IV(12) + 密文 + Tag(16)
-     * @param key  32 字节密钥
-     * @param aad  关联数据 (可选)
-     * @return 明文数据，认证失败返回 null
+     * @param data IV(12) +  + Tag(16)
+     * @param key  32 
+     * @param aad   ()
+     * @return ，FailedBack null
      */
     fun decrypt(data: ByteArray, key: ByteArray, aad: ByteArray? = null): ByteArray? {
         if (!isAvailable) return null
         if (key.size != 32) return null
-        if (data.size < 12 + 16) return null // IV + tag 最小
+        if (data.size < 12 + 16) return null // IV + tag 
 
         return try {
             val iv = data.copyOfRange(0, 12)
@@ -122,21 +122,21 @@ object NativeCryptoOptimized {
         }
     }
 
-    // ==================== 密钥派生 ====================
+    // ====================  ====================
 
     /**
-     * PBKDF2-HMAC-SHA256 密钥派生 (RFC 2898 标准实现)
+     * PBKDF2-HMAC-SHA256  (RFC 2898 )
      *
-     * 相比原始 C++ 实现：
-     * - 使用真正的 HMAC-SHA256 作为 PRF
-     * - 完全符合 RFC 2898
-     * - 输出与 Java 的 SecretKeyFactory PBKDF2WithHmacSHA256 兼容
+     *  C++ ：
+     * -  HMAC-SHA256  PRF
+     * -  RFC 2898
+     * -  Java  SecretKeyFactory PBKDF2WithHmacSHA256 
      *
-     * @param password   密码
-     * @param salt       盐值
-     * @param iterations 迭代次数
-     * @param keyLength  输出密钥长度 (字节)
-     * @return 派生密钥
+     * @param password   Password
+     * @param salt       
+     * @param iterations 
+     * @param keyLength   ()
+     * @return 
      */
     fun pbkdf2(password: ByteArray, salt: ByteArray, iterations: Int, keyLength: Int = 32): ByteArray? {
         if (!isAvailable) return null
@@ -149,13 +149,13 @@ object NativeCryptoOptimized {
     }
 
     /**
-     * HKDF 密钥派生 (RFC 5869)
+     * HKDF  (RFC 5869)
      *
-     * @param ikm    输入密钥材料
-     * @param salt   盐值 (可选)
-     * @param info   上下文信息
-     * @param length 输出长度
-     * @return 派生密钥
+     * @param ikm    
+     * @param salt    ()
+     * @param info   
+     * @param length 
+     * @return 
      */
     fun hkdf(ikm: ByteArray, salt: ByteArray? = null, info: ByteArray = ByteArray(0), length: Int = 32): ByteArray? {
         if (!isAvailable) return null
@@ -167,10 +167,10 @@ object NativeCryptoOptimized {
         }
     }
 
-    // ==================== 哈希 ====================
+    // ====================  ====================
 
     /**
-     * SHA-256 哈希
+     * SHA-256 
      */
     fun sha256(data: ByteArray): ByteArray? {
         if (!isAvailable) return null
@@ -195,26 +195,26 @@ object NativeCryptoOptimized {
         }
     }
 
-    // ==================== 高级 API ====================
+    // ====================  API ====================
 
     /**
-     * 使用预派生密钥加密 (与 AesCryptoEngine.encryptWithKey 兼容)
-     * 输出格式: IV(12) + Ciphertext + Tag(16)
+     *  ( AesCryptoEngine.encryptWithKey )
+     * : IV(12) + Ciphertext + Tag(16)
      */
     fun encryptWithKey(plainData: ByteArray, keyBytes: ByteArray, associatedData: ByteArray? = null): ByteArray? {
         return encrypt(plainData, keyBytes, associatedData)
     }
 
     /**
-     * 使用预派生密钥解密 (与 AesCryptoEngine.decryptWithKey 兼容)
-     * 输入格式: IV(12) + Ciphertext + Tag(16)
+     *  ( AesCryptoEngine.decryptWithKey )
+     * : IV(12) + Ciphertext + Tag(16)
      */
     fun decryptWithKey(encryptedPackage: ByteArray, keyBytes: ByteArray, associatedData: ByteArray? = null): ByteArray? {
         return decrypt(encryptedPackage, keyBytes, associatedData)
     }
 
     /**
-     * 从包名和签名派生密钥 (与 AesCryptoEngine.deriveKeyFromPackage 兼容)
+     * Package Name ( AesCryptoEngine.deriveKeyFromPackage )
      */
     fun deriveKeyFromPackage(packageName: String, signature: ByteArray, iterations: Int = CryptoConstants.PBKDF2_ITERATIONS): ByteArray? {
         if (!isAvailable) return null
@@ -229,7 +229,7 @@ object NativeCryptoOptimized {
         return pbkdf2(password, salt, iterations, 32)
     }
 
-    // ==================== Native 方法 ====================
+    // ==================== Native  ====================
 
     private external fun nativeInit(): Boolean
     private external fun nativeHasHwAes(): Boolean

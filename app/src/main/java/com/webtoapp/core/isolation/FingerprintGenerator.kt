@@ -3,14 +3,14 @@ package com.webtoapp.core.isolation
 import kotlin.random.Random
 
 /**
- * 浏览器指纹生成器 — 生成完整一致的浏览器身份
+ *  — 
  *
- * 关键设计原则：
- * 1. **一致性** — UA、platform、vendor、Client Hints、WebGL 必须互相匹配
- *    (如 UA 说 Mac + Chrome，则 platform=MacIntel, vendor=Google Inc., WebGL 用 Apple GPU)
- * 2. **现代化** — 使用 2024-2025 年真实浏览器版本号
- * 3. **确定性** — 同一 seed 始终生成完全相同的指纹（会话内一致）
- * 4. **真实性** — 每个组合都对应真实存在的浏览器/系统/硬件配置
+ * ：
+ * 1. **** — UA、platform、vendor、Client Hints、WebGL 
+ *    ( UA  Mac + Chrome， platform=MacIntel, vendor=Google Inc., WebGL  Apple GPU)
+ * 2. **** —  2024-2025 Version
+ * 3. **OK** —  seed （）
+ * 4. **** — //
  */
 object FingerprintGenerator {
 
@@ -261,8 +261,8 @@ object FingerprintGenerator {
     // ==================== Public API ====================
 
     /**
-     * 生成完整一致的浏览器指纹
-     * 同一 seed 保证每次生成完全相同的结果
+     * 
+     *  seed 
      */
     fun generateFingerprint(seed: String? = null): GeneratedFingerprint {
         val random = if (seed != null) Random(seed.hashCode().toLong()) else Random
@@ -321,8 +321,9 @@ object FingerprintGenerator {
     }
 
     fun getSupportedCountries(): List<String> = listOf(
-        "中国", "美国", "日本", "韩国", "英国", "德国", "法国", "俄罗斯",
-        "巴西", "印度", "澳大利亚", "加拿大", "新加坡", "香港", "台湾", "欧洲", "亚洲"
+        "India", "United States", "United Kingdom", "Germany", "Japan", "South Korea",
+        "France", "Russia", "Brazil", "Australia", "Canada", "Singapore", "Hong Kong",
+        "Taiwan", "Europe", "Asia"
     )
 
     // ==================== IP Ranges (corrected, region-specific) ====================
@@ -353,7 +354,7 @@ object FingerprintGenerator {
 
     // Country keyword → IP ranges map (corrected region-specific allocations)
     private val COUNTRY_IP_RANGES: Map<Set<String>, List<IpBlock>> = mapOf(
-        setOf("中国", "china", "cn") to listOf(
+        setOf("", "china", "cn") to listOf(
             IpBlock(1, 80, 83), IpBlock(14, 0, 31), IpBlock(27, 0, 31),
             IpBlock(36, 0, 47), IpBlock(42, 0, 63), IpBlock(58, 16, 63),
             IpBlock(59, 32, 127), IpBlock(60, 0, 255), IpBlock(61, 0, 255),
@@ -368,7 +369,7 @@ object FingerprintGenerator {
             IpBlock(219, 128, 255), IpBlock(220, 0, 255), IpBlock(221, 0, 255),
             IpBlock(222, 0, 255), IpBlock(223, 0, 255)
         ),
-        setOf("日本", "japan", "jp") to listOf(
+        setOf("", "japan", "jp") to listOf(
             IpBlock(1, 33, 36), IpBlock(14, 192, 207), IpBlock(27, 80, 127),
             IpBlock(36, 48, 63), IpBlock(42, 124, 127), IpBlock(43, 224, 255),
             IpBlock(49, 96, 127), IpBlock(59, 128, 191), IpBlock(60, 32, 63),
@@ -380,7 +381,7 @@ object FingerprintGenerator {
             IpBlock(175, 0, 31), IpBlock(202, 32, 63), IpBlock(210, 128, 191),
             IpBlock(211, 0, 63), IpBlock(219, 0, 127)
         ),
-        setOf("韩国", "korea", "kr") to listOf(
+        setOf("", "korea", "kr") to listOf(
             IpBlock(1, 208, 223), IpBlock(14, 32, 63), IpBlock(27, 0, 31),
             IpBlock(39, 0, 31), IpBlock(49, 0, 31), IpBlock(58, 64, 95),
             IpBlock(59, 0, 31), IpBlock(61, 32, 95), IpBlock(106, 0, 31),
@@ -390,7 +391,7 @@ object FingerprintGenerator {
             IpBlock(210, 192, 223), IpBlock(211, 160, 255), IpBlock(218, 128, 191),
             IpBlock(220, 64, 127), IpBlock(221, 128, 191), IpBlock(222, 96, 127)
         ),
-        setOf("英国", "uk", "britain") to listOf(
+        setOf("", "uk", "britain") to listOf(
             IpBlock(2, 24, 31), IpBlock(5, 56, 63), IpBlock(31, 48, 55),
             IpBlock(51, 0, 63), IpBlock(77, 64, 127), IpBlock(78, 128, 191),
             IpBlock(79, 64, 127), IpBlock(80, 0, 63), IpBlock(81, 64, 127),
@@ -399,7 +400,7 @@ object FingerprintGenerator {
             IpBlock(178, 128, 159), IpBlock(185, 0, 31), IpBlock(193, 0, 63),
             IpBlock(194, 128, 159), IpBlock(212, 0, 63), IpBlock(217, 128, 191)
         ),
-        setOf("德国", "germany", "de") to listOf(
+        setOf("", "germany", "de") to listOf(
             IpBlock(2, 16, 23), IpBlock(5, 0, 15), IpBlock(31, 0, 15),
             IpBlock(46, 0, 31), IpBlock(62, 0, 63), IpBlock(78, 0, 63),
             IpBlock(79, 192, 255), IpBlock(80, 64, 127), IpBlock(81, 0, 63),
@@ -410,7 +411,7 @@ object FingerprintGenerator {
             IpBlock(193, 128, 159), IpBlock(194, 0, 31), IpBlock(195, 0, 63),
             IpBlock(212, 64, 127), IpBlock(213, 0, 63), IpBlock(217, 0, 63)
         ),
-        setOf("法国", "france", "fr") to listOf(
+        setOf("", "france", "fr") to listOf(
             IpBlock(2, 0, 15), IpBlock(5, 32, 47), IpBlock(31, 32, 47),
             IpBlock(37, 0, 63), IpBlock(46, 32, 63), IpBlock(62, 128, 191),
             IpBlock(77, 128, 191), IpBlock(78, 192, 255), IpBlock(80, 128, 191),
@@ -420,7 +421,7 @@ object FingerprintGenerator {
             IpBlock(193, 192, 223), IpBlock(194, 160, 191), IpBlock(195, 64, 127),
             IpBlock(212, 128, 191), IpBlock(213, 64, 127)
         ),
-        setOf("俄罗斯", "russia", "ru") to listOf(
+        setOf("", "russia", "ru") to listOf(
             IpBlock(2, 56, 63), IpBlock(5, 128, 191), IpBlock(31, 128, 191),
             IpBlock(37, 128, 191), IpBlock(46, 128, 191), IpBlock(62, 64, 127),
             IpBlock(77, 0, 63), IpBlock(78, 64, 127), IpBlock(79, 128, 191),
@@ -432,14 +433,14 @@ object FingerprintGenerator {
             IpBlock(194, 192, 223), IpBlock(195, 128, 191), IpBlock(212, 192, 255),
             IpBlock(213, 128, 191), IpBlock(217, 64, 127)
         ),
-        setOf("巴西", "brazil", "br") to listOf(
+        setOf("", "brazil", "br") to listOf(
             IpBlock(131, 0, 63), IpBlock(138, 0, 63), IpBlock(143, 0, 63),
             IpBlock(152, 0, 63), IpBlock(164, 0, 63), IpBlock(168, 0, 127),
             IpBlock(170, 0, 127), IpBlock(177, 0, 255), IpBlock(179, 0, 255),
             IpBlock(186, 0, 255), IpBlock(187, 0, 255), IpBlock(189, 0, 255),
             IpBlock(191, 0, 255), IpBlock(200, 0, 255), IpBlock(201, 0, 255)
         ),
-        setOf("印度", "india") to listOf(
+        setOf("", "india") to listOf(
             IpBlock(1, 0, 15), IpBlock(14, 128, 191), IpBlock(27, 32, 63),
             IpBlock(36, 224, 255), IpBlock(39, 32, 63), IpBlock(42, 64, 95),
             IpBlock(43, 192, 223), IpBlock(49, 32, 63), IpBlock(59, 192, 223),
@@ -449,7 +450,7 @@ object FingerprintGenerator {
             IpBlock(182, 64, 95), IpBlock(202, 0, 31), IpBlock(203, 0, 31),
             IpBlock(210, 0, 31)
         ),
-        setOf("澳大利亚", "australia", "au") to listOf(
+        setOf("", "australia", "au") to listOf(
             IpBlock(1, 120, 127), IpBlock(14, 0, 15), IpBlock(27, 64, 79),
             IpBlock(43, 128, 159), IpBlock(49, 128, 175), IpBlock(58, 0, 15),
             IpBlock(59, 160, 175), IpBlock(101, 0, 31), IpBlock(103, 64, 95),
@@ -458,7 +459,7 @@ object FingerprintGenerator {
             IpBlock(122, 192, 255), IpBlock(124, 0, 63), IpBlock(175, 32, 63),
             IpBlock(180, 0, 31), IpBlock(202, 128, 159), IpBlock(203, 0, 63)
         ),
-        setOf("加拿大", "canada", "ca") to listOf(
+        setOf("", "canada", "ca") to listOf(
             IpBlock(24, 32, 63), IpBlock(64, 128, 191), IpBlock(65, 0, 63),
             IpBlock(66, 128, 191), IpBlock(67, 192, 255), IpBlock(69, 0, 63),
             IpBlock(70, 0, 63), IpBlock(72, 0, 63), IpBlock(74, 192, 255),
@@ -468,7 +469,7 @@ object FingerprintGenerator {
             IpBlock(198, 128, 191), IpBlock(204, 64, 127), IpBlock(206, 0, 63),
             IpBlock(207, 0, 63), IpBlock(209, 0, 63)
         ),
-        setOf("新加坡", "singapore", "sg") to listOf(
+        setOf("", "singapore", "sg") to listOf(
             IpBlock(1, 32, 39), IpBlock(13, 228, 231), IpBlock(14, 224, 239),
             IpBlock(27, 96, 111), IpBlock(42, 96, 103), IpBlock(43, 160, 175),
             IpBlock(49, 176, 191), IpBlock(52, 76, 79), IpBlock(58, 96, 111),
@@ -477,7 +478,7 @@ object FingerprintGenerator {
             IpBlock(119, 64, 79), IpBlock(122, 0, 15), IpBlock(175, 64, 79),
             IpBlock(202, 160, 175), IpBlock(203, 64, 95), IpBlock(210, 32, 47)
         ),
-        setOf("香港", "hongkong", "hk") to listOf(
+        setOf("", "hongkong", "hk") to listOf(
             IpBlock(1, 64, 79), IpBlock(14, 240, 255), IpBlock(27, 112, 127),
             IpBlock(42, 104, 111), IpBlock(43, 176, 191), IpBlock(49, 192, 207),
             IpBlock(58, 112, 127), IpBlock(59, 176, 191), IpBlock(101, 64, 79),
@@ -486,7 +487,7 @@ object FingerprintGenerator {
             IpBlock(175, 80, 95), IpBlock(180, 32, 47), IpBlock(202, 176, 191),
             IpBlock(203, 128, 159), IpBlock(210, 48, 63), IpBlock(218, 192, 207)
         ),
-        setOf("台湾", "taiwan", "tw") to listOf(
+        setOf("", "taiwan", "tw") to listOf(
             IpBlock(1, 160, 175), IpBlock(14, 208, 223), IpBlock(27, 128, 143),
             IpBlock(36, 64, 79), IpBlock(42, 112, 119), IpBlock(49, 208, 223),
             IpBlock(59, 224, 239), IpBlock(60, 64, 95), IpBlock(61, 128, 159),
@@ -497,7 +498,7 @@ object FingerprintGenerator {
             IpBlock(210, 64, 95), IpBlock(211, 192, 223), IpBlock(218, 208, 223),
             IpBlock(220, 128, 191)
         ),
-        setOf("欧洲", "europe", "eu") to listOf(
+        setOf("", "europe", "eu") to listOf(
             IpBlock(2, 0, 63), IpBlock(5, 0, 63), IpBlock(31, 0, 63),
             IpBlock(37, 0, 127), IpBlock(46, 0, 127), IpBlock(62, 0, 255),
             IpBlock(77, 0, 255), IpBlock(78, 0, 255), IpBlock(79, 0, 255),
@@ -511,7 +512,7 @@ object FingerprintGenerator {
             IpBlock(193, 0, 255), IpBlock(194, 0, 255), IpBlock(195, 0, 255),
             IpBlock(212, 0, 255), IpBlock(213, 0, 255), IpBlock(217, 0, 255)
         ),
-        setOf("亚洲", "asia") to listOf(
+        setOf("", "asia") to listOf(
             IpBlock(1, 0, 255), IpBlock(14, 0, 255), IpBlock(27, 0, 255),
             IpBlock(36, 0, 255), IpBlock(42, 0, 255), IpBlock(43, 0, 255),
             IpBlock(49, 0, 255), IpBlock(58, 0, 255), IpBlock(59, 0, 255),
@@ -553,7 +554,7 @@ object FingerprintGenerator {
 }
 
 /**
- * 生成的指纹数据 — 完整一致的浏览器身份
+ *  — 
  */
 data class GeneratedFingerprint(
     val userAgent: String,

@@ -22,7 +22,7 @@ internal class AiResponseParser(
             if (text != null) {
                 Result.success(text)
             } else {
-                Result.failure(Exception("无法解析响应"))
+                Result.failure(Exception("None"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -39,7 +39,7 @@ internal class AiResponseParser(
             if (text != null) {
                 Result.success(text)
             } else {
-                Result.failure(Exception("无法解析响应"))
+                Result.failure(Exception("None"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -55,7 +55,7 @@ internal class AiResponseParser(
             if (content != null) {
                 Result.success(content)
             } else {
-                Result.failure(Exception("无法解析响应"))
+                Result.failure(Exception("None"))
             }
         } catch (e: Exception) {
             Result.failure(e)

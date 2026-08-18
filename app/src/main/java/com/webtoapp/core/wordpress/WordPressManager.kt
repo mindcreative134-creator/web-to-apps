@@ -53,19 +53,19 @@ object WordPressManager {
         try {
             // Note: brief English comment.
             if (!WordPressDependencyManager.isAllReady(context)) {
-                AppLogger.e(TAG, "依赖未就绪，无法创建项目")
+                AppLogger.e(TAG, "，NoneCreate")
                 return@withContext null
             }
             
             val projectId = UUID.randomUUID().toString().take(8)
             val projectDir = getProjectDir(context, projectId)
             
-            AppLogger.i(TAG, "创建 WordPress 项目: $projectId")
+            AppLogger.i(TAG, "Create WordPress : $projectId")
             
             // Note: brief English comment.
             val wpSourceDir = File(WordPressDependencyManager.getDepsDir(context), "wordpress")
             copyDirectory(wpSourceDir, projectDir)
-            AppLogger.i(TAG, "WordPress 核心已复制")
+            AppLogger.i(TAG, "WordPress Copied")
             
             // Note: brief English comment.
             installSqlitePlugin(context, projectDir)
@@ -73,10 +73,10 @@ object WordPressManager {
             // Note: brief English comment.
             generateWpConfig(projectDir, siteTitle)
             
-            AppLogger.i(TAG, "WordPress 项目创建完成: $projectId (${projectDir.absolutePath})")
+            AppLogger.i(TAG, "WordPress Create: $projectId (${projectDir.absolutePath})")
             projectId
         } catch (e: Exception) {
-            AppLogger.e(TAG, "创建 WordPress 项目失败", e)
+            AppLogger.e(TAG, "Create WordPress Failed", e)
             null
         }
     }
@@ -96,10 +96,10 @@ object WordPressManager {
             
             // Note: brief English comment.
             val themeName = extractZipFromUri(context, themeZipUri, themesDir)
-            AppLogger.i(TAG, "主题已导入: $themeName")
+            AppLogger.i(TAG, "Import: $themeName")
             themeName
         } catch (e: Exception) {
-            AppLogger.e(TAG, "导入主题失败", e)
+            AppLogger.e(TAG, "ImportFailed", e)
             null
         }
     }
@@ -118,10 +118,10 @@ object WordPressManager {
             pluginsDir.mkdirs()
             
             val pluginName = extractZipFromUri(context, pluginZipUri, pluginsDir)
-            AppLogger.i(TAG, "插件已导入: $pluginName")
+            AppLogger.i(TAG, "Import: $pluginName")
             pluginName
         } catch (e: Exception) {
-            AppLogger.e(TAG, "导入插件失败", e)
+            AppLogger.e(TAG, "ImportFailed", e)
             null
         }
     }
@@ -168,10 +168,10 @@ object WordPressManager {
             // Note: brief English comment.
             generateWpConfig(projectDir, "My Site")
             
-            AppLogger.i(TAG, "完整 WordPress 项目已导入: $projectId")
+            AppLogger.i(TAG, " WordPress Import: $projectId")
             true
         } catch (e: Exception) {
-            AppLogger.e(TAG, "导入完整 WordPress 项目失败", e)
+            AppLogger.e(TAG, "Import WordPress Failed", e)
             false
         }
     }
@@ -183,10 +183,10 @@ object WordPressManager {
         return try {
             val projectDir = getProjectDir(context, projectId)
             projectDir.deleteRecursively()
-            AppLogger.i(TAG, "项目已删除: $projectId")
+            AppLogger.i(TAG, "Delete: $projectId")
             true
         } catch (e: Exception) {
-            AppLogger.e(TAG, "删除项目失败: $projectId", e)
+            AppLogger.e(TAG, "DeleteFailed: $projectId", e)
             false
         }
     }
@@ -241,18 +241,18 @@ object WordPressManager {
         val pluginLoadPhp = File(projectDir, "wp-content/plugins/sqlite-database-integration/load.php")
         
         if (!pluginLoadPhp.exists()) {
-            AppLogger.d(TAG, "SQLite 插件未安装，跳过 db.php 检查")
+            AppLogger.d(TAG, "SQLite ， db.php ")
             return
         }
         
         if (!dbPhp.exists()) {
-            AppLogger.w(TAG, "db.php 不存在，正在生成...")
+            AppLogger.w(TAG, "db.php ，Generating...")
             generateDbPhp(dbPhp)
         } else {
             // Note: brief English comment.
             val content = dbPhp.readText()
             if (!content.contains("sqlite-database-integration")) {
-                AppLogger.w(TAG, "db.php 未正确引用 SQLite 插件，重新生成")
+                AppLogger.w(TAG, "db.php  SQLite ，")
                 generateDbPhp(dbPhp)
             }
         }
@@ -284,11 +284,11 @@ object WordPressManager {
         try {
             // Note: brief English comment.
             if (!isRedirectingToInstall(baseUrl)) {
-                AppLogger.d(TAG, "WordPress 已安装，跳过自动安装")
+                AppLogger.d(TAG, "WordPress ，")
                 return@withContext true
             }
             
-            AppLogger.i(TAG, "WordPress 未安装，开始自动安装...")
+            AppLogger.i(TAG, "WordPress ，...")
             
             // Note: brief English comment.
             val installUrl = java.net.URL("$baseUrl/wp-admin/install.php?step=2")
@@ -323,26 +323,26 @@ object WordPressManager {
                 }
                 // Note: brief English comment.
                 val snippet = responseBody.take(500).replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
-                AppLogger.d(TAG, "安装响应: code=$installCode, bodyLen=${responseBody.length}, snippet=$snippet")
+                AppLogger.d(TAG, ": code=$installCode, bodyLen=${responseBody.length}, snippet=$snippet")
                 // Note: brief English comment.
                 installSuccess = responseBody.contains("wp-login.php") || 
                     responseBody.contains("installed") ||
                     responseBody.contains("Success") ||
-                    responseBody.contains("成功")
+                    responseBody.contains("Success")
                 if (!installSuccess) {
-                    AppLogger.w(TAG, "安装响应未包含成功标志，可能安装未完成")
+                    AppLogger.w(TAG, "Success，")
                 }
             } catch (e: Exception) {
-                AppLogger.w(TAG, "读取安装响应失败: ${e.message}")
+                AppLogger.w(TAG, "Failed: ${e.message}")
             }
             installConn.disconnect()
             
             if (installCode !in 200..399) {
-                AppLogger.e(TAG, "WordPress 自动安装失败 (code=$installCode)")
+                AppLogger.e(TAG, "WordPress Failed (code=$installCode)")
                 return@withContext false
             }
             
-            AppLogger.i(TAG, "WordPress 自动安装请求完成 (code=$installCode)")
+            AppLogger.i(TAG, "WordPress  (code=$installCode)")
             
             // Note: brief English comment.
             // Note: brief English comment.
@@ -350,20 +350,20 @@ object WordPressManager {
                 kotlinx.coroutines.delay(INSTALL_VERIFY_INTERVAL_MS)
                 try {
                     if (!isRedirectingToInstall(baseUrl)) {
-                        AppLogger.i(TAG, "WordPress 安装验证成功 (尝试 ${attempt + 1})")
+                        AppLogger.i(TAG, "WordPress Success ( ${attempt + 1})")
                         return@withContext true
                     }
-                    AppLogger.d(TAG, "WordPress 安装验证: 仍重定向到 install.php (尝试 ${attempt + 1})")
+                    AppLogger.d(TAG, "WordPress :  install.php ( ${attempt + 1})")
                 } catch (e: Exception) {
-                    AppLogger.d(TAG, "WordPress 安装验证异常 (尝试 ${attempt + 1}): ${e.message}")
+                    AppLogger.d(TAG, "WordPress  ( ${attempt + 1}): ${e.message}")
                 }
             }
             
             // Note: brief English comment.
-            AppLogger.w(TAG, "WordPress 安装验证超时 (${MAX_INSTALL_VERIFY_RETRIES} 次)，继续加载")
+            AppLogger.w(TAG, "WordPress  (${MAX_INSTALL_VERIFY_RETRIES} )，")
             true
         } catch (e: Exception) {
-            AppLogger.e(TAG, "WordPress 自动安装异常", e)
+            AppLogger.e(TAG, "WordPress ", e)
             false
         }
     }
@@ -410,13 +410,13 @@ object WordPressManager {
         val dbPhp = File(projectDir, "wp-content/db.php")
         if (dbCopy.exists()) {
             dbCopy.copyTo(dbPhp, overwrite = true)
-            AppLogger.d(TAG, "db.copy 已复制为 db.php")
+            AppLogger.d(TAG, "db.copy Copied db.php")
         }
         
         // Note: brief English comment.
         // Note: brief English comment.
         if (!dbPhp.exists()) {
-            AppLogger.w(TAG, "db.copy 不存在，手动生成 db.php drop-in")
+            AppLogger.w(TAG, "db.copy ， db.php drop-in")
             generateDbPhp(dbPhp)
         }
         
@@ -426,7 +426,7 @@ object WordPressManager {
         if (dbPhp.exists() && loadPhp.exists()) {
             val dbPhpContent = dbPhp.readText()
             if (!dbPhpContent.contains("sqlite-database-integration")) {
-                AppLogger.w(TAG, "db.php 未正确引用 SQLite 插件，重新生成")
+                AppLogger.w(TAG, "db.php  SQLite ，")
                 generateDbPhp(dbPhp)
             }
         }
@@ -434,7 +434,7 @@ object WordPressManager {
         // Note: brief English comment.
         File(projectDir, "wp-content/database").mkdirs()
         
-        AppLogger.i(TAG, "SQLite 插件已安装 (db.php=${dbPhp.exists()}, load.php=${loadPhp.exists()})")
+        AppLogger.i(TAG, "SQLite  (db.php=${dbPhp.exists()}, load.php=${loadPhp.exists()})")
     }
     
     /**
@@ -548,7 +548,7 @@ if (!defined('ABSPATH')) {
 require_once ABSPATH . 'wp-settings.php';
 """)
         
-        AppLogger.i(TAG, "wp-config.php 已生成")
+        AppLogger.i(TAG, "wp-config.php ")
     }
     
     /**
@@ -609,7 +609,7 @@ require_once ABSPATH . 'wp-settings.php';
                 
                 // Note: brief English comment.
                 if (!outFile.canonicalPath.startsWith(destDir.canonicalPath)) {
-                    AppLogger.w(TAG, "跳过不安全的 zip 条目: ${entry.name}")
+                    AppLogger.w(TAG, " zip : ${entry.name}")
                     zipInputStream.closeEntry()
                     entry = zipInputStream.nextEntry
                     continue

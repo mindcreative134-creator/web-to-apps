@@ -22,17 +22,17 @@ import com.webtoapp.data.model.FloatingBorderStyle
 import com.webtoapp.data.model.FloatingWindowConfig
 
 /**
- * 悬浮小窗管理器 V2
- * 管理悬浮窗的创建、拖拽、大小调整和透明度控制
+ * Floating Window V2
+ * Floating WindowCreate、、Opacity
  *
- * V2 新功能：
- * - 独立宽高控制（widthPercent / heightPercent）
- * - 边缘吸附（拖拽到屏幕边缘自动贴合）
- * - 右下角缩放手柄（手势拖拽调整窗口大小）
- * - 自定义圆角半径与边框样式
- * - 自动隐藏标题栏（3秒无操作后隐藏，触摸时恢复）
- * - 锁定位置模式
- * - 弹性动画（最小化/恢复时有 overshoot 弹跳效果）
+ * V2 ：
+ * - （widthPercent / heightPercent）
+ * - Edge Snapping（）
+ * - Resize Handle（Window Size）
+ * - CustomCorner RadiusBorder Style
+ * - Auto-hide Title Bar（3None，）
+ * - Lock Position
+ * - （/ overshoot ）
  */
 class FloatingWindowManager(private val context: Context) {
 
@@ -42,15 +42,15 @@ class FloatingWindowManager(private val context: Context) {
         private const val KEY_POS_X = "position_x"
         private const val KEY_POS_Y = "position_y"
 
-        // 标题栏高度 dp
+        // Height dp
         private const val TITLE_BAR_HEIGHT_DP = 40
-        // 最小化按钮大小 dp
+        //  dp
         private const val MINI_BUTTON_SIZE_DP = 56
-        // 缩放手柄大小 dp
+        // Resize Handle dp
         private const val RESIZE_HANDLE_SIZE_DP = 28
-        // 边缘吸附阈值 px
+        // Edge Snapping px
         private const val EDGE_SNAP_THRESHOLD_PX = 60
-        // 自动隐藏标题栏延迟 ms
+        // Auto-hide Title Bar ms
         private const val AUTO_HIDE_TITLE_DELAY_MS = 3000L
     }
 
@@ -58,26 +58,26 @@ class FloatingWindowManager(private val context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val handler = Handler(Looper.getMainLooper())
 
-    // 悬浮窗视图
+    // Floating Window
     private var floatingView: View? = null
-    // 最小化按钮
+    // Note
     private var miniButton: View? = null
-    // 悬浮窗中的 WebView
+    // Floating Window WebView
     private var webView: WebView? = null
-    // 标题栏引用
+    // Note
     private var titleBarView: View? = null
-    // 当前配置
+    // Current
     private var config: FloatingWindowConfig = FloatingWindowConfig()
-    // 窗口参数
+    // Note
     private var windowParams: WindowManager.LayoutParams? = null
-    // 最小化按钮参数
+    // Note
     private var miniParams: WindowManager.LayoutParams? = null
-    // 状态
+    // Note
     private var isMinimized: Boolean = false
     private var isShowing: Boolean = false
     private var isTitleBarHidden: Boolean = false
 
-    // 自动隐藏标题栏 Runnable
+    // Auto-hide Title Bar Runnable
     private val autoHideTitleRunnable = Runnable {
         if (config.autoHideTitleBar && config.showTitleBar && !isTitleBarHidden) {
             titleBarView?.animate()?.alpha(0f)?.translationY(-titleBarView!!.height.toFloat())
@@ -87,12 +87,12 @@ class FloatingWindowManager(private val context: Context) {
         }
     }
 
-    // 回调
+    // Note
     var onWebViewCreated: ((WebView) -> Unit)? = null
     var onDismiss: (() -> Unit)? = null
 
     /**
-     * 创建并显示悬浮窗
+     * CreateFloating Window
      */
     @SuppressLint("ClickableViewAccessibility")
     fun show(config: FloatingWindowConfig, appName: String = "", url: String = "") {
@@ -100,7 +100,7 @@ class FloatingWindowManager(private val context: Context) {
 
         this.config = config
 
-        // 计算窗口尺寸（使用独立宽高，向后兼容 windowSizePercent）
+        // （， windowSizePercent）
         val displayMetrics = context.resources.displayMetrics
         val screenWidth = displayMetrics.widthPixels
         val screenHeight = displayMetrics.heightPixels
@@ -109,7 +109,7 @@ class FloatingWindowManager(private val context: Context) {
         val width = (screenWidth * effectiveWidth / 100)
         val height = (screenHeight * effectiveHeight / 100)
 
-        // 创建窗口参数
+        // Create
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -126,7 +126,7 @@ class FloatingWindowManager(private val context: Context) {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            // 恢复上次位置或居中
+            // Note
             if (config.rememberPosition) {
                 x = prefs.getInt(KEY_POS_X, (screenWidth - width) / 2)
                 y = prefs.getInt(KEY_POS_Y, (screenHeight - height) / 2)
@@ -137,41 +137,41 @@ class FloatingWindowManager(private val context: Context) {
             alpha = config.opacity / 100f
         }
 
-        // 创建悬浮窗布局
+        // CreateFloating Window
         floatingView = createFloatingLayout(appName)
 
-        // 添加到 WindowManager
+        //  WindowManager
         try {
             windowManager.addView(floatingView, windowParams)
             isShowing = true
             isMinimized = false
 
-            // 加载 URL
+            //  URL
             if (url.isNotBlank()) {
                 webView?.loadUrl(url)
             }
 
-            // 如果配置了启动时最小化
+            // Start Minimized
             if (config.startMinimized) {
                 minimize()
             }
 
-            // 启动自动隐藏标题栏计时
+            // Auto-hide Title Bar
             scheduleAutoHideTitleBar()
 
-            AppLogger.i(TAG, "悬浮窗已显示: width=${effectiveWidth}%, height=${effectiveHeight}%, opacity=${config.opacity}%")
+            AppLogger.i(TAG, "Floating Window: width=${effectiveWidth}%, height=${effectiveHeight}%, opacity=${config.opacity}%")
         } catch (e: Exception) {
-            AppLogger.e(TAG, "显示悬浮窗失败", e)
+            AppLogger.e(TAG, "Floating WindowFailed", e)
         }
     }
 
     /**
-     * 获取内部 WebView 实例
+     *  WebView 
      */
     fun getWebView(): WebView? = webView
 
     /**
-     * 创建悬浮窗布局
+     * CreateFloating Window
      */
     @SuppressLint("ClickableViewAccessibility", "SetJavaScriptEnabled")
     private fun createFloatingLayout(appName: String): View {
@@ -179,19 +179,19 @@ class FloatingWindowManager(private val context: Context) {
         val titleBarHeight = (TITLE_BAR_HEIGHT_DP * density).toInt()
         val cornerRadius = (config.cornerRadius * density)
 
-        // 根容器
+        // Note
         val rootLayout = FrameLayout(context).apply {
             background = createStyledBackground(cornerRadius)
             clipToOutline = true
             elevation = 8 * density
         }
 
-        // 内容容器（垂直排列标题栏 + WebView）
+        // （ + WebView）
         val contentLayout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
         }
 
-        // 标题栏（用于拖拽）
+        // （）
         if (config.showTitleBar) {
             val titleBar = createTitleBar(appName, titleBarHeight, density)
             titleBarView = titleBar
@@ -201,7 +201,7 @@ class FloatingWindowManager(private val context: Context) {
             ))
         }
 
-        // WebView 容器
+        // WebView 
         val webViewContainer = FrameLayout(context)
         webView = WebView(context).apply {
             settings.javaScriptEnabled = true
@@ -209,7 +209,7 @@ class FloatingWindowManager(private val context: Context) {
             settings.setSupportZoom(true)
             settings.builtInZoomControls = true
             settings.displayZoomControls = false
-            // 触摸时恢复标题栏
+            // Note
             setOnTouchListener { _, event ->
                 if (event.action == MotionEvent.ACTION_DOWN) {
                     restoreTitleBarIfHidden()
@@ -233,7 +233,7 @@ class FloatingWindowManager(private val context: Context) {
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
 
-        // 缩放手柄（右下角）
+        // Resize Handle（）
         if (config.showResizeHandle) {
             val resizeHandle = createResizeHandle(density)
             val handleSize = (RESIZE_HANDLE_SIZE_DP * density).toInt()
@@ -244,25 +244,25 @@ class FloatingWindowManager(private val context: Context) {
             rootLayout.addView(resizeHandle, handleLp)
         }
 
-        // 通知回调
+        // Note
         webView?.let { onWebViewCreated?.invoke(it) }
 
         return rootLayout
     }
 
     /**
-     * 创建标题栏
+     * Create
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun createTitleBar(appName: String, height: Int, density: Float): View {
         val titleBar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(0xFF1E1E2E.toInt()) // 深色标题栏
+            setBackgroundColor(0xFF1E1E2E.toInt()) // 
             gravity = Gravity.CENTER_VERTICAL
             setPadding((12 * density).toInt(), 0, (4 * density).toInt(), 0)
         }
 
-        // 拖拽指示器
+        // Note
         val dragIndicator = TextView(context).apply {
             text = "⠿"
             setTextColor(0x99AAAACC.toInt())
@@ -271,7 +271,7 @@ class FloatingWindowManager(private val context: Context) {
         }
         titleBar.addView(dragIndicator)
 
-        // 标题文本
+        // Note
         val titleText = TextView(context).apply {
             text = appName.ifBlank { "WebToApp" }
             setTextColor(0xFFD0D0E0.toInt())
@@ -282,15 +282,15 @@ class FloatingWindowManager(private val context: Context) {
             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
         ))
 
-        // 最小化按钮
+        // Note
         val minimizeBtn = createTitleButton("─", 0xFFD0D0E0.toInt(), density) { minimize() }
         titleBar.addView(minimizeBtn)
 
-        // 关闭按钮
+        // Close
         val closeBtn = createTitleButton("✕", 0xFFFF6B6B.toInt(), density) { dismiss() }
         titleBar.addView(closeBtn)
 
-        // 拖拽逻辑（仅非锁定时）
+        // （）
         if (!config.lockPosition) {
             setupDragHandler(titleBar)
         }
@@ -299,7 +299,7 @@ class FloatingWindowManager(private val context: Context) {
     }
 
     /**
-     * 创建标题栏按钮
+     * Create
      */
     private fun createTitleButton(symbol: String, color: Int, density: Float, onClick: () -> Unit): View {
         return TextView(context).apply {
@@ -316,7 +316,7 @@ class FloatingWindowManager(private val context: Context) {
     }
 
     /**
-     * 创建缩放手柄
+     * CreateResize Handle
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun createResizeHandle(density: Float): View {
@@ -325,7 +325,7 @@ class FloatingWindowManager(private val context: Context) {
             textSize = 14f
             setTextColor(0x88AAAACC.toInt())
             gravity = Gravity.CENTER
-            // 圆角背景
+            // Note
             background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                 setColor(0x44333355.toInt())
@@ -360,12 +360,12 @@ class FloatingWindowManager(private val context: Context) {
                     try {
                         windowManager.updateViewLayout(floatingView, windowParams)
                     } catch (e: Exception) {
-                        AppLogger.w(TAG, "缩放窗口失败", e)
+                        AppLogger.w(TAG, "Failed", e)
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    // 更新 config 中的百分比
+                    //  config 
                     val dm = context.resources.displayMetrics
                     val wPercent = ((windowParams?.width ?: dm.widthPixels) * 100 / dm.widthPixels).coerceIn(30, 100)
                     val hPercent = ((windowParams?.height ?: dm.heightPixels) * 100 / dm.heightPixels).coerceIn(30, 100)
@@ -380,7 +380,7 @@ class FloatingWindowManager(private val context: Context) {
     }
 
     /**
-     * 设置拖拽处理（含边缘吸附）
+     * Settings（Edge Snapping）
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun setupDragHandler(dragView: View) {
@@ -398,7 +398,7 @@ class FloatingWindowManager(private val context: Context) {
                     initialTouchX = event.rawX
                     initialTouchY = event.rawY
                     isDragging = false
-                    // 恢复标题栏
+                    // Note
                     restoreTitleBarIfHidden()
                     scheduleAutoHideTitleBar()
                     true
@@ -407,7 +407,7 @@ class FloatingWindowManager(private val context: Context) {
                     val dx = event.rawX - initialTouchX
                     val dy = event.rawY - initialTouchY
 
-                    // 超过阈值才开始拖拽（避免误触）
+                    // （）
                     if (!isDragging && (dx * dx + dy * dy > 100)) {
                         isDragging = true
                     }
@@ -418,18 +418,18 @@ class FloatingWindowManager(private val context: Context) {
                         try {
                             windowManager.updateViewLayout(floatingView, windowParams)
                         } catch (e: Exception) {
-                            AppLogger.w(TAG, "更新窗口位置失败", e)
+                            AppLogger.w(TAG, "Failed", e)
                         }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     if (isDragging) {
-                        // 边缘吸附
+                        // Edge Snapping
                         if (config.edgeSnapping) {
                             performEdgeSnap()
                         }
-                        // 保存位置
+                        // Save
                         if (config.rememberPosition) {
                             savePosition()
                         }
@@ -442,7 +442,7 @@ class FloatingWindowManager(private val context: Context) {
     }
 
     /**
-     * 边缘吸附逻辑
+     * Edge Snapping
      */
     private fun performEdgeSnap() {
         val params = windowParams ?: return
@@ -456,29 +456,29 @@ class FloatingWindowManager(private val context: Context) {
         var snapY = params.y
         var didSnap = false
 
-        // 左边缘吸附
+        // Edge Snapping
         if (params.x < EDGE_SNAP_THRESHOLD_PX) {
             snapX = 0
             didSnap = true
         }
-        // 右边缘吸附
+        // Edge Snapping
         if (params.x + winW > screenW - EDGE_SNAP_THRESHOLD_PX) {
             snapX = screenW - winW
             didSnap = true
         }
-        // 顶部吸附
+        // Note
         if (params.y < EDGE_SNAP_THRESHOLD_PX) {
             snapY = 0
             didSnap = true
         }
-        // 底部吸附
+        // Note
         if (params.y + winH > screenH - EDGE_SNAP_THRESHOLD_PX) {
             snapY = screenH - winH
             didSnap = true
         }
 
         if (didSnap) {
-            // 动画吸附到边缘
+            // Note
             val startX = params.x
             val startY = params.y
             val finalX = snapX
@@ -501,7 +501,7 @@ class FloatingWindowManager(private val context: Context) {
     }
 
     /**
-     * 保存窗口位置
+     * Save
      */
     private fun savePosition() {
         prefs.edit()
@@ -511,7 +511,7 @@ class FloatingWindowManager(private val context: Context) {
     }
 
     /**
-     * 调度自动隐藏标题栏
+     * Auto-hide Title Bar
      */
     private fun scheduleAutoHideTitleBar() {
         handler.removeCallbacks(autoHideTitleRunnable)
@@ -521,7 +521,7 @@ class FloatingWindowManager(private val context: Context) {
     }
 
     /**
-     * 恢复被隐藏的标题栏
+     * 
      */
     private fun restoreTitleBarIfHidden() {
         if (isTitleBarHidden && titleBarView != null) {
@@ -537,13 +537,13 @@ class FloatingWindowManager(private val context: Context) {
     }
 
     /**
-     * 最小化为悬浮按钮
+     * 
      */
     @SuppressLint("ClickableViewAccessibility")
     fun minimize() {
         if (isMinimized || !isShowing) return
 
-        // 隐藏悬浮窗（带缩放动画）
+        // Floating Window（）
         floatingView?.animate()?.scaleX(0.1f)?.scaleY(0.1f)?.alpha(0f)
             ?.setDuration(200)?.withEndAction {
                 floatingView?.visibility = View.GONE
@@ -555,7 +555,7 @@ class FloatingWindowManager(private val context: Context) {
         val density = context.resources.displayMetrics.density
         val buttonSize = (MINI_BUTTON_SIZE_DP * density).toInt()
 
-        // 创建窗口参数
+        // Create
         val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -582,21 +582,21 @@ class FloatingWindowManager(private val context: Context) {
             windowManager.addView(miniButton, miniParams)
             isMinimized = true
 
-            // 弹出动画
+            // Note
             miniButton?.scaleX = 0f
             miniButton?.scaleY = 0f
             miniButton?.animate()?.scaleX(1f)?.scaleY(1f)
                 ?.setDuration(300)?.setInterpolator(OvershootInterpolator(1.2f))
                 ?.start()
 
-            AppLogger.d(TAG, "悬浮窗已最小化")
+            AppLogger.d(TAG, "Floating Window")
         } catch (e: Exception) {
-            AppLogger.e(TAG, "最小化失败", e)
+            AppLogger.e(TAG, "Failed", e)
         }
     }
 
     /**
-     * 创建最小化按钮
+     * Create
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun createMiniButton(size: Int, density: Float): View {
@@ -615,10 +615,10 @@ class FloatingWindowManager(private val context: Context) {
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
 
-        // 点击恢复
+        // Note
         button.setOnClickListener { restore() }
 
-        // 拖拽最小化按钮
+        // Note
         var initialX = 0
         var initialY = 0
         var initialTouchX = 0f
@@ -633,7 +633,7 @@ class FloatingWindowManager(private val context: Context) {
                     initialTouchX = event.rawX
                     initialTouchY = event.rawY
                     isDragging = false
-                    false // 不消费，让 onClick 有机会触发
+                    false // ， onClick 
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - initialTouchX
@@ -654,7 +654,7 @@ class FloatingWindowManager(private val context: Context) {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (isDragging) {
-                        // 同步位置到窗口参数
+                        // Note
                         windowParams?.x = miniParams?.x ?: 0
                         windowParams?.y = miniParams?.y ?: 0
                         if (config.rememberPosition) {
@@ -673,12 +673,12 @@ class FloatingWindowManager(private val context: Context) {
     }
 
     /**
-     * 从最小化恢复
+     * 
      */
     fun restore() {
         if (!isMinimized || !isShowing) return
 
-        // 移除最小化按钮（带缩放动画）
+        // （）
         miniButton?.animate()?.scaleX(0f)?.scaleY(0f)?.alpha(0f)
             ?.setDuration(150)?.withEndAction {
                 try {
@@ -687,11 +687,11 @@ class FloatingWindowManager(private val context: Context) {
                 miniButton = null
             }?.start()
 
-        // 恢复悬浮窗位置到最小化按钮位置
+        // Floating Window
         windowParams?.x = miniParams?.x ?: windowParams?.x ?: 0
         windowParams?.y = miniParams?.y ?: windowParams?.y ?: 0
 
-        // 显示悬浮窗（带弹出动画）
+        // Floating Window（）
         floatingView?.visibility = View.VISIBLE
         floatingView?.scaleX = 0.1f
         floatingView?.scaleY = 0.1f
@@ -703,16 +703,16 @@ class FloatingWindowManager(private val context: Context) {
         try {
             windowManager.updateViewLayout(floatingView, windowParams)
         } catch (e: Exception) {
-            AppLogger.w(TAG, "恢复窗口位置失败", e)
+            AppLogger.w(TAG, "Failed", e)
         }
 
         isMinimized = false
         scheduleAutoHideTitleBar()
-        AppLogger.d(TAG, "悬浮窗已恢复")
+        AppLogger.d(TAG, "Floating Window")
     }
 
     /**
-     * 更新窗口大小
+     * Window Size
      */
     fun updateSize(percent: Int) {
         val clamped = percent.coerceIn(30, 100)
@@ -727,12 +727,12 @@ class FloatingWindowManager(private val context: Context) {
                 windowManager.updateViewLayout(floatingView, windowParams)
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "更新窗口大小失败", e)
+            AppLogger.w(TAG, "Window SizeFailed", e)
         }
     }
 
     /**
-     * 更新透明度
+     * Opacity
      */
     fun updateOpacity(opacity: Int) {
         val clamped = opacity.coerceIn(30, 100)
@@ -745,26 +745,26 @@ class FloatingWindowManager(private val context: Context) {
                 windowManager.updateViewLayout(floatingView, windowParams)
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "更新透明度失败", e)
+            AppLogger.w(TAG, "OpacityFailed", e)
         }
     }
 
     /**
-     * 关闭悬浮窗
+     * CloseFloating Window
      */
     fun dismiss() {
         if (!isShowing) return
 
-        // 取消自动隐藏定时器
+        // Cancel
         handler.removeCallbacks(autoHideTitleRunnable)
 
         try {
-            // 保存位置
+            // Save
             if (config.rememberPosition) {
                 savePosition()
             }
 
-            // 清理 WebView
+            //  WebView
             webView?.let { wv ->
                 wv.stopLoading()
                 wv.onPause()
@@ -776,11 +776,11 @@ class FloatingWindowManager(private val context: Context) {
             webView = null
             titleBarView = null
 
-            // 移除最小化按钮
+            // Note
             miniButton?.let { windowManager.removeView(it) }
             miniButton = null
 
-            // 移除悬浮窗
+            // Floating Window
             floatingView?.let { windowManager.removeView(it) }
             floatingView = null
 
@@ -789,35 +789,35 @@ class FloatingWindowManager(private val context: Context) {
             isTitleBarHidden = false
 
             onDismiss?.invoke()
-            AppLogger.i(TAG, "悬浮窗已关闭")
+            AppLogger.i(TAG, "Floating WindowClose")
         } catch (e: Exception) {
-            AppLogger.e(TAG, "关闭悬浮窗失败", e)
+            AppLogger.e(TAG, "CloseFloating WindowFailed", e)
         }
     }
 
     /**
-     * 是否正在显示
+     * 
      */
     fun isShowing(): Boolean = isShowing
 
     /**
-     * 是否已最小化
+     * 
      */
     fun isMinimized(): Boolean = isMinimized
 
-    // ==================== 辅助方法 ====================
+    // ====================  ====================
 
     /**
-     * 创建带样式的圆角矩形背景（根据 borderStyle 配置）
+     * Create（ borderStyle ）
      */
     private fun createStyledBackground(cornerRadius: Float): android.graphics.drawable.Drawable {
         return android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-            setColor(0xFF1A1A2E.toInt()) // 深色背景
+            setColor(0xFF1A1A2E.toInt()) // 
             this.cornerRadius = cornerRadius
-            // 根据边框样式设置
+            // Border StyleSettings
             when (config.borderStyle) {
-                FloatingBorderStyle.NONE -> { /* 不设置边框 */ }
+                FloatingBorderStyle.NONE -> { /* Settings */ }
                 FloatingBorderStyle.SUBTLE -> {
                     setStroke(2, 0xFF333355.toInt())
                 }
@@ -832,7 +832,7 @@ class FloatingWindowManager(private val context: Context) {
     }
 
     /**
-     * 创建圆形背景
+     * Create
      */
     private fun createCircleBackground(): android.graphics.drawable.Drawable {
         return android.graphics.drawable.GradientDrawable().apply {

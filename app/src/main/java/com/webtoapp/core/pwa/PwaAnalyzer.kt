@@ -8,50 +8,50 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * PWA 网站分析器
+ * PWA Website
  *
- * 分析目标网站的 PWA 配置（manifest.json、meta 标签），
- * 提取应用名称、图标、主题色、显示模式等信息，用于一键填充 App 配置。
+ * Website PWA （manifest.json、meta ），
+ * App Name、Icon、Theme Color、， App 。
  *
- * 工作流程:
- * 1. 下载目标网站 HTML
- * 2. 在 HTML 中查找 <link rel="manifest"> 标签
- * 3. 下载并解析 manifest.json
- * 4. 如果没有 manifest，从 HTML meta 标签提取信息（fallback）
- * 5. 返回 PwaAnalysisResult
+ * :
+ * 1. Website HTML
+ * 2.  HTML  <link rel="manifest"> 
+ * 3.  manifest.json
+ * 4.  manifest， HTML meta （fallback）
+ * 5. Back PwaAnalysisResult
  */
 object PwaAnalyzer {
 
     private const val TAG = "PwaAnalyzer"
     private const val CONNECT_TIMEOUT = 10_000  // 10s
     private const val READ_TIMEOUT = 15_000     // 15s
-    private const val MAX_HTML_SIZE = 512 * 1024 // 512 KB — 只需 <head> 部分
+    private const val MAX_HTML_SIZE = 512 * 1024 // 512 KB —  <head> 
 
     /**
-     * 分析指定 URL 的 PWA 配置
+     *  URL  PWA 
      * 
-     * @param url 目标网站 URL
-     * @return PwaAnalysisResult 分析结果
+     * @param url Website URL
+     * @return PwaAnalysisResult 
      */
     suspend fun analyze(url: String): PwaAnalysisResult = withContext(Dispatchers.IO) {
         try {
             val normalizedUrl = normalizeUrl(url)
             AppLogger.i(TAG, "Starting PWA analysis for: $normalizedUrl")
 
-            // Step 1: 下载 HTML
+            // Step 1:  HTML
             val html = downloadHtml(normalizedUrl)
             if (html.isNullOrBlank()) {
                 AppLogger.w(TAG, "Failed to download HTML from $normalizedUrl")
                 return@withContext PwaAnalysisResult(
-                    errorMessage = "无法访问网站"
+                    errorMessage = "NoneWebsite"
                 )
             }
 
-            // Step 2: 查找 manifest.json URL
+            // Step 2:  manifest.json URL
             val manifestUrl = extractManifestUrl(html, normalizedUrl)
             AppLogger.d(TAG, "Manifest URL: $manifestUrl")
 
-            // Step 3: 尝试下载并解析 manifest.json
+            // Step 3:  manifest.json
             if (manifestUrl != null) {
                 val manifestJson = downloadJson(manifestUrl)
                 if (manifestJson != null) {
@@ -61,20 +61,20 @@ object PwaAnalyzer {
                 }
             }
 
-            // Step 4: Fallback — 从 HTML meta 标签提取
+            // Step 4: Fallback —  HTML meta 
             AppLogger.d(TAG, "No manifest found, falling back to meta tags")
             return@withContext extractFromMetaTags(html, normalizedUrl)
 
         } catch (e: Exception) {
             AppLogger.e(TAG, "PWA analysis failed", e)
             PwaAnalysisResult(
-                errorMessage = "分析失败: ${e.message}"
+                errorMessage = "Failed: ${e.message}"
             )
         }
     }
 
     // ═══════════════════════════════════════════
-    //  URL 处理
+    //  URL 
     // ═══════════════════════════════════════════
 
     private fun normalizeUrl(url: String): String {
@@ -86,7 +86,7 @@ object PwaAnalyzer {
     }
 
     /**
-     * 解析相对 URL 为绝对 URL
+     *  URL  URL
      */
     private fun resolveUrl(base: String, relative: String): String {
         if (relative.startsWith("http://") || relative.startsWith("https://")) {
@@ -95,7 +95,7 @@ object PwaAnalyzer {
         return try {
             URL(URL(base), relative).toString()
         } catch (e: Exception) {
-            // 手动拼接
+            // Note
             val baseUrl = URL(base)
             if (relative.startsWith("/")) {
                 "${baseUrl.protocol}://${baseUrl.host}${if (baseUrl.port > 0 && baseUrl.port != baseUrl.defaultPort) ":${baseUrl.port}" else ""}$relative"
@@ -107,7 +107,7 @@ object PwaAnalyzer {
     }
 
     /**
-     * 从 URL 中提取域名
+     *  URL 
      */
     fun extractHost(url: String): String? {
         return try {
@@ -118,7 +118,7 @@ object PwaAnalyzer {
     }
 
     // ═══════════════════════════════════════════
-    //  网络下载
+    // Note
     // ═══════════════════════════════════════════
 
     private fun downloadHtml(url: String): String? {
@@ -139,7 +139,7 @@ object PwaAnalyzer {
                     return null
                 }
 
-                // 只读取前 MAX_HTML_SIZE 字节（我们只需要 <head> 部分）
+                //  MAX_HTML_SIZE （ <head> ）
                 val stream = conn.inputStream
                 val bytes = ByteArray(MAX_HTML_SIZE)
                 var totalRead = 0
@@ -187,20 +187,20 @@ object PwaAnalyzer {
     }
 
     // ═══════════════════════════════════════════
-    //  HTML 解析
+    //  HTML 
     // ═══════════════════════════════════════════
 
     /**
-     * 从 HTML 中提取 manifest.json 的 URL
-     * 查找: <link rel="manifest" href="/manifest.json">
+     *  HTML  manifest.json  URL
+     * : <link rel="manifest" href="/manifest.json">
      */
     private fun extractManifestUrl(html: String, baseUrl: String): String? {
-        // 正则匹配 <link rel="manifest" href="...">
-        // 支持属性顺序不同的情况
+        //  <link rel="manifest" href="...">
+        // Note
         val patterns = listOf(
-            // rel 在 href 前
+            // rel  href 
             """<link\s+[^>]*rel\s*=\s*["']manifest["'][^>]*href\s*=\s*["']([^"']+)["'][^>]*/?>""".toRegex(RegexOption.IGNORE_CASE),
-            // href 在 rel 前
+            // href  rel 
             """<link\s+[^>]*href\s*=\s*["']([^"']+)["'][^>]*rel\s*=\s*["']manifest["'][^>]*/?>""".toRegex(RegexOption.IGNORE_CASE)
         )
 
@@ -212,7 +212,7 @@ object PwaAnalyzer {
             }
         }
 
-        // 尝试常见路径
+        // Note
         val commonPaths = listOf(
             "/manifest.json",
             "/manifest.webmanifest",
@@ -230,11 +230,11 @@ object PwaAnalyzer {
     }
 
     // ═══════════════════════════════════════════
-    //  Manifest 解析
+    //  Manifest 
     // ═══════════════════════════════════════════
 
     /**
-     * 解析 manifest.json
+     *  manifest.json
      */
     private fun parseManifest(jsonStr: String, baseUrl: String): PwaManifest {
         val json = JSONObject(jsonStr)
@@ -272,10 +272,10 @@ object PwaAnalyzer {
     }
 
     /**
-     * 从 manifest 构建分析结果
+     *  manifest Build
      */
     private fun buildResultFromManifest(manifest: PwaManifest, baseUrl: String): PwaAnalysisResult {
-        // 选择最佳图标：优先 maskable 的大图标，其次 any，最后最大的
+        // Icon： maskable Icon， any，
         val bestIcon = manifest.icons
             .sortedWith(compareByDescending<PwaIcon> { it.purpose?.contains("maskable") == true }
                 .thenByDescending { it.maxSizePixels })
@@ -297,11 +297,11 @@ object PwaAnalyzer {
     }
 
     // ═══════════════════════════════════════════
-    //  Meta 标签 Fallback
+    //  Meta  Fallback
     // ═══════════════════════════════════════════
 
     /**
-     * 从 HTML meta 标签提取 PWA 相关信息
+     *  HTML meta  PWA 
      */
     private fun extractFromMetaTags(html: String, baseUrl: String): PwaAnalysisResult {
         val themeColor = extractMetaContent(html, "theme-color")
@@ -327,7 +327,7 @@ object PwaAnalyzer {
     }
 
     /**
-     * 提取 <meta name="xxx" content="xxx">
+     *  <meta name="xxx" content="xxx">
      */
     private fun extractMetaContent(html: String, name: String): String? {
         val patterns = listOf(
@@ -342,7 +342,7 @@ object PwaAnalyzer {
     }
 
     /**
-     * 提取 <meta property="xxx" content="xxx">
+     *  <meta property="xxx" content="xxx">
      */
     private fun extractMetaProperty(html: String, property: String): String? {
         val patterns = listOf(
@@ -357,7 +357,7 @@ object PwaAnalyzer {
     }
 
     /**
-     * 提取 <title>xxx</title>
+     *  <title>xxx</title>
      */
     private fun extractTitle(html: String): String? {
         val match = """<title[^>]*>([^<]+)</title>""".toRegex(RegexOption.IGNORE_CASE).find(html)
@@ -365,7 +365,7 @@ object PwaAnalyzer {
     }
 
     /**
-     * 提取 Apple Touch Icon
+     *  Apple Touch Icon
      * <link rel="apple-touch-icon" href="xxx">
      */
     private fun extractAppleTouchIcon(html: String, baseUrl: String): String? {
@@ -383,7 +383,7 @@ object PwaAnalyzer {
     }
 
     /**
-     * 提取 favicon
+     *  favicon
      * <link rel="icon" href="xxx">
      * <link rel="shortcut icon" href="xxx">
      */
@@ -403,26 +403,26 @@ object PwaAnalyzer {
     }
 
     // ═══════════════════════════════════════════
-    //  工具方法
+    // Note
     // ═══════════════════════════════════════════
 
     /**
-     * 推断 Deep Link 域名
-     * 从 manifest scope、start_url 和原始 URL 中推断应该绑定的域名
+     *  Deep Link 
+     *  manifest scope、start_url  URL 
      */
     fun suggestDeepLinkHosts(result: PwaAnalysisResult, originalUrl: String): List<String> {
         val hosts = mutableSetOf<String>()
         
-        // 从原始 URL 提取域名
+        //  URL 
         extractHost(originalUrl)?.let { hosts.add(it) }
         
-        // 从 scope 提取域名
+        //  scope 
         result.scope?.let { extractHost(it) }?.let { hosts.add(it) }
         
-        // 从 start_url 提取域名
+        //  start_url 
         result.startUrl?.let { extractHost(it) }?.let { hosts.add(it) }
 
-        // 移除 www. 前缀重复
+        //  www. 
         val normalized = hosts.toMutableSet()
         hosts.forEach { host ->
             if (host.startsWith("www.")) {
@@ -436,7 +436,7 @@ object PwaAnalyzer {
     }
 
     /**
-     * JSONObject 工具：返回非空非 blank 的字符串，否则 null
+     * JSONObject ：Back blank ， null
      */
     private fun JSONObject.optStringOrNull(key: String): String? {
         val value = optString(key, "")
@@ -444,18 +444,18 @@ object PwaAnalyzer {
     }
 
     /**
-     * 标准化颜色值
-     * 支持: #RGB → #RRGGBB, rgb(r,g,b) → #RRGGBB
+     * 
+     * : #RGB → #RRGGBB, rgb(r,g,b) → #RRGGBB
      */
     private fun String.normalizeColor(): String? {
         val trimmed = trim()
 
-        // 已经是 #RRGGBB 格式
+        //  #RRGGBB 
         if (trimmed.matches("""^#[0-9A-Fa-f]{6}$""".toRegex())) {
             return trimmed.uppercase()
         }
 
-        // #RGB 格式
+        // #RGB 
         if (trimmed.matches("""^#[0-9A-Fa-f]{3}$""".toRegex())) {
             val r = trimmed[1]
             val g = trimmed[2]
@@ -463,12 +463,12 @@ object PwaAnalyzer {
             return "#$r$r$g$g$b$b".uppercase()
         }
 
-        // #RRGGBBAA 格式 — 截取前6位
+        // #RRGGBBAA  — 6
         if (trimmed.matches("""^#[0-9A-Fa-f]{8}$""".toRegex())) {
             return trimmed.substring(0, 7).uppercase()
         }
         
-        // rgb(r, g, b) 格式
+        // rgb(r, g, b) 
         val rgbMatch = """rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)""".toRegex(RegexOption.IGNORE_CASE).find(trimmed)
         if (rgbMatch != null) {
             val r = rgbMatch.groupValues[1].toInt().coerceIn(0, 255)
@@ -477,7 +477,7 @@ object PwaAnalyzer {
             return String.format("#%02X%02X%02X", r, g, b)
         }
 
-        // CSS 命名颜色 — 常见的几种
+        // CSS  — 
         val namedColors = mapOf(
             "white" to "#FFFFFF", "black" to "#000000",
             "red" to "#FF0000", "green" to "#008000", "blue" to "#0000FF",

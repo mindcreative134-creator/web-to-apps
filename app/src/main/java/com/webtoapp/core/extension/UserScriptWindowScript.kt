@@ -259,7 +259,7 @@ object UserScriptWindowScript {
     var _LANG = (navigator.language || 'zh').toLowerCase().startsWith('ar') ? 'ar' :
                 (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
     var _I18N = {
-        zh: { minimize: '最小化', close: '关闭' },
+        zh: { minimize: '', close: 'Close' },
         en: { minimize: 'Minimize', close: 'Close' },
         ar: { minimize: 'تصغير', close: 'إغلاق' }
     };

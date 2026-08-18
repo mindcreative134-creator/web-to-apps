@@ -13,8 +13,8 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * 网站截图服务
- * 使用 enableSlowWholeDocumentDraw + 离屏 WebView 截图
+ * WebsiteScreenshot
+ *  enableSlowWholeDocumentDraw +  WebView Screenshot
  */
 class WebsiteScreenshotService(private val context: Context) {
     
@@ -60,7 +60,7 @@ class WebsiteScreenshotService(private val context: Context) {
     }
     
     /**
-     * 截取网站截图
+     * WebsiteScreenshot
      */
     suspend fun captureScreenshot(appId: Long, url: String): String? {
         val scheme = android.net.Uri.parse(url).scheme?.lowercase(java.util.Locale.ROOT)
@@ -77,7 +77,7 @@ class WebsiteScreenshotService(private val context: Context) {
                 AppLogger.i("ScreenshotFlow", startMessage)
                 Log.i("ScreenshotFlow", startMessage)
                 val isFileUrl = scheme == "file"
-                // 启用完整文档渲染（离屏 WebView 必需）
+                // Enable（ WebView ）
                 if (!slowDrawEnabled) {
                     try {
                         WebView.enableSlowWholeDocumentDraw()
@@ -107,7 +107,7 @@ class WebsiteScreenshotService(private val context: Context) {
                     }
                 }
                 
-                // 先 measure + layout，让 WebView 有尺寸
+                //  measure + layout， WebView 
                 webView.measure(
                     View.MeasureSpec.makeMeasureSpec(SCREENSHOT_WIDTH, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(SCREENSHOT_HEIGHT, View.MeasureSpec.EXACTLY)
@@ -131,7 +131,7 @@ class WebsiteScreenshotService(private val context: Context) {
                         description: String?, failingUrl: String?
                     ) {
                         super.onReceivedError(view, errorCode, description, failingUrl)
-                        AppLogger.w(TAG, "页面加载出错: $failingUrl → $description")
+                        AppLogger.w(TAG, ": $failingUrl → $description")
                         val errorMessage = "service page error: appId=$appId, code=$errorCode, failingUrl=$failingUrl, description=$description"
                         AppLogger.i("ScreenshotFlow", errorMessage)
                         Log.i("ScreenshotFlow", errorMessage)
@@ -141,13 +141,13 @@ class WebsiteScreenshotService(private val context: Context) {
                     }
                 }
                 
-                AppLogger.d(TAG, "开始加载: $url")
+                AppLogger.d(TAG, ": $url")
                 val loadMessage = "service loadUrl: appId=$appId, url=$url"
                 AppLogger.i("ScreenshotFlow", loadMessage)
                 Log.i("ScreenshotFlow", loadMessage)
                 webView.loadUrl(url)
                 
-                // 等待页面加载完成或超时
+                // Note
                 val loadCompleted = withTimeoutOrNull(LOAD_TIMEOUT_MS) {
                     pageLoaded.await()
                 }
@@ -155,10 +155,10 @@ class WebsiteScreenshotService(private val context: Context) {
                 AppLogger.i("ScreenshotFlow", waitMessage)
                 Log.i("ScreenshotFlow", waitMessage)
                 
-                // 无论成功与否，等 2 秒让内容渲染
+                // NoneSuccess， 2 
                 delay(RENDER_DELAY_MS)
                 
-                // 重新 layout 后截图
+                //  layout Screenshot
                 val path = doCapture(webView, appId)
                 destroyWebView(webView)
                 val resultMessage = "service capture finished: appId=$appId, path=$path"
@@ -166,7 +166,7 @@ class WebsiteScreenshotService(private val context: Context) {
                 Log.i("ScreenshotFlow", resultMessage)
                 path
             } catch (e: Exception) {
-                AppLogger.e(TAG, "截图失败: $url → ${e.message}")
+                AppLogger.e(TAG, "ScreenshotFailed: $url → ${e.message}")
                 val exceptionMessage = "service exception: appId=$appId, url=$url, error=${e.message}"
                 AppLogger.e("ScreenshotFlow", exceptionMessage, e)
                 Log.e("ScreenshotFlow", exceptionMessage, e)
@@ -176,11 +176,11 @@ class WebsiteScreenshotService(private val context: Context) {
     }
     
     /**
-     * 执行截图：measure → layout → draw → save
+     * Screenshot：measure → layout → draw → save
      */
     private fun doCapture(webView: WebView, appId: Long): String? {
         return try {
-            // 重新 measure + layout 确保最新内容
+            //  measure + layout 
             webView.measure(
                 View.MeasureSpec.makeMeasureSpec(SCREENSHOT_WIDTH, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(SCREENSHOT_HEIGHT, View.MeasureSpec.EXACTLY)
@@ -191,18 +191,18 @@ class WebsiteScreenshotService(private val context: Context) {
             val canvas = android.graphics.Canvas(bitmap)
             webView.draw(canvas)
             
-            // 检查是否全白（空白截图）
+            // （Screenshot）
             val pixel = bitmap.getPixel(SCREENSHOT_WIDTH / 2, SCREENSHOT_HEIGHT / 2)
             if (pixel == android.graphics.Color.WHITE.toInt()) {
                 val pixel2 = bitmap.getPixel(SCREENSHOT_WIDTH / 4, SCREENSHOT_HEIGHT / 4)
                 if (pixel2 == android.graphics.Color.WHITE.toInt()) {
-                    AppLogger.w(TAG, "截图疑似空白，仍然保存")
+                    AppLogger.w(TAG, "Screenshot，Save")
                 }
             }
             
             saveBitmap(appId, bitmap)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "捕获 Bitmap 失败: ${e.message}")
+            AppLogger.e(TAG, " Bitmap Failed: ${e.message}")
             null
         }
     }
@@ -222,10 +222,10 @@ class WebsiteScreenshotService(private val context: Context) {
                 fos.flush()
             }
             bitmap.recycle()
-            AppLogger.d(TAG, "截图已保存: ${file.absolutePath} (${file.length()} bytes)")
+            AppLogger.d(TAG, "ScreenshotSave: ${file.absolutePath} (${file.length()} bytes)")
             file.absolutePath
         } catch (e: Exception) {
-            AppLogger.e(TAG, "保存截图失败: ${e.message}")
+            AppLogger.e(TAG, "SaveScreenshotFailed: ${e.message}")
             bitmap.recycle()
             null
         }

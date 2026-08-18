@@ -36,7 +36,7 @@ object DebugTestPages {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>基础HTML测试页</title>
+    <title>HTML</title>
     <style>
         body { font-family: system-ui, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
         h1 { color: #333; }
@@ -49,42 +49,42 @@ object DebugTestPages {
     </style>
 </head>
 <body>
-    <h1>🧪 基础HTML测试页</h1>
-    <p>这是一个用于测试扩展模块的基础页面。</p>
+    <h1>🧪 HTML</h1>
+    <p>Extension Modules。</p>
     
     <div class="card">
-        <h2>文本内容</h2>
-        <p>这是一段普通文本。<strong>这是粗体</strong>，<em>这是斜体</em>。</p>
-        <p class="highlight">这是一个高亮提示框。</p>
+        <h2></h2>
+        <p>。<strong></strong>，<em></em>。</p>
+        <p class="highlight">Notice。</p>
     </div>
     
     <div class="card">
-        <h2>链接</h2>
+        <h2>Link</h2>
         <ul>
-            <li><a href="https://example.com">示例链接1</a></li>
-            <li><a href="https://test.com">示例链接2</a></li>
-            <li><a href="#section">页内锚点</a></li>
+            <li><a href="https://example.com">Link1</a></li>
+            <li><a href="https://test.com">Link2</a></li>
+            <li><a href="#section"></a></li>
         </ul>
     </div>
     
     <div class="card">
-        <h2>按钮</h2>
-        <button onclick="alert('按钮被点击!')">点击我</button>
-        <button class="close-btn" onclick="this.parentElement.style.display='none'">关闭按钮</button>
+        <h2></h2>
+        <button onclick="alert('!')"></button>
+        <button class="close-btn" onclick="this.parentElement.style.display='none'">Close</button>
     </div>
     
     <div class="card">
-        <h2>图片</h2>
-        <img src="https://via.placeholder.com/400x200" alt="测试图片">
+        <h2></h2>
+        <img src="https://via.placeholder.com/400x200" alt="">
     </div>
     
     <div class="card" id="section">
-        <h2>表格</h2>
+        <h2></h2>
         <table border="1" style="width:100%;border-collapse:collapse;">
-            <tr><th>名称</th><th>数值</th><th>状态</th></tr>
-            <tr><td>项目A</td><td>100</td><td>正常</td></tr>
-            <tr><td>项目B</td><td>200</td><td>警告</td></tr>
-            <tr><td>项目C</td><td>300</td><td>错误</td></tr>
+            <tr><th></th><th></th><th></th></tr>
+            <tr><td>A</td><td>100</td><td></td></tr>
+            <tr><td>B</td><td>200</td><td>Warning</td></tr>
+            <tr><td>C</td><td>300</td><td>Error</td></tr>
         </table>
     </div>
 </body>
@@ -106,7 +106,7 @@ object DebugTestPages {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>表单测试页</title>
+    <title></title>
     <style>
         body { font-family: system-ui, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; }
         .form-group { margin: 15px 0; }
@@ -116,47 +116,47 @@ object DebugTestPages {
     </style>
 </head>
 <body>
-    <h1>📝 表单测试页</h1>
+    <h1>📝 </h1>
     <form id="testForm">
         <div class="form-group">
-            <label for="username">用户名</label>
-            <input type="text" id="username" name="username" placeholder="请输入用户名">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" placeholder="Username">
         </div>
         <div class="form-group">
-            <label for="email">邮箱</label>
-            <input type="email" id="email" name="email" placeholder="请输入邮箱">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" placeholder="Email">
         </div>
         <div class="form-group">
-            <label for="password">密码</label>
-            <input type="password" id="password" name="password" placeholder="请输入密码">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" placeholder="Password">
         </div>
         <div class="form-group">
-            <label for="phone">手机号</label>
-            <input type="tel" id="phone" name="phone" placeholder="请输入手机号">
+            <label for="phone"></label>
+            <input type="tel" id="phone" name="phone" placeholder="">
         </div>
         <div class="form-group">
-            <label for="gender">性别</label>
+            <label for="gender"></label>
             <select id="gender" name="gender">
-                <option value="">请选择</option>
-                <option value="male">男</option>
-                <option value="female">女</option>
+                <option value=""></option>
+                <option value="male"></option>
+                <option value="female"></option>
             </select>
         </div>
         <div class="form-group">
-            <label for="bio">个人简介</label>
-            <textarea id="bio" name="bio" rows="4" placeholder="请输入个人简介"></textarea>
+            <label for="bio"></label>
+            <textarea id="bio" name="bio" rows="4" placeholder=""></textarea>
         </div>
         <div class="form-group">
-            <label><input type="checkbox" name="agree"> 我同意服务条款</label>
+            <label><input type="checkbox" name="agree"> </label>
         </div>
-        <button type="submit">提交</button>
+        <button type="submit"></button>
     </form>
     <script>
         document.getElementById('testForm').onsubmit = function(e) {
             e.preventDefault();
             const data = new FormData(this);
-            console.log('表单数据:', Object.fromEntries(data));
-            alert('表单已提交！查看控制台获取数据。');
+            console.log(':', Object.fromEntries(data));
+            alert('！。');
         };
     </script>
 </body>
@@ -177,7 +177,7 @@ object DebugTestPages {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>媒体测试页</title>
+    <title></title>
     <style>
         body { font-family: system-ui, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
         .media-section { margin: 20px 0; padding: 15px; background: #f5f5f5; border-radius: 8px; }
@@ -187,33 +187,33 @@ object DebugTestPages {
     </style>
 </head>
 <body>
-    <h1>🎬 媒体测试页</h1>
+    <h1>🎬 </h1>
     
     <div class="media-section">
-        <h2>图片画廊</h2>
+        <h2></h2>
         <div class="gallery">
-            <img src="https://via.placeholder.com/300x200/FF6B6B/fff?text=Image+1" alt="图片1">
-            <img src="https://via.placeholder.com/300x200/4ECDC4/fff?text=Image+2" alt="图片2">
-            <img src="https://via.placeholder.com/300x200/45B7D1/fff?text=Image+3" alt="图片3">
-            <img src="https://via.placeholder.com/300x200/96CEB4/fff?text=Image+4" alt="图片4">
-            <img src="https://via.placeholder.com/300x200/FFEAA7/333?text=Image+5" alt="图片5">
-            <img src="https://via.placeholder.com/300x200/DDA0DD/fff?text=Image+6" alt="图片6">
+            <img src="https://via.placeholder.com/300x200/FF6B6B/fff?text=Image+1" alt="1">
+            <img src="https://via.placeholder.com/300x200/4ECDC4/fff?text=Image+2" alt="2">
+            <img src="https://via.placeholder.com/300x200/45B7D1/fff?text=Image+3" alt="3">
+            <img src="https://via.placeholder.com/300x200/96CEB4/fff?text=Image+4" alt="4">
+            <img src="https://via.placeholder.com/300x200/FFEAA7/333?text=Image+5" alt="5">
+            <img src="https://via.placeholder.com/300x200/DDA0DD/fff?text=Image+6" alt="6">
         </div>
     </div>
     
     <div class="media-section">
-        <h2>视频播放器</h2>
+        <h2></h2>
         <video controls poster="https://via.placeholder.com/800x450/333/fff?text=Video+Poster">
             <source src="https://www.w3schools.com/html/mov_bbb.mp4" type="video/mp4">
-            您的浏览器不支持视频播放。
+            。
         </video>
     </div>
     
     <div class="media-section">
-        <h2>音频播放器</h2>
+        <h2></h2>
         <audio controls>
             <source src="https://www.w3schools.com/html/horse.mp3" type="audio/mpeg">
-            您的浏览器不支持音频播放。
+            。
         </audio>
     </div>
 </body>
@@ -234,7 +234,7 @@ object DebugTestPages {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>广告模拟测试页</title>
+    <title>Ad</title>
     <style>
         body { font-family: system-ui, sans-serif; padding: 20px; }
         .content { max-width: 800px; margin: 0 auto; }
@@ -252,45 +252,45 @@ object DebugTestPages {
 </head>
 <body>
     <div class="content">
-        <h1>🛡️ 广告模拟测试页</h1>
-        <p>此页面模拟各种广告元素，用于测试广告拦截模块。</p>
+        <h1>🛡️ Ad</h1>
+        <p>Ad，Ad。</p>
         
         <div class="ad-banner">
-            <h3>📢 横幅广告 (class="ad-banner")</h3>
-            <p>这是一个模拟的横幅广告</p>
+            <h3>📢 Ad (class="ad-banner")</h3>
+            <p>Ad</p>
         </div>
         
-        <p>这是正常的页面内容，不应该被隐藏。</p>
+        <p>，。</p>
         
         <div class="ads-container">
-            <h3>📢 广告容器 (class="ads-container")</h3>
-            <p>这是另一个广告区域</p>
+            <h3>📢 Ad (class="ads-container")</h3>
+            <p>Ad</p>
         </div>
         
-        <p>更多正常内容...</p>
+        <p>...</p>
         
         <div class="advertisement">
-            <h3>📢 广告区 (class="advertisement")</h3>
+            <h3>📢 Ad (class="advertisement")</h3>
             <p>Advertisement Area</p>
         </div>
         
         <div data-ad="true">
-            <h3>📢 数据广告 (data-ad="true")</h3>
+            <h3>📢 Ad (data-ad="true")</h3>
             <p>Data Ad Element</p>
         </div>
         
         <div class="sponsored">
-            <h4>赞助内容 (class="sponsored")</h4>
-            <p>这是赞助商内容</p>
+            <h4> (class="sponsored")</h4>
+            <p></p>
         </div>
     </div>
     
     <div class="overlay" id="overlay"></div>
     <div id="popup-ad">
         <span class="close-btn" onclick="document.getElementById('popup-ad').style.display='none';document.getElementById('overlay').style.display='none';">✕</span>
-        <h2>🎁 弹窗广告</h2>
-        <p>恭喜！您获得了一个测试弹窗！</p>
-        <button onclick="document.getElementById('popup-ad').style.display='none';document.getElementById('overlay').style.display='none';">关闭</button>
+        <h2>🎁 Ad</h2>
+        <p>！！</p>
+        <button onclick="document.getElementById('popup-ad').style.display='none';document.getElementById('overlay').style.display='none';">Close</button>
     </div>
 </body>
 </html>
@@ -310,7 +310,7 @@ object DebugTestPages {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>弹窗测试页</title>
+    <title></title>
     <style>
         body { font-family: system-ui, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; }
         button { padding: 12px 24px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
@@ -323,36 +323,36 @@ object DebugTestPages {
     </style>
 </head>
 <body>
-    <h1>💬 弹窗测试页</h1>
-    <p>点击按钮测试各种弹窗：</p>
+    <h1>💬 </h1>
+    <p>：</p>
     
-    <button onclick="document.getElementById('modal1').style.display='block'">打开模态框</button>
-    <button onclick="alert('这是一个 Alert 弹窗')">Alert 弹窗</button>
-    <button onclick="confirm('这是一个 Confirm 弹窗')">Confirm 弹窗</button>
-    <button onclick="prompt('这是一个 Prompt 弹窗')">Prompt 弹窗</button>
-    <button onclick="window.open('about:blank', '_blank', 'width=400,height=300')">打开新窗口</button>
-    <button onclick="Notification.requestPermission()">请求通知权限</button>
+    <button onclick="document.getElementById('modal1').style.display='block'"></button>
+    <button onclick="alert(' Alert ')">Alert </button>
+    <button onclick="confirm(' Confirm ')">Confirm </button>
+    <button onclick="prompt(' Prompt ')">Prompt </button>
+    <button onclick="window.open('about:blank', '_blank', 'width=400,height=300')"></button>
+    <button onclick="Notification.requestPermission()"></button>
     
     <div id="modal1" class="modal">
         <div class="modal-content">
             <span class="modal-close" onclick="this.parentElement.parentElement.style.display='none'">×</span>
-            <h2>模态对话框</h2>
-            <p>这是一个模态对话框示例。</p>
-            <button onclick="this.parentElement.parentElement.style.display='none'">关闭</button>
+            <h2></h2>
+            <p>。</p>
+            <button onclick="this.parentElement.parentElement.style.display='none'">Close</button>
         </div>
     </div>
     
     <div class="cookie-banner" id="cookieBanner">
-        🍪 本网站使用 Cookie 来提升您的体验。
-        <button onclick="this.parentElement.style.display='none'" style="margin-left:20px;">接受</button>
-        <button onclick="this.parentElement.style.display='none'">拒绝</button>
+        🍪 Website Cookie 。
+        <button onclick="this.parentElement.style.display='none'" style="margin-left:20px;"></button>
+        <button onclick="this.parentElement.style.display='none'"></button>
     </div>
     
     <div class="notification-prompt" id="notifPrompt">
-        🔔 是否允许发送通知？
+        🔔 Send？
         <div style="margin-top:10px;">
-            <button onclick="this.parentElement.parentElement.style.display='none'">允许</button>
-            <button onclick="this.parentElement.parentElement.style.display='none'">拒绝</button>
+            <button onclick="this.parentElement.parentElement.style.display='none'"></button>
+            <button onclick="this.parentElement.parentElement.style.display='none'"></button>
         </div>
     </div>
 </body>
@@ -373,7 +373,7 @@ object DebugTestPages {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>滚动测试页</title>
+    <title></title>
     <style>
         body { font-family: system-ui, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
         .section { min-height: 500px; padding: 30px; margin: 20px 0; border-radius: 10px; }
@@ -384,23 +384,23 @@ object DebugTestPages {
     </style>
 </head>
 <body>
-    <div class="scroll-indicator" id="scrollIndicator">滚动: 0%</div>
+    <div class="scroll-indicator" id="scrollIndicator">: 0%</div>
     
-    <h1>📜 滚动测试页</h1>
-    <p>这是一个长页面，用于测试滚动相关的扩展模块。</p>
+    <h1>📜 </h1>
+    <p>，Extension Modules。</p>
     
-    <div class="section"><h2>第 1 节</h2><p>向下滚动查看更多内容...</p></div>
-    <div class="section"><h2>第 2 节</h2><p>继续滚动...</p></div>
-    <div class="section"><h2>第 3 节</h2><p>还有更多...</p></div>
-    <div class="section"><h2>第 4 节</h2><p>快到底了...</p></div>
-    <div class="section"><h2>第 5 节</h2><p>这是最后一节！</p></div>
+    <div class="section"><h2> 1 </h2><p>...</p></div>
+    <div class="section"><h2> 2 </h2><p>...</p></div>
+    <div class="section"><h2> 3 </h2><p>...</p></div>
+    <div class="section"><h2> 4 </h2><p>...</p></div>
+    <div class="section"><h2> 5 </h2><p>！</p></div>
     
     <script>
         window.addEventListener('scroll', () => {
             const scrollTop = window.scrollY;
             const docHeight = document.documentElement.scrollHeight - window.innerHeight;
             const scrollPercent = Math.round((scrollTop / docHeight) * 100);
-            document.getElementById('scrollIndicator').textContent = '滚动: ' + scrollPercent + '%';
+            document.getElementById('scrollIndicator').textContent = ': ' + scrollPercent + '%';
         });
     </script>
 </body>
@@ -422,7 +422,7 @@ object DebugTestPages {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>API测试页</title>
+    <title>API</title>
     <style>
         body { font-family: system-ui, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
         button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
@@ -433,18 +433,18 @@ object DebugTestPages {
     </style>
 </head>
 <body>
-    <h1>🌐 API测试页</h1>
-    <p>测试各种网络请求：</p>
+    <h1>🌐 API</h1>
+    <p>：</p>
     
     <div>
-        <button onclick="testFetch()">Fetch 请求</button>
-        <button onclick="testXHR()">XHR 请求</button>
-        <button onclick="testBeacon()">Beacon 请求</button>
+        <button onclick="testFetch()">Fetch </button>
+        <button onclick="testXHR()">XHR </button>
+        <button onclick="testBeacon()">Beacon </button>
         <button onclick="testWebSocket()">WebSocket</button>
-        <button onclick="clearResult()">清除结果</button>
+        <button onclick="clearResult()"></button>
     </div>
     
-    <div id="result" class="result">点击按钮测试网络请求...</div>
+    <div id="result" class="result">...</div>
     
     <script>
         const resultEl = document.getElementById('result');
@@ -458,40 +458,40 @@ object DebugTestPages {
         function clearResult() { resultEl.innerHTML = ''; }
         
         async function testFetch() {
-            log('发起 Fetch 请求...', 'loading');
+            log(' Fetch ...', 'loading');
             try {
                 const res = await fetch('https://jsonplaceholder.typicode.com/posts/1');
                 const data = await res.json();
-                log('Fetch 成功: ' + JSON.stringify(data, null, 2), 'success');
+                log('Fetch Success: ' + JSON.stringify(data, null, 2), 'success');
             } catch(e) {
-                log('Fetch 失败: ' + e.message, 'error');
+                log('Fetch Failed: ' + e.message, 'error');
             }
         }
         
         function testXHR() {
-            log('发起 XHR 请求...', 'loading');
+            log(' XHR ...', 'loading');
             const xhr = new XMLHttpRequest();
             xhr.open('GET', 'https://jsonplaceholder.typicode.com/users/1');
-            xhr.onload = () => log('XHR 成功: ' + xhr.responseText.substring(0, 200) + '...', 'success');
-            xhr.onerror = () => log('XHR 失败', 'error');
+            xhr.onload = () => log('XHR Success: ' + xhr.responseText.substring(0, 200) + '...', 'success');
+            xhr.onerror = () => log('XHR Failed', 'error');
             xhr.send();
         }
         
         function testBeacon() {
             const success = navigator.sendBeacon('/beacon-test', 'test data');
-            log('Beacon 发送: ' + (success ? '成功' : '失败'), success ? 'success' : 'error');
+            log('Beacon Send: ' + (success ? 'Success' : 'Failed'), success ? 'success' : 'error');
         }
         
         function testWebSocket() {
-            log('尝试 WebSocket 连接...', 'loading');
+            log(' WebSocket ...', 'loading');
             try {
                 const ws = new WebSocket('wss://echo.websocket.org');
-                ws.onopen = () => { log('WebSocket 已连接', 'success'); ws.send('Hello'); };
-                ws.onmessage = (e) => log('WebSocket 收到: ' + e.data, 'success');
-                ws.onerror = () => log('WebSocket 错误', 'error');
-                ws.onclose = () => log('WebSocket 已关闭');
+                ws.onopen = () => { log('WebSocket ', 'success'); ws.send('Hello'); };
+                ws.onmessage = (e) => log('WebSocket : ' + e.data, 'success');
+                ws.onerror = () => log('WebSocket Error', 'error');
+                ws.onclose = () => log('WebSocket Close');
             } catch(e) {
-                log('WebSocket 失败: ' + e.message, 'error');
+                log('WebSocket Failed: ' + e.message, 'error');
             }
         }
     </script>
@@ -513,7 +513,7 @@ object DebugTestPages {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>样式测试页</title>
+    <title></title>
     <style>
         body { font-family: system-ui, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; background: #fff; color: #333; }
         .color-box { width: 100px; height: 100px; display: inline-block; margin: 10px; border-radius: 10px; }
@@ -524,39 +524,39 @@ object DebugTestPages {
     </style>
 </head>
 <body>
-    <h1>🎨 样式测试页</h1>
+    <h1>🎨 </h1>
     
-    <h2>颜色</h2>
+    <h2></h2>
     <div class="color-box" style="background:#FF6B6B"></div>
     <div class="color-box" style="background:#4ECDC4"></div>
     <div class="color-box" style="background:#45B7D1"></div>
     <div class="color-box" style="background:#96CEB4"></div>
     <div class="color-box" style="background:#FFEAA7"></div>
     
-    <h2>排版</h2>
+    <h2></h2>
     <div class="typography">
-        <h1>标题 H1</h1>
-        <h2>标题 H2</h2>
-        <h3>标题 H3</h3>
-        <p>这是一段正文文本。<strong>粗体文本</strong>，<em>斜体文本</em>，<u>下划线文本</u>。</p>
-        <p style="font-size:12px">小号文字 (12px)</p>
-        <p style="font-size:16px">正常文字 (16px)</p>
-        <p style="font-size:20px">大号文字 (20px)</p>
+        <h1> H1</h1>
+        <h2> H2</h2>
+        <h3> H3</h3>
+        <p>。<strong></strong>，<em></em>，<u></u>。</p>
+        <p style="font-size:12px"> (12px)</p>
+        <p style="font-size:16px"> (16px)</p>
+        <p style="font-size:20px"> (20px)</p>
     </div>
     
-    <h2>布局</h2>
+    <h2></h2>
     <div class="layout-demo">
-        <div class="layout-item">项目 1</div>
-        <div class="layout-item">项目 2</div>
-        <div class="layout-item">项目 3</div>
-        <div class="layout-item">项目 4</div>
-        <div class="layout-item">项目 5</div>
-        <div class="layout-item">项目 6</div>
+        <div class="layout-item"> 1</div>
+        <div class="layout-item"> 2</div>
+        <div class="layout-item"> 3</div>
+        <div class="layout-item"> 4</div>
+        <div class="layout-item"> 5</div>
+        <div class="layout-item"> 6</div>
     </div>
     
-    <h2>动画</h2>
+    <h2></h2>
     <div class="animation-demo">
-        <p>这个区域可以用来测试动画和过渡效果。</p>
+        <p>。</p>
     </div>
 </body>
 </html>

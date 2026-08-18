@@ -7,10 +7,10 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * 字符串混淆器
  * 
- * 用于在编译时混淆敏感字符串，运行时解密
- * 防止静态分析工具直接提取字符串
+ * 
+ * ，
+ * 
  */
 object StringObfuscator {
     
@@ -19,18 +19,18 @@ object StringObfuscator {
     private const val IV_SIZE = 12
     private const val TAG_SIZE = 128
     
-    // 混淆密钥（编译时生成，每个 APK 不同）
+    // （， APK ）
     @Volatile
     private var obfuscationKey: ByteArray? = null
     
     /**
-     * 初始化混淆器
      * 
-     * @param packageName 包名
-     * @param signature 签名哈希
+     * 
+     * @param packageName Package Name
+     * @param signature 
      */
     fun initialize(packageName: String, signature: ByteArray) {
-        // 从包名和签名派生混淆密钥
+        // Package Name
         val combined = packageName.toByteArray() + signature
         obfuscationKey = EnhancedCrypto.HKDF.derive(
             ikm = combined,
@@ -41,11 +41,11 @@ object StringObfuscator {
     }
     
     /**
-     * 混淆字符串（编译时使用）
+     * （）
      * 
-     * @param plaintext 原始字符串
-     * @param key 混淆密钥
-     * @return Base64 编码的混淆字符串
+     * @param plaintext 
+     * @param key 
+     * @return Base64 
      */
     fun obfuscate(plaintext: String, key: ByteArray): String {
         val iv = ByteArray(IV_SIZE).also { SecureRandom().nextBytes(it) }
@@ -57,16 +57,16 @@ object StringObfuscator {
         
         val encrypted = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
         
-        // 格式: IV + Ciphertext
+        // : IV + Ciphertext
         val result = iv + encrypted
         return Base64.encodeToString(result, Base64.NO_WRAP)
     }
     
     /**
-     * 解混淆字符串（运行时使用）
+     * （）
      * 
-     * @param obfuscated Base64 编码的混淆字符串
-     * @return 原始字符串
+     * @param obfuscated Base64 
+     * @return 
      */
     fun deobfuscate(obfuscated: String): String {
         val key = obfuscationKey ?: throw IllegalStateException("StringObfuscator not initialized")
@@ -87,7 +87,7 @@ object StringObfuscator {
     }
     
     /**
-     * 简单 XOR 混淆（用于非敏感字符串，更快）
+     *  XOR （，）
      */
     fun xorObfuscate(plaintext: String, key: ByteArray): ByteArray {
         val bytes = plaintext.toByteArray(Charsets.UTF_8)
@@ -101,7 +101,7 @@ object StringObfuscator {
     }
     
     /**
-     * 简单 XOR 解混淆
+     *  XOR 
      */
     fun xorDeobfuscate(obfuscated: ByteArray, key: ByteArray): String {
         val result = ByteArray(obfuscated.size)
@@ -114,8 +114,8 @@ object StringObfuscator {
     }
     
     /**
-     * 生成混淆后的字符串数组代码
-     * 用于代码生成
+     * 
+     * 
      */
     fun generateObfuscatedCode(varName: String, plaintext: String, key: ByteArray): String {
         val obfuscated = xorObfuscate(plaintext, key)
@@ -133,8 +133,8 @@ object StringObfuscator {
 }
 
 /**
- * 混淆字符串包装类
- * 延迟解密，使用后可清除
+ * 
+ * ，
  */
 class ObfuscatedString private constructor(
     private val obfuscatedData: String
@@ -144,7 +144,7 @@ class ObfuscatedString private constructor(
     
     companion object {
         /**
-         * 创建混淆字符串
+         * Create
          */
         fun of(obfuscated: String): ObfuscatedString {
             return ObfuscatedString(obfuscated)
@@ -152,7 +152,7 @@ class ObfuscatedString private constructor(
     }
     
     /**
-     * 获取解密后的字符串
+     * 
      */
     fun get(): String {
         return cachedValue ?: StringObfuscator.deobfuscate(obfuscatedData).also {
@@ -161,7 +161,7 @@ class ObfuscatedString private constructor(
     }
     
     /**
-     * 清除缓存的明文
+     * Clear Cache
      */
     fun clear() {
         cachedValue = null

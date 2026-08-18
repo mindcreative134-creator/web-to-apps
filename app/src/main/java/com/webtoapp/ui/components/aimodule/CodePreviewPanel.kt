@@ -237,7 +237,7 @@ private fun CodePreviewHeader(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = "复制",
+                        contentDescription = "Copy",
                         tint = colors.text.copy(alpha = 0.7f),
                         modifier = Modifier.size(18.dp)
                     )
@@ -251,7 +251,7 @@ private fun CodePreviewHeader(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.CheckCircle,
-                            contentDescription = "验证",
+                            contentDescription = "",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -271,7 +271,7 @@ private fun CodePreviewHeader(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        "保存",
+                        "Save",
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -511,7 +511,7 @@ private fun CodePreviewFooter(
             )
             
             Text(
-                text = "$lineCount 行",
+                text = "$lineCount ",
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.text.copy(alpha = 0.5f)
             )
@@ -751,7 +751,7 @@ fun SimpleCodePreview(
                     }
                     
                     Text(
-                        text = "${lines.size} 行",
+                        text = "${lines.size} ",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.text.copy(alpha = 0.6f)
                     )
@@ -766,7 +766,7 @@ fun SimpleCodePreview(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = "复制",
+                        contentDescription = "Copy",
                         tint = colors.text.copy(alpha = 0.7f),
                         modifier = Modifier.size(16.dp)
                     )

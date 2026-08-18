@@ -193,7 +193,7 @@ class CommunityViewModel(
                 val result = cloudApiClient.importRecipe(postId)
                 when (result) {
                     is AuthResult.Success -> {
-                        _message.value = "配方导入成功！"
+                        _message.value = "ImportSuccess！"
                         // Update import count in current posts list
                         _posts.value = _posts.value.map { p ->
                             if (p.id == postId) p.copy(recipeImportCount = p.recipeImportCount + 1) else p
@@ -201,12 +201,12 @@ class CommunityViewModel(
                         onSuccess(result.data)
                     }
                     is AuthResult.Error -> {
-                        _message.value = "导入失败: ${result.message}"
+                        _message.value = "ImportFailed: ${result.message}"
                     }
                 }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Recipe import error", e)
-                _message.value = "网络错误"
+                _message.value = "Error"
             }
         }
     }
@@ -241,7 +241,7 @@ class CommunityViewModel(
                 }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Like exception", e)
-                _message.value = e.message ?: "操作失败"
+                _message.value = e.message ?: "Failed"
             }
         }
     }
@@ -262,7 +262,7 @@ class CommunityViewModel(
                     }
                 }
             } catch (e: Exception) {
-                _message.value = e.message ?: "转发失败"
+                _message.value = e.message ?: "Failed"
             }
         }
     }
@@ -272,11 +272,11 @@ class CommunityViewModel(
             try {
                 val result = cloudApiClient.reportPost(postId, reason)
                 when (result) {
-                    is AuthResult.Success -> _message.value = "举报已提交"
+                    is AuthResult.Success -> _message.value = ""
                     is AuthResult.Error -> _message.value = result.message
                 }
             } catch (e: Exception) {
-                _message.value = e.message ?: "举报失败"
+                _message.value = e.message ?: "Failed"
             }
         }
     }
@@ -290,13 +290,13 @@ class CommunityViewModel(
                     is AuthResult.Success -> {
                         // Optimistic removal
                         _posts.value = _posts.value.filter { it.id != postId }
-                        _message.value = "帖子已删除"
+                        _message.value = "Delete"
                         onSuccess()
                     }
                     is AuthResult.Error -> _message.value = result.message
                 }
             } catch (e: Exception) {
-                _message.value = e.message ?: "删除失败"
+                _message.value = e.message ?: "Failed to delete"
             }
         }
     }
@@ -310,13 +310,13 @@ class CommunityViewModel(
                     is AuthResult.Success -> {
                         val updated = result.data
                         _posts.value = _posts.value.map { if (it.id == postId) updated else it }
-                        _message.value = "帖子已更新"
+                        _message.value = ""
                         onSuccess(updated)
                     }
                     is AuthResult.Error -> _message.value = result.message
                 }
             } catch (e: Exception) {
-                _message.value = e.message ?: "编辑失败"
+                _message.value = e.message ?: "EditFailed"
             }
         }
     }
@@ -332,7 +332,7 @@ class CommunityViewModel(
             is AuthResult.Error -> {
                 AppLogger.e(TAG, "API error: ${result.message}")
                 // Prefer server-provided error message
-                _message.value = result.message ?: errorMessage ?: "操作失败"
+                _message.value = result.message ?: errorMessage ?: "Failed"
             }
         }
     }
@@ -355,12 +355,12 @@ class CommunityViewModel(
                         handleResult(fallback, { (modules, _) ->
                             val match = modules.firstOrNull { it.id == moduleId }
                             _moduleDetail.value = match?.toCommunityDetail()
-                        }, "加载模块详情失败")
+                        }, "Failed")
                     }
                 }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Failed to load module detail", e)
-                _message.value = "加载模块详情失败"
+                _message.value = "Failed"
             } finally {
                 _moduleDetailLoading.value = false
             }
@@ -371,9 +371,9 @@ class CommunityViewModel(
         viewModelScope.launch {
             try {
                 val result = cloudApiClient.voteModule(moduleId, voteType)
-                handleResult(result, { loadModuleDetail(moduleId) }, "投票失败")
+                handleResult(result, { loadModuleDetail(moduleId) }, "Failed")
             } catch (e: Exception) {
-                _message.value = "投票失败"
+                _message.value = "Failed"
             }
         }
     }
@@ -388,11 +388,11 @@ class CommunityViewModel(
                     cloudApiClient.addFavorite(moduleId)
                 }
                 handleResult(result, {
-                    _message.value = if (current?.isFavorited == true) "已取消收藏" else "已收藏"
+                    _message.value = if (current?.isFavorited == true) "Cancel" else ""
                     loadModuleDetail(moduleId)
-                }, "操作失败")
+                }, "Failed")
             } catch (e: Exception) {
-                _message.value = "操作失败"
+                _message.value = "Failed"
             }
         }
     }
@@ -401,9 +401,9 @@ class CommunityViewModel(
         viewModelScope.launch {
             try {
                 val result = cloudApiClient.reportModule(moduleId, reason, details)
-                handleResult(result, { _message.value = "举报已提交" }, "举报失败")
+                handleResult(result, { _message.value = "" }, "Failed")
             } catch (e: Exception) {
-                _message.value = "举报失败"
+                _message.value = "Failed"
             }
         }
     }
@@ -429,11 +429,11 @@ class CommunityViewModel(
             try {
                 val result = cloudApiClient.addComment(moduleId, content, parentId)
                 handleResult(result, {
-                    _message.value = "评论已发布"
+                    _message.value = ""
                     loadComments(moduleId)
-                }, "评论失败")
+                }, "Failed")
             } catch (e: Exception) {
-                _message.value = "评论失败"
+                _message.value = "Failed"
             }
         }
     }
@@ -477,10 +477,10 @@ class CommunityViewModel(
                     loadUserPosts(userId)
                     // Load user online activity
                     loadUserActivity(userId)
-                }, "加载用户信息失败")
+                }, "Failed")
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Failed to load user profile", e)
-                _message.value = "加载用户信息失败"
+                _message.value = "Failed"
             } finally {
                 _userProfileLoading.value = false
             }
@@ -561,10 +561,10 @@ class CommunityViewModel(
                         isFollowing = !wasFollowing,
                         followerCount = current.followerCount + if (wasFollowing) -1 else 1
                     )
-                    _message.value = if (wasFollowing) "已取消关注" else "已关注"
-                }, "操作失败")
+                    _message.value = if (wasFollowing) "Cancel" else ""
+                }, "Failed")
             } catch (e: Exception) {
-                _message.value = "操作失败"
+                _message.value = "Failed"
             }
         }
     }
@@ -612,9 +612,9 @@ class CommunityViewModel(
                 cloudApiClient.markAllNotificationsRead()
                 loadNotifications()
                 _unreadCount.value = 0
-                _message.value = "已全部标为已读"
+                _message.value = ""
             } catch (e: Exception) {
-                _message.value = "操作失败"
+                _message.value = "Failed"
             }
         }
     }

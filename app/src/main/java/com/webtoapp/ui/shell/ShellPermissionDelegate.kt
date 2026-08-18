@@ -259,9 +259,9 @@ class ShellPermissionDelegate(private val activity: AppCompatActivity) {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            AppLogger.d("ShellActivity", "通知权限已授予")
+            AppLogger.d("ShellActivity", "")
         } else {
-            AppLogger.d("ShellActivity", "通知权限被拒绝")
+            AppLogger.d("ShellActivity", "")
         }
     }
 

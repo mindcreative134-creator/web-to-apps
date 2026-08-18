@@ -62,9 +62,9 @@ class ExtensionModuleTest {
 
         val errors = module.validate()
 
-        assertThat(errors).contains("模块名称不能为空")
-        assertThat(errors).contains("代码内容不能为空")
-        assertThat(errors).contains("配置项 'Token' 为必填项")
+        assertThat(errors).contains(com.webtoapp.core.i18n.AppStringsProvider.current().validateNameEmpty)
+        assertThat(errors).contains(com.webtoapp.core.i18n.AppStringsProvider.current().validateCodeEmpty)
+        assertThat(errors).contains(com.webtoapp.core.i18n.AppStringsProvider.current().validateConfigRequired.replace("%s", "Token"))
     }
 
     @Test

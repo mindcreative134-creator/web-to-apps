@@ -15,17 +15,17 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 本地 HTTP 服务器
+ *  HTTP 
  * 
- * 用于提供本地 HTML 项目的文件服务，支持：
- * - 静态文件服务
- * - 正确的 MIME 类型
- * - 允许加载外部 CDN 资源（通过 HTTP 协议而非 file://）
+ *  HTML ，：
+ * - 
+ * -  MIME 
+ * -  CDN （ HTTP  file://）
  */
 @SuppressLint("StaticFieldLeak")
 class LocalHttpServer(
     private val context: Context,
-    private val port: Int = 0  // 0 表示自动分配端口
+    private val port: Int = 0  // 0 
 ) {
     companion object {
         private const val TAG = "LocalHttpServer"
@@ -55,32 +55,32 @@ class LocalHttpServer(
     )
     private val isRunning = AtomicBoolean(false)
     
-    // 当前服务的根目录
+    // Current
     private var rootDirectory: File? = null
     
-    // 实际使用的端口
+    // Note
     var actualPort: Int = 0
         private set
     
     /**
-     * 启动服务器
-     * @param rootDir 要服务的根目录
-     * @return 服务器 URL (如 http://localhost:8080)
+     * 
+     * @param rootDir 
+     * @return  URL ( http://localhost:8080)
      */
     @Synchronized
     fun start(rootDir: File): String {
         if (isRunning.get() && rootDirectory == rootDir) {
-            // 已经在服务同一个目录
+            // Note
             return "http://localhost:$actualPort"
         }
         
-        // Stop之前的服务
+        // Stop
         stop()
         
         rootDirectory = rootDir
         
         try {
-            // 使用 PortManager 分配端口
+            //  PortManager 
             val allocatedPort = if (port > 0) {
                 PortManager.allocateForLocalHttp(rootDir.name, port)
             } else {
@@ -93,9 +93,9 @@ class LocalHttpServer(
             actualPort = serverSocket?.localPort ?: allocatedPort
             isRunning.set(true)
             
-            AppLogger.i(TAG, "服务器启动在端口 $actualPort, 根目录: ${rootDir.absolutePath}")
+            AppLogger.i(TAG, " $actualPort, : ${rootDir.absolutePath}")
             
-            // Start接受连接的线程
+            // Start
             executor.execute {
                 while (isRunning.get()) {
                     try {
@@ -103,7 +103,7 @@ class LocalHttpServer(
                         executor.execute { handleClient(clientSocket) }
                     } catch (e: Exception) {
                         if (isRunning.get()) {
-                            AppLogger.e(TAG, "接受连接失败", e)
+                            AppLogger.e(TAG, "Failed", e)
                         }
                     }
                 }
@@ -111,13 +111,13 @@ class LocalHttpServer(
             
             return "http://localhost:$actualPort"
         } catch (e: Exception) {
-            AppLogger.e(TAG, "启动服务器失败", e)
+            AppLogger.e(TAG, "Failed", e)
             throw e
         }
     }
     
     /**
-     * 停止服务器
+     * 
      */
     @Synchronized
     fun stop() {
@@ -125,7 +125,7 @@ class LocalHttpServer(
         
         isRunning.set(false)
         try {
-            // 释放端口
+            // Note
             if (actualPort > 0) {
                 PortManager.release(actualPort)
             }
@@ -133,60 +133,60 @@ class LocalHttpServer(
             serverSocket = null
             actualPort = 0
             executor.shutdownNow()
-            AppLogger.i(TAG, "服务器已停止")
+            AppLogger.i(TAG, "")
         } catch (e: Exception) {
-            AppLogger.e(TAG, "停止服务器失败", e)
+            AppLogger.e(TAG, "Failed", e)
         }
     }
     
     /**
-     * 处理客户端请求
+     * 
      */
     private fun handleClient(socket: Socket) {
         try {
-            socket.soTimeout = 30000  // 30秒超时
+            socket.soTimeout = 30000  // 30
             
             val input = BufferedReader(InputStreamReader(socket.getInputStream()))
             val output = socket.getOutputStream()
             
-            // 读取请求行
+            // Note
             val requestLine = input.readLine() ?: return
-            AppLogger.d(TAG, "请求: $requestLine")
+            AppLogger.d(TAG, ": $requestLine")
             
-            // Parse请求
+            // Parse
             val parts = requestLine.split(" ")
             if (parts.size < 2) return
             
             val method = parts[0]
             var path = parts[1]
             
-            // 只处理 GET 请求
+            //  GET 
             if (method != "GET") {
                 sendError(output, 405, "Method Not Allowed")
                 return
             }
             
-            // 读取并忽略请求头
+            // Note
             while (true) {
                 val line = input.readLine()
                 if (line.isNullOrEmpty()) break
             }
             
-            // 解码 URL
+            //  URL
             path = URLDecoder.decode(path, "UTF-8")
             
-            // 移除查询参数
+            // Note
             val queryIndex = path.indexOf('?')
             if (queryIndex > 0) {
                 path = path.substring(0, queryIndex)
             }
             
-            // Default文件
+            // Default
             if (path == "/" || path.isEmpty()) {
                 path = "/index.html"
             }
             
-            // Find文件
+            // Find
             val file = File(rootDirectory, path.removePrefix("/"))
             
             // SECURITY: Validate resolved path is within rootDirectory using canonicalPath.
@@ -213,13 +213,13 @@ class LocalHttpServer(
                     }
                 }
 
-                AppLogger.w(TAG, "文件不存在: ${file.absolutePath}")
+                AppLogger.w(TAG, ": ${file.absolutePath}")
                 sendError(output, 404, "Not Found")
                 return
             }
             
             if (file.isDirectory) {
-                // 尝试 index.html
+                //  index.html
                 val indexFile = File(file, "index.html")
                 if (indexFile.exists()) {
                     sendFile(output, indexFile)
@@ -231,7 +231,7 @@ class LocalHttpServer(
             }
             
         } catch (e: Exception) {
-            AppLogger.e(TAG, "处理请求失败", e)
+            AppLogger.e(TAG, "Failed", e)
         } finally {
             try {
                 socket.close()
@@ -242,7 +242,7 @@ class LocalHttpServer(
     }
     
     /**
-     * 发送文件响应
+     * Send
      */
     /**
      * Streaming file size threshold (1 MB). Files larger than this are streamed
@@ -281,11 +281,11 @@ class LocalHttpServer(
         }
         output.flush()
         
-        AppLogger.d(TAG, "发送文件: ${file.name} ($fileLength bytes, $mimeType)")
+        AppLogger.d(TAG, "Send: ${file.name} ($fileLength bytes, $mimeType)")
     }
     
     /**
-     * 发送错误响应
+     * SendError
      */
     private fun sendError(output: OutputStream, code: Int, message: String) {
         val body = "<html><body><h1>$code $message</h1></body></html>"
@@ -304,7 +304,7 @@ class LocalHttpServer(
     }
     
     /**
-     * 获取 MIME 类型
+     *  MIME 
      */
     private fun getMimeType(fileName: String): String {
         val extension = fileName.substringAfterLast('.', "").lowercase()

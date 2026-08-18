@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: webtoapp-api
+    runtime: python
+    rootDir: server
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.0
+      - key: DATABASE_URL
+        fromDatabase:
+          name: webtoapp-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_ORIGINS
+        value: "*"
+
+databases:
+  - name: webtoapp-db
+    databaseName: webtoapp
+    user: webtoapp_user
+    plan: free

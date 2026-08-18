@@ -96,7 +96,7 @@ fun CollapsibleConfigCard(
                 // Collapse arrow
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (expanded) "收起" else "展开",
+                    contentDescription = if (expanded) "" else "",
                     modifier = Modifier
                         .size(24.dp)
                         .graphicsLayer { rotationZ = arrowRotation },

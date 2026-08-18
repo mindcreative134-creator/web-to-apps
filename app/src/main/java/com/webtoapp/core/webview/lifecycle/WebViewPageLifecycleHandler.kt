@@ -168,15 +168,6 @@ internal class WebViewPageLifecycleHandler(
         val failedUrl = request.url?.toString()
         if (failedUrl == null || failedUrl == "about:blank") return
 
-        if (view != null) {
-            val upgradedUrl = urlPolicy.upgradeInsecureHttpUrl(failedUrl)
-            if (upgradedUrl != null && isCleartextBlockedError(errorCode, rawDescription, description)) {
-                AppLogger.d("WebViewManager", "Auto-recover from cleartext block: $failedUrl -> $upgradedUrl")
-                view.loadUrl(upgradedUrl)
-                return
-            }
-        }
-
         if (view != null && failedUrl.startsWith("file://")) {
             val isSameRetry = failedUrl == state.fileRetryUrl
             val currentRetry = if (isSameRetry) state.fileRetryCount else 0
@@ -239,18 +230,7 @@ internal class WebViewPageLifecycleHandler(
             return
         }
 
-        val manager = getErrorPageManager()
-        if (manager != null && view != null && failedUrl != null && failedUrl != "about:blank") {
-            val errorHtml = manager.generateErrorPage(statusCode, description, failedUrl)
-            if (errorHtml != null) {
-                state.lastFailedUrl = failedUrl
-                view.loadDataWithBaseURL(null, errorHtml, "text/html", "UTF-8", failedUrl)
-                AppLogger.d("WebViewManager", "Custom HTTP error page loaded for: $failedUrl, code=$statusCode")
-                callbacks.onError(statusCode, description)
-                return
-            }
-        }
-
+        // Inform callbacks without overwriting server-rendered web content or SPA routes
         callbacks.onError(statusCode, description)
     }
 

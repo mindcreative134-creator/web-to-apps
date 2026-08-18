@@ -62,7 +62,7 @@ fun WordPressShellMode(
                     val phpDir = com.webtoapp.core.wordpress.WordPressDependencyManager.getPhpDir(context)
                     val phpBinary = File(phpDir, "php")
                     if (!phpBinary.exists() || !phpBinary.canExecute()) {
-                        AppLogger.i("WordPressShell", "提取 PHP 二进制: assets/php/$abi/php")
+                        AppLogger.i("WordPressShell", " PHP : assets/php/$abi/php")
                         context.assets.open("php/$abi/php").use { input ->
                             phpBinary.outputStream().use { output -> input.copyTo(output) }
                         }
@@ -81,7 +81,7 @@ fun WordPressShellMode(
                 )
 
                 if (shouldReextractAssets(marker, extractionToken)) {
-                    AppLogger.i("WordPressShell", "提取 WordPress 文件到 ${wpDir.absolutePath}")
+                    AppLogger.i("WordPressShell", " WordPress  ${wpDir.absolutePath}")
                     wpDir.deleteRecursively()
                     extractAssetsRecursive(context, "wordpress", wpDir)
                     writeExtractionMarker(marker, extractionToken)
@@ -95,13 +95,13 @@ fun WordPressShellMode(
                 if (port > 0) {
                     serverUrl = "http://127.0.0.1:$port"
                     phase = "ready"
-                    AppLogger.i("WordPressShell", "WordPress 就绪: $serverUrl")
+                    AppLogger.i("WordPressShell", "WordPress : $serverUrl")
                 } else {
                     phase = "error"
                     errorMsg = AppStringsProvider.current().phpStartFailed
                 }
             } catch (e: Exception) {
-                AppLogger.e("WordPressShell", "WordPress Shell 启动失败", e)
+                AppLogger.e("WordPressShell", "WordPress Shell Failed", e)
                 phase = "error"
                 errorMsg = e.message ?: AppStringsProvider.current().unknownError
             }
@@ -269,15 +269,15 @@ fun NodeJsShellMode(
                 com.webtoapp.core.shell.ShellLogger.i("NodeJsShell", "nativeLibraryDir: ${context.applicationInfo.nativeLibraryDir}")
                 
                 if (nodePath == null) {
-                    AppLogger.e("NodeJsShell", "libnode.so 未找到")
-                    com.webtoapp.core.shell.ShellLogger.e("NodeJsShell", "libnode.so 未找到")
+                    AppLogger.e("NodeJsShell", "libnode.so ")
+                    com.webtoapp.core.shell.ShellLogger.e("NodeJsShell", "libnode.so ")
                     phase = "error"
                     errorMsg = AppStringsProvider.current().nodeRuntimeNotFound
                     return@withContext
                 }
                 
-                AppLogger.i("NodeJsShell", "libnode.so 路径: $nodePath (size=${java.io.File(nodePath).length()})")
-                com.webtoapp.core.shell.ShellLogger.i("NodeJsShell", "libnode.so 路径: $nodePath (size=${java.io.File(nodePath).length()})")
+                AppLogger.i("NodeJsShell", "libnode.so : $nodePath (size=${java.io.File(nodePath).length()})")
+                com.webtoapp.core.shell.ShellLogger.i("NodeJsShell", "libnode.so : $nodePath (size=${java.io.File(nodePath).length()})")
 
                 // 2. itemfile directory( only)
                 val projectDir = File(context.filesDir, "nodejs_site")
@@ -290,8 +290,8 @@ fun NodeJsShellMode(
                 )
 
                 if (shouldReextractAssets(marker, extractionToken)) {
-                    AppLogger.i("NodeJsShell", "提取 Node.js 项目文件到 ${projectDir.absolutePath}")
-                    com.webtoapp.core.shell.ShellLogger.i("NodeJsShell", "提取 Node.js 项目文件到 ${projectDir.absolutePath}")
+                    AppLogger.i("NodeJsShell", " Node.js  ${projectDir.absolutePath}")
+                    com.webtoapp.core.shell.ShellLogger.i("NodeJsShell", " Node.js  ${projectDir.absolutePath}")
                     projectDir.deleteRecursively()
                     extractAssetsRecursive(context, "nodejs_app", projectDir)
                     writeExtractionMarker(marker, extractionToken)
@@ -317,18 +317,18 @@ fun NodeJsShellMode(
                 if (port > 0) {
                     serverUrl = "http://127.0.0.1:$port"
                     phase = "ready"
-                    AppLogger.i("NodeJsShell", "Node.js 就绪: $serverUrl")
-                    com.webtoapp.core.shell.ShellLogger.i("NodeJsShell", "Node.js 就绪: $serverUrl")
+                    AppLogger.i("NodeJsShell", "Node.js : $serverUrl")
+                    com.webtoapp.core.shell.ShellLogger.i("NodeJsShell", "Node.js : $serverUrl")
                 } else {
                     phase = "error"
                     errorMsg = (nodeRuntime.serverState.value as? com.webtoapp.core.nodejs.NodeRuntime.ServerState.Error)
                         ?.message
                         ?: AppStringsProvider.current().nodeServerStartFailed
-                    com.webtoapp.core.shell.ShellLogger.e("NodeJsShell", "Node.js 服务器启动失败")
+                    com.webtoapp.core.shell.ShellLogger.e("NodeJsShell", "Node.js Failed")
                 }
             } catch (e: Exception) {
-                AppLogger.e("NodeJsShell", "Node.js Shell 启动失败", e)
-                com.webtoapp.core.shell.ShellLogger.e("NodeJsShell", "Node.js Shell 启动失败", e)
+                AppLogger.e("NodeJsShell", "Node.js Shell Failed", e)
+                com.webtoapp.core.shell.ShellLogger.e("NodeJsShell", "Node.js Shell Failed", e)
                 phase = "error"
                 errorMsg = e.message ?: AppStringsProvider.current().unknownError
             }
@@ -647,15 +647,15 @@ fun PythonAppShellMode(
                 val pythonHome = com.webtoapp.core.python.PythonDependencyManager.getPythonDir(context)
                 val runtimeMarker = File(pythonHome, ".runtime_extracted")
                 if (!runtimeMarker.exists()) {
-                    AppLogger.i("PythonShell", "首次运行，提取 Python 标准库到 ${pythonHome.absolutePath}")
+                    AppLogger.i("PythonShell", "， Python  ${pythonHome.absolutePath}")
                     try {
                         val assetChildren = context.assets.list("python_runtime")
                         if (assetChildren != null && assetChildren.isNotEmpty()) {
                             extractAssetsRecursive(context, "python_runtime", pythonHome)
                             runtimeMarker.writeText("extracted")
-                            AppLogger.i("PythonShell", "Python 标准库提取完成")
+                            AppLogger.i("PythonShell", "Python ")
                         } else {
-                            AppLogger.w("PythonShell", "assets/python_runtime 不存在或为空，尝试 legacy assets/python/ 路径")
+                            AppLogger.w("PythonShell", "assets/python_runtime ， legacy assets/python/ ")
                             // Legacy fallback: from assets/python/$abi/python3
                             val abi = com.webtoapp.core.python.PythonDependencyManager.getDeviceAbi()
                             try {
@@ -667,22 +667,22 @@ fun PythonAppShellMode(
                                         pythonBin.outputStream().use { output -> input.copyTo(output) }
                                     }
                                     pythonBin.setExecutable(true)
-                                    AppLogger.i("PythonShell", "Legacy: Python 二进制已提取到 ${pythonBin.absolutePath}")
+                                    AppLogger.i("PythonShell", "Legacy: Python  ${pythonBin.absolutePath}")
                                 }
                             } catch (e: Exception) {
-                                AppLogger.w("PythonShell", "Legacy Python 二进制提取失败: ${e.message}")
+                                AppLogger.w("PythonShell", "Legacy Python Failed: ${e.message}")
                             }
                         }
                     } catch (e: Exception) {
-                        AppLogger.e("PythonShell", "提取 Python 标准库失败", e)
+                        AppLogger.e("PythonShell", " Python Failed", e)
                     }
                 } else {
-                    AppLogger.i("PythonShell", "Python 标准库已提取，跳过")
+                    AppLogger.i("PythonShell", "Python ，")
                 }
                 
                 // 2. check Python run
                 if (!pythonRuntime.isPythonAvailable()) {
-                    AppLogger.w("PythonShell", "Python 运行时不可用，回退到预览模式")
+                    AppLogger.w("PythonShell", "Python ，")
                     // fallback: load _preview_. html
                     val projectDir = File(context.filesDir, "python_app_site")
                     projectDir.mkdirs()
@@ -691,14 +691,14 @@ fun PythonAppShellMode(
                     if (previewHtml.exists()) {
                         serverUrl = "file://${previewHtml.absolutePath}"
                         phase = "ready"
-                        AppLogger.i("PythonShell", "回退到预览模式: $serverUrl")
+                        AppLogger.i("PythonShell", ": $serverUrl")
                     } else {
                         phase = "error"
                         errorMsg = AppStringsProvider.current().pythonRuntimeNotFound
                     }
                     return@withContext
                 }
-                AppLogger.i("PythonShell", "Python 运行时已就绪")
+                AppLogger.i("PythonShell", "Python ")
 
                 // 3. itemfile directory( only)
                 val projectDir = File(context.filesDir, "python_app_site")
@@ -711,12 +711,12 @@ fun PythonAppShellMode(
                 )
 
                 if (shouldReextractAssets(marker, extractionToken)) {
-                    AppLogger.i("PythonShell", "提取 Python 项目文件到 ${projectDir.absolutePath}")
+                    AppLogger.i("PythonShell", " Python  ${projectDir.absolutePath}")
                     projectDir.deleteRecursively()
                     extractAssetsRecursive(context, "python_app", projectDir)
                     writeExtractionMarker(marker, extractionToken)
                 } else {
-                    AppLogger.i("PythonShell", "已存在提取标记, 跳过提取")
+                    AppLogger.i("PythonShell", ", ")
                 }
 
                 // 4. Python( PythonRuntime)
@@ -735,16 +735,16 @@ fun PythonAppShellMode(
                 if (port > 0) {
                     serverUrl = "http://127.0.0.1:$port"
                     phase = "ready"
-                    AppLogger.i("PythonShell", "Python 服务器就绪: $serverUrl")
+                    AppLogger.i("PythonShell", "Python : $serverUrl")
                 } else {
                     phase = "error"
                     errorMsg = (pythonRuntime.serverState.value as? com.webtoapp.core.python.PythonRuntime.ServerState.Error)
                         ?.message
                         ?: AppStringsProvider.current().pythonServerStartFailed
-                    AppLogger.e("PythonShell", "Python 服务器启动失败: $errorMsg")
+                    AppLogger.e("PythonShell", "Python Failed: $errorMsg")
                 }
             } catch (e: Exception) {
-                AppLogger.e("PythonShell", "Python Shell 启动失败", e)
+                AppLogger.e("PythonShell", "Python Shell Failed", e)
                 phase = "error"
                 errorMsg = e.message ?: AppStringsProvider.current().unknownError
             }
@@ -906,12 +906,12 @@ fun GoAppShellMode(
                 )
 
                 if (shouldReextractAssets(marker, extractionToken)) {
-                    AppLogger.i("GoShell", "提取 Go 项目文件到 ${projectDir.absolutePath}")
+                    AppLogger.i("GoShell", " Go  ${projectDir.absolutePath}")
                     projectDir.deleteRecursively()
                     extractAssetsRecursive(context, "go_app", projectDir)
                     writeExtractionMarker(marker, extractionToken)
                 } else {
-                    AppLogger.i("GoShell", "已存在提取标记, 跳过提取")
+                    AppLogger.i("GoShell", ", ")
                 }
 
                 // 2. Go
@@ -919,19 +919,19 @@ fun GoAppShellMode(
                     goRuntime.detectBinary(projectDir) ?: ""
                 }
                 if (binaryName.isEmpty()) {
-                    AppLogger.w("GoShell", "未检测到 Go 二进制，回退到预览模式")
+                    AppLogger.w("GoShell", " Go ，")
                     val previewHtml = File(projectDir, "_preview_.html")
                     if (previewHtml.exists()) {
                         serverUrl = "file://${previewHtml.absolutePath}"
                         phase = "ready"
-                        AppLogger.i("GoShell", "回退到预览模式: $serverUrl")
+                        AppLogger.i("GoShell", ": $serverUrl")
                     } else {
                         phase = "error"
                         errorMsg = AppStringsProvider.current().goBinaryNotFound
                     }
                     return@withContext
                 }
-                AppLogger.i("GoShell", "检测到 Go 二进制: $binaryName")
+                AppLogger.i("GoShell", " Go : $binaryName")
 
                 // 3. Go( GoRuntime)
                 phase = "starting"
@@ -945,16 +945,16 @@ fun GoAppShellMode(
                 if (port > 0) {
                     serverUrl = "http://127.0.0.1:$port"
                     phase = "ready"
-                    AppLogger.i("GoShell", "Go 服务器就绪: $serverUrl")
+                    AppLogger.i("GoShell", "Go : $serverUrl")
                 } else {
                     phase = "error"
                     errorMsg = (goRuntime.serverState.value as? com.webtoapp.core.golang.GoRuntime.ServerState.Error)
                         ?.message
                         ?: AppStringsProvider.current().goServerStartFailed
-                    AppLogger.e("GoShell", "Go 服务器启动失败: $errorMsg")
+                    AppLogger.e("GoShell", "Go Failed: $errorMsg")
                 }
             } catch (e: Exception) {
-                AppLogger.e("GoShell", "Go Shell 启动失败", e)
+                AppLogger.e("GoShell", "Go Shell Failed", e)
                 phase = "error"
                 errorMsg = e.message ?: AppStringsProvider.current().unknownError
             }
@@ -1102,38 +1102,38 @@ fun ServerAppShellMode(
                     }
                 )
                 
-                AppLogger.i("ServerAppShellMode", "========== $appType Shell 启动 ==========")
+                AppLogger.i("ServerAppShellMode", "========== $appType Shell  ==========")
                 AppLogger.i("ServerAppShellMode", "assetDir=$assetDir, siteDir=${siteDir.absolutePath}")
                 AppLogger.i("ServerAppShellMode", "marker exists=${marker.exists()}")
                 
                 if (appType == "PYTHON_APP") {
                     val pyConfig = config.pythonAppConfig
-                    AppLogger.i("ServerAppShellMode", "Python配置: framework=${pyConfig.framework}, entryFile=${pyConfig.entryFile}, entryModule=${pyConfig.entryModule}, serverType=${pyConfig.serverType}, port=${pyConfig.port}")
-                    AppLogger.i("ServerAppShellMode", "Python环境变量: ${pyConfig.envVars}")
+                    AppLogger.i("ServerAppShellMode", "Python: framework=${pyConfig.framework}, entryFile=${pyConfig.entryFile}, entryModule=${pyConfig.entryModule}, serverType=${pyConfig.serverType}, port=${pyConfig.port}")
+                    AppLogger.i("ServerAppShellMode", "Python: ${pyConfig.envVars}")
                 } else {
                     val goConfig = config.goAppConfig
-                    AppLogger.i("ServerAppShellMode", "Go配置: framework=${goConfig.framework}, binaryName=${goConfig.binaryName}, port=${goConfig.port}, staticDir=${goConfig.staticDir}")
+                    AppLogger.i("ServerAppShellMode", "Go: framework=${goConfig.framework}, binaryName=${goConfig.binaryName}, port=${goConfig.port}, staticDir=${goConfig.staticDir}")
                 }
                 
                 // assets in content
                 try {
                     val assetChildren = context.assets.list(assetDir)
-                    AppLogger.i("ServerAppShellMode", "assets/$assetDir 内容 (${assetChildren?.size ?: 0} 项): ${assetChildren?.joinToString()}")
+                    AppLogger.i("ServerAppShellMode", "assets/$assetDir  (${assetChildren?.size ?: 0} ): ${assetChildren?.joinToString()}")
                     if (assetChildren.isNullOrEmpty()) {
-                        AppLogger.e("ServerAppShellMode", "assets/$assetDir 为空或不存在!")
+                        AppLogger.e("ServerAppShellMode", "assets/$assetDir !")
                     }
                 } catch (e: Exception) {
-                    AppLogger.e("ServerAppShellMode", "列出 assets/$assetDir 失败", e)
+                    AppLogger.e("ServerAppShellMode", " assets/$assetDir Failed", e)
                 }
                 
                 if (shouldReextractAssets(marker, extractionToken)) {
-                    AppLogger.i("ServerAppShellMode", "首次提取: 删除旧目录并从 assets 提取...")
+                    AppLogger.i("ServerAppShellMode", ": Delete assets ...")
                     siteDir.deleteRecursively()
                     extractAssetsRecursive(context, assetDir, siteDir)
                     writeExtractionMarker(marker, extractionToken)
-                    AppLogger.i("ServerAppShellMode", "提取完成, marker 已创建")
+                    AppLogger.i("ServerAppShellMode", ", marker Create")
                 } else {
-                    AppLogger.i("ServerAppShellMode", "已存在提取标记, 跳过提取")
+                    AppLogger.i("ServerAppShellMode", ", ")
                 }
                 
                 // directory( 30)
@@ -1144,7 +1144,7 @@ fun ServerAppShellMode(
                     fileList.appendLine("  $rel $info")
                 }
                 val totalFiles = siteDir.walkTopDown().filter { it.isFile }.count()
-                AppLogger.i("ServerAppShellMode", "提取后目录结构 ($totalFiles 个文件):\n$fileList")
+                AppLogger.i("ServerAppShellMode", " ($totalFiles ):\n$fileList")
                 
                 phase = "starting"
 
@@ -1155,10 +1155,10 @@ fun ServerAppShellMode(
                     val candidate = if (dir.isEmpty()) siteDir else File(siteDir, dir)
                     val indexExists = File(candidate, "index.html").exists()
                     val isDir = candidate.isDirectory
-                    AppLogger.d("ServerAppShellMode", "检查候选目录: '$dir' -> ${candidate.absolutePath}, isDir=$isDir, hasIndex=$indexExists")
+                    AppLogger.d("ServerAppShellMode", ": '$dir' -> ${candidate.absolutePath}, isDir=$isDir, hasIndex=$indexExists")
                     if (isDir && indexExists) {
                         docRoot = candidate
-                        AppLogger.i("ServerAppShellMode", "找到 docRoot: ${candidate.absolutePath}")
+                        AppLogger.i("ServerAppShellMode", " docRoot: ${candidate.absolutePath}")
                         break
                     }
                 }
@@ -1166,27 +1166,27 @@ fun ServerAppShellMode(
                 if (docRoot != null) {
                     serverUrl = httpServer.start(docRoot)
                     phase = "ready"
-                    AppLogger.i("ServerAppShellMode", "LocalHttpServer 已启动, URL=$serverUrl")
+                    AppLogger.i("ServerAppShellMode", "LocalHttpServer , URL=$serverUrl")
                 } else {
-                    AppLogger.w("ServerAppShellMode", "所有候选目录均未找到 index.html")
+                    AppLogger.w("ServerAppShellMode", " index.html")
                     // index. html, file: // load
                     serverUrl = "file://${siteDir.absolutePath}/index.html"
                     if (File(siteDir, "index.html").exists()) {
                         phase = "ready"
-                        AppLogger.i("ServerAppShellMode", "回退到 file:// 模式: $serverUrl")
+                        AppLogger.i("ServerAppShellMode", " file:// : $serverUrl")
                     } else {
                         phase = "error"
                         errorMsg = AppStringsProvider.current().serverStartFailed
-                        AppLogger.e("ServerAppShellMode", "最终失败: siteDir 中也没有 index.html")
-                        AppLogger.e("ServerAppShellMode", "Python/Go 后端应用需要对应运行时才能提供页面，当前实现仅支持静态前端产物")
+                        AppLogger.e("ServerAppShellMode", "Failed: siteDir  index.html")
+                        AppLogger.e("ServerAppShellMode", "Python/Go App，Current")
                     }
                 }
                 
-                AppLogger.i("ServerAppShellMode", "========== 最终状态: phase=$phase, serverUrl=$serverUrl, error=$errorMsg ==========")
+                AppLogger.i("ServerAppShellMode", "========== : phase=$phase, serverUrl=$serverUrl, error=$errorMsg ==========")
             } catch (e: Exception) {
                 phase = "error"
                 errorMsg = e.message ?: AppStringsProvider.current().serverStartFailed
-                AppLogger.e("ServerAppShellMode", "启动异常", e)
+                AppLogger.e("ServerAppShellMode", "", e)
             }
         }
     }
@@ -1195,7 +1195,7 @@ fun ServerAppShellMode(
         when (phase) {
             "ready" -> {
                 val url = serverUrl ?: return@Box
-                AppLogger.i("ServerAppShellMode", "WebView ready, 即将加载 URL: $url")
+                AppLogger.i("ServerAppShellMode", "WebView ready,  URL: $url")
                 var swipeChildWebView: WebView? = null
                 AndroidView(
                     factory = { ctx ->

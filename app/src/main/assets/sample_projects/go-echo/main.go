@@ -1,6 +1,6 @@
 package main
 
-// Echo 服务监控面板 — 精美的 Go Web 应用示例
+// Echo  —  Go Web 
 import (
 	"fmt"
 	"math/rand"
@@ -50,19 +50,19 @@ func main() {
 func dashboardHandler(c echo.Context) error {
 	uptime := time.Since(startTime).Round(time.Second)
 	services := []struct{ name, status, latency, icon, color string }{
-		{"API Gateway", "运行中", "2ms", "🌐", "#00d4aa"},
-		{"Database", "运行中", "5ms", "🗄️", "#3b82f6"},
-		{"Redis Cache", "运行中", "<1ms", "⚡", "#f59e0b"},
-		{"Message Queue", "运行中", "3ms", "📨", "#8b5cf6"},
-		{"Auth Service", "运行中", "4ms", "🔐", "#ec4899"},
-		{"Storage", "运行中", "8ms", "💾", "#06b6d4"},
+		{"API Gateway", "", "2ms", "🌐", "#00d4aa"},
+		{"Database", "", "5ms", "🗄️", "#3b82f6"},
+		{"Redis Cache", "", "<1ms", "⚡", "#f59e0b"},
+		{"Message Queue", "", "3ms", "📨", "#8b5cf6"},
+		{"Auth Service", "", "4ms", "🔐", "#ec4899"},
+		{"Storage", "", "8ms", "💾", "#06b6d4"},
 	}
 	svcHTML := ""
 	for _, s := range services {
 		svcHTML += fmt.Sprintf(`<div class="svc"><div class="svc-i" style="background:%s18">%s</div><div class="svc-info"><div class="svc-n">%s</div><div class="svc-s" style="color:%s">● %s</div></div><div class="svc-l">%s</div></div>`, s.color, s.icon, s.name, s.color, s.status, s.latency)
 	}
 	bars := ""
-	days := []string{"周一", "周二", "周三", "周四", "周五", "周六", "周日"}
+	days := []string{"", "", "", "", "", "", ""}
 	for i, d := range days {
 		h := 30 + rand.Intn(60)
 		bars += fmt.Sprintf(`<div class="bg"><div class="b" style="height:%d%%;animation-delay:%.2fs"></div><div class="bl">%s</div></div>`, h, 0.3+float64(i)*0.08, d)
@@ -102,15 +102,15 @@ body::before{content:'';position:fixed;top:-40%%;left:-40%%;width:180%%;height:1
 @keyframes fadeIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}.m,.card{animation:fadeIn .5s ease backwards}
 </style></head><body>
 <div class="c">
-<div class="hdr"><div><h1>📡 Echo Monitor</h1><p>服务监控面板</p></div><div class="badge"><span class="dot"></span>全部正常</div></div>
+<div class="hdr"><div><h1>📡 Echo Monitor</h1><p></p></div><div class="badge"><span class="dot"></span></div></div>
 <div class="row">
-<div class="m"><div class="m-val">%s</div><div class="m-label">运行时间</div></div>
-<div class="m"><div class="m-val">6</div><div class="m-label">服务数</div></div>
-<div class="m"><div class="m-val">99.9%%</div><div class="m-label">可用性</div></div>
+<div class="m"><div class="m-val">%s</div><div class="m-label"></div></div>
+<div class="m"><div class="m-val">6</div><div class="m-label"></div></div>
+<div class="m"><div class="m-val">99.9%%</div><div class="m-label"></div></div>
 </div>
-<div class="card"><div class="card-h"><span class="card-t">服务状态</span><span class="card-b">🟢 全部在线</span></div>%s</div>
-<div class="card"><div class="card-h"><span class="card-t">流量趋势</span><span class="card-b">📊 本周</span></div><div class="chart">%s</div></div>
-<div class="ft"><div class="ft-b"><span class="dot" style="width:5px;height:5px;border-radius:50%%;background:#00d4aa;box-shadow:0 0 6px #00d4aa"></span>Echo v4 · Go 1.22 · 运行中</div></div>
+<div class="card"><div class="card-h"><span class="card-t"></span><span class="card-b">🟢 </span></div>%s</div>
+<div class="card"><div class="card-h"><span class="card-t"></span><span class="card-b">📊 </span></div><div class="chart">%s</div></div>
+<div class="ft"><div class="ft-b"><span class="dot" style="width:5px;height:5px;border-radius:50%%;background:#00d4aa;box-shadow:0 0 6px #00d4aa"></span>Echo v4 · Go 1.22 · </div></div>
 </div></body></html>`, uptime, svcHTML, bars)
 
 	return c.HTML(http.StatusOK, html)

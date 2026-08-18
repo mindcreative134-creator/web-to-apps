@@ -201,7 +201,7 @@ object GoogleSignInHelper {
                 AppLogger.e(TAG, "Failed to start Web OAuth flow", e)
                 if (continuation.isActive) {
                     continuation.resume(
-                        GoogleSignInResult.Error("无法启动 Google 登录页面: ${e.message}")
+                        GoogleSignInResult.Error("None Google Login: ${e.message}")
                     )
                 }
             }
@@ -239,7 +239,7 @@ object GoogleSignInHelper {
             val result = if (error == "access_denied") {
                 GoogleSignInResult.Cancelled
             } else {
-                GoogleSignInResult.Error("Google 登录失败: $error")
+                GoogleSignInResult.Error("Google LoginFailed: $error")
             }
             pendingOAuthCallback?.invoke(result)
             cleanup()
@@ -250,7 +250,7 @@ object GoogleSignInHelper {
         val state = uri.getQueryParameter("state")
         if (state != pendingOAuthState) {
             AppLogger.e(TAG, "OAuth state mismatch!")
-            pendingOAuthCallback?.invoke(GoogleSignInResult.Error("安全验证失败，请重试"))
+            pendingOAuthCallback?.invoke(GoogleSignInResult.Error("Failed，"))
             cleanup()
             return true
         }
@@ -258,7 +258,7 @@ object GoogleSignInHelper {
         // authorization code
         val code = uri.getQueryParameter("code")
         if (code == null) {
-            pendingOAuthCallback?.invoke(GoogleSignInResult.Error("Google 登录失败: 未收到授权码"))
+            pendingOAuthCallback?.invoke(GoogleSignInResult.Error("Google LoginFailed: "))
             cleanup()
             return true
         }
@@ -305,7 +305,7 @@ object GoogleSignInHelper {
 
             if (!response.isSuccessful) {
                 AppLogger.e(TAG, "Google token exchange failed: ${response.code} - $body")
-                return@withContext GoogleSignInResult.Error("Google 登录失败: 令牌交换失败")
+                return@withContext GoogleSignInResult.Error("Google LoginFailed: Failed")
             }
 
             val json = JSONObject(body)
@@ -313,7 +313,7 @@ object GoogleSignInHelper {
 
             if (idToken.isBlank()) {
                 AppLogger.e(TAG, "No id_token in Google response")
-                return@withContext GoogleSignInResult.Error("Google 登录失败: 未获取到身份令牌")
+                return@withContext GoogleSignInResult.Error("Google LoginFailed: ")
             }
 
             AppLogger.i(TAG, "Web OAuth token exchange successful")
@@ -321,7 +321,7 @@ object GoogleSignInHelper {
 
         } catch (e: Exception) {
             AppLogger.e(TAG, "Google token exchange error", e)
-            GoogleSignInResult.Error("Google 登录失败: ${e.message}")
+            GoogleSignInResult.Error("Google LoginFailed: ${e.message}")
         }
     }
 

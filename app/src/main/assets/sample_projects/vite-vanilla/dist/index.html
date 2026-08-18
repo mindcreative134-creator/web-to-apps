@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>天气预报</title>
+    <title></title>
     <style>
         * {
             margin: 0;
@@ -313,31 +313,31 @@
         <div class="hero">
             <div class="weather-icon" id="wi">☀️</div>
             <div class="temp" id="tp">26°</div>
-            <div class="city" id="cn">北京</div>
-            <div class="desc" id="ds">晴朗 · 体感 28°</div>
+            <div class="city" id="cn"></div>
+            <div class="desc" id="ds"> ·  28°</div>
         </div>
-        <div class="search"><input type="text" id="si" placeholder="搜索城市..." value="北京"><button
-                onclick="searchCity()">搜索</button></div>
+        <div class="search"><input type="text" id="si" placeholder="..." value=""><button
+                onclick="searchCity()"></button></div>
         <div class="details">
             <div class="detail">
                 <div class="detail-icon">💧</div>
                 <div class="detail-val" id="hm">45%</div>
-                <div class="detail-label">湿度</div>
+                <div class="detail-label"></div>
             </div>
             <div class="detail">
                 <div class="detail-icon">💨</div>
                 <div class="detail-val" id="wd">12km/h</div>
-                <div class="detail-label">风速</div>
+                <div class="detail-label"></div>
             </div>
             <div class="detail">
                 <div class="detail-icon">🌡️</div>
                 <div class="detail-val" id="fl">28°</div>
-                <div class="detail-label">体感</div>
+                <div class="detail-label"></div>
             </div>
         </div>
         <div class="hourly" id="hourly"></div>
         <div class="forecast">
-            <div class="forecast-h"><span>7天预报</span><span class="forecast-badge">📅 预测</span></div>
+            <div class="forecast-h"><span>7</span><span class="forecast-badge">📅 </span></div>
             <div id="fc"></div>
         </div>
         <div class="ft">
@@ -346,22 +346,22 @@
     </div>
     <script>
         var cities = {
-            '北京': { icon: '☀️', temp: 26, desc: '晴朗', humidity: 45, wind: 12, feels: 28 },
-            '上海': { icon: '⛅', temp: 22, desc: '多云', humidity: 72, wind: 18, feels: 24 },
-            '广州': { icon: '🌧️', temp: 28, desc: '雷阵雨', humidity: 88, wind: 8, feels: 32 },
-            '深圳': { icon: '🌤️', temp: 27, desc: '晴转多云', humidity: 65, wind: 15, feels: 30 },
-            '杭州': { icon: '🌥️', temp: 20, desc: '阴天', humidity: 78, wind: 10, feels: 21 },
-            '成都': { icon: '🌫️', temp: 18, desc: '雾', humidity: 90, wind: 5, feels: 17 }
+            '': { icon: '☀️', temp: 26, desc: '', humidity: 45, wind: 12, feels: 28 },
+            '': { icon: '⛅', temp: 22, desc: '', humidity: 72, wind: 18, feels: 24 },
+            '': { icon: '🌧️', temp: 28, desc: '', humidity: 88, wind: 8, feels: 32 },
+            '': { icon: '🌤️', temp: 27, desc: '', humidity: 65, wind: 15, feels: 30 },
+            '': { icon: '🌥️', temp: 20, desc: '', humidity: 78, wind: 10, feels: 21 },
+            '': { icon: '🌫️', temp: 18, desc: '', humidity: 90, wind: 5, feels: 17 }
         };
         var forecastIcons = ['☀️', '⛅', '🌤️', '🌧️', '☀️', '⛅', '🌥️'];
-        var dayNames = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+        var dayNames = ['', '', '', '', '', '', ''];
         function searchCity() {
             var name = document.getElementById('si').value.trim();
-            var data = cities[name] || { icon: '🌤️', temp: 20 + Math.floor(Math.random() * 12), desc: '晴朗', humidity: 40 + Math.floor(Math.random() * 40), wind: 5 + Math.floor(Math.random() * 20), feels: 22 + Math.floor(Math.random() * 8) };
+            var data = cities[name] || { icon: '🌤️', temp: 20 + Math.floor(Math.random() * 12), desc: '', humidity: 40 + Math.floor(Math.random() * 40), wind: 5 + Math.floor(Math.random() * 20), feels: 22 + Math.floor(Math.random() * 8) };
             document.getElementById('wi').textContent = data.icon;
             document.getElementById('tp').textContent = data.temp + '°';
             document.getElementById('cn').textContent = name;
-            document.getElementById('ds').textContent = data.desc + ' · 体感 ' + data.feels + '°';
+            document.getElementById('ds').textContent = data.desc + ' ·  ' + data.feels + '°';
             document.getElementById('hm').textContent = data.humidity + '%';
             document.getElementById('wd').textContent = data.wind + 'km/h';
             document.getElementById('fl').textContent = data.feels + '°';
@@ -369,7 +369,7 @@
             for (var i = 0; i < 8; i++) { var h = (new Date().getHours() + i) % 24; hours += '<div class="hour"><div class="hour-time">' + (h < 10 ? '0' : '') + h + ':00</div><div class="hour-icon">' + forecastIcons[i % forecastIcons.length] + '</div><div class="hour-temp">' + (data.temp + Math.floor(Math.random() * 6 - 3)) + '°</div></div>'; }
             document.getElementById('hourly').innerHTML = hours;
             var fc = '', today = new Date().getDay();
-            for (var i = 0; i < 7; i++) { var hi = data.temp + Math.floor(Math.random() * 4) + 2, lo = data.temp - Math.floor(Math.random() * 4) - 1; fc += '<div class="forecast-row"><span class="forecast-day">' + (i === 0 ? '今天' : dayNames[(today + i) % 7]) + '</span><span class="forecast-icon">' + forecastIcons[i] + '</span><span class="forecast-temp">' + hi + '° <span>/ ' + lo + '°</span></span></div>'; }
+            for (var i = 0; i < 7; i++) { var hi = data.temp + Math.floor(Math.random() * 4) + 2, lo = data.temp - Math.floor(Math.random() * 4) - 1; fc += '<div class="forecast-row"><span class="forecast-day">' + (i === 0 ? '' : dayNames[(today + i) % 7]) + '</span><span class="forecast-icon">' + forecastIcons[i] + '</span><span class="forecast-temp">' + hi + '° <span>/ ' + lo + '°</span></span></div>'; }
             document.getElementById('fc').innerHTML = fc;
         }
         searchCity();

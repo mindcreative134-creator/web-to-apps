@@ -238,7 +238,7 @@ data class ShellConfig(
     @SerializedName("announcementAllowNeverShow")
     val announcementAllowNeverShow: Boolean = false,
 
-    // WebView 配置
+    // WebView 
     @SerializedName("webViewConfig")
     val webViewConfig: WebViewShellConfig = WebViewShellConfig(),
 
@@ -471,7 +471,7 @@ data class EmbeddedShellModule(
         // If no inclusion rules, match by default
         if (includeRules.isEmpty()) return true
         
-        // Check包含规则
+        // Check
         return includeRules.any { matchRule(url, it) }
     }
     
@@ -1013,10 +1013,10 @@ data class FloatingWindowShellConfig(
     @SerializedName("heightPercent")
     val heightPercent: Int = 80,           // Independent height percentage 30-100    
     @SerializedName("lockAspectRatio")
-    val lockAspectRatio: Boolean = true,   // 锁定宽高比
+    val lockAspectRatio: Boolean = true,   // Lock Aspect Ratio
     
     @SerializedName("opacity")
-    val opacity: Int = 100,                 // 透明度百分比 30-100
+    val opacity: Int = 100,                 // Opacity 30-100
     
     @SerializedName("cornerRadius")
     val cornerRadius: Int = 16,             // Corner radius dp (0-32)    
@@ -1024,25 +1024,25 @@ data class FloatingWindowShellConfig(
     val borderStyle: String = "SUBTLE",     // NONE, SUBTLE, GLOW, ACCENT
     
     @SerializedName("showTitleBar")
-    val showTitleBar: Boolean = true,       // 显示标题栏
+    val showTitleBar: Boolean = true,       // Show Title Bar
     
     @SerializedName("autoHideTitleBar")
-    val autoHideTitleBar: Boolean = false,  // 自动隐藏标题栏
+    val autoHideTitleBar: Boolean = false,  // Auto-hide Title Bar
     
     @SerializedName("startMinimized")
-    val startMinimized: Boolean = false,    // 启动时最小化
+    val startMinimized: Boolean = false,    // Start Minimized
     
     @SerializedName("rememberPosition")
-    val rememberPosition: Boolean = true,   // 记住位置
+    val rememberPosition: Boolean = true,   // Remember Position
     
     @SerializedName("edgeSnapping")
-    val edgeSnapping: Boolean = true,       // 边缘吸附
+    val edgeSnapping: Boolean = true,       // Edge Snapping
     
     @SerializedName("showResizeHandle")
-    val showResizeHandle: Boolean = true,   // 显示缩放手柄
+    val showResizeHandle: Boolean = true,   // Resize Handle
     
     @SerializedName("lockPosition")
-    val lockPosition: Boolean = false       // 锁定位置
+    val lockPosition: Boolean = false       // Lock Position
 )
 
 /**

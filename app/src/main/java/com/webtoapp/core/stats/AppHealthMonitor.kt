@@ -12,8 +12,8 @@ import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 /**
- * 网站健康监控服务
- * 定期检测 WEB 类型应用的目标 URL 可用性
+ * Website
+ *  WEB App URL 
  */
 class AppHealthMonitor(
     private val context: Context,
@@ -21,9 +21,9 @@ class AppHealthMonitor(
 ) {
     companion object {
         private const val TAG = "AppHealthMonitor"
-        private const val CHECK_INTERVAL_MS = 30 * 60 * 1000L // 30 分钟
-        private const val SLOW_THRESHOLD_MS = 2000L            // 慢速阈值
-        private const val TIMEOUT_MS = 5000L                   // 超时阈值
+        private const val CHECK_INTERVAL_MS = 30 * 60 * 1000L // 30 
+        private const val SLOW_THRESHOLD_MS = 2000L            // 
+        private const val TIMEOUT_MS = 5000L                   // 
         
         @Volatile
         private var INSTANCE: AppHealthMonitor? = null
@@ -53,11 +53,11 @@ class AppHealthMonitor(
         .followSslRedirects(true)
         .build()
     
-    /** 所有应用最新健康状态（响应式） */
+    /** App（） */
     val allHealthRecords: Flow<List<AppHealthRecord>> = repository.getAllLatestHealthRecords()
     
     /**
-     * 检测单个 URL 的健康状态
+     *  URL 
      */
     suspend fun checkUrl(appId: Long, url: String): AppHealthRecord {
         return withContext(Dispatchers.IO) {
@@ -65,7 +65,7 @@ class AppHealthMonitor(
                 val startTime = System.currentTimeMillis()
                 val request = Request.Builder()
                     .url(url)
-                    .head() // HEAD 请求更快
+                    .head() // HEAD 
                     .header("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36")
                     .build()
                 
@@ -88,7 +88,7 @@ class AppHealthMonitor(
                     httpStatusCode = statusCode
                 )
                 repository.saveHealthRecord(record)
-                AppLogger.d(TAG, "健康检测: $url → $status (${responseTime}ms, HTTP $statusCode)")
+                AppLogger.d(TAG, ": $url → $status (${responseTime}ms, HTTP $statusCode)")
                 record
             } catch (e: Exception) {
                 val record = AppHealthRecord(
@@ -99,22 +99,22 @@ class AppHealthMonitor(
                     errorMessage = e.message
                 )
                 repository.saveHealthRecord(record)
-                AppLogger.w(TAG, "健康检测失败: $url → ${e.message}")
+                AppLogger.w(TAG, "Failed: $url → ${e.message}")
                 record
             }
         }
     }
     
     /**
-     * 批量检测多个应用
+     * App
      */
     suspend fun checkApps(apps: List<WebApp>) {
         val webApps = apps.filter { it.appType == AppType.WEB && it.url.startsWith("http") }
         if (webApps.isEmpty()) return
         
-        AppLogger.i(TAG, "开始批量健康检测: ${webApps.size} 个应用")
+        AppLogger.i(TAG, ": ${webApps.size} App")
         
-        // 并发限制为 5
+        //  5
         val semaphore = kotlinx.coroutines.sync.Semaphore(5)
         coroutineScope {
             webApps.map { app ->
@@ -126,13 +126,13 @@ class AppHealthMonitor(
             }.awaitAll()
         }
         
-        // 清理过期记录
+        // Note
         repository.cleanupOldHealthRecords()
-        AppLogger.i(TAG, "批量健康检测完成")
+        AppLogger.i(TAG, "")
     }
     
     /**
-     * 启动定期监控
+     * 
      */
     fun startMonitoring(appsFlow: Flow<List<WebApp>>) {
         stopMonitoring()
@@ -142,11 +142,11 @@ class AppHealthMonitor(
                 delay(CHECK_INTERVAL_MS)
             }
         }
-        AppLogger.i(TAG, "健康监控已启动")
+        AppLogger.i(TAG, "")
     }
     
     /**
-     * 停止监控（可重新启动）
+     * （）
      */
     fun stopMonitoring() {
         monitorJob?.cancel()
@@ -154,8 +154,8 @@ class AppHealthMonitor(
     }
     
     /**
-     * 彻底销毁监控器，释放所有协程资源
-     * 调用后不可再使用此实例
+     * ，
+     * 
      */
     fun destroy() {
         stopMonitoring()
@@ -163,7 +163,7 @@ class AppHealthMonitor(
     }
     
     /**
-     * 获取健康摘要
+     * 
      */
     suspend fun getHealthSummary(appId: Long): AppHealthSummary? {
         val latest = repository.getRecentHealthRecords(appId, 1).firstOrNull() ?: return null

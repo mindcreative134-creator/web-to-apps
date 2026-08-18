@@ -186,7 +186,7 @@ object OAuthCompatEngine {
         "checkout.square.site" to Provider.SQUARE,
 
         // Tier 6: CAPTCHA
-        "www.google.com" to Provider.RECAPTCHA, // /recaptcha 路径检测
+        "www.google.com" to Provider.RECAPTCHA, // /recaptcha 
         "www.gstatic.com" to Provider.RECAPTCHA,
         "hcaptcha.com" to Provider.HCAPTCHA,
         "newassets.hcaptcha.com" to Provider.HCAPTCHA,
@@ -476,14 +476,14 @@ object OAuthCompatEngine {
             // Tier 5:
             Provider.PAYPAL -> sb.append(PAYPAL_ANTI_DETECTION_JS)
             Provider.STRIPE -> sb.append(STRIPE_ANTI_DETECTION_JS)
-            Provider.SQUARE -> sb.append(STRIPE_ANTI_DETECTION_JS) // 类似策略
+            Provider.SQUARE -> sb.append(STRIPE_ANTI_DETECTION_JS) // 
             // Tier 6: CAPTCHA
             Provider.RECAPTCHA -> sb.append(RECAPTCHA_ANTI_DETECTION_JS)
             Provider.HCAPTCHA -> sb.append(HCAPTCHA_ANTI_DETECTION_JS)
             Provider.CLOUDFLARE -> sb.append(CLOUDFLARE_ANTI_DETECTION_JS)
             // use.
             Provider.YAHOO -> sb.append(YAHOO_ANTI_DETECTION_JS)
-            Provider.GENERIC_OAUTH -> { /* 基础层已足够 */ }
+            Provider.GENERIC_OAUTH -> { /*  */ }
         }
 
         return sb.toString()
@@ -547,8 +547,8 @@ object OAuthCompatEngine {
                     var t=(document.body&&document.body.innerText)||'';
                     var blocked=
                         t.indexOf('This browser or app may not be secure')!==-1||
-                        t.indexOf('此浏览器或应用可能不安全')!==-1||
-                        t.indexOf('このブラウザまたはアプリは安全でない可能性があります')!==-1||
+                        t.indexOf('App')!==-1||
+                        t.indexOf('このブラウザまたはアプリはでないがあります')!==-1||
                         t.indexOf('이 브라우저 또는 앱은 안전하지 않을 수 있습니다')!==-1||
                         t.indexOf('Diese Browser oder App ist möglicherweise nicht sicher')!==-1||
                         t.indexOf('Ce navigateur ou cette application ne sont peut-être pas sécurisés')!==-1||
@@ -558,7 +558,7 @@ object OAuthCompatEngine {
                         t.indexOf('هذا المتصفح أو التطبيق قد لا يكون آمنًا')!==-1||
                         t.indexOf('disallowed_useragent')!==-1||
                         t.indexOf("Couldn't sign you in")!==-1||
-                        t.indexOf('无法让您登录')!==-1||
+                        t.indexOf('NoneLogin')!==-1||
                         t.indexOf('ログインできませんでした')!==-1||
                         t.indexOf('로그인할 수 없음')!==-1;
                     if(blocked&&typeof NativeOAuthBridge!=='undefined'){
@@ -778,7 +778,7 @@ object OAuthCompatEngine {
         // Brave.
         try{if(navigator.brave)delete navigator.brave}catch(e){}
         // WebSocket (Discord Gateway)
-        try{if(!window.WebSocket){/* WebSocket 应该在 WebView 中可用, 只是确保 */}}catch(e){}
+        try{if(!window.WebSocket){/* WebSocket  WebView ,  */}}catch(e){}
         // AudioContext.
         try{if(!window.AudioContext&&window.webkitAudioContext)window.AudioContext=window.webkitAudioContext}catch(e){}
     })();""".trimIndent()

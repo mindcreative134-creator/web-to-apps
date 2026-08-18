@@ -30,7 +30,7 @@ internal fun pageEnhance() = CodeSnippetCategory(
                 position: fixed; bottom: 20px; right: 20px;
                 padding: 10px 20px; background: #333; color: white;
                 border: none; border-radius: 5px; cursor: pointer;
-            ">退出阅读模式</button>
+            "></button>
         </div>
     `;
 }
@@ -41,7 +41,7 @@ enableReadingMode();""",
                 id = "enhance-copy-unlock",
                 name = AppStringsProvider.current().snippetCopyUnlock,
                 description = AppStringsProvider.current().snippetCopyUnlockDesc,
-                code = """// Inject样式
+                code = """// Inject
 const style = document.createElement('style');
 style.textContent = `
     * {
@@ -64,7 +64,7 @@ document.querySelectorAll('*').forEach(el => {
     });
 });
 
-console.log('复制限制已解除');""",
+console.log('Copy');""",
                 tags = listOf(AppStringsProvider.current().tagCopy, AppStringsProvider.current().tagUnlock)
             ),
             CodeSnippet(
@@ -143,13 +143,13 @@ document.addEventListener('mouseup', () => {
     const total = chinese + english + numbers;
     
     const result = `
-        📊 字数统计
+        📊 
         ─────────
-        中文: ${"$"}{chinese} 字
-        英文: ${"$"}{english} 词
-        数字: ${"$"}{numbers} 个
-        总计: ${"$"}{total}
-        阅读时间: 约 ${"$"}{Math.ceil(total / 300)} 分钟
+        : ${"$"}{chinese} 
+        : ${"$"}{english} 
+        : ${"$"}{numbers} 
+        : ${"$"}{total}
+        :  ${"$"}{Math.ceil(total / 300)} 
     `;
     
     alert(result);
@@ -185,7 +185,7 @@ countWords();""",
         }
     });
 }
-highlightText('搜索关键词');""",
+highlightText('');""",
                 tags = listOf(AppStringsProvider.current().tagSearch, AppStringsProvider.current().tagHighlight)
             )
         )
@@ -210,7 +210,7 @@ internal fun contentFilter() = CodeSnippetCategory(
         }
     });
 }
-filterByKeywords(['广告', '推广', '赞助'], 'div, article, section');""",
+filterByKeywords(['Ad', '', ''], 'div, article, section');""",
                 tags = listOf(AppStringsProvider.current().tagKeyword, AppStringsProvider.current().tagFilter)
             ),
             CodeSnippet(
@@ -248,7 +248,7 @@ removeEmptyElements();""",
         }
     });
 }
-filterComments({ minLength: 10, keywords: ['广告', '推广'] });""",
+filterComments({ minLength: 10, keywords: ['Ad', ''] });""",
                 tags = listOf(AppStringsProvider.current().tagComment, AppStringsProvider.current().tagFilter)
             ),
             CodeSnippet(
@@ -313,10 +313,10 @@ observer.observe(document.body, { childList: true, subtree: true });""",
                 id = "ad-block-popup",
                 name = AppStringsProvider.current().snippetBlockPopup,
                 description = AppStringsProvider.current().snippetBlockPopupDesc,
-                code = """// 阻止 window.open
+                code = """//  window.open
 const originalOpen = window.open;
 window.open = function(url, name, features) {
-    console.log('[AdBlocker] 阻止弹窗:', url);
+    console.log('[AdBlocker] :', url);
     return null;
 };
 
@@ -388,7 +388,7 @@ document.head.appendChild(style);""",
                 id = "ad-anti-adblock",
                 name = AppStringsProvider.current().snippetAntiAdblock,
                 description = AppStringsProvider.current().snippetAntiAdblockDesc,
-                code = """// 伪装广告元素存在
+                code = """// DisguiseAd
 const fakeAd = document.createElement('div');
 fakeAd.className = 'ad ads adsbox ad-placeholder';
 fakeAd.style.cssText = 'height: 1px; width: 1px; position: absolute; left: -9999px;';

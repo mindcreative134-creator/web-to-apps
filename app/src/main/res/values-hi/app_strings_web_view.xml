@@ -1,154 +1,154 @@
 <?xml version="1.0" ?>
 <resources>
-    <string name="appstr_web_view_add_toolbar_item" formatted="false">添加按钮</string>
-    <string name="appstr_web_view_auto_translate_hint" formatted="false">页面加载完成后自动翻译为指定语言，支持多引擎自动降级（Google / MyMemory / LibreTranslate / Lingva）</string>
-    <string name="appstr_web_view_bypass_web_view_detection" formatted="false">部分网站会检测 WebView 并阻止访问，选择浏览器伪装可绕过检测</string>
-    <string name="appstr_web_view_cannot_get_file_data" formatted="false">无法获取文件数据，请重试</string>
-    <string name="appstr_web_view_click_to_select_image_or_video" formatted="false">点击下方按钮选择图片或视频</string>
-    <string name="appstr_web_view_copied_full_log" formatted="false">已复制完整日志</string>
-    <string name="appstr_web_view_copied_source_code" formatted="false">已复制源代码</string>
-    <string name="appstr_web_view_copy_all" formatted="false">复制全部</string>
+    <string name="appstr_web_view_add_toolbar_item" formatted="false">बटन जोड़ें</string>
+    <string name="appstr_web_view_auto_translate_hint" formatted="false">पेज लोड होने पर चुनी गई भाषा में ऑटो ट्रांसलेट करें, मल्टी-इंजन सपोर्ट के साथ (Google / MyMemory / LibreTranslate / Lingva)</string>
+    <string name="appstr_web_view_bypass_web_view_detection" formatted="false">कुछ वेबसाइटें WebView को डिटेक्ट कर ब्लॉक करती हैं। डिटेक्शन बायपास करने के लिए ब्राउज़र स्पूफिंग चालू करें।</string>
+    <string name="appstr_web_view_cannot_get_file_data" formatted="false">फ़ाइल डेटा प्राप्त नहीं किया जा सका, कृपया पुन: प्रयास करें</string>
+    <string name="appstr_web_view_click_to_select_image_or_video" formatted="false">छवि या वीडियो चुनने के लिए नीचे दिए गए बटन पर क्लिक करें</string>
+    <string name="appstr_web_view_copied_full_log" formatted="false">पूरा लॉग कॉपी हो गया</string>
+    <string name="appstr_web_view_copied_source_code" formatted="false">सोर्स कोड कॉपी हो गया</string>
+    <string name="appstr_web_view_copy_all" formatted="false">सभी कॉपी करें</string>
     <string name="appstr_web_view_cross_origin_isolation_setting" formatted="false">SharedArrayBuffer / FFmpeg</string>
-    <string name="appstr_web_view_cross_origin_isolation_setting_hint" formatted="false">启用跨域隔离 (COOP/COEP)，支持 FFmpeg.wasm 等库</string>
-    <string name="appstr_web_view_current_user_agent" formatted="false">当前 User-Agent</string>
-    <string name="appstr_web_view_custom_css_editor" formatted="false">CSS 编辑器</string>
-    <string name="appstr_web_view_custom_html_editor" formatted="false">HTML 编辑器</string>
-    <string name="appstr_web_view_desktop_mode_setting" formatted="false">桌面模式</string>
-    <string name="appstr_web_view_desktop_mode_setting_hint" formatted="false">以桌面版网页模式加载</string>
-    <string name="appstr_web_view_desktop_version" formatted="false">桌面版</string>
-    <string name="appstr_web_view_display_duration" formatted="false">显示时长</string>
-    <string name="appstr_web_view_display_duration_seconds" formatted="false">显示时长：%d 秒</string>
-    <string name="appstr_web_view_dom_storage_setting" formatted="false">DOM存储</string>
-    <string name="appstr_web_view_dom_storage_setting_hint" formatted="false">启用本地存储功能</string>
-    <string name="appstr_web_view_download_failed_prefix" formatted="false">下载失败: </string>
-    <string name="appstr_web_view_download_unavailable" formatted="false">下载功能不可用，请确保应用已正确配置</string>
-    <string name="appstr_web_view_edit_toolbar_item" formatted="false">编辑按钮</string>
-    <string name="appstr_web_view_error_prefix" formatted="false">Error</string>
-    <string name="appstr_web_view_export_app_theme" formatted="false">导出应用主题</string>
-    <string name="appstr_web_view_export_app_theme_hint" formatted="false">设置导出 APK 后应用的 UI 主题风格（激活码验证、公告弹窗等界面）</string>
-    <string name="appstr_web_view_external_links_setting" formatted="false">外部链接</string>
-    <string name="appstr_web_view_external_links_setting_hint" formatted="false">在浏览器中打开外部链接</string>
-    <string name="appstr_web_view_floating_window_close" formatted="false">关闭</string>
-    <string name="appstr_web_view_floating_window_description" formatted="false">以悬浮窗模式运行，可自由调整大小和透明度</string>
-    <string name="appstr_web_view_floating_window_go_to_settings" formatted="false">前往设置授权</string>
-    <string name="appstr_web_view_floating_window_notification_channel" formatted="false">悬浮窗服务</string>
-    <string name="appstr_web_view_floating_window_notification_channel_desc" formatted="false">悬浮小窗运行时的通知</string>
-    <string name="appstr_web_view_floating_window_notification_content" formatted="false">%s 正在悬浮窗中运行</string>
-    <string name="appstr_web_view_floating_window_notification_content_default" formatted="false">应用正在悬浮窗中运行</string>
-    <string name="appstr_web_view_floating_window_notification_title" formatted="false">悬浮窗运行中</string>
-    <string name="appstr_web_view_floating_window_opacity" formatted="false">透明度</string>
-    <string name="appstr_web_view_floating_window_opacity_desc" formatted="false">设置悬浮窗的透明度（30%-100%）</string>
-    <string name="appstr_web_view_floating_window_permission_required" formatted="false">悬浮窗需要"显示在其他应用上层"权限</string>
-    <string name="appstr_web_view_floating_window_remember_position" formatted="false">记住位置</string>
-    <string name="appstr_web_view_floating_window_remember_position_desc" formatted="false">下次打开时恢复到上次窗口位置</string>
-    <string name="appstr_web_view_floating_window_show_title_bar" formatted="false">显示标题栏</string>
-    <string name="appstr_web_view_floating_window_show_title_bar_desc" formatted="false">显示标题栏以便拖拽移动窗口位置</string>
-    <string name="appstr_web_view_floating_window_size" formatted="false">窗口大小</string>
-    <string name="appstr_web_view_floating_window_size_desc" formatted="false">设置悬浮窗占屏幕的百分比（50%-100%）</string>
-    <string name="appstr_web_view_floating_window_start_minimized" formatted="false">启动时最小化</string>
-    <string name="appstr_web_view_floating_window_start_minimized_desc" formatted="false">启动时自动最小化为悬浮按钮，点击展开</string>
-    <string name="appstr_web_view_floating_window_title" formatted="false">悬浮小窗</string>
-    <string name="appstr_web_view_fullscreen_video_setting" formatted="false">全屏视频</string>
-    <string name="appstr_web_view_fullscreen_video_setting_hint" formatted="false">允许视频全屏播放</string>
-    <string name="appstr_web_view_fw_auto_hide_title_bar" formatted="false">自动隐藏标题栏</string>
-    <string name="appstr_web_view_fw_auto_hide_title_bar_desc" formatted="false">3秒无操作后自动隐藏，触摸时恢复</string>
-    <string name="appstr_web_view_fw_border_accent" formatted="false">主题色</string>
-    <string name="appstr_web_view_fw_border_glow" formatted="false">发光</string>
-    <string name="appstr_web_view_fw_border_none" formatted="false">无</string>
-    <string name="appstr_web_view_fw_border_style" formatted="false">边框样式</string>
-    <string name="appstr_web_view_fw_border_subtle" formatted="false">细微</string>
-    <string name="appstr_web_view_fw_corner_radius" formatted="false">圆角半径</string>
-    <string name="appstr_web_view_fw_edge_snapping" formatted="false">边缘吸附</string>
-    <string name="appstr_web_view_fw_edge_snapping_desc" formatted="false">拖拽到屏幕边缘时自动贴合</string>
-    <string name="appstr_web_view_fw_height_label" formatted="false">高度</string>
-    <string name="appstr_web_view_fw_lock_aspect_ratio" formatted="false">锁定宽高比</string>
-    <string name="appstr_web_view_fw_lock_position" formatted="false">锁定位置</string>
-    <string name="appstr_web_view_fw_lock_position_desc" formatted="false">禁止拖拽移动窗口，防止误触</string>
-    <string name="appstr_web_view_fw_resize_handle" formatted="false">缩放手柄</string>
-    <string name="appstr_web_view_fw_resize_handle_desc" formatted="false">在窗口右下角显示拖拽缩放手柄</string>
-    <string name="appstr_web_view_fw_section_appearance" formatted="false">Appearance Style</string>
-    <string name="appstr_web_view_fw_section_behavior" formatted="false">Behavior Control</string>
-    <string name="appstr_web_view_fw_section_size" formatted="false">Window Size</string>
-    <string name="appstr_web_view_fw_width_label" formatted="false">Width</string>
-    <string name="appstr_web_view_hide_browser_toolbar_hint" formatted="false">Hide the top browser navigation bar (independent of full screen mode)</string>
-    <string name="appstr_web_view_hide_browser_toolbar_label" formatted="false">Hide Browser Toolbar</string>
-    <string name="appstr_web_view_image_generation_failed" formatted="false">Image generation failed</string>
-    <string name="appstr_web_view_input_java_script_expression" formatted="false">Enter JavaScript expression...</string>
+    <string name="appstr_web_view_cross_origin_isolation_setting_hint" formatted="false">FFmpeg.wasm और अन्य लाइब्रेरी के लिए क्रॉस-ओरिजिन आइसोलेशन (COOP/COEP) सक्षम करें</string>
+    <string name="appstr_web_view_current_user_agent" formatted="false">वर्तमान User-Agent</string>
+    <string name="appstr_web_view_custom_css_editor" formatted="false">CSS संपादक</string>
+    <string name="appstr_web_view_custom_html_editor" formatted="false">HTML संपादक</string>
+    <string name="appstr_web_view_desktop_mode_setting" formatted="false">डेस्कटॉप मोड</string>
+    <string name="appstr_web_view_desktop_mode_setting_hint" formatted="false">वेबपेज को डेस्कटॉप मोड में लोड करें</string>
+    <string name="appstr_web_view_desktop_version" formatted="false">डेस्कटॉप संस्करण</string>
+    <string name="appstr_web_view_display_duration" formatted="false">प्रदर्शन अवधि</string>
+    <string name="appstr_web_view_display_duration_seconds" formatted="false">प्रदर्शन अवधि: %d सेकंड</string>
+    <string name="appstr_web_view_dom_storage_setting" formatted="false">DOM स्टोरेज</string>
+    <string name="appstr_web_view_dom_storage_setting_hint" formatted="false">स्थानीय DOM स्टोरेज सक्षम करें</string>
+    <string name="appstr_web_view_download_failed_prefix" formatted="false">डाउनलोड विफल: </string>
+    <string name="appstr_web_view_download_unavailable" formatted="false">डाउनलोड सुविधा अनुपलब्ध है, कृपया ऐप कॉन्फ़िगरेशन जांचें</string>
+    <string name="appstr_web_view_edit_toolbar_item" formatted="false">बटन संपादित करें</string>
+    <string name="appstr_web_view_error_prefix" formatted="false">त्रुटि</string>
+    <string name="appstr_web_view_export_app_theme" formatted="false">ऐप थीम निर्यात करें</string>
+    <string name="appstr_web_view_export_app_theme_hint" formatted="false">निर्यात किए गए APK के लिए UI थीम शैली सेट करें (सक्रियण कोड, पॉपअप आदि)</string>
+    <string name="appstr_web_view_external_links_setting" formatted="false">बाहरी लिंक</string>
+    <string name="appstr_web_view_external_links_setting_hint" formatted="false">बाहरी लिंक को बाहरी ब्राउज़र में खोलें</string>
+    <string name="appstr_web_view_floating_window_close" formatted="false">बंद करें</string>
+    <string name="appstr_web_view_floating_window_description" formatted="false">समायोज्य आकार और पारदर्शिता के साथ फ्लोटिंग विंडो मोड में चलाएं</string>
+    <string name="appstr_web_view_floating_window_go_to_settings" formatted="false">सेटिंग्स पर जाएं</string>
+    <string name="appstr_web_view_floating_window_notification_channel" formatted="false">फ्लोटिंग विंडो सेवा</string>
+    <string name="appstr_web_view_floating_window_notification_channel_desc" formatted="false">फ्लोटिंग विंडो सक्रिय होने पर सूचना</string>
+    <string name="appstr_web_view_floating_window_notification_content" formatted="false">%s फ्लोटिंग विंडो में चल रहा है</string>
+    <string name="appstr_web_view_floating_window_notification_content_default" formatted="false">ऐप फ्लोटिंग विंडो में चल रहा है</string>
+    <string name="appstr_web_view_floating_window_notification_title" formatted="false">फ्लोटिंग विंडो सक्रिय</string>
+    <string name="appstr_web_view_floating_window_opacity" formatted="false">पारदर्शिता</string>
+    <string name="appstr_web_view_floating_window_opacity_desc" formatted="false">फ्लोटिंग विंडो की पारदर्शिता सेट करें (30% - 100%)</string>
+    <string name="appstr_web_view_floating_window_permission_required" formatted="false">फ्लोटिंग विंडो के लिए \"अन्य ऐप्स के ऊपर प्रदर्शित करें\" अनुमति आवश्यक है</string>
+    <string name="appstr_web_view_floating_window_remember_position" formatted="false">स्थिति याद रखें</string>
+    <string name="appstr_web_view_floating_window_remember_position_desc" formatted="false">अगली बार खोलने पर पिछली विंडो स्थिति पुनर्स्थापित करें</string>
+    <string name="appstr_web_view_floating_window_show_title_bar" formatted="false">शीर्षक पट्टी दिखाएं</string>
+    <string name="appstr_web_view_floating_window_show_title_bar_desc" formatted="false">विंडो को ड्रैग और स्थानांतरित करने के लिए शीर्षक पट्टी दिखाएं</string>
+    <string name="appstr_web_view_floating_window_size" formatted="false">विंडो का आकार</string>
+    <string name="appstr_web_view_floating_window_size_desc" formatted="false">स्क्रीन का प्रतिशत सेट करें (50% - 100%)</string>
+    <string name="appstr_web_view_floating_window_start_minimized" formatted="false">न्यूनतम आकार में प्रारंभ करें</string>
+    <string name="appstr_web_view_floating_window_start_minimized_desc" formatted="false">प्रारंभ होने पर फ्लोटिंग बबल के रूप में न्यूनतम करें</string>
+    <string name="appstr_web_view_floating_window_title" formatted="false">फ्लोटिंग विंडो</string>
+    <string name="appstr_web_view_fullscreen_video_setting" formatted="false">पूर्ण स्क्रीन वीडियो</string>
+    <string name="appstr_web_view_fullscreen_video_setting_hint" formatted="false">वीडियो को पूर्ण स्क्रीन में चलाने की अनुमति दें</string>
+    <string name="appstr_web_view_fw_auto_hide_title_bar" formatted="false">शीर्षक पट्टी स्वचालित रूप से छुपाएं</string>
+    <string name="appstr_web_view_fw_auto_hide_title_bar_desc" formatted="false">3 सेकंड की निष्क्रियता के बाद स्वतः छुपाएं, स्पर्श करने पर वापस लाएं</string>
+    <string name="appstr_web_view_fw_border_accent" formatted="false">थीम का रंग</string>
+    <string name="appstr_web_view_fw_border_glow" formatted="false">चमक (Glow)</string>
+    <string name="appstr_web_view_fw_border_none" formatted="false">कोई नहीं</string>
+    <string name="appstr_web_view_fw_border_style" formatted="false">बॉर्डर शैली</string>
+    <string name="appstr_web_view_fw_border_subtle" formatted="false">सूक्ष्म</string>
+    <string name="appstr_web_view_fw_corner_radius" formatted="false">कोना त्रिज्या (Radius)</string>
+    <string name="appstr_web_view_fw_edge_snapping" formatted="false">किनारे से चिपकाना (Snapping)</string>
+    <string name="appstr_web_view_fw_edge_snapping_desc" formatted="false">स्क्रीन के किनारे पर खींचने पर स्वतः चिपकना</string>
+    <string name="appstr_web_view_fw_height_label" formatted="false">ऊंचाई</string>
+    <string name="appstr_web_view_fw_lock_aspect_ratio" formatted="false">पहलू अनुपात लॉक करें</string>
+    <string name="appstr_web_view_fw_lock_position" formatted="false">स्थिति लॉक करें</string>
+    <string name="appstr_web_view_fw_lock_position_desc" formatted="false">गलती से हिलने से रोकने के लिए स्थिति लॉक करें</string>
+    <string name="appstr_web_view_fw_resize_handle" formatted="false">आकार बदलने का हैंडल</string>
+    <string name="appstr_web_view_fw_resize_handle_desc" formatted="false">विंडो के निचले दाएं कोने में रिसाइज़ हैंडल दिखाएं</string>
+    <string name="appstr_web_view_fw_section_appearance" formatted="false">उपस्थिति शैली</string>
+    <string name="appstr_web_view_fw_section_behavior" formatted="false">व्यवहार नियंत्रण</string>
+    <string name="appstr_web_view_fw_section_size" formatted="false">विंडो का आकार</string>
+    <string name="appstr_web_view_fw_width_label" formatted="false">चौड़ाई</string>
+    <string name="appstr_web_view_hide_browser_toolbar_hint" formatted="false">शीर्ष ब्राउज़र नेविगेशन बार छुपाएं (पूर्ण स्क्रीन मोड से स्वतंत्र)</string>
+    <string name="appstr_web_view_hide_browser_toolbar_label" formatted="false">ब्राउज़र टूलबार छुपाएं</string>
+    <string name="appstr_web_view_image_generation_failed" formatted="false">छवि निर्माण विफल रहा</string>
+    <string name="appstr_web_view_input_java_script_expression" formatted="false">JavaScript एक्सप्रेशन दर्ज करें...</string>
     <string name="appstr_web_view_java_script_setting" formatted="false">JavaScript</string>
-    <string name="appstr_web_view_java_script_setting_hint" formatted="false">Enable JavaScript execution</string>
-    <string name="appstr_web_view_landscape_display" formatted="false">Landscape Display</string>
-    <string name="appstr_web_view_landscape_display_hint" formatted="false">Splash screen is displayed in landscape mode</string>
-    <string name="appstr_web_view_level" formatted="false">Level</string>
-    <string name="appstr_web_view_log_details" formatted="false">Log Details</string>
-    <string name="appstr_web_view_long_press_menu_copy_image_link" formatted="false">Copy Image Link</string>
-    <string name="appstr_web_view_long_press_menu_copy_link" formatted="false">Copy Link</string>
-    <string name="appstr_web_view_long_press_menu_copy_link_address" formatted="false">Copy Link Address</string>
-    <string name="appstr_web_view_long_press_menu_copy_video_link" formatted="false">Copy Video Link</string>
-    <string name="appstr_web_view_long_press_menu_download_video" formatted="false">Download Video</string>
-    <string name="appstr_web_view_long_press_menu_image" formatted="false">Image</string>
-    <string name="appstr_web_view_long_press_menu_image_preview" formatted="false">Image Preview</string>
-    <string name="appstr_web_view_long_press_menu_link" formatted="false">Link</string>
-    <string name="appstr_web_view_long_press_menu_open_in_browser" formatted="false">Open in Browser</string>
-    <string name="appstr_web_view_long_press_menu_save_image" formatted="false">Save Image</string>
-    <string name="appstr_web_view_long_press_menu_video" formatted="false">Video</string>
-    <string name="appstr_web_view_message_content" formatted="false">Message Content</string>
-    <string name="appstr_web_view_mobile_version" formatted="false">Mobile Version</string>
-    <string name="appstr_web_view_please_select_text_model" formatted="false">Please select a text model first</string>
-    <string name="appstr_web_view_preparing_download" formatted="false">Preparing download: </string>
-    <string name="appstr_web_view_preview_failed" formatted="false">Preview failed</string>
-    <string name="appstr_web_view_preview_ui" formatted="false">Preview UI</string>
-    <string name="appstr_web_view_process_file_failed" formatted="false">Failed to process file: </string>
-    <string name="appstr_web_view_read_file_failed" formatted="false">Failed to read file</string>
-    <string name="appstr_web_view_send_failed" formatted="false">Failed to send</string>
-    <string name="appstr_web_view_show_navigation_bar" formatted="false">Show Navigation Bar</string>
-    <string name="appstr_web_view_show_navigation_bar_hint" formatted="false">Bottom navigation bar is still displayed in full screen mode</string>
-    <string name="appstr_web_view_show_status_bar" formatted="false">Show Status Bar</string>
-    <string name="appstr_web_view_show_status_bar_hint" formatted="false">Status bar is still displayed in full screen mode</string>
-    <string name="appstr_web_view_show_toolbar" formatted="false">Show Top Navigation Bar</string>
-    <string name="appstr_web_view_show_toolbar_hint" formatted="false">Top navigation bar is still displayed in full screen mode</string>
-    <string name="appstr_web_view_source" formatted="false">Source</string>
-    <string name="appstr_web_view_source_code" formatted="false">Source Code</string>
-    <string name="appstr_web_view_splash_hint" formatted="false">Set the image or video displayed when the app starts</string>
-    <string name="appstr_web_view_splash_preview" formatted="false">Splash Preview</string>
-    <string name="appstr_web_view_status_bar_dark_mode_label" formatted="false">Dark Mode</string>
-    <string name="appstr_web_view_status_bar_light_mode_label" formatted="false">Light Mode</string>
-    <string name="appstr_web_view_status_bar_style_config_label" formatted="false">Status Bar Style Config</string>
-    <string name="appstr_web_view_swipe_refresh_setting" formatted="false">Pull to Refresh</string>
-    <string name="appstr_web_view_swipe_refresh_setting_hint" formatted="false">Allow pull to refresh the page</string>
-    <string name="appstr_web_view_toolbar_copy" formatted="false">Copy</string>
-    <string name="appstr_web_view_toolbar_copy_tooltip" formatted="false">Copy selected content</string>
-    <string name="appstr_web_view_toolbar_item_action" formatted="false">Click Action (JS)</string>
-    <string name="appstr_web_view_toolbar_item_icon" formatted="false">Icon</string>
-    <string name="appstr_web_view_toolbar_item_label" formatted="false">Label</string>
-    <string name="appstr_web_view_toolbar_item_show_label" formatted="false">Show Label</string>
-    <string name="appstr_web_view_toolbar_item_tooltip" formatted="false">Tooltip Text</string>
-    <string name="appstr_web_view_toolbar_items" formatted="false">Toolbar Buttons</string>
-    <string name="appstr_web_view_toolbar_loop" formatted="false">Loop</string>
-    <string name="appstr_web_view_toolbar_loop_tooltip" formatted="false">Toggle loop playback</string>
+    <string name="appstr_web_view_java_script_setting_hint" formatted="false">JavaScript निष्पादन सक्षम करें</string>
+    <string name="appstr_web_view_landscape_display" formatted="false">लैंडस्केप डिस्प्ले</string>
+    <string name="appstr_web_view_landscape_display_hint" formatted="false">स्प्लैश स्क्रीन लैंडस्केप मोड में प्रदर्शित होती है</string>
+    <string name="appstr_web_view_level" formatted="false">स्तर</string>
+    <string name="appstr_web_view_log_details" formatted="false">लॉग विवरण</string>
+    <string name="appstr_web_view_long_press_menu_copy_image_link" formatted="false">छवि लिंक कॉपी करें</string>
+    <string name="appstr_web_view_long_press_menu_copy_link" formatted="false">लिंक कॉपी करें</string>
+    <string name="appstr_web_view_long_press_menu_copy_link_address" formatted="false">लिंक पता कॉपी करें</string>
+    <string name="appstr_web_view_long_press_menu_copy_video_link" formatted="false">वीडियो लिंक कॉपी करें</string>
+    <string name="appstr_web_view_long_press_menu_download_video" formatted="false">वीडियो डाउनलोड करें</string>
+    <string name="appstr_web_view_long_press_menu_image" formatted="false">छवि</string>
+    <string name="appstr_web_view_long_press_menu_image_preview" formatted="false">छवि पूर्वावलोकन</string>
+    <string name="appstr_web_view_long_press_menu_link" formatted="false">लिंक</string>
+    <string name="appstr_web_view_long_press_menu_open_in_browser" formatted="false">ब्राउज़र में खोलें</string>
+    <string name="appstr_web_view_long_press_menu_save_image" formatted="false">छवि सहेजें</string>
+    <string name="appstr_web_view_long_press_menu_video" formatted="false">वीडियो</string>
+    <string name="appstr_web_view_message_content" formatted="false">संदेश सामग्री</string>
+    <string name="appstr_web_view_mobile_version" formatted="false">मोबाइल संस्करण</string>
+    <string name="appstr_web_view_please_select_text_model" formatted="false">कृपया पहले एक टेक्स्ट मॉडल चुनें</string>
+    <string name="appstr_web_view_preparing_download" formatted="false">डाउनलोड तैयार हो रहा है: </string>
+    <string name="appstr_web_view_preview_failed" formatted="false">पूर्वावलोकन विफल रहा</string>
+    <string name="appstr_web_view_preview_ui" formatted="false">UI पूर्वावलोकन</string>
+    <string name="appstr_web_view_process_file_failed" formatted="false">फ़ाइल संसाधित करने में विफल: </string>
+    <string name="appstr_web_view_read_file_failed" formatted="false">फ़ाइल पढ़ने में विफल</string>
+    <string name="appstr_web_view_send_failed" formatted="false">भेजने में विफल</string>
+    <string name="appstr_web_view_show_navigation_bar" formatted="false">नेविगेशन बार दिखाएं</string>
+    <string name="appstr_web_view_show_navigation_bar_hint" formatted="false">पूर्ण स्क्रीन मोड में निचला नेविगेशन बार प्रदर्शित रहता है</string>
+    <string name="appstr_web_view_show_status_bar" formatted="false">स्टेटस बार दिखाएं</string>
+    <string name="appstr_web_view_show_status_bar_hint" formatted="false">पूर्ण स्क्रीन मोड में स्टेटस बार प्रदर्शित रहता है</string>
+    <string name="appstr_web_view_show_toolbar" formatted="false">शीर्ष नेविगेशन बार दिखाएं</string>
+    <string name="appstr_web_view_show_toolbar_hint" formatted="false">पूर्ण स्क्रीन मोड में शीर्ष नेविगेशन बार प्रदर्शित रहता है</string>
+    <string name="appstr_web_view_source" formatted="false">स्रोत</string>
+    <string name="appstr_web_view_source_code" formatted="false">स्रोत कोड</string>
+    <string name="appstr_web_view_splash_hint" formatted="false">ऐप शुरू होने पर दिखाई देने वाली छवि या वीडियो सेट करें</string>
+    <string name="appstr_web_view_splash_preview" formatted="false">स्प्लैश पूर्वावलोकन</string>
+    <string name="appstr_web_view_status_bar_dark_mode_label" formatted="false">डार्क मोड</string>
+    <string name="appstr_web_view_status_bar_light_mode_label" formatted="false">लाइट मोड</string>
+    <string name="appstr_web_view_status_bar_style_config_label" formatted="false">स्टेटस बार शैली कॉन्फ़िगरेशन</string>
+    <string name="appstr_web_view_swipe_refresh_setting" formatted="false">रीफ़्रेश करने के लिए खींचें (Pull to Refresh)</string>
+    <string name="appstr_web_view_swipe_refresh_setting_hint" formatted="false">पेज को रीफ़्रेश करने के लिए नीचे खींचने की अनुमति दें</string>
+    <string name="appstr_web_view_toolbar_copy" formatted="false">कॉपी करें</string>
+    <string name="appstr_web_view_toolbar_copy_tooltip" formatted="false">चयनित सामग्री कॉपी करें</string>
+    <string name="appstr_web_view_toolbar_item_action" formatted="false">क्लिक क्रिया (JS)</string>
+    <string name="appstr_web_view_toolbar_item_icon" formatted="false">आइकन</string>
+    <string name="appstr_web_view_toolbar_item_label" formatted="false">लेबल</string>
+    <string name="appstr_web_view_toolbar_item_show_label" formatted="false">लेबल दिखाएं</string>
+    <string name="appstr_web_view_toolbar_item_tooltip" formatted="false">टूलटिप टेक्स्ट</string>
+    <string name="appstr_web_view_toolbar_items" formatted="false">टूलबार बटन</string>
+    <string name="appstr_web_view_toolbar_loop" formatted="false">लूप</string>
+    <string name="appstr_web_view_toolbar_loop_tooltip" formatted="false">लूप प्लेबैक टॉगल करें</string>
     <string name="appstr_web_view_toolbar_pi_p" formatted="false">PiP</string>
-    <string name="appstr_web_view_toolbar_pi_p_tooltip" formatted="false">Toggle Picture-in-Picture mode</string>
-    <string name="appstr_web_view_toolbar_screenshot" formatted="false">Screenshot</string>
-    <string name="appstr_web_view_toolbar_screenshot_tooltip" formatted="false">Video screenshot</string>
-    <string name="appstr_web_view_toolbar_speed" formatted="false">Speed</string>
-    <string name="appstr_web_view_toolbar_speed_tooltip" formatted="false">Adjust playback speed</string>
-    <string name="appstr_web_view_toolbar_translate" formatted="false">Translate</string>
-    <string name="appstr_web_view_toolbar_translate_tooltip" formatted="false">Translate page</string>
-    <string name="appstr_web_view_toolbar_web_screenshot_tooltip" formatted="false">Webpage screenshot</string>
-    <string name="appstr_web_view_user_agent_chrome_desktop" formatted="false">Chrome Desktop</string>
-    <string name="appstr_web_view_user_agent_chrome_mobile" formatted="false">Chrome Mobile</string>
-    <string name="appstr_web_view_user_agent_custom" formatted="false">Custom</string>
-    <string name="appstr_web_view_user_agent_custom_hint" formatted="false">Enter custom User-Agent string</string>
-    <string name="appstr_web_view_user_agent_default" formatted="false">System Default</string>
-    <string name="appstr_web_view_user_agent_default_hint" formatted="false">Use Android WebView default User-Agent</string>
-    <string name="appstr_web_view_user_agent_edge_desktop" formatted="false">Edge Desktop</string>
-    <string name="appstr_web_view_user_agent_edge_mobile" formatted="false">Edge Mobile</string>
-    <string name="appstr_web_view_user_agent_firefox_desktop" formatted="false">Firefox Desktop</string>
-    <string name="appstr_web_view_user_agent_firefox_mobile" formatted="false">Firefox Mobile</string>
-    <string name="appstr_web_view_user_agent_mode" formatted="false">Browser Spoofing</string>
-    <string name="appstr_web_view_user_agent_mode_hint" formatted="false">Spoof as a real browser to bypass website WebView detection</string>
-    <string name="appstr_web_view_user_agent_safari_desktop" formatted="false">Safari Desktop</string>
-    <string name="appstr_web_view_user_agent_safari_mobile" formatted="false">Safari Mobile</string>
-    <string name="appstr_web_view_video_crop" formatted="false">Video Crop</string>
-    <string name="appstr_web_view_zoom_setting" formatted="false">Zoom Feature</string>
-    <string name="appstr_web_view_zoom_setting_hint" formatted="false">Allow user to zoom the page</string>
+    <string name="appstr_web_view_toolbar_pi_p_tooltip" formatted="false">पिक्चर-इन-पिक्चर मोड टॉगल करें</string>
+    <string name="appstr_web_view_toolbar_screenshot" formatted="false">स्क्रीनशॉट</string>
+    <string name="appstr_web_view_toolbar_screenshot_tooltip" formatted="false">वीडियो स्क्रीनशॉट</string>
+    <string name="appstr_web_view_toolbar_speed" formatted="false">गति</string>
+    <string name="appstr_web_view_toolbar_speed_tooltip" formatted="false">प्लेबैक गति समायोजित करें</string>
+    <string name="appstr_web_view_toolbar_translate" formatted="false">अनुवाद करें</string>
+    <string name="appstr_web_view_toolbar_translate_tooltip" formatted="false">पेज का अनुवाद करें</string>
+    <string name="appstr_web_view_toolbar_web_screenshot_tooltip" formatted="false">वेबपेज स्क्रीनशॉट</string>
+    <string name="appstr_web_view_user_agent_chrome_desktop" formatted="false">Chrome डेस्कटॉप</string>
+    <string name="appstr_web_view_user_agent_chrome_mobile" formatted="false">Chrome मोबाइल</string>
+    <string name="appstr_web_view_user_agent_custom" formatted="false">कस्टम</string>
+    <string name="appstr_web_view_user_agent_custom_hint" formatted="false">कस्टम User-Agent स्ट्रिंग दर्ज करें</string>
+    <string name="appstr_web_view_user_agent_default" formatted="false">सिस्टम डिफ़ॉल्ट</string>
+    <string name="appstr_web_view_user_agent_default_hint" formatted="false">Android WebView डिफ़ॉल्ट User-Agent का उपयोग करें</string>
+    <string name="appstr_web_view_user_agent_edge_desktop" formatted="false">Edge डेस्कटॉप</string>
+    <string name="appstr_web_view_user_agent_edge_mobile" formatted="false">Edge मोबाइल</string>
+    <string name="appstr_web_view_user_agent_firefox_desktop" formatted="false">Firefox डेस्कटॉप</string>
+    <string name="appstr_web_view_user_agent_firefox_mobile" formatted="false">Firefox मोबाइल</string>
+    <string name="appstr_web_view_user_agent_mode" formatted="false">ब्राउज़र स्पूफिंग</string>
+    <string name="appstr_web_view_user_agent_mode_hint" formatted="false">वेबसाइट WebView डिटेक्शन से बचने के लिए वास्तविक ब्राउज़र का रूप धारण करें</string>
+    <string name="appstr_web_view_user_agent_safari_desktop" formatted="false">Safari डेस्कटॉप</string>
+    <string name="appstr_web_view_user_agent_safari_mobile" formatted="false">Safari मोबाइल</string>
+    <string name="appstr_web_view_video_crop" formatted="false">वीडियो क्रॉप</string>
+    <string name="appstr_web_view_zoom_setting" formatted="false">ज़ूम सुविधा</string>
+    <string name="appstr_web_view_zoom_setting_hint" formatted="false">उपयोगकर्ता को पृष्ठ ज़ूम करने की अनुमति दें</string>
 </resources>

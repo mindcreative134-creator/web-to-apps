@@ -1,6 +1,6 @@
 /**
- * Markdown 笔记应用 — 暗色主题版
- * Node.js 内置模块，零依赖
+ * Markdown  — 
+ * Node.js ，
  */
 const http = require('http');
 const fs = require('fs');
@@ -11,8 +11,8 @@ const DATA_FILE = path.join(__dirname, 'notes.json');
 const loadNotes = () => {
   try { if (fs.existsSync(DATA_FILE)) return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) { }
   return [
-    { id: 1, title: '欢迎使用笔记应用', content: '# 欢迎\n\n这是一个支持 **Markdown** 的笔记应用。\n\n## 功能\n- 创建和编辑笔记\n- Markdown 预览\n- 搜索笔记\n- 本地持久化', createdAt: Date.now(), updatedAt: Date.now() },
-    { id: 2, title: 'Markdown 语法', content: '# Markdown\n\n## 强调\n- **粗体**: `**文字**`\n- *斜体*: `*文字*`\n\n## 列表\n- 无序列表用 -\n1. 有序列表用数字\n\n## 代码\n`code`', createdAt: Date.now() - 3600000, updatedAt: Date.now() - 3600000 }
+    { id: 1, title: '', content: '# \n\n **Markdown** 。\n\n## \n- \n- Markdown \n- \n- ', createdAt: Date.now(), updatedAt: Date.now() },
+    { id: 2, title: 'Markdown ', content: '# Markdown\n\n## \n- ****: `****`\n- **: `**`\n\n## \n-  -\n1. \n\n## \n`code`', createdAt: Date.now() - 3600000, updatedAt: Date.now() - 3600000 }
   ];
 };
 const saveNotes = (notes) => fs.writeFileSync(DATA_FILE, JSON.stringify(notes, null, 2));
@@ -35,7 +35,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (m === 'POST' && p === '/api/notes') {
     const { title, content } = await parseBody(req);
-    const note = { id: nextId++, title: title || '无标题', content: content || '', createdAt: Date.now(), updatedAt: Date.now() };
+    const note = { id: nextId++, title: title || '', content: content || '', createdAt: Date.now(), updatedAt: Date.now() };
     notes.unshift(note); saveNotes(notes);
     return sendJson(res, { success: true, data: note });
   }
@@ -59,7 +59,7 @@ server.listen(PORT, '0.0.0.0', () => console.log('Notes on http://0.0.0.0:' + PO
 
 function getPage() {
   return `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no"><title>Markdown 笔记</title>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no"><title>Markdown </title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--bg:#0a0a1a;--card:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.07);--text:#f0f0ff;--text2:rgba(240,240,255,0.55);--text3:rgba(240,240,255,0.3);--green:#10b981;--radius:14px}
@@ -103,14 +103,14 @@ body::before{content:'';position:fixed;top:-40%;left:-40%;width:180%;height:180%
 .note{animation:fadeIn .4s ease backwards}
 </style></head><body>
 <div class="c">
-<div class="hdr"><div><h1>📝 Markdown 笔记</h1><p>Koa · Node.js 驱动</p></div><button class="new-btn" onclick="createNote()">+ 新建</button></div>
-<div class="search"><input type="text" id="searchInput" placeholder="搜索笔记..." oninput="searchNotes()"></div>
+<div class="hdr"><div><h1>📝 Markdown </h1><p>Koa · Node.js </p></div><button class="new-btn" onclick="createNote()">+ </button></div>
+<div class="search"><input type="text" id="searchInput" placeholder="..." oninput="searchNotes()"></div>
 <div class="editor" id="editor">
-<input type="text" id="eTitle" placeholder="标题">
-<div class="tabs"><div class="tab active" onclick="switchTab('edit')">编辑</div><div class="tab" onclick="switchTab('preview')">预览</div></div>
-<textarea id="eContent" placeholder="写点什么..." oninput="updatePreview()"></textarea>
+<input type="text" id="eTitle" placeholder="">
+<div class="tabs"><div class="tab active" onclick="switchTab('edit')"></div><div class="tab" onclick="switchTab('preview')"></div></div>
+<textarea id="eContent" placeholder="..." oninput="updatePreview()"></textarea>
 <div class="preview-area" id="previewArea"></div>
-<div class="editor-actions"><button class="save-btn" onclick="saveNote()">保存</button><button class="cancel-btn" onclick="closeEditor()">取消</button></div>
+<div class="editor-actions"><button class="save-btn" onclick="saveNote()"></button><button class="cancel-btn" onclick="closeEditor()"></button></div>
 </div>
 <div class="notes" id="noteList"></div>
 <div class="ft"><div class="ft-b">📝 Koa · Node.js · WebToApp</div></div>
@@ -118,9 +118,9 @@ body::before{content:'';position:fixed;top:-40%;left:-40%;width:180%;height:180%
 <script>
 var notes=[],currentId=null;
 function load(){var q=document.getElementById('searchInput').value;fetch('/api/notes'+(q?'?q='+encodeURIComponent(q):'')).then(function(r){return r.json()}).then(function(j){notes=j.data||[];renderList()})}
-function renderList(){var l=document.getElementById('noteList');if(notes.length===0){l.innerHTML='<div class="empty">📝 暂无笔记，点击新建开始</div>';return}l.innerHTML=notes.map(function(n,i){return '<div class="note" style="animation-delay:'+(i*.05)+'s" onclick="editNote('+n.id+')"><button class="note-del" onclick="event.stopPropagation();delNote('+n.id+')">×</button><div class="note-title">'+esc(n.title||'无标题')+'</div><div class="note-preview">'+esc(n.preview||'')+'</div><div class="note-time">'+(new Date(n.updatedAt).toLocaleString())+'</div></div>'}).join('')}
+function renderList(){var l=document.getElementById('noteList');if(notes.length===0){l.innerHTML='<div class="empty">📝 ，</div>';return}l.innerHTML=notes.map(function(n,i){return '<div class="note" style="animation-delay:'+(i*.05)+'s" onclick="editNote('+n.id+')"><button class="note-del" onclick="event.stopPropagation();delNote('+n.id+')">×</button><div class="note-title">'+esc(n.title||'')+'</div><div class="note-preview">'+esc(n.preview||'')+'</div><div class="note-time">'+(new Date(n.updatedAt).toLocaleString())+'</div></div>'}).join('')}
 function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
-function createNote(){fetch('/api/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:'新笔记',content:''})}).then(function(r){return r.json()}).then(function(j){if(j.success){load();editNote(j.data.id)}})}
+function createNote(){fetch('/api/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:'',content:''})}).then(function(r){return r.json()}).then(function(j){if(j.success){load();editNote(j.data.id)}})}
 function editNote(id){fetch('/api/notes/'+id).then(function(r){return r.json()}).then(function(j){if(j.success){currentId=j.data.id;document.getElementById('eTitle').value=j.data.title;document.getElementById('eContent').value=j.data.content;document.getElementById('editor').style.display='block';switchTab('edit')}})}
 function saveNote(){if(!currentId)return;fetch('/api/notes/'+currentId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:document.getElementById('eTitle').value,content:document.getElementById('eContent').value})}).then(function(){closeEditor();load()})}
 function closeEditor(){document.getElementById('editor').style.display='none';currentId=null}

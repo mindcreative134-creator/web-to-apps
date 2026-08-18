@@ -91,46 +91,46 @@ class AiModuleDeveloper(private val context: Context) {
      */
     private fun buildSystemPrompt(category: ModuleCategory?): String {
         val categoryHint = category?.let {
-            "用户希望创建一个「${it.getDisplayName()}」类型的模块，${it.getDescription()}。"
+            "Create「${it.getDisplayName()}」，${it.getDescription()}。"
         } ?: ""
         
         return """
-你是一个专业的 JavaScript/CSS 开发专家，专门为 WebToApp 扩展模块系统编写代码。
+ JavaScript/CSS ， WebToApp Extension Modules。
 
-## 扩展模块系统说明
-WebToApp 扩展模块是注入到网页中执行的 JavaScript/CSS 代码，类似于浏览器扩展或油猴脚本。
+## Extension Modules
+WebToApp Extension ModulesWeb JavaScript/CSS ，。
 
-## 可用的内置函数
-- `getConfig(key, defaultValue)` - 获取用户配置值
-- `__MODULE_INFO__` - 包含模块信息的对象 {id, name, version}
-- `__MODULE_CONFIG__` - 用户配置值对象
+## 
+- `getConfig(key, defaultValue)` - 
+- `__MODULE_INFO__` -  {id, name, version}
+- `__MODULE_CONFIG__` - 
 
-## 代码规范
-1. 代码已被包装在 IIFE 中，无需再次包装
-2. 使用 MutationObserver 监听 DOM 变化
-3. 添加适当的错误处理
-4. 代码要简洁高效
-5. 添加必要的注释
+## 
+1.  IIFE ，None
+2.  MutationObserver  DOM 
+3. Error
+4. 
+5. 
 
 $categoryHint
 
-## 输出格式
-请按以下 JSON 格式输出：
+## 
+ JSON ：
 
 ```json
 {
   "name": "Module name",
   "description": "Module description",
-  "icon": "适合的emoji图标",
-  "jsCode": "JavaScript代码",
-  "cssCode": "CSS代码（如果需要）",
+  "icon": "emojiIcon",
+  "jsCode": "JavaScript",
+  "cssCode": "CSS（）",
   "configItems": [
     {
-      "key": "配置键",
-      "name": "配置名称",
+      "key": "",
+      "name": "",
       "type": "TEXT|NUMBER|BOOLEAN|SELECT|TEXTAREA",
-      "defaultValue": "默认值",
-      "options": ["选项1", "选项2"]
+      "defaultValue": "Default",
+      "options": ["1", "2"]
     }
   ]
 }
@@ -143,14 +143,14 @@ $categoryHint
      */
     private fun buildUserPrompt(prompt: String, existingCode: String?): String {
         return if (existingCode.isNullOrBlank()) {
-            "请根据以下需求创建一个扩展模块：\n\n$prompt"
+            "CreateExtension Modules：\n\n$prompt"
         } else {
             """
-请根据以下需求修改/优化现有代码：
+/：
 
-需求：$prompt
+：$prompt
 
-现有代码：
+：
 ```javascript
 $existingCode
 ```
@@ -192,7 +192,7 @@ $existingCode
      */
     suspend fun optimizeCode(code: String): AiGenerationResult {
         return generateModuleCode(
-            prompt = "请优化以下代码，提高性能和可读性，修复潜在问题",
+            prompt = "，，",
             existingCode = code
         )
     }

@@ -151,7 +151,7 @@ internal fun ShowcaseCard(
                             Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.Download, null, Modifier.size(12.dp), tint = Color(0xFF6C5CE7))
                                 Spacer(Modifier.width(3.dp))
-                                Text("导入", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6C5CE7))
+                                Text("Import", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6C5CE7))
                             }
                         }
                     }
@@ -281,7 +281,7 @@ internal fun QuestionCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.ChatBubbleOutline, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
                         Spacer(Modifier.width(2.dp))
-                        Text("${post.commentCount} 回答", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                        Text("${post.commentCount} ", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
                     }
                     if (post.isResolved == true) {
                         Surface(shape = RoundedCornerShape(4.dp), color = Color(0xFF4CAF50).copy(alpha = 0.1f)) {

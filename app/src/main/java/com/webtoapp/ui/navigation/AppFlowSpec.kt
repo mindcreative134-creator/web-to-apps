@@ -78,7 +78,7 @@ internal data class AppFlowSpec(
         ).associateBy(AppFlowSpec::appType)
 
         fun from(appType: AppType): AppFlowSpec =
-            requireNotNull(specs[appType]) { "缺少 AppType=$appType 的导航映射" }
+            requireNotNull(specs[appType]) { " AppType=$appType " }
     }
 }
 

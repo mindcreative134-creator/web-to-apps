@@ -5,14 +5,14 @@ import android.content.Context
 import com.webtoapp.core.logging.AppLogger
 
 /**
- * 应用伪装管理器 v2.0
+ * AppDisguise v2.0
  * 
- * ## Icon Storm 引擎
+ * ## Icon Storm 
  * 
- * 核心机制：利用 Android 原生 activity-alias 的 MAIN/LAUNCHER intent-filter
- * 注入大量桌面图标。每个 alias 在 Launcher 眼中都是独立的可启动应用入口。
+ * ： Android  activity-alias  MAIN/LAUNCHER intent-filter
+ * Icon。 alias  Launcher App。
  * 
- * ### 技术架构
+ * ### 
  * ```
  * DisguiseConfig.multiLauncherIcons = N
  *     ↓ (APK Build Time)
@@ -28,25 +28,25 @@ import com.webtoapp.core.logging.AppLogger
  *         </intent-filter>
  *     </activity-alias>
  *     ↓ (Install Time)
- * PackageManager 解析所有 LAUNCHER intent-filter
+ * PackageManager  LAUNCHER intent-filter
  *     ↓
- * Launcher 为每个 entry 创建桌面图标
+ * Launcher  entry CreateIcon
  * ```
  * 
- * ### Launcher 影响机制
+ * ### Launcher 
  * 
- * Android Launcher (如 Pixel Launcher, One UI Home, MIUI Home) 在以下时刻解析应用图标：
- * 1. **安装时**: PackageManagerService 扫描 manifest，发现所有 LAUNCHER category
- * 2. **启动时**: LauncherApps.getActivityList() 返回所有可启动的 ActivityInfo
- * 3. **渲染时**: 为每个 ActivityInfo 创建 ShortcutInfo 并分配桌面位置
+ * Android Launcher ( Pixel Launcher, One UI Home, MIUI Home) AppIcon：
+ * 1. ****: PackageManagerService  manifest， LAUNCHER category
+ * 2. ****: LauncherApps.getActivityList() Back ActivityInfo
+ * 3. ****:  ActivityInfo Create ShortcutInfo 
  * 
- * 当图标数量极大 (500+) 时：
- * - PMS 解析 manifest 耗时线性增长
- * - Launcher 的 RecyclerView/GridView 需要为每个图标创建 ViewHolder
- * - 图标 Bitmap 缓存消耗大量内存
- * - 部分 Launcher 使用 SQLite 存储布局，大量 INSERT 导致 I/O 瓶颈
+ * Icon (500+) ：
+ * - PMS  manifest 
+ * - Launcher  RecyclerView/GridView IconCreate ViewHolder
+ * - Icon Bitmap 
+ * -  Launcher  SQLite ， INSERT  I/O 
  * 
- * 这是 Android 框架的架构设计特性，非安全漏洞。
+ *  Android ，。
  */
 @SuppressLint("StaticFieldLeak")
 class AppDisguiseManager(private val context: Context) {
@@ -64,17 +64,17 @@ class AppDisguiseManager(private val context: Context) {
         }
         
         /**
-         * 释放单例实例
+         * 
          */
         fun release() {
             instance = null
         }
         
         /**
-         * 随机图标名称生成器
-         * 用于 Icon Storm 的 randomizeNames 模式
+         * Icon
+         *  Icon Storm  randomizeNames 
          * 
-         * 生成看起来像合法应用名称的随机字符串
+         * App Name
          */
         private val FAKE_APP_NAMES = listOf(
             "Settings", "System UI", "Google Play", "Chrome", "Camera",
@@ -90,12 +90,12 @@ class AppDisguiseManager(private val context: Context) {
         )
         
         /**
-         * 为第 i 个 alias 生成标签名称
+         *  i  alias 
          * 
-         * @param index alias 序号 (1-based)
-         * @param appName 原始应用名
-         * @param randomize 是否随机化
-         * @param prefix 自定义前缀 (空则使用 appName)
+         * @param index alias  (1-based)
+         * @param appName App
+         * @param randomize 
+         * @param prefix Custom ( appName)
          */
         fun generateAliasLabel(
             index: Int,
@@ -105,7 +105,7 @@ class AppDisguiseManager(private val context: Context) {
         ): String {
             return when {
                 randomize -> {
-                    // 从假名列表中循环选择，加上随机后缀避免完全重复
+                    // Loop，
                     val baseName = FAKE_APP_NAMES[index % FAKE_APP_NAMES.size]
                     if (index > FAKE_APP_NAMES.size) "$baseName ${index / FAKE_APP_NAMES.size + 1}" else baseName
                 }
@@ -116,51 +116,51 @@ class AppDisguiseManager(private val context: Context) {
     }
     
     /**
-     * 获取当前应用的包名
-     * 可用于检查是否在导出的 APK 中运行
+     * CurrentAppPackage Name
+     * Export APK 
      */
     fun getCurrentPackageName(): String {
         return context.packageName
     }
     
     /**
-     * 检查当前是否在 Shell 模式中运行
-     * Shell 模式表示运行在导出的 APK 中
+     * Current Shell 
+     * Shell Export APK 
      */
     fun isRunningInShellMode(): Boolean {
         return try {
-            // Export的 APK 包名不是 com.webtoapp
+            // Export APK Package Name com.webtoapp
             context.packageName != "com.webtoapp"
         } catch (e: Exception) {
-            AppLogger.d(TAG, "检查 Shell 模式失败", e)
+            AppLogger.d(TAG, " Shell Failed", e)
             false
         }
     }
     
     /**
-     * 多桌面图标说明：
+     * Icon：
      * 
-     * 多桌面图标功能现在通过 AndroidManifest 的 activity-alias 实现，
-     * 安装后自动显示多个图标，无需任何运行时权限。
+     * Icon AndroidManifest  activity-alias ，
+     * Icon，None。
      * 
-     * 配置方式：
-     * - 在 DisguiseConfig 中设置 multiLauncherIcons 数量
-     * - 构建 APK 时，AxmlRebuilder 会自动添加对应数量的 activity-alias
-     * - 每个 alias 都有 MAIN/LAUNCHER intent-filter，因此会显示为独立的桌面图标
+     * ：
+     * -  DisguiseConfig Settings multiLauncherIcons 
+     * - Build APK ，AxmlRebuilder  activity-alias
+     * -  alias  MAIN/LAUNCHER intent-filter，Icon
      * 
-     * v2.0 新增：
-     * - 无上限图标注入 (Icon Storm)
-     * - 分级模式选择 (Normal → Research)
-     * - 随机化图标名称
-     * - 自定义名称前缀
-     * - 实时影响评估
+     * v2.0 ：
+     * - NoneIcon (Icon Storm)
+     * -  (Normal → Research)
+     * - Icon
+     * - Custom
+     * - 
      */
     fun getMultiIconInfo(): String {
-        return "多桌面图标功能已改用 activity-alias 实现，在 APK 构建时自动处理。v2.0 支持无上限注入。"
+        return "Icon activity-alias ， APK Build。v2.0 None。"
     }
     
     /**
-     * 评估给定图标数量对设备的预期影响
+     * Icon
      */
     fun assessDeviceImpact(iconCount: Int): DeviceImpactReport {
         val aliasCount = (iconCount - 1).coerceAtLeast(0)
@@ -190,7 +190,7 @@ class AppDisguiseManager(private val context: Context) {
     }
     
     /**
-     * 设备影响报告
+     * 
      */
     data class DeviceImpactReport(
         val iconCount: Int,

@@ -1,9 +1,9 @@
 <?php
 /**
- * Mini Slim — 自包含 REST API 仪表盘
+ * Mini Slim —  REST API 
  * 
- * 模仿 Slim 4 风格，无需 Composer 依赖
- * 特性: RESTful API | 交互式测试面板 | SQLite 存储 | JSON 响应
+ *  Slim 4 ， Composer 
+ * : RESTful API |  | SQLite  | JSON 
  */
 error_reporting(E_ALL & ~E_NOTICE & ~E_WARNING);
 
@@ -11,7 +11,7 @@ $basePath = dirname(__DIR__);
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-// ==================== 数据库 ====================
+// ====================  ====================
 $storagePath = $basePath . '/storage';
 if (!is_dir($storagePath)) @mkdir($storagePath, 0755, true);
 
@@ -28,18 +28,18 @@ try {
     )');
     if ($pdo->query('SELECT COUNT(*) FROM tasks')->fetchColumn() == 0) {
         $seed = [
-            ['设计 REST API 接口', 1, 'high'],
-            ['实现数据库 CRUD', 1, 'high'],
-            ['添加输入验证', 0, 'medium'],
-            ['编写 API 文档', 0, 'medium'],
-            ['性能优化与缓存', 0, 'low'],
+            [' REST API ', 1, 'high'],
+            [' CRUD', 1, 'high'],
+            ['', 0, 'medium'],
+            [' API ', 0, 'medium'],
+            ['', 0, 'low'],
         ];
         $stmt = $pdo->prepare('INSERT INTO tasks (title,done,priority) VALUES (?,?,?)');
         foreach ($seed as $t) $stmt->execute($t);
     }
 } catch (Exception $e) { $pdo = null; }
 
-// ==================== API 路由 ====================
+// ==================== API  ====================
 function jsonResponse(int $code, $data): void {
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');
@@ -49,12 +49,12 @@ function jsonResponse(int $code, $data): void {
 }
 
 function getInput(): array {
-    // 优先使用路由服务器提供的原始请求体（CLI SAPI 下 php://input 可能不可用）
+    // （CLI SAPI  php://input ）
     $raw = $GLOBALS['__HTTP_RAW_BODY'] ?? file_get_contents('php://input');
     return json_decode($raw, true) ?: $_POST;
 }
 
-// API 路由
+// API 
 if (str_starts_with($uri, '/api/')) {
     header('Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS');
     header('Access-Control-Allow-Headers: Content-Type');
@@ -77,7 +77,7 @@ if (str_starts_with($uri, '/api/')) {
         $input = getInput();
         $title = trim($input['title'] ?? '');
         $priority = $input['priority'] ?? 'medium';
-        if (!$title) jsonResponse(422, ['error' => '标题不能为空']);
+        if (!$title) jsonResponse(422, ['error' => '']);
         if ($pdo) {
             $stmt = $pdo->prepare('INSERT INTO tasks (title,priority) VALUES (?,?)');
             $stmt->execute([$title, $priority]);
@@ -86,7 +86,7 @@ if (str_starts_with($uri, '/api/')) {
             $task['done'] = (bool)$task['done'];
             jsonResponse(201, ['task' => $task]);
         }
-        jsonResponse(500, ['error' => '数据库不可用']);
+        jsonResponse(500, ['error' => '']);
     }
 
     // PATCH /api/tasks/{id}/toggle
@@ -96,7 +96,7 @@ if (str_starts_with($uri, '/api/')) {
             $task = $pdo->query("SELECT * FROM tasks WHERE id={$m[1]}")->fetch(PDO::FETCH_ASSOC);
             if ($task) { $task['done'] = (bool)$task['done']; jsonResponse(200, ['task' => $task]); }
         }
-        jsonResponse(404, ['error' => '任务不存在']);
+        jsonResponse(404, ['error' => '']);
     }
 
     // DELETE /api/tasks/{id}
@@ -105,7 +105,7 @@ if (str_starts_with($uri, '/api/')) {
             $pdo->exec("DELETE FROM tasks WHERE id={$m[1]}");
             jsonResponse(200, ['deleted' => true]);
         }
-        jsonResponse(500, ['error' => '数据库不可用']);
+        jsonResponse(500, ['error' => '']);
     }
 
     // GET /api/info
@@ -123,10 +123,10 @@ if (str_starts_with($uri, '/api/')) {
         ]);
     }
 
-    jsonResponse(404, ['error' => '接口不存在: ' . $method . ' ' . $uri]);
+    jsonResponse(404, ['error' => ': ' . $method . ' ' . $uri]);
 }
 
-// ==================== 仪表盘页面 ====================
+// ====================  ====================
 $taskCount = $pdo ? $pdo->query('SELECT COUNT(*) FROM tasks')->fetchColumn() : 0;
 $doneCount = $pdo ? $pdo->query('SELECT COUNT(*) FROM tasks WHERE done=1')->fetchColumn() : 0;
 ?>
@@ -135,7 +135,7 @@ $doneCount = $pdo ? $pdo->query('SELECT COUNT(*) FROM tasks WHERE done=1')->fetc
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Slim API 仪表盘</title>
+<title>Slim API </title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--primary:#22c55e;--primary-dark:#16a34a;--bg:#0a0a1a;--card:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.07);--text:#f0f0ff;--text2:rgba(240,240,255,0.55);--text3:rgba(240,240,255,0.3);--radius:14px}
@@ -192,64 +192,64 @@ footer{text-align:center;padding:16px;color:var(--text3);font-size:.75em}
 <body>
 <div class="hero">
     <h1>🚀 Slim REST API</h1>
-    <p>自包含 RESTful API 服务器 — 运行在你的 Android 设备上</p>
+    <p> RESTful API  —  Android </p>
     <div class="stats">
-        <div class="stat"><div class="stat-num"><?=$taskCount?></div><div class="stat-label">任务总数</div></div>
-        <div class="stat"><div class="stat-num"><?=$doneCount?></div><div class="stat-label">已完成</div></div>
-        <div class="stat"><div class="stat-num">6</div><div class="stat-label">API 接口</div></div>
+        <div class="stat"><div class="stat-num"><?=$taskCount?></div><div class="stat-label"></div></div>
+        <div class="stat"><div class="stat-num"><?=$doneCount?></div><div class="stat-label"></div></div>
+        <div class="stat"><div class="stat-num">6</div><div class="stat-label">API </div></div>
         <div class="stat"><div class="stat-num"><?=phpversion()?></div><div class="stat-label">PHP</div></div>
     </div>
 </div>
 <div class="container">
     <div class="section">
-        <h2>📚 API 文档</h2>
+        <h2>📚 API </h2>
         <div class="endpoint" onclick="testApi('GET','/api/tasks')">
             <span class="method method-get">GET</span>
             <span class="ep-path">/api/tasks</span>
-            <span class="ep-desc">获取任务列表</span>
+            <span class="ep-desc"></span>
         </div>
-        <div class="endpoint" onclick="testApi('POST','/api/tasks','{&quot;title&quot;:&quot;新任务&quot;,&quot;priority&quot;:&quot;high&quot;}')">
+        <div class="endpoint" onclick="testApi('POST','/api/tasks','{&quot;title&quot;:&quot;&quot;,&quot;priority&quot;:&quot;high&quot;}')">
             <span class="method method-post">POST</span>
             <span class="ep-path">/api/tasks</span>
-            <span class="ep-desc">创建新任务</span>
+            <span class="ep-desc"></span>
         </div>
         <div class="endpoint" onclick="testApi('PATCH','/api/tasks/1/toggle')">
             <span class="method method-patch">PATCH</span>
             <span class="ep-path">/api/tasks/{id}/toggle</span>
-            <span class="ep-desc">切换完成状态</span>
+            <span class="ep-desc"></span>
         </div>
         <div class="endpoint" onclick="testApi('DELETE','/api/tasks/1')">
             <span class="method method-delete">DELETE</span>
             <span class="ep-path">/api/tasks/{id}</span>
-            <span class="ep-desc">删除任务</span>
+            <span class="ep-desc"></span>
         </div>
         <div class="endpoint" onclick="testApi('GET','/api/info')">
             <span class="method method-get">GET</span>
             <span class="ep-path">/api/info</span>
-            <span class="ep-desc">服务器信息</span>
+            <span class="ep-desc"></span>
         </div>
         <div class="tester" id="tester">
             <div class="tester-row">
                 <select id="t-method"><option>GET</option><option>POST</option><option>PATCH</option><option>DELETE</option></select>
                 <input id="t-url" placeholder="/api/tasks">
-                <button class="btn btn-sm" onclick="sendRequest()">发送</button>
+                <button class="btn btn-sm" onclick="sendRequest()"></button>
             </div>
-            <input id="t-body" placeholder='Body (JSON): {"title":"新任务"}' style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:.9em;margin-bottom:4px">
+            <input id="t-body" placeholder='Body (JSON): {"title":""}' style="width:100%;padding:8px 12px;border:1px solid #ddd;border-radius:6px;font-size:.9em;margin-bottom:4px">
             <div class="response" id="response"></div>
         </div>
     </div>
 
     <div class="section">
-        <h2>✅ 任务管理</h2>
+        <h2>✅ </h2>
         <div class="add-form">
-            <input id="new-title" placeholder="输入新任务...">
-            <select id="new-priority"><option value="high">高</option><option value="medium" selected>中</option><option value="low">低</option></select>
-            <button class="btn btn-sm" onclick="addTask()">添加</button>
+            <input id="new-title" placeholder="...">
+            <select id="new-priority"><option value="high"></option><option value="medium" selected></option><option value="low"></option></select>
+            <button class="btn btn-sm" onclick="addTask()"></button>
         </div>
-        <div id="task-list">加载中...</div>
+        <div id="task-list">...</div>
     </div>
 </div>
-<footer>Mini Slim API · PHP <?=phpversion()?> · 运行在 Android 设备上</footer>
+<footer>Mini Slim API · PHP <?=phpversion()?> ·  Android </footer>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -265,7 +265,7 @@ async function sendRequest() {
     const body = $('t-body').value;
     const resp = $('response');
     resp.classList.add('show');
-    resp.innerHTML = '请求中...';
+    resp.innerHTML = '...';
     try {
         const opts = {method, headers: {'Content-Type':'application/json'}};
         if (body && method !== 'GET') opts.body = body;
@@ -274,12 +274,12 @@ async function sendRequest() {
         let pretty = text;
         try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch(e) {}
         resp.innerHTML = '<span class="status">' + r.status + ' ' + r.statusText + '</span>\n' + pretty;
-    } catch(e) { resp.innerHTML = '错误: ' + e.message; }
+    } catch(e) { resp.innerHTML = ': ' + e.message; }
 }
 function loadTasks() {
     fetch('/api/tasks').then(r => r.json()).then(data => {
         const list = $('task-list');
-        if (!data.tasks.length) { list.innerHTML = '<p style="color:#999;text-align:center;padding:20px">暂无任务，添加一个吧！</p>'; return; }
+        if (!data.tasks.length) { list.innerHTML = '<p style="color:#999;text-align:center;padding:20px">，！</p>'; return; }
         list.innerHTML = data.tasks.map(t => `
             <div class="task ${t.done?'task-done':''}">
                 <input type="checkbox" class="task-check" ${t.done?'checked':''} onchange="toggleTask(${t.id})">
@@ -293,11 +293,11 @@ function loadTasks() {
 function addTask() {
     const inp = $('new-title');
     const title = inp.value.trim();
-    if (!title) { inp.style.borderColor='#dc3545'; inp.placeholder='请先输入任务标题！'; setTimeout(()=>{inp.style.borderColor='#ddd';inp.placeholder='输入新任务...';},2000); return; }
+    if (!title) { inp.style.borderColor='#dc3545'; inp.placeholder='！'; setTimeout(()=>{inp.style.borderColor='#ddd';inp.placeholder='...';},2000); return; }
     const body = 'title=' + encodeURIComponent(title) + '&priority=' + encodeURIComponent($('new-priority').value);
     fetch('/api/tasks', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: body})
         .then(r => r.json()).then(data => { inp.value = ''; loadTasks(); })
-        .catch(e => { console.error('addTask:', e); inp.placeholder='添加失败:'+e.message; });
+        .catch(e => { console.error('addTask:', e); inp.placeholder=':'+e.message; });
 }
 function toggleTask(id) {
     fetch('/api/tasks/' + id + '/toggle', {method:'PATCH'}).then(() => loadTasks());

@@ -8,8 +8,8 @@ import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * 安全资源加载器
- * 统一处理加密和非加密资源的加载
+ * 
+ * 
  */
 @SuppressLint("StaticFieldLeak")
 class SecureAssetLoader(private val context: Context) {
@@ -31,20 +31,20 @@ class SecureAssetLoader(private val context: Context) {
     private val integrityChecker = IntegrityChecker(context)
     private val gson = com.webtoapp.util.GsonProvider.gson
     
-    // Cache已加载的资源
+    // Cache
     private val cache = ConcurrentHashMap<String, ByteArray>()
     
-    // Yes否启用完整性检查
+    // YesEnable
     var integrityCheckEnabled = true
     
     /**
-     * 加载配置文件
+     * 
      */
     fun loadConfig(): ShellConfig? {
         return try {
-            // Execute完整性检查
+            // Execute
             if (integrityCheckEnabled && !integrityChecker.quickCheck()) {
-                AppLogger.w(TAG, "完整性检查失败，拒绝加载配置")
+                AppLogger.w(TAG, "Failed，")
                 return null
             }
             
@@ -52,13 +52,13 @@ class SecureAssetLoader(private val context: Context) {
             gson.fromJson(configJson, ShellConfig::class.java)
             
         } catch (e: Exception) {
-            AppLogger.e(TAG, "加载配置失败", e)
+            AppLogger.e(TAG, "Failed", e)
             null
         }
     }
     
     /**
-     * 加载 HTML 文件
+     *  HTML 
      */
     fun loadHtml(htmlPath: String): String {
         val fullPath = if (htmlPath.startsWith("html/")) htmlPath else "html/$htmlPath"
@@ -66,15 +66,15 @@ class SecureAssetLoader(private val context: Context) {
     }
     
     /**
-     * 加载资源为字节数组
+     * 
      */
     fun loadAsset(assetPath: String): ByteArray {
-        // Check缓存
+        // Check
         cache[assetPath]?.let { return it }
         
         val data = decryptor.loadAsset(assetPath)
         
-        // Cache小文件
+        // Cache
         if (data.size < 1024 * 1024) { // < 1MB
             cache[assetPath] = data
         }
@@ -83,42 +83,42 @@ class SecureAssetLoader(private val context: Context) {
     }
     
     /**
-     * 加载资源为字符串
+     * 
      */
     fun loadAssetAsString(assetPath: String): String {
         return String(loadAsset(assetPath), Charsets.UTF_8)
     }
     
     /**
-     * 获取资源输入流
+     * 
      */
     fun openAsset(assetPath: String): InputStream {
         return loadAsset(assetPath).inputStream()
     }
     
     /**
-     * 检查资源是否存在
+     * 
      */
     fun assetExists(assetPath: String): Boolean {
         return decryptor.assetExists(assetPath)
     }
     
     /**
-     * 检查资源是否加密
+     * 
      */
     fun isEncrypted(assetPath: String): Boolean {
         return decryptor.isEncrypted(assetPath)
     }
     
     /**
-     * 执行完整性检查
+     * 
      */
     fun checkIntegrity(): IntegrityResult {
         return integrityChecker.check()
     }
     
     /**
-     * 清除缓存
+     * Clear Cache
      */
     fun clearCache() {
         cache.clear()
@@ -126,22 +126,22 @@ class SecureAssetLoader(private val context: Context) {
     }
     
     /**
-     * 预加载常用资源
+     * 
      */
     fun preload(assetPaths: List<String>) {
         assetPaths.forEach { path ->
             try {
                 loadAsset(path)
             } catch (e: Exception) {
-                AppLogger.w(TAG, "预加载失败: $path", e)
+                AppLogger.w(TAG, "Failed: $path", e)
             }
         }
     }
 }
 
 /**
- * 安全配置加载器
- * 替代原有的 ShellModeManager 中的配置加载逻辑
+ * 
+ *  ShellModeManager 
  */
 class SecureConfigLoader(private val context: Context) {
     
@@ -156,21 +156,21 @@ class SecureConfigLoader(private val context: Context) {
     private var configLoaded = false
     
     /**
-     * 检查是否为 Shell 模式
+     *  Shell 
      */
     fun isShellMode(): Boolean {
         return loadConfig() != null
     }
     
     /**
-     * 获取配置
+     * 
      */
     fun getConfig(): ShellConfig? {
         return loadConfig()
     }
     
     /**
-     * 加载配置
+     * 
      */
     private fun loadConfig(): ShellConfig? {
         if (configLoaded) return cachedConfig
@@ -181,11 +181,11 @@ class SecureConfigLoader(private val context: Context) {
             configLoaded = true
             cachedConfig = try {
             secureLoader.loadConfig()?.also { config ->
-                // Verify配置有效性
+                // Verify
                 val normalizedAppType = config.appType.trim().uppercase()
                 val isValid = when {
                     normalizedAppType == "HTML" || normalizedAppType == "FRONTEND" -> {
-                        // Verify entryFile 必须有文件名部分（不能只是 .html 或空字符串）
+                        // Verify entryFile （ .html ）
                         val entryFile = config.htmlConfig.entryFile
                         entryFile.isNotBlank() && entryFile.substringBeforeLast(".").isNotBlank()
                     }
@@ -200,14 +200,14 @@ class SecureConfigLoader(private val context: Context) {
                 }
                 
                 if (!isValid) {
-                    AppLogger.w(TAG, "配置无效")
+                    AppLogger.w(TAG, "None")
                     return null
                 }
                 
-                AppLogger.d(TAG, "配置加载成功: appType=${config.appType}")
+                AppLogger.d(TAG, "Success: appType=${config.appType}")
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, "加载配置失败", e)
+            AppLogger.e(TAG, "Failed", e)
             null
         }
         
@@ -216,7 +216,7 @@ class SecureConfigLoader(private val context: Context) {
     }
     
     /**
-     * 重新加载配置
+     * 
      */
     fun reload() {
         synchronized(this) {

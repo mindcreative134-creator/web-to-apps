@@ -75,7 +75,7 @@ object BuiltInChromeExtensions {
                 description = AppStringsProvider.current().builtinBewlyCatDesc,
                 icon = "drawable:ic_ext_bewlycat",
                 category = ModuleCategory.CONTENT_ENHANCE,
-                tags = listOf("Bilibili", "B站", "UI"),
+                tags = listOf("Bilibili", "B", "UI"),
                 version = ModuleVersion(1, BEWLYCAT_VERSION, AppStringsProvider.current().builtInVersion),
                 author = ModuleAuthor("BewlyCat"),
                 builtIn = true,

@@ -10,18 +10,18 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.Collections
 
 /**
- * 安全内存管理
  * 
- * 提供敏感数据的安全存储和自动清除功能
+ * 
+ * 
  */
 object SecureMemory {
     
     private const val TAG = "SecureMemory"
     
-    // 追踪需要清除的内存
+    // Note
     private val trackedMemory = ConcurrentHashMap<Int, ByteArray>()
     private val referenceQueue = ReferenceQueue<Any>()
-    // 保持 PhantomReference 的强引用，防止 GC 提前回收 reference 本身
+    //  PhantomReference ， GC  reference 
     private val phantomRefs: MutableSet<PhantomReference<Any>> = Collections.synchronizedSet(mutableSetOf())
     private val cleanerThread: Thread
     private val isRunning = AtomicBoolean(true)
@@ -29,13 +29,13 @@ object SecureMemory {
     private val secureRandom = SecureRandom()
     
     init {
-        // Start清理线程
+        // Start
         cleanerThread = Thread({
             while (isRunning.get()) {
                 try {
                     val ref = referenceQueue.remove(1000)
                     if (ref != null) {
-                        // Object被回收，清除关联的内存
+                        // Object，
                         phantomRefs.remove(ref)
                         val id = System.identityHashCode(ref)
                         trackedMemory.remove(id)?.let { data ->
@@ -54,28 +54,28 @@ object SecureMemory {
     }
     
     /**
-     * 安全清除字节数组
-     * 使用多次覆盖确保数据被清除
+     * 
+     * 
      */
     fun secureWipe(data: ByteArray) {
-        // 第一遍：全零
+        // ：
         data.fill(0)
         
-        // 第二遍：随机数据
+        // ：
         secureRandom.nextBytes(data)
         
-        // 第三遍：全零
+        // ：
         data.fill(0)
         
-        // 第四遍：0xFF
+        // ：0xFF
         data.fill(0xFF.toByte())
         
-        // 最终：全零
+        // ：
         data.fill(0)
     }
     
     /**
-     * 安全清除字符数组
+     * 
      */
     fun secureWipe(data: CharArray) {
         data.fill('\u0000')
@@ -86,8 +86,8 @@ object SecureMemory {
     }
     
     /**
-     * 创建安全字节数组
-     * 当关联对象被回收时自动清除
+     * Create
+     * 
      */
     fun allocateSecure(size: Int, owner: Any? = null): ByteArray {
         val data = ByteArray(size)
@@ -102,12 +102,12 @@ object SecureMemory {
     }
     
     /**
-     * 手动释放安全内存
+     * 
      */
     fun release(data: ByteArray) {
         secureWipe(data)
         
-        // 从追踪列表中移除
+        // Note
         val iterator = trackedMemory.entries.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next()
@@ -119,7 +119,7 @@ object SecureMemory {
     }
     
     /**
-     * 清除所有追踪的内存
+     * 
      */
     fun releaseAll() {
         trackedMemory.values.forEach { secureWipe(it) }
@@ -127,7 +127,7 @@ object SecureMemory {
     }
     
     /**
-     * 关闭清理线程
+     * Close
      */
     fun shutdown() {
         isRunning.set(false)
@@ -137,8 +137,8 @@ object SecureMemory {
 }
 
 /**
- * 安全字节数组包装器
- * 提供自动清除功能
+ * 
+ * 
  */
 class SecureBytes private constructor(
     @PublishedApi internal val data: ByteArray
@@ -150,28 +150,28 @@ class SecureBytes private constructor(
     
     companion object {
         /**
-         * 创建安全字节数组
+         * Create
          */
         fun wrap(data: ByteArray): SecureBytes {
             return SecureBytes(data.copyOf())
         }
         
         /**
-         * 从字符串创建
+         * Create
          */
         fun fromString(str: String): SecureBytes {
             return SecureBytes(str.toByteArray(Charsets.UTF_8))
         }
         
         /**
-         * 创建指定大小的安全字节数组
+         * Create
          */
         fun allocate(size: Int): SecureBytes {
             return SecureBytes(ByteArray(size))
         }
         
         /**
-         * 创建随机填充的安全字节数组
+         * Create
          */
         fun random(size: Int): SecureBytes {
             val data = ByteArray(size)
@@ -181,7 +181,7 @@ class SecureBytes private constructor(
     }
     
     /**
-     * 获取数据（只读）
+     * （）
      */
     fun get(): ByteArray {
         check(!isCleared) { "SecureBytes has been cleared" }
@@ -189,8 +189,8 @@ class SecureBytes private constructor(
     }
     
     /**
-     * 在回调中使用数据
-     * 避免数据泄露到外部
+     * 
+     * 
      */
     inline fun <R> use(block: (ByteArray) -> R): R {
         check(!isCleared) { "SecureBytes has been cleared" }
@@ -198,7 +198,7 @@ class SecureBytes private constructor(
     }
     
     /**
-     * 获取大小
+     * 
      */
     val size: Int
         get() {
@@ -207,7 +207,7 @@ class SecureBytes private constructor(
         }
     
     /**
-     * 清除数据
+     * Clear Data
      */
     override fun close() {
         if (!isCleared) {
@@ -222,7 +222,7 @@ class SecureBytes private constructor(
 }
 
 /**
- * 安全字符串包装器
+ * 
  */
 class SecureString private constructor(
     @PublishedApi internal val chars: CharArray
@@ -243,7 +243,7 @@ class SecureString private constructor(
     }
     
     /**
-     * 在回调中使用字符数组
+     * 
      */
     inline fun <R> use(block: (CharArray) -> R): R {
         check(!isCleared) { "SecureString has been cleared" }
@@ -251,7 +251,7 @@ class SecureString private constructor(
     }
     
     /**
-     * 转换为字节数组
+     * 
      */
     fun toBytes(): SecureBytes {
         check(!isCleared) { "SecureString has been cleared" }
@@ -277,8 +277,8 @@ class SecureString private constructor(
 }
 
 /**
- * 敏感数据容器
- * 提供加密存储和访问控制
+ * 
+ * 
  */
 class SensitiveData<T>(
     private val data: T,
@@ -286,13 +286,13 @@ class SensitiveData<T>(
 ) : AutoCloseable {
     
     private val accessCount = AtomicInteger(0)
-    private val maxAccess = 100 // Max访问次数
+    private val maxAccess = 100 // Max
     
     @Volatile
     private var isCleared = false
     
     /**
-     * 访问数据
+     * 
      */
     fun access(): T {
         check(!isCleared) { "Data has been cleared" }
@@ -302,16 +302,16 @@ class SensitiveData<T>(
     }
     
     /**
-     * 获取剩余访问次数
+     * 
      */
     fun remainingAccess(): Int = maxAccess - accessCount.get()
     
     override fun close() {
         if (!isCleared) {
-            // 清除加密存储
+            // Note
             encryptedStorage?.let { SecureMemory.secureWipe(it) }
             
-            // 尝试清除数据
+            // Clear Data
             when (data) {
                 is ByteArray -> SecureMemory.secureWipe(data)
                 is CharArray -> SecureMemory.secureWipe(data)

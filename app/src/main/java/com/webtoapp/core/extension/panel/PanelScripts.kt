@@ -1,69 +1,69 @@
 package com.webtoapp.core.extension.panel
 
 /**
- * 扩展面板主脚本。
+ * 。
  *
- * 这里保留完整注入脚本，避免门面对象继续膨胀成字符串垃圾场。
+ * ，。
  */
 object PanelScripts {
     fun buildPanelScript(fabIcon: String): String = """
 (function() {
     'use strict';
     
-    // 防止重复初始化
+    // Note
     if (window.__WTA_PANEL__) return;
     
-    // ==================== 多语言支持 ====================
+    // ====================  ====================
     const LANG = (navigator.language || 'zh').toLowerCase().startsWith('ar') ? 'ar' : 
                  (navigator.language || 'zh').toLowerCase().startsWith('zh') ? 'zh' : 'en';
     const I18N = {
         zh: {
-            panelTitle: '扩展管理',
-            noModulesAvailable: '暂无可用扩展',
-            panelInitialized: '扩展面板已初始化',
-            unnamed: '未命名',
-            tabAll: '全部',
-            tabModules: '扩展模块',
-            tabExtensions: '浏览器扩展',
-            search: '搜索扩展...',
-            active: '运行中',
-            inactive: '未激活',
-            enabled: '已启用',
-            disabled: '已禁用',
-            version: '版本',
-            author: '作者',
-            permissions: '权限',
-            urlRules: 'URL 匹配规则',
-            runAt: '注入时机',
-            world: '执行环境',
-            noDescription: '暂无描述',
-            moduleCount: '个扩展模块',
-            extCount: '个浏览器扩展',
-            details: '详情',
-            matchesCurrentPage: '匹配当前页面',
-            notMatchCurrentPage: '不匹配当前页面',
-            typeUserScript: '用户脚本',
-            showModules: '显示扩展模块',
-            fabHidden: '扩展模块已隐藏，点击右侧手柄显示',
-            panelMinimized: '面板已最小化',
-            launchWindow: '启动独立窗口',
-            quickActions: '快捷操作',
-            autoRunning: '自动运行中',
-            autoRunningDesc: '此模块为自动加载模式，无需手动操作',
-            runModeInteractive: '交互模式',
-            runModeAuto: '自动模式',
-            permDomAccess: 'DOM 访问',
-            permStorage: '数据存储',
-            permCssInject: 'CSS 注入',
-            permDownload: '下载',
-            permMedia: '媒体',
-            permNetwork: '网络',
-            permClipboard: '剪贴板',
-            runAtDocStart: '文档开始加载',
-            runAtDocEnd: '文档加载完成',
-            runAtDocIdle: '文档空闲时',
-            worldIsolated: '隔离环境',
-            worldMain: '主环境'
+            panelTitle: '',
+            noModulesAvailable: 'None',
+            panelInitialized: '',
+            unnamed: 'Untitled',
+            tabAll: '',
+            tabModules: 'Extension Modules',
+            tabExtensions: '',
+            search: '...',
+            active: '',
+            inactive: '',
+            enabled: 'Enable',
+            disabled: 'Disable',
+            version: 'Version',
+            author: '',
+            permissions: '',
+            urlRules: 'URL ',
+            runAt: '',
+            world: '',
+            noDescription: 'None',
+            moduleCount: 'Extension Modules',
+            extCount: '',
+            details: '',
+            matchesCurrentPage: 'Current',
+            notMatchCurrentPage: 'Current',
+            typeUserScript: '',
+            showModules: 'Extension Modules',
+            fabHidden: 'Extension Modules，',
+            panelMinimized: '',
+            launchWindow: '',
+            quickActions: '',
+            autoRunning: '',
+            autoRunningDesc: '，None',
+            runModeInteractive: '',
+            runModeAuto: '',
+            permDomAccess: 'DOM ',
+            permStorage: '',
+            permCssInject: 'CSS ',
+            permDownload: '',
+            permMedia: '',
+            permNetwork: '',
+            permClipboard: '',
+            runAtDocStart: '',
+            runAtDocEnd: '',
+            runAtDocIdle: '',
+            worldIsolated: '',
+            worldMain: ''
         },
         en: {
             panelTitle: 'Extensions',
@@ -164,7 +164,7 @@ object PanelScripts {
     };
     const T = I18N[LANG] || I18N.en;
     
-    // 权限/注入时机/执行环境 翻译映射
+    // // Translate
     const PERM_MAP = {
         DOM_ACCESS: T.permDomAccess, STORAGE: T.permStorage, CSS_INJECT: T.permCssInject,
         DOWNLOAD: T.permDownload, MEDIA: T.permMedia, NETWORK: T.permNetwork, CLIPBOARD: T.permClipboard
@@ -176,9 +176,9 @@ object PanelScripts {
         ISOLATED: T.worldIsolated, MAIN: T.worldMain
     };
     
-    // ==================== 样式定义 ====================
+    // ====================  ====================
     const PANEL_STYLES = `
-        /* CSS 变量 - 主题色 */
+        /* CSS  - Theme Color */
         :root {
             --wta-primary: #3B82F6;
             --wta-primary-light: #60A5FA;
@@ -212,7 +212,7 @@ object PanelScripts {
             }
         }
 
-        /* 主容器 - 最高层级，防止被页面元素遮挡 */
+        /*  - ， */
         #wta-ext-panel-container {
             position: fixed !important;
             top: 0 !important;
@@ -236,7 +236,7 @@ object PanelScripts {
             overflow: visible !important;
         }
         
-        /* 悬浮触发按钮 - 毛玻璃效果，最高层级 */
+        /*  - ， */
         #wta-ext-fab {
             position: fixed !important;
             bottom: 80px;
@@ -282,7 +282,7 @@ object PanelScripts {
             display: none !important;
         }
         
-        /* 显示按钮 - 当FAB隐藏时显示，更明显的半圆手柄 */
+        /*  - FAB， */
         #wta-ext-show-btn {
             position: fixed !important;
             top: 50%;
@@ -325,7 +325,7 @@ object PanelScripts {
             display: flex;
         }
         
-        /* 边缘隐藏区域提示 */
+        /* Notice */
         #wta-ext-hide-zone {
             position: fixed;
             top: 0;
@@ -351,7 +351,7 @@ object PanelScripts {
             opacity: 1;
         }
         
-        /* FAB 吸附动画 */
+        /* FAB  */
         #wta-ext-fab.snapping {
             transition: left 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), 
                         top 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), 
@@ -359,7 +359,7 @@ object PanelScripts {
                         bottom 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
 
-        /* 模块数量徽章 */
+        /*  */
         #wta-ext-fab .badge {
             position: absolute;
             top: -6px;
@@ -379,7 +379,7 @@ object PanelScripts {
             border: 2px solid var(--wta-surface);
         }
         
-        /* 遮罩层 - 毛玻璃 */
+        /*  -  */
         #wta-ext-overlay {
             position: fixed !important;
             top: 0;
@@ -401,7 +401,7 @@ object PanelScripts {
             visibility: visible;
         }
 
-        /* 主面板 - 毛玻璃卡片 */
+        /*  -  */
         #wta-ext-main-panel {
             position: fixed !important;
             bottom: 0;
@@ -426,7 +426,7 @@ object PanelScripts {
             transform: translateY(0);
         }
 
-        /* 面板拖动条 */
+        /*  */
         .wta-panel-handle {
             width: 36px;
             height: 4px;
@@ -436,7 +436,7 @@ object PanelScripts {
             opacity: 0.25;
         }
         
-        /* 面板头部 */
+        /*  */
         .wta-panel-header {
             display: flex;
             align-items: center;
@@ -476,7 +476,7 @@ object PanelScripts {
             transform: scale(0.9) rotate(90deg);
         }
 
-        /* 模块列表 */
+        /*  */
         .wta-module-list {
             padding: 20px;
             max-height: calc(75vh - 100px);
@@ -484,7 +484,7 @@ object PanelScripts {
             -webkit-overflow-scrolling: touch;
         }
         
-        /* 自定义滚动条 */
+        /* Custom */
         .wta-module-list::-webkit-scrollbar {
             width: 6px;
         }
@@ -496,13 +496,13 @@ object PanelScripts {
             border-radius: 3px;
         }
 
-        /* 模块列表容器 */
+        /*  */
         #wta-module-grid {
             display: block;
             padding: 4px 4px;
         }
         
-        /* 模块详情面板 */
+        /*  */
         .wta-module-detail {
             position: absolute;
             top: 0;
@@ -572,7 +572,7 @@ object PanelScripts {
             -webkit-overflow-scrolling: touch;
         }
 
-        /* Toast 提示 - 现代风格 */
+        /* Toast Notice -  */
         #wta-toast {
             position: fixed !important;
             top: 50%;
@@ -603,7 +603,7 @@ object PanelScripts {
             transform: translate(-50%, -50%) scale(1);
         }
         
-        /* 空状态 */
+        /*  */
         .wta-empty-state {
             display: flex;
             flex-direction: column;
@@ -625,7 +625,7 @@ object PanelScripts {
             font-weight: 500;
         }
 
-        /* 按钮样式 */
+        /*  */
         .wta-btn {
             display: inline-flex;
             align-items: center;
@@ -669,7 +669,7 @@ object PanelScripts {
             border-color: var(--wta-primary);
         }
         
-        /* 输入框样式 */
+        /*  */
         .wta-input {
             width: 100%;
             padding: 14px 18px;
@@ -691,7 +691,7 @@ object PanelScripts {
             color: var(--wta-on-surface-variant);
         }
         
-        /* 开关样式 */
+        /*  */
         .wta-switch {
             position: relative;
             width: 52px;
@@ -725,9 +725,9 @@ object PanelScripts {
             transform: translateX(24px);
         }
         
-        /* ==================== 多UI类型支持 ==================== */
+        /* ==================== UI ==================== */
         
-        /* 悬浮工具栏 - FLOATING_TOOLBAR */
+        /*  - FLOATING_TOOLBAR */
         .wta-toolbar {
             position: fixed;
             display: flex;
@@ -840,7 +840,7 @@ object PanelScripts {
             padding: 0 4px;
         }
         
-        /* 侧边栏 - SIDEBAR */
+        /*  - SIDEBAR */
         .wta-sidebar {
             position: fixed;
             top: 0;
@@ -946,7 +946,7 @@ object PanelScripts {
             width: 32px;
         }
         
-        /* 底部栏 - BOTTOM_BAR */
+        /*  - BOTTOM_BAR */
         .wta-bottom-bar {
             position: fixed;
             bottom: 0;
@@ -1030,7 +1030,7 @@ object PanelScripts {
             padding: 0 4px;
         }
         
-        /* 悬浮面板 - FLOATING_PANEL */
+        /*  - FLOATING_PANEL */
         .wta-floating-panel {
             position: fixed;
             background: var(--wta-surface);
@@ -1117,7 +1117,7 @@ object PanelScripts {
             opacity: 0.5;
         }
         
-        /* 迷你按钮 - MINI_BUTTON */
+        /*  - MINI_BUTTON */
         .wta-mini-btn {
             position: fixed;
             width: 44px;
@@ -1191,14 +1191,14 @@ object PanelScripts {
             visibility: visible;
         }
         
-        /* 自定义UI容器 - CUSTOM */
+        /* CustomUI - CUSTOM */
         .wta-custom-container {
             position: fixed;
             z-index: 2147483640;
             pointer-events: auto;
         }
         
-        /* 位置工具类 */
+        /*  */
         .wta-pos-top-left { top: 16px; left: 16px; }
         .wta-pos-top-center { top: 16px; left: 50%; transform: translateX(-50%); }
         .wta-pos-top-right { top: 16px; right: 16px; }
@@ -1209,7 +1209,7 @@ object PanelScripts {
         .wta-pos-bottom-center { bottom: 80px; left: 50%; transform: translateX(-50%); }
         .wta-pos-bottom-right { bottom: 80px; right: 16px; }
         
-        /* 可拖动元素 */
+        /*  */
         .wta-draggable {
             touch-action: none;
         }
@@ -1219,7 +1219,7 @@ object PanelScripts {
             cursor: grabbing;
         }
 
-        /* ==================== 搜索栏 ==================== */
+        /* ====================  ==================== */
         .wta-search-wrap {
             display: flex;
             align-items: center;
@@ -1257,7 +1257,7 @@ object PanelScripts {
             color: var(--wta-on-surface-variant);
         }
 
-        /* ==================== 标签页 ==================== */
+        /* ====================  ==================== */
         .wta-tabs {
             display: flex;
             gap: 2px;
@@ -1301,7 +1301,7 @@ object PanelScripts {
             color: var(--wta-primary);
         }
 
-        /* ==================== 分组标题 ==================== */
+        /* ====================  ==================== */
         .wta-section-header {
             display: flex;
             align-items: center;
@@ -1321,7 +1321,7 @@ object PanelScripts {
             font-weight: 500;
         }
 
-        /* ==================== 列表项 ==================== */
+        /* ====================  ==================== */
         .wta-ext-row {
             display: flex;
             align-items: center;
@@ -1390,7 +1390,7 @@ object PanelScripts {
             margin-top: 4px;
         }
 
-        /* ==================== 类型徽章 ==================== */
+        /* ====================  ==================== */
         .wta-type-badge {
             display: inline-flex;
             align-items: center;
@@ -1414,7 +1414,7 @@ object PanelScripts {
             color: var(--wta-warning);
         }
 
-        /* ==================== 列表行箭头 ==================== */
+        /* ====================  ==================== */
         .wta-ext-row-arrow {
             flex-shrink: 0;
             width: 16px;
@@ -1426,7 +1426,7 @@ object PanelScripts {
             opacity: 0.5;
         }
 
-        /* ==================== 详情面板增强 ==================== */
+        /* ====================  ==================== */
         .wta-detail-section {
             padding: 14px 0;
             border-bottom: 1px solid var(--wta-outline);
@@ -1513,7 +1513,7 @@ object PanelScripts {
             margin-top: 4px;
         }
 
-        /* ==================== 空状态 (新) ==================== */
+        /* ====================  () ==================== */
         .wta-empty-state-v2 {
             display: flex;
             flex-direction: column;
@@ -1533,7 +1533,7 @@ object PanelScripts {
             font-weight: 500;
         }
 
-        /* ==================== 面板头部布局调整 ==================== */
+        /* ====================  ==================== */
         .wta-panel-header {
             padding: 6px 16px 10px;
         }
@@ -1545,7 +1545,7 @@ object PanelScripts {
     `;
 
 
-    // ==================== UI 类型常量 ====================
+    // ==================== UI  ====================
     const UI_TYPE = {
         FLOATING_BUTTON: 'FLOATING_BUTTON',
         FLOATING_TOOLBAR: 'FLOATING_TOOLBAR',
@@ -1573,7 +1573,7 @@ object PanelScripts {
         BOTTOM_RIGHT: 'BOTTOM_RIGHT'
     };
     
-    // 位置到CSS类的映射
+    // CSS
     const positionClassMap = {
         TOP_LEFT: 'wta-pos-top-left',
         TOP_CENTER: 'wta-pos-top-center',
@@ -1586,7 +1586,7 @@ object PanelScripts {
         BOTTOM_RIGHT: 'wta-pos-bottom-right'
     };
 
-    // ==================== 拖动管理器 ====================
+    // ====================  ====================
     const DragManager = {
         makeDraggable(element, handle = null) {
             const dragHandle = handle || element;
@@ -1671,10 +1671,10 @@ object PanelScripts {
         }
     };
 
-    // ==================== 面板管理器 ====================
+    // ====================  ====================
     const WTA_PANEL = {
         modules: [],
-        uiContainers: {}, // Storage各模块的UI容器
+        uiContainers: {}, // StorageUI
         isOpen: false,
         activeModuleId: null,
         activeTab: 'all',
@@ -1707,7 +1707,7 @@ object PanelScripts {
             }, 2000);
         },
         
-        // Inject样式
+        // Inject
         injectStyles() {
             if (document.getElementById('wta-panel-styles')) return;
             const style = document.createElement('style');
@@ -1716,24 +1716,24 @@ object PanelScripts {
             (document.head || document.documentElement).appendChild(style);
         },
         
-        // Create DOM 结构
+        // Create DOM 
         createDOM() {
-            // 容器
+            // Note
             const container = document.createElement('div');
             container.id = 'wta-ext-panel-container';
             
-            // FAB 按钮
+            // FAB 
             const fab = document.createElement('div');
             fab.id = 'wta-ext-fab';
             fab.innerHTML = '$fabIcon<span class="badge" style="display:none">0</span>';
             
-            // 显示按钮（当FAB隐藏时）
+            // （FAB）
             const showBtn = document.createElement('div');
             showBtn.id = 'wta-ext-show-btn';
             showBtn.innerHTML = '❮';
             showBtn.title = T.showModules;
             
-            // 边缘隐藏区域提示
+            // Notice
             const hideZoneLeft = document.createElement('div');
             hideZoneLeft.id = 'wta-ext-hide-zone';
             hideZoneLeft.className = 'left';
@@ -1742,11 +1742,11 @@ object PanelScripts {
             hideZoneRight.id = 'wta-ext-hide-zone';
             hideZoneRight.className = 'right';
             
-            // 遮罩
+            // Note
             const overlay = document.createElement('div');
             overlay.id = 'wta-ext-overlay';
             
-            // 主面板
+            // Note
             const panel = document.createElement('div');
             panel.id = 'wta-ext-main-panel';
             panel.innerHTML = this.getPanelHTML();
@@ -1763,21 +1763,21 @@ object PanelScripts {
             container.appendChild(panel);
             container.appendChild(toast);
             
-            // 挂载到 <html> 而非 <body>，避免 body 上的 transform/will-change 影响 fixed 定位
+            //  <html>  <body>， body  transform/will-change  fixed 
             (document.documentElement || document.body).appendChild(container);
             
-            // 恢复保存的位置和隐藏状态
+            // Save
             this.restoreFabState();
             
-            // 启动层级保护：确保 FAB 容器始终在最顶层
+            // ： FAB 
             this.startElevationGuard();
         },
         
-        // 层级保护：确保容器始终在 DOM 最顶层，不被页面动态元素遮挡
+        // ： DOM ，
         startElevationGuard() {
             const self = this;
             
-            // 提升容器到最顶层
+            // Note
             function elevate() {
                 const container = document.getElementById('wta-ext-panel-container');
                 if (!container) return;
@@ -1785,16 +1785,16 @@ object PanelScripts {
                 if (parent && parent.lastElementChild !== container) {
                     parent.appendChild(container);
                 }
-                // 强制重置关键样式，防止页面 JS 覆盖
+                // ， JS 
                 container.style.setProperty('z-index', '2147483647', 'important');
                 container.style.setProperty('position', 'fixed', 'important');
                 container.style.setProperty('pointer-events', 'none', 'important');
             }
             
-            // 定期检查（每2秒）
+            // （2）
             setInterval(elevate, 2000);
             
-            // MutationObserver：当 DOM 变化时检查是否需要提升
+            // MutationObserver： DOM 
             try {
                 const observer = new MutationObserver(function(mutations) {
                     for (var i = 0; i < mutations.length; i++) {
@@ -1812,7 +1812,7 @@ object PanelScripts {
             } catch(e) { /* DOM observer setup failed */ }
         },
 
-        // Get面板 HTML
+        // Get HTML
         getPanelHTML() {
             return `
                 <div class="wta-panel-handle"></div>
@@ -1854,22 +1854,22 @@ object PanelScripts {
             `;
         },
 
-        // 绑定事件
+        // Note
         bindEvents() {
             const fab = document.getElementById('wta-ext-fab');
             const overlay = document.getElementById('wta-ext-overlay');
             const detail = document.getElementById('wta-module-detail');
             const showBtn = document.getElementById('wta-ext-show-btn');
             
-            // FAB拖动功能
+            // FAB
             this.initFabDrag(fab);
             
-            // 显示按钮点击
+            // Note
             showBtn.addEventListener('click', () => this.showFab());
             
             overlay.addEventListener('click', () => this.hidePanel());
             
-            // 详情面板点击事件拦截，防止事件穿透到下层模块列表
+            // ，
             if (detail) {
                 detail.addEventListener('click', (e) => {
                     e.stopPropagation();
@@ -1877,7 +1877,7 @@ object PanelScripts {
             }
         },
         
-        // 初始化FAB拖动功能
+        // FAB
         initFabDrag(fab) {
             let isPressed = false;
             let isDragging = false;
@@ -1900,7 +1900,7 @@ object PanelScripts {
             };
             
             const onStart = (e) => {
-                // 确保是在 FAB 上开始
+                //  FAB 
                 if (!fab.contains(e.target)) return;
                 
                 isPressed = true;
@@ -1913,7 +1913,7 @@ object PanelScripts {
                 startTop = rect.top;
                 hasMoved = false;
                 
-                // 移除吸附动画类
+                // Note
                 fab.classList.remove('snapping');
                 
                 e.preventDefault();
@@ -1926,14 +1926,14 @@ object PanelScripts {
                 let dx = touch.clientX - startX;
                 let dy = touch.clientY - startY;
                 
-                // 检查是否超过拖动阈值
+                // Note
                 if (!thresholdPassed) {
                     if (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD) {
                         thresholdPassed = true;
                         hasMoved = true;
                         isDragging = true;
                         fab.classList.add('dragging');
-                        // 重置起点以消除跳跃感
+                        // Note
                         startX = touch.clientX;
                         startY = touch.clientY;
                         dx = 0;
@@ -1946,7 +1946,7 @@ object PanelScripts {
                 let newLeft = startLeft + dx;
                 let newTop = startTop + dy;
                 
-                // 边界限制
+                // Note
                 const maxX = window.innerWidth - fab.offsetWidth;
                 const maxY = window.innerHeight - fab.offsetHeight;
                 newLeft = Math.max(0, Math.min(newLeft, maxX));
@@ -1957,7 +1957,7 @@ object PanelScripts {
                 fab.style.right = 'auto';
                 fab.style.bottom = 'auto';
                 
-                // 检查是否进入隐藏区域
+                // Note
                 if (newLeft < HIDE_ZONE_WIDTH) {
                     showHideZone('left');
                 } else if (newLeft > maxX - HIDE_ZONE_WIDTH) {
@@ -1982,31 +1982,31 @@ object PanelScripts {
                     const fabCenterX = rect.left + rect.width / 2;
                     const maxX = window.innerWidth - fab.offsetWidth;
                     
-                    // 检查是否在隐藏区域内松手
+                    // Note
                     if (rect.left < HIDE_ZONE_WIDTH || rect.left > maxX - HIDE_ZONE_WIDTH) {
                         this.hideFab();
                         return;
                     }
                     
-                    // 边缘吸附
+                    // Edge Snapping
                     fab.classList.add('snapping');
                     if (fabCenterX < window.innerWidth / 2) {
-                        // 吸附到左侧
+                        // Note
                         fab.style.left = '16px';
                         fab.style.right = 'auto';
                     } else {
-                        // 吸附到右侧
+                        // Note
                         fab.style.left = 'auto';
                         fab.style.right = '16px';
                     }
                     
-                    // 动画结束后移除类名并保存
+                    // Save
                     setTimeout(() => {
                         fab.classList.remove('snapping');
                         this.saveFabState();
                     }, 300);
                 } else if (!hasMoved) {
-                    // 单击打开面板
+                    // Note
                     this.togglePanel();
                 }
             };
@@ -2019,7 +2019,7 @@ object PanelScripts {
             document.addEventListener('touchend', onEnd);
         },
         
-        // 隐藏FAB
+        // FAB
         hideFab() {
             const fab = document.getElementById('wta-ext-fab');
             const showBtn = document.getElementById('wta-ext-show-btn');
@@ -2031,7 +2031,7 @@ object PanelScripts {
             }
         },
         
-        // 显示FAB
+        // FAB
         showFab() {
             const fab = document.getElementById('wta-ext-fab');
             const showBtn = document.getElementById('wta-ext-show-btn');
@@ -2042,7 +2042,7 @@ object PanelScripts {
             }
         },
         
-        // 保存FAB状态
+        // SaveFAB
         saveFabState() {
             const fab = document.getElementById('wta-ext-fab');
             if (!fab) return;
@@ -2058,7 +2058,7 @@ object PanelScripts {
             } catch (e) { /* localStorage unavailable */ }
         },
         
-        // 恢复FAB状态
+        // FAB
         restoreFabState() {
             try {
                 const saved = localStorage.getItem('wta_fab_state');
@@ -2084,12 +2084,12 @@ object PanelScripts {
             } catch (e) { /* localStorage unavailable */ }
         },
 
-        // 注册模块 - 支持多种UI类型和运行模式
+        // Register - UI
         registerModule(moduleInfo) {
             const existing = this.modules.findIndex(m => m.id === moduleInfo.id);
             let finalInfo;
             if (existing >= 0) {
-                // Update现有模块
+                // Update
                 this.removeModuleUI(this.modules[existing].id);
                 this.modules[existing] = { ...this.modules[existing], ...moduleInfo };
                 finalInfo = this.modules[existing];
@@ -2101,8 +2101,8 @@ object PanelScripts {
             const moduleRunMode = finalInfo.runMode || RUN_MODE.INTERACTIVE;
             const uiType = finalInfo.uiConfig?.type || UI_TYPE.FLOATING_BUTTON;
             
-            // AUTO 模式：只注册到 FAB 列表，不创建独立 UI 元素
-            // INTERACTIVE 模式：创建对应 UI 元素 + 注册到 FAB 列表
+            // AUTO ：Register FAB ，Create UI 
+            // INTERACTIVE ：Create UI  + Register FAB 
             if (moduleRunMode === RUN_MODE.INTERACTIVE) {
                 switch (uiType) {
                     case UI_TYPE.FLOATING_TOOLBAR:
@@ -2129,12 +2129,12 @@ object PanelScripts {
                 }
             }
             
-            // 所有模块都注册到 FAB 列表
+            // Register FAB 
             this.updateModules();
             this.updateBadge();
         },
         
-        // 移除模块UI
+        // UI
         removeModuleUI(moduleId) {
             const container = this.uiContainers[moduleId];
             if (container) {
@@ -2147,7 +2147,7 @@ object PanelScripts {
             }
         },
         
-        // ==================== 创建悬浮工具栏 ====================
+        // ==================== Create ====================
         createToolbar(moduleInfo) {
             const config = moduleInfo.uiConfig || {};
             const position = config.position || UI_POSITION.BOTTOM_RIGHT;
@@ -2162,12 +2162,12 @@ object PanelScripts {
             
             let html = '';
             
-            // 如果可折叠，添加切换按钮
+            // ，
             if (collapsible) {
                 html += `<div class="wta-toolbar-toggle" onclick="__WTA_PANEL__.toggleToolbarCollapse('${"$"}{moduleInfo.id}')">☰</div>`;
             }
             
-            // 添加工具栏项
+            // Note
             items.forEach((item, idx) => {
                 html += `
                     <div class="wta-toolbar-item" onclick="__WTA_PANEL__.onToolbarItemClick('${"$"}{moduleInfo.id}', ${"$"}{idx})" title="${"$"}{item.tooltip || ''}">
@@ -2202,7 +2202,7 @@ object PanelScripts {
             const items = module.uiConfig?.toolbarItems || [];
             const item = items[itemIndex];
             if (item && item.action) {
-                // 尝试调用action函数
+                // action
                 try {
                     if (typeof item.action === 'function') {
                         item.action();
@@ -2213,26 +2213,26 @@ object PanelScripts {
                     console.error('[WTA] Toolbar item action error:', e);
                 }
             }
-            // 通知模块
+            // Note
             if (module.onToolbarClick) {
                 module.onToolbarClick(itemIndex, item);
             }
         },
         
-        // ==================== 创建侧边栏 ====================
+        // ==================== Create ====================
         createSidebar(moduleInfo) {
             const config = moduleInfo.uiConfig || {};
             const sidebarPosition = config.sidebarPosition || 'LEFT';
             const width = config.sidebarWidth || 280;
             
-            // Create触发条
+            // Create
             const trigger = document.createElement('div');
             trigger.id = `wta-sidebar-trigger-${"$"}{moduleInfo.id}`;
             trigger.className = `wta-sidebar-trigger ${"$"}{sidebarPosition.toLowerCase()}`;
             trigger.innerHTML = sidebarPosition === 'LEFT' ? '❯' : '❮';
             trigger.onclick = () => this.toggleSidebar(moduleInfo.id);
             
-            // Create侧边栏
+            // Create
             const sidebar = document.createElement('div');
             sidebar.id = `wta-sidebar-${"$"}{moduleInfo.id}`;
             sidebar.className = `wta-sidebar ${"$"}{sidebarPosition.toLowerCase()}`;
@@ -2257,7 +2257,7 @@ object PanelScripts {
             
             this.uiContainers[moduleInfo.id] = [trigger, sidebar];
             
-            // 如果有onAction回调，执行它
+            // onAction，
             if (moduleInfo.onAction) {
                 const content = document.getElementById(`wta-sidebar-content-${"$"}{moduleInfo.id}`);
                 moduleInfo.onAction(content);
@@ -2285,12 +2285,12 @@ object PanelScripts {
             }
         },
         
-        // ==================== 创建底部栏 ====================
+        // ==================== Create ====================
         createBottomBar(moduleInfo) {
             const config = moduleInfo.uiConfig || {};
             const items = config.toolbarItems || [];
             
-            // Check是否已经有底部栏，如果有则合并
+            // Check，
             let bottomBar = document.getElementById('wta-bottom-bar');
             if (!bottomBar) {
                 bottomBar = document.createElement('div');
@@ -2300,7 +2300,7 @@ object PanelScripts {
                 document.body.appendChild(bottomBar);
             }
             
-            // 添加模块的底部栏项
+            // Note
             items.forEach((item, idx) => {
                 const itemEl = document.createElement('div');
                 itemEl.className = 'wta-bottom-bar-item';
@@ -2324,7 +2324,7 @@ object PanelScripts {
             const items = module.uiConfig?.toolbarItems || [];
             const item = items[itemIndex];
             
-            // 移除其他活动状态
+            // Note
             document.querySelectorAll('.wta-bottom-bar-item').forEach(el => el.classList.remove('active'));
             document.getElementById(`wta-bb-item-${"$"}{moduleId}-${"$"}{itemIndex}`)?.classList.add('active');
             
@@ -2351,7 +2351,7 @@ object PanelScripts {
             }
         },
         
-        // ==================== 创建悬浮面板 ====================
+        // ==================== Create ====================
         createFloatingPanel(moduleInfo) {
             const config = moduleInfo.uiConfig || {};
             const position = config.position || UI_POSITION.CENTER;
@@ -2460,15 +2460,15 @@ object PanelScripts {
             }
         },
         
-        // ==================== 启动独立窗口 ====================
+        // ====================  ====================
         launchModuleWindow(moduleId) {
             const module = this.modules.find(m => m.id === moduleId);
             if (!module) return;
             
-            // 关闭 FAB 面板
+            // Close FAB 
             this.hidePanel();
             
-            // 检查是否已有独立窗口
+            // Note
             const existingWin = document.getElementById(`wta-modwin-${"$"}{moduleId}`);
             if (existingWin) {
                 existingWin.classList.add('visible');
@@ -2476,7 +2476,7 @@ object PanelScripts {
                 return;
             }
             
-            // 创建独立窗口（基于浮动面板）
+            // Create（）
             const config = module.uiConfig || {};
             const width = config.panelWidth || 380;
             const height = config.panelHeight || 500;
@@ -2503,16 +2503,16 @@ object PanelScripts {
             
             document.body.appendChild(win);
             
-            // 拖拽
+            // Note
             DragManager.makeDraggable(win, win.querySelector('.wta-floating-panel-header'));
             
-            // 缩放
+            // Note
             const resizeHandle = win.querySelector('.wta-floating-panel-resize');
             if (resizeHandle) {
                 DragManager.makeResizable(win, resizeHandle, 280, 200);
             }
             
-            // 填充内容
+            // Note
             const contentEl = document.getElementById(`wta-modwin-content-${"$"}{moduleId}`);
             if (contentEl && module.onAction) {
                 module.onAction(contentEl);
@@ -2520,7 +2520,7 @@ object PanelScripts {
                 contentEl.innerHTML = module.panelHtml;
             }
             
-            // 显示窗口
+            // Note
             setTimeout(() => win.classList.add('visible'), 10);
             sessionStorage.setItem(`wta-modwin-visible-${"$"}{moduleId}`, '1');
         },
@@ -2543,7 +2543,7 @@ object PanelScripts {
             this.showToast(T.panelMinimized);
         },
         
-        // ==================== 创建迷你按钮 ====================
+        // ==================== Create ====================
         createMiniButton(moduleInfo) {
             const config = moduleInfo.uiConfig || {};
             const position = config.position || UI_POSITION.BOTTOM_RIGHT;
@@ -2574,7 +2574,7 @@ object PanelScripts {
             if (!module) return;
             
             if (module.panelHtml || module.onAction) {
-                // Create或显示弹出面板
+                // Create
                 this.showMiniButtonPanel(moduleId);
             } else if (module.onClick) {
                 module.onClick();
@@ -2585,7 +2585,7 @@ object PanelScripts {
             const module = this.modules.find(m => m.id === moduleId);
             if (!module) return;
             
-            // Check是否已有弹出面板
+            // Check
             let popup = document.getElementById(`wta-mini-popup-${"$"}{moduleId}`);
             if (!popup) {
                 popup = document.createElement('div');
@@ -2642,7 +2642,7 @@ object PanelScripts {
             }
         },
         
-        // ==================== 创建自定义UI ====================
+        // ==================== CreateCustomUI ====================
         createCustomUI(moduleInfo) {
             const config = moduleInfo.uiConfig || {};
             const position = config.position || UI_POSITION.BOTTOM_RIGHT;
@@ -2661,7 +2661,7 @@ object PanelScripts {
             
             this.uiContainers[moduleInfo.id] = container;
             
-            // 调用onCustomInit回调
+            // onCustomInit
             if (moduleInfo.onCustomInit) {
                 moduleInfo.onCustomInit(container);
             }
@@ -2674,9 +2674,9 @@ object PanelScripts {
             }
         },
         
-        // ==================== 通用方法 ====================
+        // ====================  ====================
         
-        // 获取过滤后的模块列表
+        // Note
         getFilteredModules() {
             var all = this.modules.slice(); // Show all registered modules in management panel
             var q = this.searchQuery.toLowerCase().trim();
@@ -2690,25 +2690,25 @@ object PanelScripts {
             return all;
         },
         
-        // 获取模块图标HTML
+        // IconHTML
         getModuleIcon(m) {
             if (m.iconHtml) return m.iconHtml;
             if (m.icon && m.icon.indexOf('<') === 0) return m.icon;
-            // drawable: 前缀 — Android drawable 资源，在 WebView 中使用 SVG fallback
+            // drawable:  — Android drawable ， WebView  SVG fallback
             if (m.icon && m.icon.indexOf('drawable:') === 0) {
-                // 尝试查找对应的 asset 图片
+                //  asset 
                 var resName = m.icon.substring(9);
-                // 内置扩展图标映射到 assets
+                // Icon assets
                 var assetMap = {
                     'ic_ext_bewlycat': 'extensions/bewlycat/assets/icon-512.png'
                 };
                 if (assetMap[resName]) {
                     return '<img src="file:///android_asset/' + assetMap[resName] + '" width="20" height="20" style="border-radius:4px;object-fit:contain">';
                 }
-                // 无对应 asset，使用 Chrome 扩展默认图标
+                // None asset， Chrome DefaultIcon
                 return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="M21.17 8H12"/><path d="M3.95 6.06L8.54 14"/><path d="M10.88 21.94L15.46 14"/></svg>';
             }
-            // asset: 前缀 — assets 目录下的图片
+            // asset:  — assets 
             if (m.icon && m.icon.indexOf('asset:') === 0) {
                 var assetPath = m.icon.substring(6);
                 return '<img src="file:///android_asset/' + assetPath + '" width="20" height="20" style="border-radius:4px;object-fit:contain">';
@@ -2721,7 +2721,7 @@ object PanelScripts {
             return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/><path d="M3 9h6"/></svg>';
         },
         
-        // 获取类型标签HTML
+        // HTML
         getTypeBadge(m) {
             var isChromeExt = m.sourceType === 'CHROME_EXTENSION';
             if (isChromeExt) return '<span class="wta-type-badge chrome">Chrome</span>';
@@ -2729,7 +2729,7 @@ object PanelScripts {
             return '<span class="wta-type-badge module">' + T.tabModules + '</span>';
         },
         
-        // 渲染单个模块行
+        // Note
         renderModuleItem(m) {
             var icon = this.getModuleIcon(m);
             var badge = this.getTypeBadge(m);
@@ -2749,7 +2749,7 @@ object PanelScripts {
             '</div>';
         },
         
-        // 切换标签页
+        // Note
         switchTab(tab) {
             this.activeTab = tab;
             var tabs = document.querySelectorAll('#wta-tabs .wta-tab');
@@ -2759,13 +2759,13 @@ object PanelScripts {
             this.updateModules();
         },
         
-        // 搜索模块
+        // Note
         searchModules(query) {
             this.searchQuery = query || '';
             this.updateModules();
         },
         
-        // Update模块列表（分类列表视图）
+        // Update（）
         updateModules() {
             var container = document.getElementById('wta-module-grid');
             if (!container) return;
@@ -2774,7 +2774,7 @@ object PanelScripts {
             var chromeExts = filtered.filter(function(m) { return m.sourceType === 'CHROME_EXTENSION'; });
             var customModules = filtered.filter(function(m) { return m.sourceType !== 'CHROME_EXTENSION'; });
             
-            // 更新标签页计数
+            // Note
             this.updateTabCounts(customModules.length, chromeExts.length);
             
             if (filtered.length === 0) {
@@ -2809,7 +2809,7 @@ object PanelScripts {
             container.innerHTML = html;
         },
         
-        // 更新标签页计数
+        // Note
         updateTabCounts(moduleCount, extCount) {
             var total = moduleCount + extCount;
             var elAll = document.getElementById('wta-count-all');
@@ -2820,7 +2820,7 @@ object PanelScripts {
             if (elExt) elExt.textContent = extCount;
         },
         
-        // Update徽章
+        // Update
         updateBadge() {
             var badge = document.querySelector('#wta-ext-fab .badge');
             var count = this.modules.length;
@@ -2835,7 +2835,7 @@ object PanelScripts {
             }
         },
 
-        // 切换面板
+        // Note
         togglePanel() {
             if (this.isOpen) {
                 this.hidePanel();
@@ -2844,7 +2844,7 @@ object PanelScripts {
             }
         },
         
-        // Show面板
+        // Show
         showPanel() {
             const panel = document.getElementById('wta-ext-main-panel');
             const overlay = document.getElementById('wta-ext-overlay');
@@ -2855,11 +2855,11 @@ object PanelScripts {
             fab.style.display = 'none';
             this.isOpen = true;
             
-            // Hide模块详情
+            // Hide
             this.hideModuleDetail();
         },
         
-        // Hide面板
+        // Hide
         hidePanel() {
             var panel = document.getElementById('wta-ext-main-panel');
             var overlay = document.getElementById('wta-ext-overlay');
@@ -2876,18 +2876,18 @@ object PanelScripts {
             var searchInput = document.getElementById('wta-search-input');
             if (searchInput) searchInput.value = '';
             
-            // Hide模块详情
+            // Hide
             this.hideModuleDetail();
         },
 
-        // Module点击
+        // Module
         onModuleClick(moduleId) {
             var module = this.modules.find(function(m) { return m.id === moduleId; });
             if (!module) return;
             this.showModulePanel(moduleId);
         },
 
-        // 构建模块详情HTML
+        // BuildHTML
         buildModuleDetailHTML(module) {
             var icon = this.getModuleIcon(module);
             var badge = this.getTypeBadge(module);
@@ -2901,7 +2901,7 @@ object PanelScripts {
                 '</div>' +
             '</div>';
             
-            // 基本信息
+            // Note
             html += '<div class="wta-detail-section">' +
                 '<div class="wta-detail-section-title">' + T.details + '</div>';
             
@@ -2921,20 +2921,20 @@ object PanelScripts {
                 html += '<div class="wta-detail-row"><span class="wta-detail-label">' + T.world + '</span><span class="wta-detail-value">' + (WORLD_MAP[module.world] || module.world) + '</span></div>';
             }
             
-            // 运行方式
+            // Note
             var moduleRunMode = module.runMode || RUN_MODE.INTERACTIVE;
             var runModeText = moduleRunMode === RUN_MODE.AUTO ? ('⚡ ' + T.runModeAuto) : ('🖥️ ' + T.runModeInteractive);
             var runModeColor = moduleRunMode === RUN_MODE.AUTO ? '#92400e' : '#1e40af';
-            html += '<div class="wta-detail-row"><span class="wta-detail-label">' + T.runModeInteractive.replace(T.runModeInteractive, (LANG === 'zh' ? '运行方式' : LANG === 'ar' ? 'وضع التشغيل' : 'Run Mode')) + '</span><span class="wta-detail-value" style="color:' + runModeColor + '">' + runModeText + '</span></div>';
+            html += '<div class="wta-detail-row"><span class="wta-detail-label">' + T.runModeInteractive.replace(T.runModeInteractive, (LANG === 'zh' ? '' : LANG === 'ar' ? 'وضع التشغيل' : 'Run Mode')) + '</span><span class="wta-detail-value" style="color:' + runModeColor + '">' + runModeText + '</span></div>';
             
-            // 状态
+            // Note
             var statusText = module.active ? T.active : T.inactive;
             var statusColor = module.active ? 'var(--wta-success)' : 'var(--wta-on-surface-variant)';
             html += '<div class="wta-detail-row"><span class="wta-detail-label">' + (module.active ? T.matchesCurrentPage : T.notMatchCurrentPage) + '</span><span class="wta-detail-value" style="color:' + statusColor + '">' + statusText + '</span></div>';
             
             html += '</div>';
             
-            // URL规则
+            // URL
             if (module.urlMatches && module.urlMatches.length > 0) {
                 html += '<div class="wta-detail-section">' +
                     '<div class="wta-detail-section-title">' + T.urlRules + '</div>';
@@ -2945,7 +2945,7 @@ object PanelScripts {
                 html += '</div>';
             }
             
-            // 权限
+            // Note
             if (module.permissions && module.permissions.length > 0) {
                 html += '<div class="wta-detail-section">' +
                     '<div class="wta-detail-section-title">' + T.permissions + '</div>' +
@@ -2961,7 +2961,7 @@ object PanelScripts {
             return html;
         },
 
-        // Show模块详情面板
+        // Show
         showModulePanel(moduleId) {
             var module = this.modules.find(function(m) { return m.id === moduleId; });
             if (!module) return;
@@ -2974,12 +2974,12 @@ object PanelScripts {
             
             title.textContent = module.name || T.unnamed;
             
-            // 构建详情HTML
+            // BuildHTML
             var detailHTML = this.buildModuleDetailHTML(module);
             var moduleRunMode = module.runMode || RUN_MODE.INTERACTIVE;
             
             if (moduleRunMode === RUN_MODE.AUTO) {
-                // AUTO 模式：显示自动运行状态，无操作界面
+                // AUTO ：，None
                 var autoStatusHtml = '<div class="wta-detail-section">' +
                     '<div style="text-align:center;padding:24px">' +
                     '<div style="font-size:48px;margin-bottom:12px">⚡</div>' +
@@ -2988,14 +2988,14 @@ object PanelScripts {
                     '</div></div>';
                 content.innerHTML = detailHTML + autoStatusHtml;
             } else {
-                // INTERACTIVE 模式：显示启动窗口按钮 + 简单 UI 操作界面
+                // INTERACTIVE ： +  UI 
                 var launchBtnHtml = '<div class="wta-detail-section">' +
                     '<button onclick="__WTA_PANEL__.launchModuleWindow(\'' + moduleId + '\')" ' +
                     'style="width:100%;padding:14px;border-radius:12px;border:none;font-size:15px;font-weight:500;cursor:pointer;' +
                     'background:linear-gradient(135deg,var(--wta-primary),#8b5cf6);color:white;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px">' +
                     '<span style="font-size:18px">\ud83d\udda5\ufe0f</span> ' + T.launchWindow + '</button></div>';
                 
-                // 简单 UI 操作界面（内联在管理面板中）
+                //  UI （）
                 if (module.panelHtml) {
                     content.innerHTML = detailHTML + launchBtnHtml + '<div class="wta-detail-section">' +
                         '<div class="wta-detail-section-title">' + T.quickActions + '</div>' +
@@ -3014,7 +3014,7 @@ object PanelScripts {
             detail.classList.add('visible');
         },
         
-        // Hide模块详情
+        // Hide
         hideModuleDetail() {
             const detail = document.getElementById('wta-module-detail');
             if (detail) {
@@ -3023,9 +3023,9 @@ object PanelScripts {
             this.activeModuleId = null;
         },
         
-        // Update模块面板内容（支持所有UI类型）
+        // Update（UI）
         updateModulePanelContent(moduleId, html) {
-            // FLOATING_BUTTON 类型：主面板内容
+            // FLOATING_BUTTON ：
             if (this.activeModuleId === moduleId) {
                 const content = document.getElementById('wta-detail-content');
                 if (content) {
@@ -3033,19 +3033,19 @@ object PanelScripts {
                     return;
                 }
             }
-            // 独立窗口内容
+            // Note
             const modwinContent = document.getElementById('wta-modwin-content-' + moduleId);
             if (modwinContent) {
                 modwinContent.innerHTML = html;
                 return;
             }
-            // MINI_BUTTON 类型：弹出面板内容
+            // MINI_BUTTON ：
             const miniContent = document.getElementById('wta-mini-popup-content-' + moduleId);
             if (miniContent) {
                 miniContent.innerHTML = html;
                 return;
             }
-            // FLOATING_PANEL 类型
+            // FLOATING_PANEL 
             const fpContent = document.getElementById('wta-fpanel-content-' + moduleId);
             if (fpContent) {
                 fpContent.innerHTML = html;
@@ -3066,7 +3066,7 @@ object PanelScripts {
             }, duration);
         },
         
-        // Set FAB 可见性
+        // Set FAB 
         setFabVisible(visible) {
             const fab = document.getElementById('wta-ext-fab');
             if (fab) {
@@ -3074,7 +3074,7 @@ object PanelScripts {
             }
         },
         
-        // Set FAB 位置
+        // Set FAB 
         setFabPosition(bottom, right) {
             const fab = document.getElementById('wta-ext-fab');
             if (fab) {
@@ -3083,18 +3083,18 @@ object PanelScripts {
             }
         },
         
-        // GetUI类型常量
+        // GetUI
         getUITypes() {
             return UI_TYPE;
         },
         
-        // Get位置常量
+        // Get
         getPositions() {
             return UI_POSITION;
         }
     };
     
-    // 暴露全局接口
+    // Note
     window.__WTA_PANEL__ = WTA_PANEL;
     
     // Initialize

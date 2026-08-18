@@ -121,17 +121,17 @@ internal fun PhpAppPreviewCoordinator(
         if (app.appType != AppType.PHP_APP) return@LaunchedEffect
         if (!isActivated || !isActivationChecked) return@LaunchedEffect
 
-        AppLogger.i("PhpAppPreview", "开始 PHP 应用预览流程, appId=$appId, phpAppConfig=${app.phpAppConfig}")
+        AppLogger.i("PhpAppPreview", " PHP App, appId=$appId, phpAppConfig=${app.phpAppConfig}")
 
         val config = app.phpAppConfig
         if (config == null) {
-            AppLogger.e("PhpAppPreview", "phpAppConfig 为 null，无法启动预览")
+            AppLogger.e("PhpAppPreview", "phpAppConfig  null，None")
             onStateChanged(PhpAppPreviewState.Error(AppStringsProvider.current().phpAppProjectNotFound))
             return@LaunchedEffect
         }
 
         onStateChanged(PhpAppPreviewState.CheckingDeps)
-        AppLogger.i("PhpAppPreview", "检查 PHP 依赖, isPhpReady=${WordPressDependencyManager.isPhpReady(context)}")
+        AppLogger.i("PhpAppPreview", " PHP , isPhpReady=${WordPressDependencyManager.isPhpReady(context)}")
 
         if (!WordPressDependencyManager.isPhpReady(context)) {
             onStateChanged(PhpAppPreviewState.Downloading)
@@ -145,12 +145,12 @@ internal fun PhpAppPreviewCoordinator(
         val projectId = config.projectId
         AppLogger.i("PhpAppPreview", "projectId='$projectId', docRoot='${config.documentRoot}', entry='${config.entryFile}'")
         if (projectId.isBlank()) {
-            AppLogger.e("PhpAppPreview", "projectId 为空")
+            AppLogger.e("PhpAppPreview", "projectId ")
             onStateChanged(PhpAppPreviewState.Error(AppStringsProvider.current().phpAppProjectNotFound))
             return@LaunchedEffect
         }
         val projectDir = phpAppRuntime.getProjectDir(projectId)
-        AppLogger.i("PhpAppPreview", "项目目录: ${projectDir.absolutePath}, exists=${projectDir.exists()}")
+        AppLogger.i("PhpAppPreview", ": ${projectDir.absolutePath}, exists=${projectDir.exists()}")
         if (!projectDir.exists()) {
             onStateChanged(PhpAppPreviewState.Error(AppStringsProvider.current().phpAppProjectNotFound))
             return@LaunchedEffect
@@ -165,7 +165,7 @@ internal fun PhpAppPreviewCoordinator(
         var actualProjectDir = projectDir
         val docRootDir = if (actualDocRoot.isNotBlank()) File(projectDir, actualDocRoot) else projectDir
         if (!File(docRootDir, actualEntryFile).exists()) {
-            AppLogger.i("PhpAppPreview", "入口文件不存在，尝试自动检测框架...")
+            AppLogger.i("PhpAppPreview", "，...")
 
             var detectedFramework = phpAppRuntime.detectFramework(projectDir)
             var detectedDocRoot = phpAppRuntime.detectDocumentRoot(projectDir, detectedFramework)
@@ -173,13 +173,13 @@ internal fun PhpAppPreviewCoordinator(
 
             val detectedDocRootDir = if (detectedDocRoot.isNotBlank()) File(projectDir, detectedDocRoot) else projectDir
             if (!File(detectedDocRootDir, detectedEntry).exists()) {
-                AppLogger.i("PhpAppPreview", "根目录未找到入口文件，扫描子目录...")
+                AppLogger.i("PhpAppPreview", "，...")
                 val phpSubDir = projectDir.listFiles()
                     ?.filter { it.isDirectory && it.name != "__MACOSX" && !it.name.startsWith("._") }
                     ?.firstOrNull { sub -> sub.listFiles()?.any { it.isFile && it.extension == "php" } == true }
 
                 if (phpSubDir != null) {
-                    AppLogger.i("PhpAppPreview", "找到 PHP 子目录: ${phpSubDir.name}")
+                    AppLogger.i("PhpAppPreview", " PHP : ${phpSubDir.name}")
                     actualProjectDir = phpSubDir
                     detectedFramework = phpAppRuntime.detectFramework(phpSubDir)
                     detectedDocRoot = phpAppRuntime.detectDocumentRoot(phpSubDir, detectedFramework)
@@ -187,13 +187,13 @@ internal fun PhpAppPreviewCoordinator(
                 }
             }
 
-            AppLogger.i("PhpAppPreview", "自动检测: framework=$detectedFramework, docRoot='$detectedDocRoot', entry='$detectedEntry', projectDir=${actualProjectDir.name}")
+            AppLogger.i("PhpAppPreview", ": framework=$detectedFramework, docRoot='$detectedDocRoot', entry='$detectedEntry', projectDir=${actualProjectDir.name}")
             actualDocRoot = detectedDocRoot
             actualEntryFile = detectedEntry
         }
 
         onStateChanged(PhpAppPreviewState.StartingServer)
-        AppLogger.i("PhpAppPreview", "启动 PHP 服务器: docRoot='$actualDocRoot', entry='$actualEntryFile'")
+        AppLogger.i("PhpAppPreview", " PHP : docRoot='$actualDocRoot', entry='$actualEntryFile'")
         val port = phpAppRuntime.startServer(
             projectDir = actualProjectDir.absolutePath,
             documentRoot = actualDocRoot,
@@ -204,12 +204,12 @@ internal fun PhpAppPreviewCoordinator(
 
         if (port > 0) {
             val url = "http://127.0.0.1:$port/"
-            AppLogger.i("PhpAppPreview", "PHP 服务器已启动: $url")
+            AppLogger.i("PhpAppPreview", "PHP : $url")
             onStateChanged(PhpAppPreviewState.Ready(url))
             delay(200)
             loadUrl(url)
         } else {
-            AppLogger.e("PhpAppPreview", "PHP 服务器启动失败, port=$port, serverState=${phpAppRuntime.serverState.value}")
+            AppLogger.e("PhpAppPreview", "PHP Failed, port=$port, serverState=${phpAppRuntime.serverState.value}")
             val errorDetail = when (val state = phpAppRuntime.serverState.value) {
                 is PhpAppRuntime.ServerState.Error -> state.message
                 else -> AppStringsProvider.current().phpAppServerError
@@ -244,23 +244,23 @@ internal fun PythonAppPreviewCoordinator(
 
         val config = app.pythonAppConfig
         if (config == null) {
-            AppLogger.e("PythonAppPreview", "pythonAppConfig 为 null")
+            AppLogger.e("PythonAppPreview", "pythonAppConfig  null")
             onStateChanged(PythonAppPreviewState.Error(AppStringsProvider.current().pyProjectNotFound))
             return@LaunchedEffect
         }
 
-        AppLogger.i("PythonAppPreview", "开始 Python 应用预览流程, appId=$appId, config=$config")
+        AppLogger.i("PythonAppPreview", " Python App, appId=$appId, config=$config")
         onStateChanged(PythonAppPreviewState.Starting)
 
         val projectId = config.projectId
         AppLogger.i("PythonAppPreview", "projectId='$projectId', framework='${config.framework}', entry='${config.entryFile}'")
         if (projectId.isBlank()) {
-            AppLogger.e("PythonAppPreview", "projectId 为空")
+            AppLogger.e("PythonAppPreview", "projectId ")
             onStateChanged(PythonAppPreviewState.Error(AppStringsProvider.current().pyProjectNotFound))
             return@LaunchedEffect
         }
         val projectDir = pythonRuntime.getProjectDir(projectId)
-        AppLogger.i("PythonAppPreview", "项目目录: ${projectDir.absolutePath}, exists=${projectDir.exists()}")
+        AppLogger.i("PythonAppPreview", ": ${projectDir.absolutePath}, exists=${projectDir.exists()}")
         if (!projectDir.exists()) {
             onStateChanged(PythonAppPreviewState.Error(AppStringsProvider.current().pyProjectNotFound))
             return@LaunchedEffect
@@ -275,17 +275,17 @@ internal fun PythonAppPreviewCoordinator(
         var actualFramework = config.framework.ifBlank { "raw" }
 
         if (!File(actualProjectDir, actualEntryFile).exists()) {
-            AppLogger.i("PythonAppPreview", "入口文件不存在: $actualEntryFile，尝试自动检测...")
+            AppLogger.i("PythonAppPreview", ": $actualEntryFile，...")
 
             val detectedFramework = pythonRuntime.detectFramework(projectDir)
             val detectedEntry = pythonRuntime.detectEntryFile(projectDir, detectedFramework)
 
             if (File(projectDir, detectedEntry).exists()) {
-                AppLogger.i("PythonAppPreview", "自动检测到: framework=$detectedFramework, entry=$detectedEntry")
+                AppLogger.i("PythonAppPreview", ": framework=$detectedFramework, entry=$detectedEntry")
                 actualFramework = detectedFramework
                 actualEntryFile = detectedEntry
             } else {
-                AppLogger.i("PythonAppPreview", "根目录未找到入口文件，扫描子目录...")
+                AppLogger.i("PythonAppPreview", "，...")
                 val pySubDir = projectDir.listFiles()
                     ?.filter {
                         it.isDirectory &&
@@ -301,16 +301,16 @@ internal fun PythonAppPreviewCoordinator(
                     }
 
                 if (pySubDir != null) {
-                    AppLogger.i("PythonAppPreview", "找到 Python 子目录: ${pySubDir.name}")
+                    AppLogger.i("PythonAppPreview", " Python : ${pySubDir.name}")
                     actualProjectDir = pySubDir
                     actualFramework = pythonRuntime.detectFramework(pySubDir)
                     actualEntryFile = pythonRuntime.detectEntryFile(pySubDir, actualFramework)
-                    AppLogger.i("PythonAppPreview", "子目录检测: framework=$actualFramework, entry=$actualEntryFile")
+                    AppLogger.i("PythonAppPreview", ": framework=$actualFramework, entry=$actualEntryFile")
                 }
             }
         }
 
-        AppLogger.i("PythonAppPreview", "最终配置: projectDir=${actualProjectDir.absolutePath}, framework=$actualFramework, entry=$actualEntryFile")
+        AppLogger.i("PythonAppPreview", ": projectDir=${actualProjectDir.absolutePath}, framework=$actualFramework, entry=$actualEntryFile")
 
         try {
             val candidates = listOf("dist", "build", "public", "static", "www", "templates", "")
@@ -318,22 +318,22 @@ internal fun PythonAppPreviewCoordinator(
             for (dir in candidates) {
                 val candidate = if (dir.isEmpty()) actualProjectDir else File(actualProjectDir, dir)
                 val hasIndex = File(candidate, "index.html").exists()
-                AppLogger.d("PythonAppPreview", "检查候选: '$dir' -> ${candidate.absolutePath}, isDir=${candidate.isDirectory}, hasIndex=$hasIndex")
+                AppLogger.d("PythonAppPreview", ": '$dir' -> ${candidate.absolutePath}, isDir=${candidate.isDirectory}, hasIndex=$hasIndex")
                 if (candidate.isDirectory && hasIndex) {
                     docRoot = candidate
-                    AppLogger.i("PythonAppPreview", "找到 docRoot: ${candidate.absolutePath}")
+                    AppLogger.i("PythonAppPreview", " docRoot: ${candidate.absolutePath}")
                     break
                 }
             }
 
             if (docRoot != null) {
                 val url = pythonHttpServer.start(docRoot)
-                AppLogger.i("PythonAppPreview", "LocalHttpServer 已启动: $url")
+                AppLogger.i("PythonAppPreview", "LocalHttpServer : $url")
                 onStateChanged(PythonAppPreviewState.Ready(url))
                 delay(200)
                 loadUrl(url)
             } else if (pythonRuntime.isPythonAvailable()) {
-                AppLogger.i("PythonAppPreview", "Python 运行时可用，启动后端服务器")
+                AppLogger.i("PythonAppPreview", "Python ，")
                 onStateChanged(PythonAppPreviewState.StartingServer)
 
                 val serverPort = pythonRuntime.startServer(
@@ -347,12 +347,12 @@ internal fun PythonAppPreviewCoordinator(
 
                 if (serverPort > 0) {
                     val serverUrl = "http://127.0.0.1:$serverPort"
-                    AppLogger.i("PythonAppPreview", "Python 服务器已启动: $serverUrl")
+                    AppLogger.i("PythonAppPreview", "Python : $serverUrl")
                     onStateChanged(PythonAppPreviewState.Ready(serverUrl))
                     delay(200)
                     loadUrl(serverUrl)
                 } else {
-                    AppLogger.e("PythonAppPreview", "Python 服务器启动失败，回退到预览模式")
+                    AppLogger.e("PythonAppPreview", "Python Failed，")
                     val url = pythonHttpServer.start(actualProjectDir)
                     File(actualProjectDir, "_preview_.html").delete()
                     val previewHtml = pythonRuntime.generatePreviewHtml(
@@ -368,7 +368,7 @@ internal fun PythonAppPreviewCoordinator(
                     loadUrl(targetUrl)
                 }
             } else {
-                AppLogger.w("PythonAppPreview", "Python 运行时不可用，生成项目预览页面")
+                AppLogger.w("PythonAppPreview", "Python ，")
                 val url = pythonHttpServer.start(actualProjectDir)
                 File(actualProjectDir, "_preview_.html").delete()
 
@@ -397,7 +397,7 @@ internal fun PythonAppPreviewCoordinator(
                 }
             }
         } catch (e: Exception) {
-            AppLogger.e("PythonAppPreview", "启动预览失败", e)
+            AppLogger.e("PythonAppPreview", "Failed", e)
             onStateChanged(PythonAppPreviewState.Error(e.message ?: AppStringsProvider.current().pyPreviewFailed))
         }
     }
@@ -429,23 +429,23 @@ internal fun NodeJsAppPreviewCoordinator(
 
         val config = app.nodejsConfig
         if (config == null) {
-            AppLogger.e("NodeJsAppPreview", "nodejsConfig 为 null")
+            AppLogger.e("NodeJsAppPreview", "nodejsConfig  null")
             onStateChanged(NodeJsAppPreviewState.Error(AppStringsProvider.current().nodeProjectNotFound))
             return@LaunchedEffect
         }
 
-        AppLogger.i("NodeJsAppPreview", "开始 Node.js 应用预览流程, appId=$appId, config=$config")
+        AppLogger.i("NodeJsAppPreview", " Node.js App, appId=$appId, config=$config")
         onStateChanged(NodeJsAppPreviewState.Starting)
 
         val projectId = config.projectId
         AppLogger.i("NodeJsAppPreview", "projectId='$projectId', framework='${config.framework}', entry='${config.entryFile}'")
         if (projectId.isBlank()) {
-            AppLogger.e("NodeJsAppPreview", "projectId 为空")
+            AppLogger.e("NodeJsAppPreview", "projectId ")
             onStateChanged(NodeJsAppPreviewState.Error(AppStringsProvider.current().nodeProjectNotFound))
             return@LaunchedEffect
         }
         val projectDir = nodeRuntime.getProjectDir(projectId)
-        AppLogger.i("NodeJsAppPreview", "项目目录: ${projectDir.absolutePath}, exists=${projectDir.exists()}")
+        AppLogger.i("NodeJsAppPreview", ": ${projectDir.absolutePath}, exists=${projectDir.exists()}")
         if (!projectDir.exists()) {
             onStateChanged(NodeJsAppPreviewState.Error(AppStringsProvider.current().nodeProjectNotFound))
             return@LaunchedEffect
@@ -461,10 +461,10 @@ internal fun NodeJsAppPreviewCoordinator(
             for (dir in candidates) {
                 val candidate = if (dir.isEmpty()) projectDir else File(projectDir, dir)
                 val hasIndex = File(candidate, "index.html").exists()
-                AppLogger.d("NodeJsAppPreview", "检查候选: '$dir' -> ${candidate.absolutePath}, isDir=${candidate.isDirectory}, hasIndex=$hasIndex")
+                AppLogger.d("NodeJsAppPreview", ": '$dir' -> ${candidate.absolutePath}, isDir=${candidate.isDirectory}, hasIndex=$hasIndex")
                 if (candidate.isDirectory && hasIndex) {
                     foundDocRoot = candidate
-                    AppLogger.i("NodeJsAppPreview", "找到 docRoot: ${candidate.absolutePath}")
+                    AppLogger.i("NodeJsAppPreview", " docRoot: ${candidate.absolutePath}")
                     break
                 }
             }
@@ -472,14 +472,14 @@ internal fun NodeJsAppPreviewCoordinator(
             val docRoot = foundDocRoot
             if (docRoot != null) {
                 val url = nodeHttpServer.start(docRoot)
-                AppLogger.i("NodeJsAppPreview", "LocalHttpServer 已启动: $url")
+                AppLogger.i("NodeJsAppPreview", "LocalHttpServer : $url")
                 onStateChanged(NodeJsAppPreviewState.Ready(url))
                 delay(200)
                 loadUrl(url)
             } else {
-                AppLogger.w("NodeJsAppPreview", "未找到 index.html，尝试在项目根启动 HTTP 服务器")
+                AppLogger.w("NodeJsAppPreview", " index.html， HTTP ")
                 val url = nodeHttpServer.start(projectDir)
-                AppLogger.i("NodeJsAppPreview", "LocalHttpServer 在项目根启动: $url")
+                AppLogger.i("NodeJsAppPreview", "LocalHttpServer : $url")
 
                 File(projectDir, "_preview_.html").delete()
 
@@ -490,12 +490,12 @@ internal fun NodeJsAppPreviewCoordinator(
                 if (htmlFiles.isNotEmpty()) {
                     val relPath = htmlFiles.first().relativeTo(projectDir).path
                     val targetUrl = "$url/$relPath"
-                    AppLogger.i("NodeJsAppPreview", "找到 HTML 文件: $relPath, URL=$targetUrl")
+                    AppLogger.i("NodeJsAppPreview", " HTML : $relPath, URL=$targetUrl")
                     onStateChanged(NodeJsAppPreviewState.Ready(targetUrl))
                     delay(200)
                     loadUrl(targetUrl)
                 } else {
-                    AppLogger.i("NodeJsAppPreview", "无静态 HTML，生成项目预览页面")
+                    AppLogger.i("NodeJsAppPreview", "None HTML，")
                     val previewHtml = nodeRuntime.generatePreviewHtml(
                         projectDir = projectDir,
                         framework = config.framework,
@@ -504,14 +504,14 @@ internal fun NodeJsAppPreviewCoordinator(
                     val previewFile = File(projectDir, "_preview_.html")
                     previewFile.writeText(previewHtml)
                     val targetUrl = "$url/_preview_.html"
-                    AppLogger.i("NodeJsAppPreview", "预览页面已生成: $targetUrl")
+                    AppLogger.i("NodeJsAppPreview", ": $targetUrl")
                     onStateChanged(NodeJsAppPreviewState.Ready(targetUrl))
                     delay(200)
                     loadUrl(targetUrl)
                 }
             }
         } catch (e: Exception) {
-            AppLogger.e("NodeJsAppPreview", "启动预览失败", e)
+            AppLogger.e("NodeJsAppPreview", "Failed", e)
             onStateChanged(NodeJsAppPreviewState.Error(e.message ?: AppStringsProvider.current().nodePreviewFailed))
         }
     }
@@ -542,23 +542,23 @@ internal fun GoAppPreviewCoordinator(
 
         val config = app.goAppConfig
         if (config == null) {
-            AppLogger.e("GoAppPreview", "goAppConfig 为 null")
+            AppLogger.e("GoAppPreview", "goAppConfig  null")
             onStateChanged(GoAppPreviewState.Error(AppStringsProvider.current().goProjectNotFound))
             return@LaunchedEffect
         }
 
-        AppLogger.i("GoAppPreview", "开始 Go 应用预览流程, appId=$appId, config=$config")
+        AppLogger.i("GoAppPreview", " Go App, appId=$appId, config=$config")
         onStateChanged(GoAppPreviewState.Starting)
 
         val projectId = config.projectId
         AppLogger.i("GoAppPreview", "projectId='$projectId', framework='${config.framework}', binary='${config.binaryName}'")
         if (projectId.isBlank()) {
-            AppLogger.e("GoAppPreview", "projectId 为空")
+            AppLogger.e("GoAppPreview", "projectId ")
             onStateChanged(GoAppPreviewState.Error(AppStringsProvider.current().goProjectNotFound))
             return@LaunchedEffect
         }
         val projectDir = goRuntime.getProjectDir(projectId)
-        AppLogger.i("GoAppPreview", "项目目录: ${projectDir.absolutePath}, exists=${projectDir.exists()}")
+        AppLogger.i("GoAppPreview", ": ${projectDir.absolutePath}, exists=${projectDir.exists()}")
         if (!projectDir.exists()) {
             onStateChanged(GoAppPreviewState.Error(AppStringsProvider.current().goProjectNotFound))
             return@LaunchedEffect
@@ -574,10 +574,10 @@ internal fun GoAppPreviewCoordinator(
             for (dir in candidates) {
                 val candidate = if (dir.isEmpty()) projectDir else File(projectDir, dir)
                 val hasIndex = File(candidate, "index.html").exists()
-                AppLogger.d("GoAppPreview", "检查候选: '$dir' -> ${candidate.absolutePath}, isDir=${candidate.isDirectory}, hasIndex=$hasIndex")
+                AppLogger.d("GoAppPreview", ": '$dir' -> ${candidate.absolutePath}, isDir=${candidate.isDirectory}, hasIndex=$hasIndex")
                 if (candidate.isDirectory && hasIndex) {
                     foundDocRoot = candidate
-                    AppLogger.i("GoAppPreview", "找到 docRoot: ${candidate.absolutePath}")
+                    AppLogger.i("GoAppPreview", " docRoot: ${candidate.absolutePath}")
                     break
                 }
             }
@@ -585,12 +585,12 @@ internal fun GoAppPreviewCoordinator(
             val docRoot = foundDocRoot
             if (docRoot != null) {
                 val url = goHttpServer.start(docRoot)
-                AppLogger.i("GoAppPreview", "LocalHttpServer 已启动: $url")
+                AppLogger.i("GoAppPreview", "LocalHttpServer : $url")
                 onStateChanged(GoAppPreviewState.Ready(url))
                 delay(200)
                 loadUrl(url)
             } else if (config.binaryName.isNotBlank() && goRuntime.detectBinary(projectDir) != null) {
-                AppLogger.i("GoAppPreview", "检测到 Go 二进制，启动后端服务器")
+                AppLogger.i("GoAppPreview", " Go ，")
                 onStateChanged(GoAppPreviewState.StartingServer)
 
                 val serverPort = goRuntime.startServer(
@@ -602,12 +602,12 @@ internal fun GoAppPreviewCoordinator(
 
                 if (serverPort > 0) {
                     val serverUrl = "http://127.0.0.1:$serverPort"
-                    AppLogger.i("GoAppPreview", "Go 服务器已启动: $serverUrl")
+                    AppLogger.i("GoAppPreview", "Go : $serverUrl")
                     onStateChanged(GoAppPreviewState.Ready(serverUrl))
                     delay(200)
                     loadUrl(serverUrl)
                 } else {
-                    AppLogger.e("GoAppPreview", "Go 服务器启动失败，回退到预览模式")
+                    AppLogger.e("GoAppPreview", "Go Failed，")
                     val url = goHttpServer.start(projectDir)
                     File(projectDir, "_preview_.html").delete()
                     val previewHtml = goRuntime.generatePreviewHtml(
@@ -623,7 +623,7 @@ internal fun GoAppPreviewCoordinator(
                     loadUrl(targetUrl)
                 }
             } else {
-                AppLogger.w("GoAppPreview", "无可执行二进制，生成项目预览页面")
+                AppLogger.w("GoAppPreview", "None，")
                 val url = goHttpServer.start(projectDir)
                 File(projectDir, "_preview_.html").delete()
 
@@ -652,7 +652,7 @@ internal fun GoAppPreviewCoordinator(
                 }
             }
         } catch (e: Exception) {
-            AppLogger.e("GoAppPreview", "启动预览失败", e)
+            AppLogger.e("GoAppPreview", "Failed", e)
             onStateChanged(GoAppPreviewState.Error(e.message ?: AppStringsProvider.current().goPreviewFailed))
         }
     }

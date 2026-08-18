@@ -16,27 +16,27 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * 通用 PHP 应用运行时管理器
+ *  PHP App
  * 
- * 复用 WordPress DependencyManager 的 PHP 二进制，管理通用 PHP 项目：
- * - Laravel / ThinkPHP / CodeIgniter / Slim / 原生 PHP
- * - 启动 PHP 内置 Web 服务器（指定 document root 和 entry file）
- * - 项目文件管理（导入/复制）
- * - 框架检测和 document root 自动推断
+ *  WordPress DependencyManager  PHP ， PHP ：
+ * - Laravel / ThinkPHP / CodeIgniter / Slim /  PHP
+ * -  PHP  Web （ document root  entry file）
+ * - （Import/Copy）
+ * -  document root 
  */
 class PhpAppRuntime(private val context: Context) {
     
     companion object {
         private const val TAG = "PhpAppRuntime"
         
-        /** 最大健康检查重试次数 */
+        /**  */
         private const val MAX_HEALTH_CHECK_RETRIES = 30
         
-        /** 健康检查间隔（毫秒） */
+        /** （） */
         private const val HEALTH_CHECK_INTERVAL_MS = 500L
     }
     
-    // ==================== 状态 ====================
+    // ====================  ====================
     
     sealed class ServerState {
         object Stopped : ServerState()
@@ -48,59 +48,59 @@ class PhpAppRuntime(private val context: Context) {
     private val _serverState = MutableStateFlow<ServerState>(ServerState.Stopped)
     val serverState: StateFlow<ServerState> = _serverState
     
-    /** 当前 PHP 进程 */
+    /** Current PHP  */
     private var phpProcess: Process? = null
     
-    /** 当前服务器端口 */
+    /** Current */
     private var currentPort: Int = 0
     
-    /** PHP 进程输出缓冲区（用于崩溃诊断） */
+    /** PHP （） */
     private val phpOutputBuffer = StringBuffer()
     private val phpStderrBuffer = StringBuffer()
     
-    /** 路由服务器脚本路径 */
+    /**  */
     private var routerScriptPath: String? = null
     
-    // ==================== 公开 API ====================
+    // ====================  API ====================
     
     /**
-     * 获取 PHP 二进制执行路径
-     * 优先使用 nativeLibraryDir（SELinux 允许 execute_no_trans），回退到下载目录
+     *  PHP 
+     *  nativeLibraryDir（SELinux  execute_no_trans），
      */
     fun getPhpBinaryPath(): String {
         return WordPressDependencyManager.getPhpExecutablePath(context)
     }
     
     /**
-     * 检查 PHP 是否可用
+     *  PHP 
      */
     fun isPhpAvailable(): Boolean {
         return WordPressDependencyManager.isPhpReady(context)
     }
     
     /**
-     * 获取 PHP 项目存储根目录
+     *  PHP 
      */
     fun getPhpProjectsDir(): File {
         return File(context.filesDir, "php_projects").also { it.mkdirs() }
     }
     
     /**
-     * 获取指定项目目录
+     * 
      */
     fun getProjectDir(projectId: String): File {
         return File(getPhpProjectsDir(), projectId)
     }
     
     /**
-     * 启动 PHP 内置 Web 服务器
+     *  PHP  Web 
      * 
-     * @param projectDir 项目根目录
-     * @param documentRoot 相对于项目根的 Web 根目录（如 "public"）；空字符串表示项目根
-     * @param entryFile 入口文件（如 index.php）
-     * @param port 监听端口（0=自动分配）
-     * @param envVars 额外环境变量
-     * @return 实际使用的端口号，失败返回 -1
+     * @param projectDir 
+     * @param documentRoot  Web （ "public"）；
+     * @param entryFile （ index.php）
+     * @param port （0=）
+     * @param envVars 
+     * @return ，FailedBack -1
      */
     suspend fun startServer(
         projectDir: String,
@@ -111,65 +111,65 @@ class PhpAppRuntime(private val context: Context) {
     ): Int = withContext(Dispatchers.IO) {
         try {
             if (!isPhpAvailable()) {
-                _serverState.value = ServerState.Error("PHP 二进制未就绪，请先下载依赖")
+                _serverState.value = ServerState.Error("PHP ，")
                 return@withContext -1
             }
             
-            // 停止已有进程
+            // Note
             stopServer()
             
             _serverState.value = ServerState.Starting
             
-            // 确定实际 document root
+            // OK document root
             val actualDocRoot = if (documentRoot.isNotBlank()) {
                 File(projectDir, documentRoot).absolutePath
             } else {
                 projectDir
             }
             
-            // 检查 document root 是否存在
+            //  document root 
             if (!File(actualDocRoot).isDirectory) {
-                _serverState.value = ServerState.Error("Document root 不存在: $actualDocRoot")
+                _serverState.value = ServerState.Error("Document root : $actualDocRoot")
                 return@withContext -1
             }
             
-            // 检查入口文件是否存在
+            // Note
             val entryFilePath = File(actualDocRoot, entryFile)
             if (!entryFilePath.exists()) {
-                _serverState.value = ServerState.Error("入口文件不存在: $entryFile")
+                _serverState.value = ServerState.Error(": $entryFile")
                 return@withContext -1
             }
             
-            // 分配端口（使用 PortManager）
+            // （ PortManager）
             val projectId = File(projectDir).name
             val serverPort = PortManager.allocateForPhp(projectId, port)
             if (serverPort < 0) {
-                _serverState.value = ServerState.Error("无法分配端口")
+                _serverState.value = ServerState.Error("None")
                 return@withContext -1
             }
             currentPort = serverPort
             
-            // 获取 PHP 二进制路径
+            //  PHP 
             val phpBinary = getPhpBinaryPath()
             
-            // 提取路由服务器脚本
+            // Note
             val routerScript = extractRouterScript()
             
-            // 构建启动命令 (使用 CLI SAPI 路由服务器，绕过 pmmpthread 对 cli-server SAPI 的限制)
+            // Build ( CLI SAPI ， pmmpthread  cli-server SAPI )
             val command = buildPhpCommand(phpBinary, serverPort, actualDocRoot, routerScript)
             
-            // 日志输出
-            AppLogger.i(TAG, "PHP 二进制: $phpBinary")
-            AppLogger.i(TAG, "执行命令: ${command.take(3).joinToString(" ")} ... (共 ${command.size} 个参数)")
-            AppLogger.i(TAG, "项目目录: $projectDir")
+            // Note
+            AppLogger.i(TAG, "PHP : $phpBinary")
+            AppLogger.i(TAG, ": ${command.take(3).joinToString(" ")} ... ( ${command.size} )")
+            AppLogger.i(TAG, ": $projectDir")
             AppLogger.i(TAG, "Document root: $actualDocRoot")
             
             val processBuilder = ProcessBuilder(command)
             processBuilder.directory(File(projectDir))
-            // 不合并 stderr — 分开捕获以便诊断 PHP 启动错误
+            //  stderr —  PHP Error
             // processBuilder.redirectErrorStream(true)
             
-            // 设置环境变量
+            // Settings
             val env = processBuilder.environment()
             env["HOME"] = context.filesDir.absolutePath
             env["TMPDIR"] = context.cacheDir.absolutePath
@@ -177,14 +177,14 @@ class PhpAppRuntime(private val context: Context) {
             env["APP_ENV"] = "production"
             env["APP_DEBUG"] = "false"
             
-            // 用户自定义环境变量
+            // Custom
             envVars.forEach { (k, v) -> env[k] = v }
             
-            phpOutputBuffer.setLength(0)  // 清空上次输出
+            phpOutputBuffer.setLength(0)  // 
             phpStderrBuffer.setLength(0)
             phpProcess = processBuilder.start()
             
-            // 启动 stdout 日志读取线程
+            //  stdout 
             phpProcess?.inputStream?.let { stream ->
                 Thread {
                     try {
@@ -198,7 +198,7 @@ class PhpAppRuntime(private val context: Context) {
                 }.apply { isDaemon = true; start() }
             }
             
-            // 启动 stderr 日志读取线程（捕获 PHP 启动错误）
+            //  stderr （ PHP Error）
             phpProcess?.errorStream?.let { stream ->
                 Thread {
                     try {
@@ -212,29 +212,29 @@ class PhpAppRuntime(private val context: Context) {
                 }.apply { isDaemon = true; start() }
             }
             
-            // 等待服务器就绪
+            // Note
             val ready = waitForServerReady(serverPort)
             if (ready) {
                 val pid = getProcessPid(phpProcess)
-                // 注册进程到 PortManager
+                // Register PortManager
                 phpProcess?.let { PortManager.registerProcess(serverPort, it, pid) }
                 _serverState.value = ServerState.Running(serverPort, pid)
-                AppLogger.i(TAG, "PHP 服务器已启动: 127.0.0.1:$serverPort (PID: $pid)")
+                AppLogger.i(TAG, "PHP : 127.0.0.1:$serverPort (PID: $pid)")
                 serverPort
             } else {
                 stopServer()
-                _serverState.value = ServerState.Error("PHP 服务器启动超时")
+                _serverState.value = ServerState.Error("PHP ")
                 -1
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, "启动 PHP 服务器失败", e)
-            _serverState.value = ServerState.Error("启动失败: ${e.message}")
+            AppLogger.e(TAG, " PHP Failed", e)
+            _serverState.value = ServerState.Error("Failed: ${e.message}")
             -1
         }
     }
     
     /**
-     * 停止 PHP 服务器
+     *  PHP 
      */
     fun stopServer() {
         try {
@@ -246,12 +246,12 @@ class PhpAppRuntime(private val context: Context) {
                         process.destroyForciblyCompat()
                     }
                 } catch (e: Exception) { AppLogger.d(TAG, "Force kill PHP process failed", e) }
-                AppLogger.i(TAG, "PHP 服务器已停止")
+                AppLogger.i(TAG, "PHP ")
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "停止 PHP 服务器异常: ${e.message}")
+            AppLogger.w(TAG, " PHP : ${e.message}")
         } finally {
-            // 释放端口
+            // Note
             if (currentPort > 0) {
                 PortManager.release(currentPort)
             }
@@ -262,7 +262,7 @@ class PhpAppRuntime(private val context: Context) {
     }
     
     /**
-     * 检查服务器是否正在运行
+     * 
      */
     fun isServerRunning(): Boolean {
         val process = phpProcess ?: return false
@@ -274,12 +274,12 @@ class PhpAppRuntime(private val context: Context) {
     }
     
     /**
-     * 获取当前服务器端口
+     * Current
      */
     fun getCurrentPort(): Int = currentPort
     
     /**
-     * 获取服务器 URL
+     *  URL
      */
     fun getServerUrl(): String? {
         return if (isServerRunning() && currentPort > 0) {
@@ -288,7 +288,7 @@ class PhpAppRuntime(private val context: Context) {
     }
     
     /**
-     * 导入 PHP 项目（复制文件到内部存储）
+     * Import PHP （Copy）
      */
     suspend fun createProject(
         projectId: String,
@@ -311,29 +311,29 @@ class PhpAppRuntime(private val context: Context) {
                 file.copyTo(destFile, overwrite = true)
             }
         
-        AppLogger.i(TAG, "PHP 项目文件已复制到: ${projectDir.absolutePath}")
+        AppLogger.i(TAG, "PHP Copied: ${projectDir.absolutePath}")
         projectDir
     }
     
     /**
-     * 检测 PHP 框架类型
+     *  PHP 
      * 
-     * @return 框架标识（laravel, thinkphp, codeigniter, slim, raw）
+     * @return （laravel, thinkphp, codeigniter, slim, raw）
      */
     fun detectFramework(projectDir: File): String {
-        // Laravel: artisan 文件或 composer.json 含 laravel/framework
+        // Laravel: artisan  composer.json  laravel/framework
         if (File(projectDir, "artisan").exists()) {
             return "laravel"
         }
-        // ThinkPHP: think 命令文件
+        // ThinkPHP: think 
         if (File(projectDir, "think").exists()) {
             return "thinkphp"
         }
-        // CodeIgniter: spark 命令文件或 system/CodeIgniter.php
+        // CodeIgniter: spark  system/CodeIgniter.php
         if (File(projectDir, "spark").exists() || File(projectDir, "system/CodeIgniter.php").exists()) {
             return "codeigniter"
         }
-        // 通过 composer.json 检测框架
+        //  composer.json 
         val composerJson = File(projectDir, "composer.json")
         if (composerJson.exists()) {
             try {
@@ -344,7 +344,7 @@ class PhpAppRuntime(private val context: Context) {
                 if (content.contains("slim/slim")) return "slim"
             } catch (e: Exception) { AppLogger.w(TAG, "Failed to read composer.json", e) }
         }
-        // Laravel 特征目录检测（无 artisan 但有 Laravel 目录结构）
+        // Laravel （None artisan  Laravel ）
         if (File(projectDir, "routes").isDirectory && File(projectDir, "public/index.php").exists()) {
             return "laravel"
         }
@@ -352,7 +352,7 @@ class PhpAppRuntime(private val context: Context) {
     }
     
     /**
-     * 推断框架的默认 document root
+     * Default document root
      */
     fun detectDocumentRoot(projectDir: File, framework: String): String {
         return when (framework) {
@@ -360,7 +360,7 @@ class PhpAppRuntime(private val context: Context) {
                 if (File(projectDir, "public/index.php").exists()) "public" else ""
             }
             else -> {
-                // raw 框架：如果根目录没有 index.php 但 public/ 有，自动使用 public/
+                // raw ： index.php  public/ ， public/
                 if (!File(projectDir, "index.php").exists() && File(projectDir, "public/index.php").exists()) {
                     "public"
                 } else {
@@ -371,7 +371,7 @@ class PhpAppRuntime(private val context: Context) {
     }
     
     /**
-     * 检测入口文件
+     * 
      */
     fun detectEntryFile(projectDir: File, documentRoot: String): String {
         val docRoot = if (documentRoot.isNotBlank()) File(projectDir, documentRoot) else projectDir
@@ -383,16 +383,16 @@ class PhpAppRuntime(private val context: Context) {
     }
     
     /**
-     * 检查项目是否有 composer.json
+     *  composer.json
      */
     fun hasComposerJson(projectDir: File): Boolean {
         return File(projectDir, "composer.json").exists()
     }
     
-    // ==================== 内部方法 ====================
+    // ====================  ====================
     
     /**
-     * 提取路由服务器脚本到缓存目录
+     * 
      */
     private fun extractRouterScript(): String {
         routerScriptPath?.let { if (File(it).exists()) return it }
@@ -405,31 +405,31 @@ class PhpAppRuntime(private val context: Context) {
                 }
             }
             routerScriptPath = scriptFile.absolutePath
-            AppLogger.d(TAG, "路由服务器脚本已提取: ${scriptFile.absolutePath}")
+            AppLogger.d(TAG, ": ${scriptFile.absolutePath}")
         } catch (e: Exception) {
-            AppLogger.e(TAG, "提取路由服务器脚本失败", e)
+            AppLogger.e(TAG, "Failed", e)
         }
         return scriptFile.absolutePath
     }
     
     /**
-     * 构建 PHP 启动命令
+     * Build PHP 
      * 
-     * 使用自定义 PHP 路由服务器（CLI SAPI），绕过 pmmpthread 对 cli-server SAPI 的限制。
-     * PHP 二进制来自 pmmp，静态编译了 pmmpthread 扩展，该扩展禁止 php -S（cli-server SAPI）。
-     * 路由服务器在 CLI SAPI 下用 stream_socket_server + pcntl_fork 提供 HTTP 服务。
+     * Custom PHP （CLI SAPI）， pmmpthread  cli-server SAPI 。
+     * PHP  pmmp， pmmpthread ， php -S（cli-server SAPI）。
+     *  CLI SAPI  stream_socket_server + pcntl_fork  HTTP 。
      */
     private fun buildPhpCommand(phpBinary: String, serverPort: Int, documentRoot: String, routerScript: String): List<String> {
         val tmpDir = context.cacheDir.absolutePath
         val sessionDir = File(context.filesDir, "php_app_deps/sessions")
         sessionDir.mkdirs()
         
-        // 构建 PHP 参数: php -n -d ... router_server.php PORT DOCROOT ENTRYFILE
+        // Build PHP : php -n -d ... router_server.php PORT DOCROOT ENTRYFILE
         val phpArgs = mutableListOf(
-            "-n"  // 不加载 php.ini
+            "-n"  //  php.ini
         )
         
-        // 通过 -d 传递配置
+        //  -d 
         val iniSettings = linkedMapOf(
             "error_reporting" to "22527",  // E_ALL & ~E_DEPRECATED & ~E_STRICT
             "display_errors" to "Off",
@@ -455,8 +455,8 @@ class PhpAppRuntime(private val context: Context) {
             "opcache.interned_strings_buffer" to "8",
             "opcache.max_accelerated_files" to "4000",
             "opcache.validate_timestamps" to "0",
-            // 禁用内置 header 相关函数，由路由服务器提供自定义实现
-            // pmmp PHP CLI SAPI 的 headers_list() 不会跟踪 header() 设置的头，导致 302 重定向等丢失 Location 头
+            // Disable header ，Custom
+            // pmmp PHP CLI SAPI  headers_list()  header() Settings， 302  Location 
             "disable_functions" to "header,headers_list,headers_sent,header_remove,setcookie,setrawcookie"
         )
         
@@ -465,7 +465,7 @@ class PhpAppRuntime(private val context: Context) {
             phpArgs.add("$key=$value")
         }
         
-        // 路由服务器脚本 + 参数
+        //  + 
         phpArgs.add(routerScript)
         phpArgs.add(serverPort.toString())
         phpArgs.add(documentRoot)
@@ -475,7 +475,7 @@ class PhpAppRuntime(private val context: Context) {
     }
     
     /**
-     * 等待 PHP 服务器就绪
+     *  PHP 
      */
     private suspend fun waitForServerReady(port: Int): Boolean {
         repeat(MAX_HEALTH_CHECK_RETRIES) { attempt ->
@@ -489,12 +489,12 @@ class PhpAppRuntime(private val context: Context) {
                 val code = conn.responseCode
                 
                 if (code in 200..499) {
-                    AppLogger.i(TAG, "PHP 服务器就绪 (尝试 ${attempt + 1}, code=$code)")
+                    AppLogger.i(TAG, "PHP  ( ${attempt + 1}, code=$code)")
                     return true
                 }
             } catch (e: Exception) {
                 if (attempt % 5 == 0) {
-                    AppLogger.d(TAG, "健康检查 #${attempt + 1}: ${e.javaClass.simpleName}: ${e.message}")
+                    AppLogger.d(TAG, " #${attempt + 1}: ${e.javaClass.simpleName}: ${e.message}")
                 }
             } finally {
                 try { conn?.disconnect() } catch (_: Exception) {}
@@ -503,10 +503,10 @@ class PhpAppRuntime(private val context: Context) {
             phpProcess?.let { process ->
                 if (!process.isAliveCompat()) {
                     val exitCode = try { process.exitValue() } catch (_: Exception) { -1 }
-                    Thread.sleep(200)  // 给日志线程更多时间读取剩余输出
+                    Thread.sleep(200)  // 
                     val stdout = phpOutputBuffer.toString().trim().ifEmpty { "(no stdout)" }
                     val stderr = phpStderrBuffer.toString().trim().ifEmpty { "(no stderr)" }
-                    AppLogger.e(TAG, "PHP 进程意外退出, exitCode=$exitCode\nstdout: $stdout\nstderr: $stderr")
+                    AppLogger.e(TAG, "PHP , exitCode=$exitCode\nstdout: $stdout\nstderr: $stderr")
                     return false
                 }
             }
@@ -514,12 +514,12 @@ class PhpAppRuntime(private val context: Context) {
             delay(HEALTH_CHECK_INTERVAL_MS)
         }
         
-        AppLogger.e(TAG, "PHP 服务器启动超时 (${MAX_HEALTH_CHECK_RETRIES * HEALTH_CHECK_INTERVAL_MS}ms)")
+        AppLogger.e(TAG, "PHP  (${MAX_HEALTH_CHECK_RETRIES * HEALTH_CHECK_INTERVAL_MS}ms)")
         return false
     }
     
     /**
-     * 获取进程 PID
+     *  PID
      */
     private fun getProcessPid(process: Process?): Long {
         if (process == null) return -1

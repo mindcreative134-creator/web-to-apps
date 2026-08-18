@@ -149,7 +149,7 @@ object AppUpdateChecker {
                 lastException = result.exceptionOrNull() as? Exception
             } catch (e: Exception) {
                 lastException = e
-                AppLogger.w(TAG, "服务器 API 检查更新失败 (尝试 ${attempt + 1}/$MAX_RETRIES)", e)
+                AppLogger.w(TAG, " API Failed ( ${attempt + 1}/$MAX_RETRIES)", e)
             }
             
             if (attempt < MAX_RETRIES - 1) {
@@ -158,7 +158,7 @@ object AppUpdateChecker {
         }
         
         // Fallback：GitHub releases
-        AppLogger.i(TAG, "服务器 API 不可用，尝试 GitHub fallback")
+        AppLogger.i(TAG, " API ， GitHub fallback")
         try {
             val fallbackResult = fetchFromGitHub(currentVersionName)
             if (fallbackResult.isSuccess) {
@@ -169,10 +169,10 @@ object AppUpdateChecker {
                 return@withContext fallbackResult
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "GitHub fallback 也失败了", e)
+            AppLogger.w(TAG, "GitHub fallback Failed", e)
         }
         
-        Result.failure(lastException ?: Exception("检查更新失败"))
+        Result.failure(lastException ?: Exception("Failed"))
     }
     
     /**
@@ -191,7 +191,7 @@ object AppUpdateChecker {
             
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) {
-                return Result.failure(Exception("服务器返回: ${response.code}"))
+                return Result.failure(Exception("Back: ${response.code}"))
             }
             
             val responseBody = response.body?.string() ?: ""
@@ -233,7 +233,7 @@ object AppUpdateChecker {
                 fileSize = latest.get("file_size")?.asLong ?: 0
             ))
         } catch (e: Exception) {
-            AppLogger.e(TAG, "服务器 API 检查失败", e)
+            AppLogger.e(TAG, " API Failed", e)
             Result.failure(e)
         }
     }
@@ -251,13 +251,13 @@ object AppUpdateChecker {
             
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) {
-                return Result.failure(Exception("GitHub 请求失败: ${response.code}"))
+                return Result.failure(Exception("GitHub Failed: ${response.code}"))
             }
             
             val html = response.body?.string() ?: ""
             val latestVersion = extractLatestVersion(html)
             if (latestVersion.isEmpty()) {
-                return Result.failure(Exception("未找到版本信息"))
+                return Result.failure(Exception("Version"))
             }
             
             val hasUpdate = compareVersions(latestVersion, currentVersionName) > 0
@@ -270,7 +270,7 @@ object AppUpdateChecker {
                 hasUpdate = hasUpdate
             ))
         } catch (e: Exception) {
-            AppLogger.e(TAG, "GitHub fallback 检查失败", e)
+            AppLogger.e(TAG, "GitHub fallback Failed", e)
             Result.failure(e)
         }
     }
@@ -307,7 +307,7 @@ object AppUpdateChecker {
             }
         }
         
-        AppLogger.d(TAG, "检测到最新版本: $latestVersion")
+        AppLogger.d(TAG, "Version: $latestVersion")
         return latestVersion
     }
     

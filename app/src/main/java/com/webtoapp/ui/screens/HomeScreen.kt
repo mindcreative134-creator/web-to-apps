@@ -1452,10 +1452,6 @@ fun BuildApkDialog(
                                     val publicUri = com.webtoapp.util.FileSaveHelper.saveToDownloads(context, finalFile)
                                     val publicPath = com.webtoapp.util.FileSaveHelper.getPublicPath(context, finalFile)
                                     
-                                    if (exportFormat == "APK") {
-                                        apkBuilder.installApk(finalFile)
-                                    }
-                                    
                                     val successMsg = if (exportFormat == "AAB") {
                                         "AAB Generated & Saved to: $publicPath. Please upload this file to Google Play Console for signing."
                                     } else {

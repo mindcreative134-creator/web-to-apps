@@ -156,10 +156,10 @@ internal fun PublishModuleSheet(
     ) { uris -> screenshotUris = screenshotUris + uris }
 
     val moduleCategories = listOf(
-        "tools" to AppStringsProvider.current().catTools, "ui" to "界面", "media" to AppStringsProvider.current().catMedia,
-        "social" to AppStringsProvider.current().catSocial, "productivity" to "效率",
-        "education" to "教育", "entertainment" to "娱乐",
-        "developer" to "开发", "other" to AppStringsProvider.current().catOther
+        "tools" to AppStringsProvider.current().catTools, "ui" to "", "media" to AppStringsProvider.current().catMedia,
+        "social" to AppStringsProvider.current().catSocial, "productivity" to "",
+        "education" to "", "entertainment" to "",
+        "developer" to "", "other" to AppStringsProvider.current().catOther
     )
 
     // Map ExtensionModule category to store category string
@@ -195,9 +195,9 @@ internal fun PublishModuleSheet(
             onDismissRequest = { showModulePicker = false },
             title = {
                 Column {
-                    Text("选择要发布的模块", fontWeight = FontWeight.Bold)
+                    Text("", fontWeight = FontWeight.Bold)
                     Text(
-                        "${localModules.size} 个本地模块",
+                        "${localModules.size} ",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
@@ -234,12 +234,12 @@ internal fun PublishModuleSheet(
                                         tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
                                 }
                             }
-                            Text("暂无本地模块",
+                            Text("None",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 textAlign = TextAlign.Center)
-                            Text("请先在模块编辑器中创建模块",
+                            Text("EditCreate",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
                         }
@@ -386,7 +386,7 @@ internal fun PublishModuleSheet(
                                     letterSpacing = (-0.3).sp
                                 )
                                 Text(
-                                    "选择您已创建的模块发布到市场",
+                                    "Create",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                 )
@@ -399,10 +399,10 @@ internal fun PublishModuleSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("选择模块", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "选择已创建的本地模块",
+                        "Create",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -469,7 +469,7 @@ internal fun PublishModuleSheet(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    "点击选择要发布的模块",
+                                    "",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
@@ -502,10 +502,10 @@ internal fun PublishModuleSheet(
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("分享码已自动生成",
+                                    Text("Share",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.SemiBold)
-                                    Text("${shareCode.length} 字符",
+                                    Text("${shareCode.length} ",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Color(0xFF10B981).copy(alpha = 0.8f))
                                 }
@@ -518,10 +518,10 @@ internal fun PublishModuleSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("基本信息", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "模块名称、图标和版本信息",
+                        "、IconVersion",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -532,8 +532,8 @@ internal fun PublishModuleSheet(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("模块名称 *") },
-                        placeholder = { Text("如：天气小组件") },
+                        label = { Text(" *") },
+                        placeholder = { Text("：") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -552,14 +552,14 @@ internal fun PublishModuleSheet(
                             if (iconUri != null) {
                                 AsyncImage(
                                     model = iconUri,
-                                    contentDescription = "图标预览",
+                                    contentDescription = "Icon",
                                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
                                     contentScale = ContentScale.Crop
                                 )
                             } else if (iconUrl.isNotBlank()) {
                                 AsyncImage(
                                     model = iconUrl,
-                                    contentDescription = "图标预览",
+                                    contentDescription = "Icon",
                                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
                                     contentScale = ContentScale.Crop
                                 )
@@ -595,9 +595,9 @@ internal fun PublishModuleSheet(
                             ) {
                                 Icon(Icons.Outlined.AddPhotoAlternate, null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (iconUri != null) "更换图标" else "选择图标")
+                                Text(if (iconUri != null) "Icon" else "Icon")
                             }
-                            Text("从相册选择模块图标 (可选)",
+                            Text("Icon ()",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -611,7 +611,7 @@ internal fun PublishModuleSheet(
                         Text("Category", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "选择模块所属分类",
+                        "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -633,7 +633,7 @@ internal fun PublishModuleSheet(
                         OutlinedTextField(
                             value = versionName,
                             onValueChange = { versionName = it },
-                            label = { Text("版本名") },
+                            label = { Text("Version") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp)
@@ -641,7 +641,7 @@ internal fun PublishModuleSheet(
                         OutlinedTextField(
                             value = versionCode.toString(),
                             onValueChange = { versionCode = it.toIntOrNull() ?: 1 },
-                            label = { Text("版本号") },
+                            label = { Text("Version") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp)
@@ -653,10 +653,10 @@ internal fun PublishModuleSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("描述和标签", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "详细描述模块功能，添加标签方便搜索",
+                        "，",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -666,8 +666,8 @@ internal fun PublishModuleSheet(
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        label = { Text("模块描述 (支持 Markdown)") },
-                        placeholder = { Text("描述模块的功能和用途...") },
+                        label = { Text(" ( Markdown)") },
+                        placeholder = { Text("...") },
                         minLines = 4,
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth(),
@@ -679,8 +679,8 @@ internal fun PublishModuleSheet(
                     OutlinedTextField(
                         value = tags,
                         onValueChange = { tags = it },
-                        label = { Text("标签 (逗号分隔)") },
-                        placeholder = { Text("天气,工具,小组件") },
+                        label = { Text(" ()") },
+                        placeholder = { Text(",,") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
@@ -691,10 +691,10 @@ internal fun PublishModuleSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("截图 (可选)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Screenshot ()", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "添加截图让用户提前预览效果",
+                        "Screenshot",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -713,7 +713,7 @@ internal fun PublishModuleSheet(
                                     ) {
                                         AsyncImage(
                                             model = screenshotUris[index],
-                                            contentDescription = "截图 ${index + 1}",
+                                            contentDescription = "Screenshot ${index + 1}",
                                             modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
                                             contentScale = ContentScale.Crop
                                         )
@@ -763,14 +763,14 @@ internal fun PublishModuleSheet(
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("从相册添加截图",
+                            Text("Screenshot",
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.primary)
                         }
                     }
                     if (screenshotUris.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("已添加 ${screenshotUris.size} 张截图",
+                        Text(" ${screenshotUris.size} Screenshot",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
                     }
@@ -781,11 +781,11 @@ internal fun PublishModuleSheet(
                     item {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.tertiary, CircleShape))
-                            Text("手动输入分享码", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                            Text("Share", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.tertiary)
                         }
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("如果不选择本地模块，也可以直接粘贴分享码",
+                        Text("，Share",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                     }
@@ -794,11 +794,11 @@ internal fun PublishModuleSheet(
                         OutlinedTextField(
                             value = shareCode,
                             onValueChange = { shareCode = it },
-                            label = { Text("模块分享码 *") },
-                            placeholder = { Text("粘贴模块的分享码") },
+                            label = { Text("Share *") },
+                            placeholder = { Text("Share") },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            supportingText = { Text("在模块编辑器中导出获得的分享码") },
+                            supportingText = { Text("EditExportShare") },
                             minLines = 3,
                             maxLines = 6
                         )
@@ -824,7 +824,7 @@ internal fun PublishModuleSheet(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                        Text(uploadStatus.ifBlank { "上传中..." },
+                                        Text(uploadStatus.ifBlank { "..." },
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.Medium)
                                     }
@@ -866,11 +866,11 @@ internal fun PublishModuleSheet(
                                 shape = RoundedCornerShape(4.dp),
                                 color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
                             ) {
-                                Text("可选", modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                Text("", modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer, fontSize = 10.sp)
                             }
                         }
-                        Text("关联团队后，团队和成员贡献信息将在模块详情及成员主页展示",
+                        Text("，Home",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                     }
@@ -881,21 +881,21 @@ internal fun PublishModuleSheet(
                         ExposedDropdownMenuBox(expanded = teamDropdownExpanded, onExpandedChange = { teamDropdownExpanded = it }) {
                             OutlinedTextField(
                                 value = selectedTeam?.name ?: "", onValueChange = {}, readOnly = true,
-                                label = { Text(AppStringsProvider.current().teamSelectTeam) }, placeholder = { Text("点击选择团队") },
+                                label = { Text(AppStringsProvider.current().teamSelectTeam) }, placeholder = { Text("") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = teamDropdownExpanded) },
                                 modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(), shape = RoundedCornerShape(12.dp),
                                 leadingIcon = { Icon(Icons.Outlined.Groups, null, modifier = Modifier.size(20.dp)) }
                             )
                             ExposedDropdownMenu(expanded = teamDropdownExpanded, onDismissRequest = { teamDropdownExpanded = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("不关联团队", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    text = { Text("", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                                     leadingIcon = { Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)) },
                                     onClick = { selectedTeamId = null; teamDropdownExpanded = false }
                                 )
                                 HorizontalDivider()
                                 myTeams.forEach { team ->
                                     DropdownMenuItem(
-                                        text = { Column { Text(team.name, fontWeight = FontWeight.Medium); Text("${team.memberCount} 成员", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                                        text = { Column { Text(team.name, fontWeight = FontWeight.Medium); Text("${team.memberCount} ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                                         leadingIcon = { Icon(Icons.Outlined.Groups, null, Modifier.size(18.dp)) },
                                         onClick = { selectedTeamId = team.id; teamDropdownExpanded = false }
                                     )
@@ -907,7 +907,7 @@ internal fun PublishModuleSheet(
                     if (selectedTeamId != null && contributorEntries.isNotEmpty()) {
                         item {
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text("设置贡献者角色与贡献点", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
+                            Text("Settings", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
                         }
                         contributorEntries.forEachIndexed { index, entry ->
@@ -943,7 +943,7 @@ internal fun PublishModuleSheet(
                                                 label = { Text(AppStringsProvider.current().teamContributionPoints, fontSize = 11.sp) }, modifier = Modifier.width(100.dp), shape = RoundedCornerShape(8.dp), singleLine = true, textStyle = MaterialTheme.typography.bodySmall)
                                             OutlinedTextField(value = entry.desc, onValueChange = { v -> contributorEntries = contributorEntries.toMutableList().also { it[index] = entry.copy(desc = v) } },
                                                 label = { Text(AppStringsProvider.current().teamContributionDesc, fontSize = 11.sp) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp), singleLine = true,
-                                                placeholder = { Text("如：功能开发、测试", fontSize = 12.sp) }, textStyle = MaterialTheme.typography.bodySmall)
+                                                placeholder = { Text("：、", fontSize = 12.sp) }, textStyle = MaterialTheme.typography.bodySmall)
                                         }
                                     }
                                 }
@@ -959,11 +959,11 @@ internal fun PublishModuleSheet(
                         enabled = !isPublishing,
                         onClick = {
                             if (name.isBlank()) {
-                                scope.launch { snackbarHostState.showSnackbar("请输入模块名称") }
+                                scope.launch { snackbarHostState.showSnackbar("") }
                                 return@Button
                             }
                             if (shareCode.isBlank()) {
-                                scope.launch { snackbarHostState.showSnackbar("请选择模块或输入分享码") }
+                                scope.launch { snackbarHostState.showSnackbar("Share") }
                                 return@Button
                             }
                             scope.launch {
@@ -984,14 +984,14 @@ internal fun PublishModuleSheet(
                                 // Step 1: Upload icon if selected locally
                                 var finalIconUrl = iconUrl.ifBlank { null }
                                 if (iconUri != null) {
-                                    uploadStatus = "正在上传图标..."
+                                    uploadStatus = "Icon..."
                                     uploadProgress = 0.1f
                                     val iconFile = uriToTempFile(iconUri!!, "icon", "png")
                                     if (iconFile != null) {
                                         when (val r = apiClient.uploadAsset(iconFile, "image/png")) {
                                             is com.webtoapp.core.auth.AuthResult.Success -> finalIconUrl = r.data
                                             is com.webtoapp.core.auth.AuthResult.Error -> {
-                                                uploadStatus = "图标上传失败: ${r.message}"
+                                                uploadStatus = "IconFailed: ${r.message}"
                                             }
                                         }
                                         iconFile.delete()
@@ -999,7 +999,7 @@ internal fun PublishModuleSheet(
                                 }
 
                                 // Step 2: Publish module info
-                                uploadStatus = "正在发布模块..."
+                                uploadStatus = "..."
                                 uploadProgress = 0.8f
 
                                 try {
@@ -1030,12 +1030,12 @@ internal fun PublishModuleSheet(
                                                     val teamResult = apiClient.associateModuleTeam(moduleId = publishedModuleId, teamId = selectedTeamId!!, contributors = contribs)
                                                     when (teamResult) {
                                                         is com.webtoapp.core.auth.AuthResult.Success ->
-                                                            snackbarHostState.showSnackbar("${AppStringsProvider.current().storeModulePublishSuccess} · 团队已关联")
+                                                            snackbarHostState.showSnackbar("${AppStringsProvider.current().storeModulePublishSuccess} · ")
                                                         is com.webtoapp.core.auth.AuthResult.Error ->
-                                                            snackbarHostState.showSnackbar("${AppStringsProvider.current().storeModulePublishSuccess} · 团队关联失败: ${teamResult.message}")
+                                                            snackbarHostState.showSnackbar("${AppStringsProvider.current().storeModulePublishSuccess} · Failed: ${teamResult.message}")
                                                     }
                                                 } else {
-                                                    snackbarHostState.showSnackbar("${AppStringsProvider.current().storeModulePublishSuccess} · 团队关联需至少一位主负责人")
+                                                    snackbarHostState.showSnackbar("${AppStringsProvider.current().storeModulePublishSuccess} · ")
                                                 }
                                             } else {
                                                 snackbarHostState.showSnackbar(AppStringsProvider.current().storeModulePublishSuccess)
@@ -1043,11 +1043,11 @@ internal fun PublishModuleSheet(
                                             onPublished()
                                         }
                                         is com.webtoapp.core.auth.AuthResult.Error -> {
-                                            snackbarHostState.showSnackbar("发布失败: ${result.message}")
+                                            snackbarHostState.showSnackbar("Failed: ${result.message}")
                                         }
                                     }
                                 } catch (e: Exception) {
-                                    snackbarHostState.showSnackbar("网络错误: ${e.message}")
+                                    snackbarHostState.showSnackbar("Error: ${e.message}")
                                 } finally {
                                     isPublishing = false
                                 }
@@ -1068,7 +1068,7 @@ internal fun PublishModuleSheet(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("发布中...", fontWeight = FontWeight.SemiBold)
+                            Text("...", fontWeight = FontWeight.SemiBold)
                         } else {
                             Icon(Icons.Outlined.Publish, null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))

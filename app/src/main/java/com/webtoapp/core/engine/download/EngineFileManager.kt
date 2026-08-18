@@ -7,8 +7,8 @@ import com.webtoapp.core.engine.EngineType
 import java.io.File
 
 /**
- * 引擎文件管理器
- * 管理引擎原生库的缓存、版本追踪、磁盘空间
+ * 
+ * 、Version、
  */
 class EngineFileManager(private val context: Context) {
 
@@ -17,7 +17,7 @@ class EngineFileManager(private val context: Context) {
         private const val KEY_VERSION_PREFIX = "engine_version_"
         private const val KEY_DOWNLOAD_TIME_PREFIX = "engine_download_time_"
 
-        /** GeckoView 引擎文件存储目录名 */
+        /** GeckoView  */
         private const val GECKO_ENGINE_DIR = "gecko_engine"
     }
 
@@ -26,7 +26,7 @@ class EngineFileManager(private val context: Context) {
     }
 
     /**
-     * 获取引擎文件存储根目录
+     * 
      */
     fun getEngineDir(type: EngineType): File {
         val dirName = when (type) {
@@ -37,15 +37,15 @@ class EngineFileManager(private val context: Context) {
     }
 
     /**
-     * 获取指定 ABI 的 .so 文件目录
-     * 例如：{filesDir}/gecko_engine/lib/arm64-v8a/
+     *  ABI  .so 
+     * ：{filesDir}/gecko_engine/lib/arm64-v8a/
      */
     fun getAbiDir(type: EngineType, abi: String): File {
         return File(getEngineDir(type), "lib/$abi").apply { mkdirs() }
     }
 
     /**
-     * 检查引擎是否已下载（至少有一个 ABI 的 .so 文件）
+     * （ ABI  .so ）
      */
     fun isEngineDownloaded(type: EngineType): Boolean {
         if (!type.requiresDownload) return true
@@ -53,14 +53,14 @@ class EngineFileManager(private val context: Context) {
         val libDir = File(engineDir, "lib")
         if (!libDir.exists()) return false
 
-        // 检查是否有任意 ABI 目录包含 .so 文件
+        //  ABI  .so 
         return libDir.listFiles()?.any { abiDir ->
             abiDir.isDirectory && abiDir.listFiles()?.any { it.extension == "so" } == true
         } == true
     }
 
     /**
-     * 检查指定 ABI 是否已下载
+     *  ABI 
      */
     fun isAbiDownloaded(type: EngineType, abi: String): Boolean {
         val abiDir = getAbiDir(type, abi)
@@ -68,21 +68,21 @@ class EngineFileManager(private val context: Context) {
     }
 
     /**
-     * 获取设备的主 ABI
+     *  ABI
      */
     fun getDevicePrimaryAbi(): String {
         return Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
     }
 
     /**
-     * 获取已下载的版本号
+     * Version
      */
     fun getDownloadedVersion(type: EngineType): String? {
         return prefs.getString("${KEY_VERSION_PREFIX}${type.name}", null)
     }
 
     /**
-     * 保存已下载的版本号
+     * SaveVersion
      */
     fun setDownloadedVersion(type: EngineType, version: String) {
         prefs.edit()
@@ -92,7 +92,7 @@ class EngineFileManager(private val context: Context) {
     }
 
     /**
-     * 获取引擎文件占用的磁盘空间 (bytes)
+     *  (bytes)
      */
     fun getEngineSize(type: EngineType): Long {
         val dir = getEngineDir(type)
@@ -101,7 +101,7 @@ class EngineFileManager(private val context: Context) {
     }
 
     /**
-     * 删除引擎文件
+     * Delete
      */
     fun deleteEngineFiles(type: EngineType): Boolean {
         val dir = getEngineDir(type)
@@ -116,8 +116,8 @@ class EngineFileManager(private val context: Context) {
     }
 
     /**
-     * 列出所有已下载的 .so 文件路径（用于 APK 构建时注入）
-     * @return Map<abi, List<File>>  例如 {"arm64-v8a": [libxul.so, libmozglue.so, ...]}
+     *  .so （ APK Build）
+     * @return Map<abi, List<File>>   {"arm64-v8a": [libxul.so, libmozglue.so, ...]}
      */
     fun listEngineNativeLibs(type: EngineType): Map<String, List<File>> {
         val result = mutableMapOf<String, List<File>>()

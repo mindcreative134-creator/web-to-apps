@@ -451,10 +451,10 @@ internal fun ManagementAnnouncementTab(app: AppStoreItem, apiClient: CloudApiCli
 
     data class ATemplate(val id: String, val name: String, val emoji: String, val title: String, val content: String, val type: String)
     val templates = listOf(
-        ATemplate("maintenance", strings.mgmtTplMaintenance, "🔧", "系统维护通知", "尊敬的用户，我们将于 [时间] 进行系统维护升级，预计维护时长 [X] 小时。维护期间可能无法正常使用，敬请谅解。", "warning"),
-        ATemplate("feature", strings.mgmtTplFeature, "🎉", "新功能上线", "好消息！我们推出了全新的 [功能名称]：\n\n• 新增 [功能1]\n• 优化 [功能2]\n• 修复 [问题]", "info"),
-        ATemplate("security", strings.mgmtTplSecurity, "🔒", "安全公告", "请注意：\n\n• 请勿分享激活码\n• 定期更新应用\n• 发现异常请联系我们", "warning"),
-        ATemplate("event", strings.mgmtTplEvent, "🎁", "限时活动", "🎊 [活动名称] 现已开启！\n\n活动时间：[开始] - [结束]\n\n快来参与吧！", "event")
+        ATemplate("maintenance", strings.mgmtTplMaintenance, "🔧", "", "， [] ， [X] 。None，。", "warning"),
+        ATemplate("feature", strings.mgmtTplFeature, "🎉", "", "！ []：\n\n•  [1]\n•  [2]\n•  []", "info"),
+        ATemplate("security", strings.mgmtTplSecurity, "🔒", "Announcement", "：\n\n• ShareActivation Code\n• App\n• ", "warning"),
+        ATemplate("event", strings.mgmtTplEvent, "🎁", "", "🎊 [] Enable！\n\n：[] - []\n\n！", "event")
     )
 
     if (showCreateDialog) {
@@ -552,9 +552,9 @@ internal fun ManagementUpdateTab(app: AppStoreItem, apiClient: CloudApiClient, s
 
     data class UTemplate(val id: String, val name: String, val desc: String, val t: String, val c: String)
     val templates = listOf(
-        UTemplate("simple", strings.mgmtTplSimple, strings.mgmtTplSimpleDesc, "发现新版本 v[版本号]", "🔸 新增 [功能1]\n🔸 优化 [功能2]\n🔸 修复 [问题]"),
-        UTemplate("dialog", strings.mgmtTplDialog, strings.mgmtTplDialogDesc, "有新版本可用", "请更新到最新版本以获得更好的体验。"),
-        UTemplate("fullscreen", strings.mgmtTplFullscreen, strings.mgmtTplFullscreenDesc, "重大更新！", "🎉 全新版本！\n\n✨ 全新界面\n⚡ 性能提升\n🔒 安全增强")
+        UTemplate("simple", strings.mgmtTplSimple, strings.mgmtTplSimpleDesc, "New version found v[Version]", "🔸  [1]\n🔸  [2]\n🔸  []"),
+        UTemplate("dialog", strings.mgmtTplDialog, strings.mgmtTplDialogDesc, "Version", "Version。"),
+        UTemplate("fullscreen", strings.mgmtTplFullscreen, strings.mgmtTplFullscreenDesc, "！", "🎉 Version！\n\n✨ \n⚡ \n🔒 ")
     )
 
     if (showPushDialog) {

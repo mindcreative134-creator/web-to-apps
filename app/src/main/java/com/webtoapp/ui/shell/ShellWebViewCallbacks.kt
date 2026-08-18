@@ -45,7 +45,7 @@ fun createShellWebViewCallbacks(
             if (url == "about:blank") return
             updateLoading(true)
             updateUrl(url ?: "")
-            com.webtoapp.core.shell.ShellLogger.logWebView("开始加载", url ?: "")
+            com.webtoapp.core.shell.ShellLogger.logWebView("", url ?: "")
             
             // Inject document_start remote( )
             webViewRefProvider()?.let { wv ->
@@ -122,12 +122,12 @@ fun createShellWebViewCallbacks(
         override fun onError(errorCode: Int, description: String) {
             updateError(description)
             updateLoading(false)
-            com.webtoapp.core.shell.ShellLogger.logWebView("加载错误", currentUrlProvider(), "errorCode=$errorCode, description=$description")
+            com.webtoapp.core.shell.ShellLogger.logWebView("Error", currentUrlProvider(), "errorCode=$errorCode, description=$description")
         }
 
         override fun onSslError(error: String) {
-            updateError("SSL安全错误")
-            com.webtoapp.core.shell.ShellLogger.logWebView("SSL错误", currentUrlProvider(), error)
+            updateError("SSLError")
+            com.webtoapp.core.shell.ShellLogger.logWebView("SSLError", currentUrlProvider(), error)
         }
 
         override fun onExternalLink(url: String) {

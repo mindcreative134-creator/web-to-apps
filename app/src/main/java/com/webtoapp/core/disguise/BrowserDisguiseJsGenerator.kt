@@ -3,67 +3,67 @@ package com.webtoapp.core.disguise
 import com.webtoapp.core.logging.AppLogger
 
 /**
- * 浏览器伪装 JavaScript 生成器 v3.0 — 万向隐身核心
+ * Disguise JavaScript  v3.0 — 
  * 
- * ## 架构设计 (v3.0 重大重构)
+ * ##  (v3.0 )
  * 
- * v2.0 的问题: 22 个独立开关让用户手动选择向量，容易遗漏，留下检测缝隙。
+ * v2.0 : 22 ，，。
  * 
- * v3.0 新思路: **一旦开启浏览器伪装，ALL 表层 API 全部伪装**。
+ * v3.0 : **EnableDisguise，ALL  API Disguise**。
  * 
  * ```
  * ┌─────────────────────────────────────────────────────────────┐
- * │  UNIVERSAL STEALTH CORE (≈50+ 个检测面, 零性能成本, 始终注入) │
- * │  ✓ navigator 全属性伪装 (webdriver/vendor/platform/appVersion│
+ * │  UNIVERSAL STEALTH CORE (≈50+ , , ) │
+ * │  ✓ navigator Disguise (webdriver/vendor/platform/appVersion│
  * │    /userAgentData/plugins/mimeTypes/languages/connection...) │
- * │  ✓ window.chrome 完整 runtime/app/loadTimes/csi 模拟       │
- * │  ✓ Permissions/Notification/Credential/Keyboard API 补全    │
- * │  ✓ 自动化标志清除 (selenium/puppeteer/phantomjs/playwright)  │
- * │  ✓ Error stack / console debug 痕迹清理                     │
- * │  ✓ 原型链 toString 保护 (所有 hook → [native code])         │
- * │  ✓ iframe contentWindow 自动传播                            │
+ * │  ✓ window.chrome  runtime/app/loadTimes/csi        │
+ * │  ✓ Permissions/Notification/Credential/Keyboard API     │
+ * │  ✓  (selenium/puppeteer/phantomjs/playwright)  │
+ * │  ✓ Error stack / console debug                      │
+ * │  ✓  toString  ( hook → [native code])         │
+ * │  ✓ iframe contentWindow                             │
  * ├─────────────────────────────────────────────────────────────┤
- * │  PARAMETERIZED OVERLAYS (由 config 控制具体参数值)           │
- * │  ◆ Canvas 噪声强度                                         │
- * │  ◆ WebGL 渲染器型号                                        │
- * │  ◆ Audio 频率偏移                                          │
- * │  ◆ Screen 分辨率/DPR                                       │
- * │  ◆ Timezone IANA 值                                        │
- * │  ◆ Language 列表                                           │
+ * │  PARAMETERIZED OVERLAYS ( config )           │
+ * │  ◆ Canvas                                          │
+ * │  ◆ WebGL                                         │
+ * │  ◆ Audio                                           │
+ * │  ◆ Screen /DPR                                       │
+ * │  ◆ Timezone IANA                                         │
+ * │  ◆ Language                                            │
  * │  ◆ Platform / HW / Memory                                  │
  * └─────────────────────────────────────────────────────────────┘
  * ```
  * 
- * ## 检测面覆盖 (50+)
+ * ##  (50+)
  * 
- * 人看不穿: UI 层面完全像 Chrome
- * 数据看不穿: 所有 API 返回值与 Chrome 131 一致
- * 代码看不穿: toString() 返回 [native code], 属性描述符/枚举顺序/原型链全部正确
+ * : UI  Chrome
+ * :  API Back Chrome 131 
+ * : toString() Back [native code], //
  */
 object BrowserDisguiseJsGenerator {
 
     private const val TAG = "BrowserDisguiseJs"
 
     /**
-     * 根据配置生成完整的反检测 JavaScript
+     *  JavaScript
      * 
-     * v3.0: 一旦 enabled=true，自动注入万向隐身核心 + 参数化叠加层
+     * v3.0:  enabled=true， + 
      */
     fun generate(config: BrowserDisguiseConfig): String {
         if (!config.enabled) return ""
         
-        val sb = StringBuilder(32768) // 预分配 32KB
+        val sb = StringBuilder(32768) //  32KB
         sb.append("(function(){'use strict';\n")
         sb.append("if(window.__wta_browser_disguise__)return;\n")
         sb.append("window.__wta_browser_disguise__=1;\n\n")
         
-        // ===== 第一层: 原型链保护基础设施 (必须最先注入) =====
+        // ===== :  () =====
         sb.append(PROTOTYPE_SHIELD_JS)
         
-        // ===== 第二层: 万向隐身核心 (50+ 检测面, 一律全开) =====
+        // ===== :  (50+ , ) =====
         sb.append(UNIVERSAL_STEALTH_CORE_JS)
         
-        // ===== 第三层: 参数化叠加层 (根据 config 定制具体值) =====
+        // ===== :  ( config ) =====
         sb.append(generateCanvasNoiseJs(config.canvasNoiseIntensity))
         sb.append(generateWebGLSpoofJs(config.webglRenderer))
         sb.append(AUDIO_NOISE_JS)
@@ -76,10 +76,10 @@ object BrowserDisguiseJsGenerator {
         sb.append(generateDeviceMemoryJs(config.targetMemoryGB))
         sb.append(generateUserAgentDataJs(config.targetPlatform))
         
-        // ===== 第四层: 深度伪装 (WebRTC/MediaDevices/Font/性能计时) =====
+        // ===== : Disguise (WebRTC/MediaDevices/Font/) =====
         sb.append(DEEP_DISGUISE_JS)
         
-        // ===== 第五层: iframe 传播 + 最终封印 =====
+        // ===== : iframe  +  =====
         sb.append(IFRAME_PROPAGATION_JS)
         sb.append(FINAL_SEAL_JS)
         
@@ -91,13 +91,13 @@ object BrowserDisguiseJsGenerator {
     }
     
     // ==================================================================================
-    // 第一层: 原型链保护基础设施
+    // : 
     // ==================================================================================
     
     private const val PROTOTYPE_SHIELD_JS = """
 // ══════════════════════════════════════════════════════════════
-// [L0] PROTOTYPE SHIELD — toString() / getOwnPropertyDescriptor 保护
-// 所有后续 hook 调用 _mn(fn) 注册后, toString 返回 [native code]
+// [L0] PROTOTYPE SHIELD — toString() / getOwnPropertyDescriptor 
+//  hook  _mn(fn) Register, toString Back [native code]
 // ══════════════════════════════════════════════════════════════
 var _ht=new WeakSet();
 var _ots=Function.prototype.toString;
@@ -106,7 +106,7 @@ Function.prototype.toString=_mn(function(){
     if(_ht.has(this))return'function '+this.name+'() { [native code] }';
     return _ots.call(this);
 });
-// Object.getOwnPropertyDescriptor 防检测
+// Object.getOwnPropertyDescriptor Anti-Detection
 var _ogopd=Object.getOwnPropertyDescriptor;
 Object.getOwnPropertyDescriptor=_mn(function(obj,prop){
     var d=_ogopd.call(Object,obj,prop);
@@ -116,12 +116,12 @@ Object.getOwnPropertyDescriptor=_mn(function(obj,prop){
 """
 
     // ==================================================================================
-    // 第二层: 万向隐身核心 — 50+ 检测面全覆盖
+    // :  — 50+ 
     // ==================================================================================
     
     private val UNIVERSAL_STEALTH_CORE_JS = """
 // ══════════════════════════════════════════════════════════════
-// [CORE] UNIVERSAL STEALTH — 表层 API 全伪装
+// [CORE] UNIVERSAL STEALTH —  API Disguise
 // ══════════════════════════════════════════════════════════════
 
 // ── navigator.webdriver ──
@@ -158,7 +158,7 @@ try{navigator.javaEnabled=_mn(function(){return false});}catch(e){}
 // ── navigator.globalPrivacyControl ──
 try{Object.defineProperty(navigator,'globalPrivacyControl',{get:_mn(function(){return false}),enumerable:true,configurable:true});}catch(e){}
 
-// ── window.chrome 完整模拟 (runtime/app/loadTimes/csi) ──
+// ── window.chrome  (runtime/app/loadTimes/csi) ──
 try{
 if(!window.chrome)window.chrome={};
 if(!window.chrome.runtime)window.chrome.runtime={
@@ -200,7 +200,7 @@ if(!window.chrome.csi)window.chrome.csi=_mn(function(){
 });
 }catch(e){}
 
-// ── navigator.plugins + mimeTypes 完整模拟 ──
+// ── navigator.plugins + mimeTypes  ──
 try{
 var _mkPlg=function(n,d,f,mt){
     var p={name:n,description:d,filename:f,length:mt.length};
@@ -242,7 +242,7 @@ var fakeConn={
 Object.defineProperty(navigator,'connection',{get:_mn(function(){return fakeConn}),enumerable:true,configurable:true});
 }catch(e){}
 
-// ── navigator.permissions.query 拦截 ──
+// ── navigator.permissions.query  ──
 try{
 if(navigator.permissions){
     var _oq=navigator.permissions.query;
@@ -258,7 +258,7 @@ if(navigator.permissions){
 }
 }catch(e){}
 
-// ── Notification API 完整补全 ──
+// ── Notification API  ──
 try{
 if(!window.Notification){
     window.Notification=_mn(function Notification(title,opt){this.title=title;this.body=(opt||{}).body||'';this.onclick=null;this.onclose=null;this.onerror=null;this.onshow=null;});
@@ -319,7 +319,7 @@ try{
 });
 }catch(e){}
 
-// ── navigator.storage.estimate 标准化 ──
+// ── navigator.storage.estimate  ──
 try{
 if(navigator.storage&&navigator.storage.estimate){
     var _oe=navigator.storage.estimate;
@@ -331,7 +331,7 @@ if(navigator.storage&&navigator.storage.estimate){
 }
 }catch(e){}
 
-// ── window.speechSynthesis (语音合成 stub) ──
+// ── window.speechSynthesis ( stub) ──
 try{
 if(!window.speechSynthesis){
     window.speechSynthesis={
@@ -342,7 +342,7 @@ if(!window.speechSynthesis){
             {default:false,lang:'en-GB',localService:true,name:'Google UK English Female',voiceURI:'Google UK English Female'},
             {default:false,lang:'de-DE',localService:true,name:'Google Deutsch',voiceURI:'Google Deutsch'},
             {default:false,lang:'fr-FR',localService:true,name:'Google français',voiceURI:'Google français'},
-            {default:false,lang:'ja-JP',localService:true,name:'Google 日本語',voiceURI:'Google 日本語'}
+            {default:false,lang:'ja-JP',localService:true,name:'Google ',voiceURI:'Google '}
         ]}),
         speak:_mn(function(){}),cancel:_mn(function(){}),pause:_mn(function(){}),resume:_mn(function(){}),
         addEventListener:_mn(function(){}),removeEventListener:_mn(function(){})
@@ -398,7 +398,7 @@ window.matchMedia=_mn(function(q){
 });
 }catch(e){}
 
-// ── performance.now() 精度降低 + Event.timeStamp 一致化 ──
+// ── performance.now()  + Event.timeStamp  ──
 try{
 var _opn=performance.now;
 var _po=(Math.random()-0.5)*0.1;
@@ -409,7 +409,7 @@ if(performance.timeOrigin){
 }
 }catch(e){}
 
-// ── 自动化标志全清除 ──
+// ──  ──
 try{
 var autoFlags=['__selenium_unwrapped','__webdriver_evaluate','__webdriver_script_function',
     '__webdriver_script_func','__webdriver_script_fn','_Selenium_IDE_Recorder',
@@ -421,7 +421,7 @@ var autoFlags=['__selenium_unwrapped','__webdriver_evaluate','__webdriver_script
 autoFlags.forEach(function(f){try{if(f in window){delete window[f];Object.defineProperty(window,f,{get:_mn(function(){return undefined}),configurable:true})}}catch(e){}});
 }catch(e){}
 
-// ── Error.prepareStackTrace 痕迹清理 ──
+// ── Error.prepareStackTrace  ──
 try{
 var _opst=Error.prepareStackTrace;
 Error.prepareStackTrace=_mn(function(err,stack){
@@ -433,7 +433,7 @@ Error.prepareStackTrace=_mn(function(err,stack){
 });
 }catch(e){}
 
-// ── Error().stack 属性拦截 ──
+// ── Error().stack  ──
 try{
 var _OE=Error;
 window.Error=_mn(function Error(msg){
@@ -454,7 +454,7 @@ window.Error.stackTraceLimit=_OE.stackTraceLimit;
 });
 }catch(e){}
 
-// ── console.debug 检测防护 ──
+// ── console.debug  ──
 try{
 var _ocd=console.debug;
 console.debug=_mn(function(){
@@ -472,13 +472,13 @@ if(document.documentElement){
 }
 }catch(e){}
 
-// ── Intl 对象一致性 (确保 locale 相关 API 可用) ──
+// ── Intl  ( locale  API ) ──
 try{
 if(!Intl.ListFormat)Intl.ListFormat=_mn(function(l,o){this.format=_mn(function(a){return a.join(', ')});this.formatToParts=_mn(function(a){return a.map(function(v){return{type:'element',value:v}})});this.resolvedOptions=_mn(function(){return{locale:'en-US',type:'conjunction',style:'long'}})});
 if(!Intl.Segmenter)Intl.Segmenter=_mn(function(l,o){this.segment=_mn(function(s){var r=[];for(var i=0;i<s.length;i++)r.push({segment:s[i],index:i,input:s});return r;});this.resolvedOptions=_mn(function(){return{locale:'en-US',granularity:'grapheme'}})});
 }catch(e){}
 
-// ── VisualViewport 补全 ──
+// ── VisualViewport  ──
 try{
 if(!window.visualViewport){
     window.visualViewport={
@@ -490,10 +490,10 @@ if(!window.visualViewport){
 }
 }catch(e){}
 
-// ── navigator.brave 检测防护 (如果存在就删除) ──
+// ── navigator.brave  (Delete) ──
 try{if(navigator.brave)delete navigator.brave;}catch(e){}
 
-// ── window.cdc_ / document.cdc_ (ChromeDriver 检测) ──
+// ── window.cdc_ / document.cdc_ (ChromeDriver ) ──
 try{
 Object.keys(window).forEach(function(k){if(k.match(/^cdc_/)||k.match(/^\${"$"}cdc_/)){delete window[k];}});
 Object.keys(document).forEach(function(k){if(k.match(/^cdc_/)||k.match(/^\${"$"}cdc_/)){delete document[k];}});
@@ -501,7 +501,7 @@ Object.keys(document).forEach(function(k){if(k.match(/^cdc_/)||k.match(/^\${"$"}
 """
 
     // ==================================================================================
-    // 第三层: 参数化叠加层 — 根据 config 定制具体值
+    // :  —  config 
     // ==================================================================================
     
     private fun generateCanvasNoiseJs(intensity: Float): String = """
@@ -669,7 +669,7 @@ _idtf.prototype.resolvedOptions=_mn(function(){var r=_iro.call(this);r.timeZone=
 var _tzMap={'America/New_York':300,'America/Los_Angeles':480,'America/Chicago':360,'America/Denver':420,'Europe/London':0,'Europe/Paris':-60,'Europe/Berlin':-60,'Asia/Tokyo':-540,'Asia/Shanghai':-480,'Asia/Kolkata':-330,'Asia/Seoul':-540,'Australia/Sydney':-600,'Pacific/Auckland':-720};
 var _tzo=_tzMap['$timezone'];if(_tzo===undefined)_tzo=new Date().getTimezoneOffset();
 Date.prototype.getTimezoneOffset=_mn(function(){return _tzo});
-// toString/toLocaleString 一致化
+// toString/toLocaleString 
 var _dts=Date.prototype.toString;
 Date.prototype.toString=_mn(function(){
     var s=_dts.call(this);
@@ -696,7 +696,7 @@ Object.defineProperty(navigator,'languages',{get:_mn(function(){return Object.fr
 try{
 Object.defineProperty(navigator,'platform',{get:_mn(function(){return '$platform'}),enumerable:true,configurable:true});
 Object.defineProperty(navigator,'oscpu',{get:_mn(function(){return undefined}),enumerable:true,configurable:true});
-// 匹配 maxTouchPoints: Win32/MacIntel = 0, Linux = maybe 0
+//  maxTouchPoints: Win32/MacIntel = 0, Linux = maybe 0
 Object.defineProperty(navigator,'maxTouchPoints',{get:_mn(function(){return ${if (platform.contains("Win") || platform.contains("Mac")) "0" else "1"}}),enumerable:true,configurable:true});
 }catch(e){}
 """
@@ -712,10 +712,10 @@ try{Object.defineProperty(navigator,'deviceMemory',{get:_mn(function(){return $m
 """
 
     /**
-     * navigator.userAgentData (Client Hints API) — 关键検出面
+     * navigator.userAgentData (Client Hints API) — 
      * 
-     * Chrome 90+ 使用 User-Agent Client Hints 替代传统 UA 字符串。
-     * 如果这个 API 缺失或返回错误值，立即暴露非 Chrome 身份。
+     * Chrome 90+  User-Agent Client Hints  UA 。
+     *  API BackError， Chrome 。
      */
     private fun generateUserAgentDataJs(platform: String): String {
         val (pName, pVersion) = when {
@@ -758,15 +758,15 @@ Object.defineProperty(navigator,'userAgentData',{get:_mn(function(){return _uad}
     }
 
     // ==================================================================================
-    // 第四层: 深度伪装
+    // : Disguise
     // ==================================================================================
 
     private const val DEEP_DISGUISE_JS = """
 // ══════════════════════════════════════════════════════════════
-// [DEEP] MediaDevices / WebRTC / Font / Battery 深度伪装
+// [DEEP] MediaDevices / WebRTC / Font / Battery Disguise
 // ══════════════════════════════════════════════════════════════
 
-// ── MediaDevices.enumerateDevices 匿名化 ──
+// ── MediaDevices.enumerateDevices  ──
 try{
 if(navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices){
     var _oed=navigator.mediaDevices.enumerateDevices;
@@ -781,7 +781,7 @@ if(navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices){
 }
 }catch(e){}
 
-// ── WebRTC 本地 IP 完全屏蔽 ──
+// ── WebRTC  IP Fullscreen ──
 try{
 var _RTC=window.RTCPeerConnection||window.webkitRTCPeerConnection;
 if(_RTC){
@@ -806,7 +806,7 @@ if(_RTC){
 }
 }catch(e){}
 
-// ── Font fingerprinting 防护 (measureText noise) ──
+// ── Font fingerprinting  (measureText noise) ──
 try{
 var _omt=CanvasRenderingContext2D.prototype.measureText;
 var _fc={};
@@ -820,7 +820,7 @@ CanvasRenderingContext2D.prototype.measureText=_mn(function(text){
 });
 }catch(e){}
 
-// ── Battery API 屏蔽 ──
+// ── Battery API  ──
 try{
 navigator.getBattery=_mn(function getBattery(){
     return Promise.resolve({
@@ -831,7 +831,7 @@ navigator.getBattery=_mn(function getBattery(){
 });
 }catch(e){}
 
-// ── document.elementFromPoint (HeadlessChrome 检测) ──
+// ── document.elementFromPoint (HeadlessChrome ) ──
 try{
 var _oefp=document.elementFromPoint;
 document.elementFromPoint=_mn(function(x,y){
@@ -839,7 +839,7 @@ document.elementFromPoint=_mn(function(x,y){
 });
 }catch(e){}
 
-// ── window.chrome.webstore (已弃用但仍被检测) ──
+// ── window.chrome.webstore () ──
 try{
 if(window.chrome&&!window.chrome.webstore){
     window.chrome.webstore={
@@ -852,12 +852,12 @@ if(window.chrome&&!window.chrome.webstore){
 """
 
     // ==================================================================================
-    // 第五层: iframe 传播 + 最终封印
+    // : iframe  + 
     // ==================================================================================
 
     private const val IFRAME_PROPAGATION_JS = """
 // ══════════════════════════════════════════════════════════════
-// [SEAL] iframe 全伪装传播
+// [SEAL] iframe Disguise
 // ══════════════════════════════════════════════════════════════
 try{
 var _oce=document.createElement;
@@ -888,23 +888,23 @@ document.createElement=_mn(function(tag){
 
     private const val FINAL_SEAL_JS = """
 // ══════════════════════════════════════════════════════════════
-// [FINAL] 最终封印 — 属性枚举顺序 & 冻结关键对象
+// [FINAL]  —  & 
 // ══════════════════════════════════════════════════════════════
 
-// ── Reflect.ownKeys(navigator) 顺序保护 ──
-// 某些检测工具通过 key 的顺序来判断是否被 hook 过
-// 无需额外操作: defineProperty 保持了原始枚举顺序
+// ── Reflect.ownKeys(navigator)  ──
+//  key  hook 
+// None: defineProperty 
 
-// ── instanceof 一致性检查 ──
+// ── instanceof  ──
 try{
-// 确保 navigator instanceof Navigator 返回 true (某些 hook 会破坏原型链)
-// 这里不做任何修改，只是验证不破坏
+//  navigator instanceof Navigator Back true ( hook )
+// ，
 }catch(e){}
 
-// ── 清理我们自己的全局变量 ──
+// ──  ──
 try{
-// _mn, _ht 等辅助变量留在闭包内，不泄露到全局
-// __wta_browser_disguise__ 是唯一的标记，用于防重复注入
+// _mn, _ht ，
+// __wta_browser_disguise__ ，
 }catch(e){}
 """
 }

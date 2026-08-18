@@ -122,11 +122,11 @@ fun CloudAppConfigCard(
                     Spacer(modifier = Modifier.size(12.dp))
                     Column {
                         Text(
-                            text = "云项目联动",
+                            text = "",
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = selectedProject()?.name?.ifBlank { "未选择项目" } ?: if (enabled) "未选择项目" else "未启用",
+                            text = selectedProject()?.name?.ifBlank { "" } ?: if (enabled) "" else "Enable",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -149,25 +149,25 @@ fun CloudAppConfigCard(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "选择一个云项目，把更新检查、公告、远程配置等能力嵌入导出的 APK。",
+                        text = "，、Announcement、Export APK。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     if (projectsLoading) {
                         Text(
-                            text = "正在加载云项目…",
+                            text = "…",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else if (projects.isEmpty()) {
                         Text(
-                            text = "当前没有可用云项目。请先在云端页面创建项目。",
+                            text = "Current。Create。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
                     } else {
-                        SettingsSection(title = "云项目") {
+                        SettingsSection(title = "") {
                             projects.forEach { project ->
                                 val selected = selectedProjectId == project.id
                                 Row(
@@ -221,72 +221,72 @@ fun CloudAppConfigCard(
 
                     val effectiveConfig = config?.takeIf { enabled } ?: CloudAppConfig(enabled = true)
 
-                    SettingsSection(title = "启用能力") {
+                    SettingsSection(title = "Enable") {
                         SettingsSwitch(
-                            title = "更新检查",
-                            subtitle = "启动后检查云端新版本并提示用户更新",
+                            title = "",
+                            subtitle = "VersionNotice",
                             checked = effectiveConfig.updateCheckEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(updateCheckEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "公告推送",
-                            subtitle = "从云端拉取公告并在应用内展示",
+                            title = "Announcement",
+                            subtitle = "AnnouncementApp",
                             checked = effectiveConfig.announcementEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(announcementEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "远程配置",
-                            subtitle = "允许导出后的应用读取云端远程配置",
+                            title = "",
+                            subtitle = "ExportApp",
                             checked = effectiveConfig.remoteConfigEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(remoteConfigEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "在线激活码",
-                            subtitle = "通过云端服务进行在线激活验证",
+                            title = "Activation Code",
+                            subtitle = "",
                             checked = effectiveConfig.activationCodeEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(activationCodeEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "统计上报",
-                            subtitle = "上报安装、打开、活跃等基础统计数据",
+                            title = "",
+                            subtitle = "、、",
                             checked = effectiveConfig.statsReportEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(statsReportEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "推送通知",
-                            subtitle = "启用 FCM 推送能力",
+                            title = "",
+                            subtitle = "Enable FCM ",
                             checked = effectiveConfig.fcmPushEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(fcmPushEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "远程脚本热更",
-                            subtitle = "允许云端下发远程脚本",
+                            title = "",
+                            subtitle = "",
                             checked = effectiveConfig.remoteScriptEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(remoteScriptEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "崩溃上报",
-                            subtitle = "自动上传崩溃信息以便排查问题",
+                            title = "",
+                            subtitle = "",
                             checked = effectiveConfig.reportCrashes,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(reportCrashes = it)) }
                         )
                         SettingsSwitch(
-                            title = "强制更新",
-                            subtitle = "启用后可在云端标记某些版本为必须更新",
+                            title = "",
+                            subtitle = "EnableVersion",
                             checked = effectiveConfig.forceUpdateEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(forceUpdateEnabled = it)) }
                         )
                     }
 
-                    SettingsSection(title = "当前绑定") {
+                    SettingsSection(title = "Current") {
                         val project = selectedProject()
                         Text(
-                            text = "项目：${project?.name ?: effectiveConfig.projectName.ifBlank { "未选择" }}",
+                            text = "：${project?.name ?: effectiveConfig.projectName.ifBlank { "" }}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Project Key：${project?.projectKey ?: effectiveConfig.projectKey.ifBlank { "未填写" }}",
+                            text = "Project Key：${project?.projectKey ?: effectiveConfig.projectKey.ifBlank { "" }}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

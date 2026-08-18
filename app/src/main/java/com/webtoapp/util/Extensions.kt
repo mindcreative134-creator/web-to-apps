@@ -46,20 +46,20 @@ fun Context.openUrl(url: String) {
         val safeUrl = normalizeExternalIntentUrl(url)
         if (safeUrl.isEmpty()) {
             AppLogger.w("Extensions", "Blocked openUrl with invalid or dangerous URL: $url")
-            toast("无法打开链接")
+            toast("NoneLink")
             return
         }
         val scheme = getUrlScheme(safeUrl)
         val allowedSchemes = setOf("http", "https", "tel", "mailto", "sms", "smsto", "mms", "mmsto", "geo", "market")
         if (!isAllowedUrlScheme(safeUrl, allowedSchemes)) {
             AppLogger.w("Extensions", "Blocked openUrl with disallowed scheme: $scheme")
-            toast("无法打开链接")
+            toast("NoneLink")
             return
         }
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl))
         startActivity(intent)
     } catch (e: Exception) {
-        toast("无法打开链接")
+        toast("NoneLink")
     }
 }
 

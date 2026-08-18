@@ -1,7 +1,5 @@
 # Legal Disclaimer and Terms of Use
 
-[简体中文](CODE_OF_CONDUCT_CN.md)
-
 > **Important Notice**: By using this software, you acknowledge that you have read, understood, and agreed to all the following terms.
 
 ## 1. Software Nature and Purpose

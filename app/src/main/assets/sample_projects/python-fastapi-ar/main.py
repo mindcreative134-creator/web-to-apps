@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-FastAPI API Monitor — 精美的 API 监控仪表盘
-展示 FastAPI 的高性能异步能力，包含تفاعلي式 API 文档
+FastAPI API Monitor —  API 
+ FastAPI ，تفاعلي API 
 """
 import os
 import random

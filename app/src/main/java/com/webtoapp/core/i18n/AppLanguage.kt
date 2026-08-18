@@ -14,7 +14,7 @@ enum class AppLanguage(
 ) {
     ENGLISH("en", "English", "English", Locale.ENGLISH),
     HINDI("hi", "Hindi", "हिन्दी", Locale("hi")),
-    CHINESE("zh", "Chinese", "中文", Locale.CHINESE),
+    CHINESE("zh", "Chinese", "", Locale.CHINESE),
     ARABIC("ar", "Arabic", "العربية", Locale("ar"), isRtl = true);
 
     companion object {

@@ -11,68 +11,68 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * 进程端口扫描器
  * 
- * 扫描系统中正在监听的端口，识别 WebToApp 相关的运行时进程。
  * 
- * 优化：
- * - 并行 HTTP 健康检查（coroutines），扫描 N 个端口耗时 ≈ 单次超时
- * - 响应时间测量，UI 可展示延迟
- * - 进程终止委托给 PortManager.release()，避免重复逻辑
+ * ， WebToApp 。
+ * 
+ * ：
+ * -  HTTP （coroutines）， N  ≈ 
+ * - ，UI 
+ * -  PortManager.release()，
  */
 object ProcessPortScanner {
     
     private const val TAG = "ProcessPortScanner"
     
-    /** HTTP 健康检查超时（毫秒） */
+    /** HTTP （） */
     private const val HEALTH_CHECK_TIMEOUT_MS = 800
     
     /**
-     * 运行中的服务信息
+     * 
      */
     data class RunningService(
         val port: Int,
         val pid: Long,
         val type: ServiceType,
-        val owner: String,           // 使用者标识（如项目名）
-        val url: String,             // 服务 URL
-        val isResponding: Boolean,   // 是否响应 HTTP 请求
-        val processName: String = "",// 进程名（如 node, php）
-        val allocatedAt: Long = 0,   // 分配时间戳
-        val responseTimeMs: Long = -1// HTTP 响应时间（毫秒），-1=未检测或无响应
+        val owner: String,           // （）
+        val url: String,             //  URL
+        val isResponding: Boolean,   //  HTTP 
+        val processName: String = "",// （ node, php）
+        val allocatedAt: Long = 0,   // 
+        val responseTimeMs: Long = -1// HTTP （），-1=None
     )
     
     /**
-     * 服务类型
+     * 
      */
     enum class ServiceType(val label: String, val color: Long) {
-        LOCAL_HTTP("静态服务", 0xFF4CAF50),   // 绿色
-        NODEJS("Node.js", 0xFF8BC34A),        // 浅绿
-        PHP("PHP", 0xFF9C27B0),               // 紫色
-        PYTHON("Python", 0xFF2196F3),         // 蓝色
-        GO("Go", 0xFF00BCD4),                 // 青色
-        UNKNOWN("未知", 0xFF9E9E9E)           // 灰色
+        LOCAL_HTTP("", 0xFF4CAF50),   // 
+        NODEJS("Node.js", 0xFF8BC34A),        // 
+        PHP("PHP", 0xFF9C27B0),               // 
+        PYTHON("Python", 0xFF2196F3),         // 
+        GO("Go", 0xFF00BCD4),                 // 
+        UNKNOWN("Unknown", 0xFF9E9E9E)           // 
     }
     
     /**
-     * HTTP 健康检查结果
+     * HTTP 
      */
     private data class HealthCheckResult(
         val port: Int,
         val responding: Boolean,
-        val responseTimeMs: Long     // -1 如果无响应
+        val responseTimeMs: Long     // -1 None
     )
     
     /**
-     * 扫描所有 WebToApp 端口范围内的活跃服务
+     *  WebToApp 
      * 
-     * 所有端口的 HTTP 健康检查并行执行，总耗时 ≈ max(单次超时)
+     *  HTTP ， ≈ max()
      */
     suspend fun scanAllPorts(context: Context): List<RunningService> = withContext(Dispatchers.IO) {
         val allocations = PortManager.getAllAllocations()
         if (allocations.isEmpty()) return@withContext emptyList()
         
-        // 并行执行所有端口的 HTTP 健康检查
+        //  HTTP 
         val healthResults: Map<Int, HealthCheckResult> = coroutineScope {
             allocations.keys.map { port ->
                 async { checkPortHealth(port) }
@@ -100,7 +100,7 @@ object ProcessPortScanner {
     }
     
     /**
-     * 根据服务类型推断进程名
+     * 
      */
     private fun getProcessNameFromType(type: ServiceType): String {
         return when (type) {
@@ -114,7 +114,7 @@ object ProcessPortScanner {
     }
     
     /**
-     * 检查端口健康状态（HTTP 响应 + 响应时间测量）
+     * （HTTP  + ）
      */
     private fun checkPortHealth(port: Int): HealthCheckResult {
         var conn: HttpURLConnection? = null
@@ -124,7 +124,7 @@ object ProcessPortScanner {
             conn = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = HEALTH_CHECK_TIMEOUT_MS
                 readTimeout = HEALTH_CHECK_TIMEOUT_MS
-                requestMethod = "HEAD"  // HEAD 比 GET 更轻量
+                requestMethod = "HEAD"  // HEAD  GET 
                 instanceFollowRedirects = false
             }
             val code = conn.responseCode
@@ -138,7 +138,7 @@ object ProcessPortScanner {
     }
     
     /**
-     * 从 owner 字符串推断服务类型
+     *  owner 
      */
     private fun inferServiceType(owner: String): ServiceType {
         return when {
@@ -152,39 +152,39 @@ object ProcessPortScanner {
     }
     
     /**
-     * 提取 owner 名称（去掉前缀）
+     *  owner （）
      */
     private fun extractOwnerName(owner: String): String {
         return owner.substringAfter(":", owner)
     }
     
     /**
-     * 终止指定端口的进程
      * 
-     * 委托给 PortManager.release()，它会处理进程终止和记录清理
+     * 
+     *  PortManager.release()，
      */
     suspend fun killProcess(port: Int): Boolean = withContext(Dispatchers.IO) {
         try {
             PortManager.release(port)
-            AppLogger.i(TAG, "已释放端口 $port")
+            AppLogger.i(TAG, " $port")
             true
         } catch (e: Exception) {
-            AppLogger.e(TAG, "终止端口 $port 的进程失败", e)
+            AppLogger.e(TAG, " $port Failed", e)
             false
         }
     }
     
     /**
-     * 终止所有 WebToApp 相关进程
+     *  WebToApp 
      */
     suspend fun killAllProcesses(context: Context): Int = withContext(Dispatchers.IO) {
         val allocations = PortManager.getAllAllocations()
         val count = allocations.size
         
-        // PortManager.releaseAll() 已处理进程终止 + 记录清理
+        // PortManager.releaseAll()  + 
         PortManager.releaseAll()
         
-        AppLogger.i(TAG, "已终止 $count 个服务")
+        AppLogger.i(TAG, " $count ")
         count
     }
 }

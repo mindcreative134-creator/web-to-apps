@@ -11,15 +11,15 @@ internal class AiImageSupport(
     private val client: OkHttpClient
 ) {
     fun buildIconPrompt(userPrompt: String): String = """
-生成一个精美的应用图标：
-- 尺寸：1024x1024，正方形
-- 风格：现代简洁专业
-- 背景：纯色或简单渐变
-- 图案：居中清晰，辨识度高
+AppIcon：
+- ：1024x1024，
+- ：
+- ：
+- ：，
 
-用户需求：$userPrompt
+：$userPrompt
 
-直接输出图标图片。
+Icon。
     """.trimIndent()
 
     fun parseImageFromGeminiResponse(body: String): Result<String> {
@@ -37,7 +37,7 @@ internal class AiImageSupport(
                     if (data != null) return Result.success(data)
                 }
             }
-            Result.failure(Exception("未找到图像数据"))
+            Result.failure(Exception(""))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -56,7 +56,7 @@ internal class AiImageSupport(
             if (match != null) {
                 Result.success(match.groupValues[1])
             } else {
-                Result.failure(Exception("未找到图像数据"))
+                Result.failure(Exception(""))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -76,7 +76,7 @@ internal class AiImageSupport(
                 if (url != null) {
                     downloadImageAsBase64(url)
                 } else {
-                    Result.failure(Exception("未找到图像数据"))
+                    Result.failure(Exception(""))
                 }
             }
         } catch (e: Exception) {
@@ -100,7 +100,7 @@ internal class AiImageSupport(
                     if (data != null) return Result.success(data)
                 }
             }
-            Result.failure(Exception("未找到图像数据"))
+            Result.failure(Exception(""))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -115,10 +115,10 @@ internal class AiImageSupport(
                 if (bytes != null) {
                     Result.success(Base64.encodeToString(bytes, Base64.NO_WRAP))
                 } else {
-                    Result.failure(Exception("下载图像失败"))
+                    Result.failure(Exception("Failed"))
                 }
             } else {
-                Result.failure(Exception("下载图像失败: ${response.code}"))
+                Result.failure(Exception("Failed: ${response.code}"))
             }
         } catch (e: Exception) {
             Result.failure(e)

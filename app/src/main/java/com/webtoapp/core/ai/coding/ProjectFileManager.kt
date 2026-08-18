@@ -8,10 +8,10 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 /**
- * 项目文件管理器
  * 
- * 每个对话会话对应一个项目文件夹，AI 通过工具在文件夹内创建和修改文件。
- * 支持版本迭代：文件修改时创建新版本（v1, v2, v3...），历史版本保留可浏览。
+ * 
+ * ，AI Create。
+ * Version：CreateVersion（v1, v2, v3...），Version。
  */
 class ProjectFileManager(private val context: Context) {
     
@@ -19,7 +19,7 @@ class ProjectFileManager(private val context: Context) {
         private const val TAG = "ProjectFileManager"
         private const val PROJECTS_ROOT = "AiCoding/projects"
         
-        // extractVersion / getBaseName 循环内使用
+        // extractVersion / getBaseName Loop
         private val VERSION_EXTRACT_REGEX = Regex("""_v(\d+)\.""")
         private val VERSION_SUFFIX_REGEX = Regex("""_v\d+$""")
     }
@@ -34,7 +34,7 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 获取会话的项目文件夹
+     * 
      */
     fun getSessionProjectDir(sessionId: String): File {
         val dir = File(getProjectsRoot(), sessionId)
@@ -43,13 +43,13 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 创建文件（支持版本控制）
+     * Create（Version）
      * 
-     * @param sessionId 会话ID
-     * @param filename 文件名（如 index.html）
-     * @param content 文件内容
-     * @param createNewVersion 是否创建新版本（迭代时为 true）
-     * @return 创建的文件信息
+     * @param sessionId ID
+     * @param filename （ index.html）
+     * @param content 
+     * @param createNewVersion CreateVersion（ true）
+     * @return Create
      */
     fun createFile(
         sessionId: String,
@@ -59,30 +59,30 @@ class ProjectFileManager(private val context: Context) {
     ): ProjectFileInfo {
         val projectDir = getSessionProjectDir(sessionId)
         
-        // Parse文件名和扩展名
+        // Parse
         val baseName = filename.substringBeforeLast(".")
         val extension = filename.substringAfterLast(".", "")
         
-        // Check是否需要创建新版本
+        // CheckCreateVersion
         val existingFile = File(projectDir, filename)
         val actualFilename: String
         val version: Int
         
         if (existingFile.exists() && createNewVersion) {
-            // 找到下一个可用版本号
+            // Version
             version = findNextVersion(projectDir, baseName, extension)
             actualFilename = "${baseName}_v${version}.${extension}"
         } else if (existingFile.exists()) {
-            // 覆盖现有文件，版本号不变
+            // ，Version
             version = extractVersion(filename) ?: 1
             actualFilename = filename
         } else {
-            // 新文件
+            // Note
             version = 1
             actualFilename = filename
         }
         
-        // 写入文件
+        // Note
         val file = File(projectDir, actualFilename)
         file.writeText(content)
         
@@ -101,7 +101,7 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 读取文件内容
+     * 
      */
     fun readFile(sessionId: String, filename: String): String? {
         val file = File(getSessionProjectDir(sessionId), filename)
@@ -109,7 +109,7 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 修改文件（创建新版本）
+     * （CreateVersion）
      */
     fun modifyFile(
         sessionId: String,
@@ -120,7 +120,7 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 获取项目中的所有文件
+     * 
      */
     fun listFiles(sessionId: String): List<ProjectFileInfo> {
         val projectDir = getSessionProjectDir(sessionId)
@@ -146,7 +146,7 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 获取文件的所有版本
+     * Version
      */
     fun getFileVersions(sessionId: String, baseName: String): List<ProjectFileInfo> {
         return listFiles(sessionId).filter { 
@@ -155,14 +155,14 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 获取最新版本的文件
+     * Version
      */
     fun getLatestVersion(sessionId: String, baseName: String): ProjectFileInfo? {
         return getFileVersions(sessionId, baseName).firstOrNull()
     }
     
     /**
-     * 删除文件
+     * Delete
      */
     fun deleteFile(sessionId: String, filename: String): Boolean {
         val file = File(getSessionProjectDir(sessionId), filename)
@@ -174,7 +174,7 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 删除整个项目
+     * Delete
      */
     fun deleteProject(sessionId: String): Boolean {
         val projectDir = getSessionProjectDir(sessionId)
@@ -186,7 +186,7 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 复制项目到指定目录
+     * Copy
      */
     fun exportProject(sessionId: String, targetDir: File, includeAllVersions: Boolean = false): Boolean {
         val projectDir = getSessionProjectDir(sessionId)
@@ -197,7 +197,7 @@ class ProjectFileManager(private val context: Context) {
         val files = if (includeAllVersions) {
             projectDir.listFiles()?.toList() ?: emptyList()
         } else {
-            // 只导出每个文件的最新版本
+            // ExportVersion
             getLatestVersionFiles(sessionId)
         }
         
@@ -211,13 +211,13 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 获取每个文件的最新版本
+     * Version
      */
     private fun getLatestVersionFiles(sessionId: String): List<File> {
         val projectDir = getSessionProjectDir(sessionId)
         val allFiles = projectDir.listFiles()?.filter { it.isFile } ?: return emptyList()
         
-        // 按基础文件名分组，取每组中版本最高的
+        // ，Version
         return allFiles
             .groupBy { getBaseName(it.name) }
             .map { (_, files) ->
@@ -226,7 +226,7 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 查找下一个可用版本号
+     * Version
      */
     private fun findNextVersion(projectDir: File, baseName: String, extension: String): Int {
         val existingVersions = projectDir.listFiles()
@@ -238,15 +238,15 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 从文件名中提取版本号
-     * 例如：index_v2.html -> 2, index.html -> null
+     * Version
+     * ：index_v2.html -> 2, index.html -> null
      */
     private fun extractVersion(filename: String): Int? {
         return VERSION_EXTRACT_REGEX.find(filename)?.groupValues?.get(1)?.toIntOrNull()
     }
     
     /**
-     * 获取文件的基础名称（不含版本号和扩展名）
+     * （Version）
      */
     private fun getBaseName(filename: String): String {
         val withoutExt = filename.substringBeforeLast(".")
@@ -254,7 +254,7 @@ class ProjectFileManager(private val context: Context) {
     }
     
     /**
-     * 根据扩展名获取文件类型
+     * 
      */
     private fun getFileType(extension: String): ProjectFileType {
         return when (extension.lowercase()) {
@@ -269,28 +269,28 @@ class ProjectFileManager(private val context: Context) {
     }
 }
 
-// ProjectFileInfo.getBaseName() 使用
+// ProjectFileInfo.getBaseName() 
 private val PROJECT_FILE_VERSION_SUFFIX_REGEX = Regex("""_v\d+$""")
 
 /**
- * 项目文件信息
+ * 
  */
 private val FILE_INFO_DATE_FORMAT = threadLocalCompat {
     SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
 }
 
 data class ProjectFileInfo(
-    val name: String,           // File名（如 index_v2.html）
-    val path: String,           // 绝对路径
-    val relativePath: String,   // 相对于项目目录的路径
-    val size: Long,             // File大小（字节）
-    val version: Int,           // Version号
-    val type: ProjectFileType,  // File类型
-    val createdAt: Long,        // Create时间
-    val modifiedAt: Long        // 修改时间
+    val name: String,           // File（ index_v2.html）
+    val path: String,           // 
+    val relativePath: String,   // 
+    val size: Long,             // File（）
+    val version: Int,           // Version
+    val type: ProjectFileType,  // File
+    val createdAt: Long,        // Create
+    val modifiedAt: Long        // 
 ) {
     /**
-     * 获取基础文件名（不含版本号）
+     * （Version）
      */
     fun getBaseName(): String {
         val withoutExt = name.substringBeforeLast(".")
@@ -298,17 +298,17 @@ data class ProjectFileInfo(
     }
     
     /**
-     * 获取扩展名
+     * 
      */
     fun getExtension(): String = name.substringAfterLast(".", "")
     
     /**
-     * 是否是最新版本（需要外部判断）
+     * Version（）
      */
     var isLatest: Boolean = false
     
     /**
-     * 格式化文件大小
+     * 
      */
     fun formatSize(): String {
         return when {
@@ -319,7 +319,7 @@ data class ProjectFileInfo(
     }
     
     /**
-     * 格式化时间
+     * 
      */
     fun formatTime(): String {
         return FILE_INFO_DATE_FORMAT.get()!!.format(Date(modifiedAt))

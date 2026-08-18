@@ -63,7 +63,7 @@ class HtmlPreviewActivity : ComponentActivity() {
         
         val filePath = intent.getStringExtra(EXTRA_FILE_PATH)
         val htmlContent = intent.getStringExtra(EXTRA_HTML_CONTENT)
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: "预览"
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: ""
         
         if (filePath == null && htmlContent == null) {
             AppLogger.e("HtmlPreviewActivity", "Both filePath and htmlContent are null, finishing activity")
@@ -109,7 +109,7 @@ private fun HtmlPreviewScreen(
     // Comment
     LaunchedEffect(filePath, htmlContent) {
         sourceCode = when {
-            filePath != null -> try { File(filePath).readText() } catch (e: Exception) { "无法读取文件" }
+            filePath != null -> try { File(filePath).readText() } catch (e: Exception) { "None" }
             htmlContent != null -> htmlContent
             else -> ""
         }
@@ -139,7 +139,7 @@ private fun HtmlPreviewScreen(
                 actions = {
                     // Comment
                     IconButton(onClick = { showSourceDialog = true }) {
-                        Icon(Icons.Outlined.Description, "查看源代码")
+                        Icon(Icons.Outlined.Description, "")
                     }
                     // Refresh
                     IconButton(onClick = { webView?.reload() }) {
@@ -156,7 +156,7 @@ private fun HtmlPreviewScreen(
                         ) {
                             Icon(
                                 if (showDevTools) Icons.Filled.Code else Icons.Outlined.Code,
-                                "开发者工具"
+                                ""
                             )
                         }
                     }
@@ -179,7 +179,7 @@ private fun HtmlPreviewScreen(
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
-                                context.startActivity(Intent.createChooser(intent, "选择浏览器"))
+                                context.startActivity(Intent.createChooser(intent, ""))
                             } catch (e: Exception) {
                                 Toast.makeText(context, "${AppStringsProvider.current().cannotOpenInBrowser}: ${e.message}", Toast.LENGTH_SHORT).show()
                             }
@@ -187,7 +187,7 @@ private fun HtmlPreviewScreen(
                             Toast.makeText(context, AppStringsProvider.current().noFilePathAvailable, Toast.LENGTH_SHORT).show()
                         }
                     }) {
-                        Icon(Icons.Outlined.OpenInBrowser, "在浏览器中打开")
+                        Icon(Icons.Outlined.OpenInBrowser, "")
                     }
                 }
             )

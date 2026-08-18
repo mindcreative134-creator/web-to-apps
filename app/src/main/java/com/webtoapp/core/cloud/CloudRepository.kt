@@ -21,15 +21,15 @@ class CloudRepository(
 
     suspend fun redeemCode(code: String): AuthResult<RedeemResult> {
         val trimmed = code.trim().uppercase()
-        if (trimmed.isBlank()) return AuthResult.Error("请输入激活码")
-        if (trimmed.length < 4) return AuthResult.Error("激活码格式不正确")
+        if (trimmed.isBlank()) return AuthResult.Error("Activation Code")
+        if (trimmed.length < 4) return AuthResult.Error("Activation Code")
         return cloudApi.redeemCode(trimmed)
     }
 
     suspend fun previewRedeemCode(code: String): AuthResult<RedeemPreview> {
         val trimmed = code.trim().uppercase()
-        if (trimmed.isBlank()) return AuthResult.Error("请输入激活码")
-        if (trimmed.length < 4) return AuthResult.Error("激活码格式不正确")
+        if (trimmed.isBlank()) return AuthResult.Error("Activation Code")
+        if (trimmed.length < 4) return AuthResult.Error("Activation Code")
         return cloudApi.previewRedeemCode(trimmed)
     }
 

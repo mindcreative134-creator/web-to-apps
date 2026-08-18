@@ -17,12 +17,12 @@ enum class SubscriptionPlan(
     val displayName: String,
     val tierName: String
 ) {
-    PRO_MONTHLY("pro_monthly", "Pro 月度", "pro"),
-    PRO_QUARTERLY("pro_quarterly", "Pro 季度", "pro"),
-    PRO_YEARLY("pro_yearly", "Pro 年度", "pro"),
-    ULTRA_MONTHLY("ultra_monthly", "Ultra 月度", "ultra"),
-    ULTRA_QUARTERLY("ultra_quarterly", "Ultra 季度", "ultra"),
-    ULTRA_YEARLY("ultra_yearly", "Ultra 年度", "ultra");
+    PRO_MONTHLY("pro_monthly", "Pro ", "pro"),
+    PRO_QUARTERLY("pro_quarterly", "Pro ", "pro"),
+    PRO_YEARLY("pro_yearly", "Pro ", "pro"),
+    ULTRA_MONTHLY("ultra_monthly", "Ultra ", "ultra"),
+    ULTRA_QUARTERLY("ultra_quarterly", "Ultra ", "ultra"),
+    ULTRA_YEARLY("ultra_yearly", "Ultra ", "ultra");
 
     companion object {
         fun fromProductId(productId: String): SubscriptionPlan? =
@@ -190,7 +190,7 @@ class BillingManager(private val context: Context) : PurchasesUpdatedListener {
     fun launchPurchase(activity: Activity, productDetails: ProductDetails, offerToken: String) {
         val client = billingClient
         if (client == null || !client.isReady) {
-            _purchaseState.value = PurchaseState.Error("支付服务未就绪")
+            _purchaseState.value = PurchaseState.Error("")
             return
         }
 
@@ -207,7 +207,7 @@ class BillingManager(private val context: Context) : PurchasesUpdatedListener {
 
         val result = client.launchBillingFlow(activity, billingFlowParams)
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-            _purchaseState.value = PurchaseState.Error("无法启动支付: ${result.debugMessage}")
+            _purchaseState.value = PurchaseState.Error("None: ${result.debugMessage}")
         }
     }
 
@@ -217,13 +217,13 @@ class BillingManager(private val context: Context) : PurchasesUpdatedListener {
     fun launchPurchase(activity: Activity, plan: SubscriptionPlan) {
         val productDetails = _products.value.find { it.productId == plan.productId }
         if (productDetails == null) {
-            _purchaseState.value = PurchaseState.Error("商品信息未加载")
+            _purchaseState.value = PurchaseState.Error("")
             return
         }
 
         val offerToken = productDetails.subscriptionOfferDetails?.firstOrNull()?.offerToken
         if (offerToken == null) {
-            _purchaseState.value = PurchaseState.Error("无可用优惠")
+            _purchaseState.value = PurchaseState.Error("None")
             return
         }
 
@@ -247,7 +247,7 @@ class BillingManager(private val context: Context) : PurchasesUpdatedListener {
             }
             else -> {
                 _purchaseState.value = PurchaseState.Error(
-                    "支付失败 (${billingResult.responseCode}): ${billingResult.debugMessage}"
+                    "Failed (${billingResult.responseCode}): ${billingResult.debugMessage}"
                 )
                 AppLogger.e(TAG, "Purchase error: ${billingResult.debugMessage}")
             }
@@ -269,7 +269,7 @@ class BillingManager(private val context: Context) : PurchasesUpdatedListener {
             val result = billingClient?.acknowledgePurchase(acknowledgePurchaseParams)
             if (result?.responseCode != BillingClient.BillingResponseCode.OK) {
                 AppLogger.e(TAG, "Acknowledge failed: ${result?.debugMessage}")
-                _purchaseState.value = PurchaseState.Error("确认购买失败")
+                _purchaseState.value = PurchaseState.Error("Failed")
                 return
             }
         }

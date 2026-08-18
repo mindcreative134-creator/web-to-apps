@@ -48,7 +48,7 @@ class ApkBuilder(private val context: Context) {
     private val template = ApkTemplate(context)
     private val signer = JarSigner(context)
     private val axmlRebuilder = AxmlRebuilder()
-    private val arscRebuilder = ArscRebuilder()  // 重建 string pool，支持任意长度应用名
+    private val arscRebuilder = ArscRebuilder()  //  string pool，App
     private val logger = BuildLogger(context)
     private val encryptedApkBuilder = EncryptedApkBuilder(context)
     private val keyManager = KeyManager.getInstance(context)
@@ -1987,7 +1987,7 @@ fun WebApp.toApkConfig(packageName: String): ApkConfig {
         }
         com.webtoapp.data.model.AppType.IMAGE, com.webtoapp.data.model.AppType.VIDEO -> "asset://media_content"
         com.webtoapp.data.model.AppType.GALLERY -> "gallery://content"
-        com.webtoapp.data.model.AppType.WORDPRESS -> "wordpress://localhost"  // WordPress应用使用本地PHP服务器
+        com.webtoapp.data.model.AppType.WORDPRESS -> "wordpress://localhost"  // WordPressAppPHP
         com.webtoapp.data.model.AppType.NODEJS_APP -> {
             val config = nodejsConfig
             when (config?.buildMode) {

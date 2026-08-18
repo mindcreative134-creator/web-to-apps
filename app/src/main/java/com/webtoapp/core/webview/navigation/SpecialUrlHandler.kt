@@ -203,15 +203,35 @@ internal class SpecialUrlHandler(
 
     private fun createTempWebView(onResolvedUrl: (String) -> Unit): WebView {
         return WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
             webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(tempView: WebView?, request: WebResourceRequest?): Boolean {
-                    val url = request?.url?.toString() ?: return true
+                private var handled = false
+
+                private fun handleUrl(url: String?, tempView: WebView?): Boolean {
+                    if (handled || url.isNullOrBlank() || url == "about:blank") return false
+                    handled = true
                     runCatching { onResolvedUrl(url) }
                         .onFailure { error ->
                             AppLogger.e("WebViewManager", "Failed to handle popup url: $url", error)
                         }
-                    tempView?.destroy()
+                    tempView?.post {
+                        runCatching { tempView.destroy() }
+                    }
                     return true
+                }
+
+                override fun shouldOverrideUrlLoading(tempView: WebView?, request: WebResourceRequest?): Boolean {
+                    return handleUrl(request?.url?.toString(), tempView)
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun shouldOverrideUrlLoading(tempView: WebView?, url: String?): Boolean {
+                    return handleUrl(url, tempView)
+                }
+
+                override fun onPageStarted(tempView: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    handleUrl(url, tempView)
                 }
             }
         }

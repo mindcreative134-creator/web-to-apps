@@ -47,7 +47,7 @@ class BackgroundRunService : Service() {
             keepCpuAwake: Boolean = true
         ) {
             if (isRunning) {
-                AppLogger.w(TAG, "服务已在运行")
+                AppLogger.w(TAG, "")
                 return
             }
             
@@ -65,7 +65,7 @@ class BackgroundRunService : Service() {
                 } else {
                     context.startService(intent)
                 }
-                AppLogger.w(TAG, "后台运行服务启动请求已发送")
+                AppLogger.w(TAG, "Send")
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Failed to start background service", e)
             }
@@ -77,9 +77,9 @@ class BackgroundRunService : Service() {
         fun stop(context: Context) {
             try {
                 context.stopService(Intent(context, BackgroundRunService::class.java))
-                AppLogger.w(TAG, "后台运行服务停止请求已发送")
+                AppLogger.w(TAG, "Send")
             } catch (e: Exception) {
-                AppLogger.e(TAG, "停止后台运行服务失败", e)
+                AppLogger.e(TAG, "Failed", e)
             }
         }
         
@@ -95,12 +95,12 @@ class BackgroundRunService : Service() {
     
     override fun onCreate() {
         super.onCreate()
-        AppLogger.w(TAG, "后台运行服务创建")
+        AppLogger.w(TAG, "Create")
         createNotificationChannel()
     }
     
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        AppLogger.w(TAG, "后台运行服务启动")
+        AppLogger.w(TAG, "")
         
         appName = intent?.getStringExtra(EXTRA_APP_NAME) ?: ""
         val notificationTitle = intent?.getStringExtra(EXTRA_NOTIFICATION_TITLE)
@@ -130,7 +130,7 @@ class BackgroundRunService : Service() {
     
     override fun onDestroy() {
         super.onDestroy()
-        AppLogger.w(TAG, "后台运行服务销毁")
+        AppLogger.w(TAG, "")
         
         isRunning = false
         releaseWakeLock()
@@ -194,7 +194,7 @@ class BackgroundRunService : Service() {
         wakeLock?.let {
             if (!it.isHeld) {
                 it.acquire(24 * 60 * 60 * 1000L)
-                AppLogger.w(TAG, "WakeLock 已获取")
+                AppLogger.w(TAG, "WakeLock ")
             }
         }
     }
@@ -203,7 +203,7 @@ class BackgroundRunService : Service() {
         wakeLock?.let {
             if (it.isHeld) {
                 it.release()
-                AppLogger.w(TAG, "WakeLock 已释放")
+                AppLogger.w(TAG, "WakeLock ")
             }
         }
         wakeLock = null

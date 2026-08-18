@@ -35,10 +35,21 @@ create_default_admin()
 
 app = FastAPI(title="WebToApp API", version="1.0.0")
 
-# CORS Configuration for Admin Panel communication
+import os
+
+# CORS Configuration for Admin Panel / Web / Mobile communication
+allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "*")
+if allowed_origins_env == "*":
+    origins = ["*"]
+    origin_regex = r"^https?://.*"
+else:
+    origins = [o.strip() for o in allowed_origins_env.split(",") if o.strip()]
+    origin_regex = None
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:3001", "http://127.0.0.1:3001", "http://localhost:3002", "http://127.0.0.1:3002", "http://localhost:3003", "http://127.0.0.1:3003", "http://localhost:3004", "http://127.0.0.1:3004"],
+    allow_origins=origins,
+    allow_origin_regex=origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -69,4 +80,5 @@ app.include_router(sdk_router, prefix="/api/v1")
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    port = int(os.getenv("PORT", 8000))
+    uvicorn.run(app, host="0.0.0.0", port=port)

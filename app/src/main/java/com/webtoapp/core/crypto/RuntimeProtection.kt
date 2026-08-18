@@ -18,9 +18,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * 运行时保护
  * 
- * 提供多层次的运行时安全检测和保护
+ * 
+ * 
  */
 @SuppressLint("StaticFieldLeak")
 class RuntimeProtection(private val context: Context) {
@@ -28,14 +28,14 @@ class RuntimeProtection(private val context: Context) {
     companion object {
         private const val TAG = "RuntimeProtection"
         
-        // 威胁等级
+        // Note
         const val THREAT_NONE = 0
         const val THREAT_LOW = 1
         const val THREAT_MEDIUM = 2
         const val THREAT_HIGH = 3
         const val THREAT_CRITICAL = 4
         
-        // 检测间隔
+        // Note
         private const val CHECK_INTERVAL_MS = 5000L
         
         @Volatile
@@ -48,12 +48,12 @@ class RuntimeProtection(private val context: Context) {
         }
     }
     
-    // 检测状态
+    // Note
     private val isMonitoring = AtomicBoolean(false)
     private val threatLevel = AtomicInteger(THREAT_NONE)
     private var monitorThread: Thread? = null
     
-    // 检测结果缓存
+    // Note
     @Volatile
     private var lastCheckResult: ProtectionResult? = null
     private var lastCheckTime = 0L
@@ -62,14 +62,14 @@ class RuntimeProtection(private val context: Context) {
     private var onThreatDetected: ((ProtectionResult) -> Unit)? = null
     
     /**
-     * 设置威胁检测回调
+     * Settings
      */
     fun setThreatCallback(callback: (ProtectionResult) -> Unit) {
         onThreatDetected = callback
     }
     
     /**
-     * 启动持续监控
+     * 
      */
     fun startMonitoring() {
         if (isMonitoring.getAndSet(true)) return
@@ -96,7 +96,7 @@ class RuntimeProtection(private val context: Context) {
     }
     
     /**
-     * 停止监控
+     * 
      */
     fun stopMonitoring() {
         isMonitoring.set(false)
@@ -105,12 +105,12 @@ class RuntimeProtection(private val context: Context) {
     }
     
     /**
-     * 执行完整检查
+     * 
      */
     fun performCheck(forceRefresh: Boolean = false): ProtectionResult {
         val now = System.currentTimeMillis()
         
-        // 使用缓存结果（5秒内）
+        // （5）
         if (!forceRefresh && now - lastCheckTime < 5000) {
             lastCheckResult?.let { return it }
         }
@@ -118,53 +118,53 @@ class RuntimeProtection(private val context: Context) {
         val threats = mutableListOf<ThreatInfo>()
         var maxLevel = THREAT_NONE
         
-        // 1. 调试器检测
+        // 1. 
         if (isDebuggerAttached()) {
-            threats.add(ThreatInfo("debugger", "调试器已连接", THREAT_HIGH))
+            threats.add(ThreatInfo("debugger", "", THREAT_HIGH))
             maxLevel = maxOf(maxLevel, THREAT_HIGH)
         }
         
-        // 2. Frida 检测 (Run synchronously since we are already in performCheck which should be called from background if possible)
+        // 2. Frida  (Run synchronously since we are already in performCheck which should be called from background if possible)
         val fridaResult = detectFrida()
         if (fridaResult.detected) {
             threats.add(ThreatInfo("frida", fridaResult.details, THREAT_CRITICAL))
             maxLevel = maxOf(maxLevel, THREAT_CRITICAL)
         }
         
-        // 3. Xposed/LSPosed 检测
+        // 3. Xposed/LSPosed 
         val xposedResult = detectXposed()
         if (xposedResult.detected) {
             threats.add(ThreatInfo("xposed", xposedResult.details, THREAT_MEDIUM))
             maxLevel = maxOf(maxLevel, THREAT_MEDIUM)
         }
         
-        // 4. Root 检测
+        // 4. Root 
         if (isRooted()) {
-            threats.add(ThreatInfo("root", "设备已 Root", THREAT_LOW))
+            threats.add(ThreatInfo("root", " Root", THREAT_LOW))
             maxLevel = maxOf(maxLevel, THREAT_LOW)
         }
         
-        // 5. 模拟器检测（仅在严格模式下）
+        // 5. （）
         if (isEmulator()) {
-            threats.add(ThreatInfo("emulator", "运行在模拟器中", THREAT_LOW))
-            // 模拟器不提升威胁等级
+            threats.add(ThreatInfo("emulator", "", THREAT_LOW))
+            // Note
         }
         
-        // 6. 签名验证
+        // 6. 
         if (!verifySignature()) {
-            threats.add(ThreatInfo("signature", "签名验证失败", THREAT_HIGH))
+            threats.add(ThreatInfo("signature", "Failed", THREAT_HIGH))
             maxLevel = maxOf(maxLevel, THREAT_HIGH)
         }
         
-        // 7. 应用完整性检查
+        // 7. App
         if (!verifyAppIntegrity()) {
-            threats.add(ThreatInfo("integrity", "应用完整性检查失败", THREAT_HIGH))
+            threats.add(ThreatInfo("integrity", "AppFailed", THREAT_HIGH))
             maxLevel = maxOf(maxLevel, THREAT_HIGH)
         }
         
-        // 8. 内存篡改检测
+        // 8. 
         if (detectMemoryTampering()) {
-            threats.add(ThreatInfo("memory", "检测到内存篡改", THREAT_CRITICAL))
+            threats.add(ThreatInfo("memory", "", THREAT_CRITICAL))
             maxLevel = maxOf(maxLevel, THREAT_CRITICAL)
         }
         
@@ -183,10 +183,10 @@ class RuntimeProtection(private val context: Context) {
     }
     
     /**
-     * 快速检查（仅关键项）
+     * （）
      */
     fun quickCheck(): Boolean {
-        // 模拟器环境下放宽检查
+        // Note
         if (isEmulator()) {
             return true
         }
@@ -195,14 +195,14 @@ class RuntimeProtection(private val context: Context) {
     }
     
     /**
-     * 获取当前威胁等级
+     * Current
      */
     fun getThreatLevel(): Int = threatLevel.get()
     
-    // ==================== 检测方法 ====================
+    // ====================  ====================
     
     /**
-     * 检测调试器
+     * 
      */
     private fun isDebuggerAttached(): Boolean {
         // Method1: Debug.isDebuggerConnected()
@@ -210,7 +210,7 @@ class RuntimeProtection(private val context: Context) {
             return true
         }
         
-        // Method2: 检查 TracerPid
+        // Method2:  TracerPid
         try {
             BufferedReader(FileReader("/proc/self/status")).use { reader ->
                 var line: String?
@@ -226,10 +226,10 @@ class RuntimeProtection(private val context: Context) {
                 }
             }
         } catch (e: Exception) {
-            // 忽略
+            // Note
         }
         
-        // Method3: 检查调试标志
+        // Method3: 
         val isDebuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (isDebuggable && Debug.isDebuggerConnected()) {
             return true
@@ -239,27 +239,27 @@ class RuntimeProtection(private val context: Context) {
     }
     
     /**
-     * 检测 Frida
+     *  Frida
      */
     private fun detectFrida(): DetectionResult {
         val details = mutableListOf<String>()
         
-        // Method1: 检查 Frida 端口
+        // Method1:  Frida 
         val fridaPorts = listOf(27042, 27043, 27044, 27045)
         for (port in fridaPorts) {
             try {
                 Socket().use { socket ->
                     socket.soTimeout = 100
                     socket.connect(InetSocketAddress("127.0.0.1", port), 100)
-                    details.add("Frida 端口 $port 开放")
+                    details.add("Frida  $port ")
                     return DetectionResult(true, details.joinToString("; "))
                 }
             } catch (e: Exception) {
-                // 端口未开放，继续检查
+                // ，
             }
         }
         
-        // Method2: 检查 /proc/self/maps
+        // Method2:  /proc/self/maps
         try {
             BufferedReader(FileReader("/proc/self/maps")).use { reader ->
                 var line: String?
@@ -268,16 +268,16 @@ class RuntimeProtection(private val context: Context) {
                     if (lowerLine.contains("frida") || 
                         lowerLine.contains("gadget") ||
                         (lowerLine.contains("agent") && lowerLine.contains(".so"))) {
-                        details.add("Frida 库: $line")
+                        details.add("Frida : $line")
                         return DetectionResult(true, details.joinToString("; "))
                     }
                 }
             }
         } catch (e: Exception) {
-            // 忽略
+            // Note
         }
         
-        // Method3: 检查 Frida 文件
+        // Method3:  Frida 
         val fridaFiles = listOf(
             "/data/local/tmp/frida-server",
             "/data/local/tmp/re.frida.server",
@@ -285,12 +285,12 @@ class RuntimeProtection(private val context: Context) {
         )
         for (file in fridaFiles) {
             if (File(file).exists()) {
-                details.add("Frida 文件: $file")
+                details.add("Frida : $file")
                 return DetectionResult(true, details.joinToString("; "))
             }
         }
         
-        // Method4: 检查 D-Bus / FD 链接
+        // Method4:  D-Bus / FD Link
         try {
             val dbus = File("/proc/${Process.myPid()}/fd")
             dbus.listFiles()?.forEach { fd ->
@@ -301,14 +301,14 @@ class RuntimeProtection(private val context: Context) {
                         return DetectionResult(true, details.joinToString("; "))
                     }
                 } catch (e: Exception) {
-                    // 忽略
+                    // Note
                 }
             }
         } catch (e: Exception) {
-            // 忽略
+            // Note
         }
         
-        // Method5: 检查 /proc/self/task 线程名中是否包含 frida 特征
+        // Method5:  /proc/self/task  frida 
         try {
             val taskDir = File("/proc/self/task")
             taskDir.listFiles()?.forEach { tidDir ->
@@ -320,19 +320,19 @@ class RuntimeProtection(private val context: Context) {
                             threadName.contains("gmain") ||
                             threadName == "gum-js-loop" ||
                             threadName == "pool-frida") {
-                            details.add("Frida 线程: $threadName")
+                            details.add("Frida : $threadName")
                             return DetectionResult(true, details.joinToString("; "))
                         }
                     }
                 } catch (e: Exception) {
-                    // 忽略
+                    // Note
                 }
             }
         } catch (e: Exception) {
-            // 忽略
+            // Note
         }
         
-        // Method6: 检查更多 Frida 相关文件路径
+        // Method6:  Frida 
         val extraFridaPaths = listOf(
             "/data/local/tmp/frida-server-arm",
             "/data/local/tmp/frida-server-arm64",
@@ -344,7 +344,7 @@ class RuntimeProtection(private val context: Context) {
         )
         for (path in extraFridaPaths) {
             if (File(path).exists()) {
-                details.add("Frida 文件: $path")
+                details.add("Frida : $path")
                 return DetectionResult(true, details.joinToString("; "))
             }
         }
@@ -353,12 +353,12 @@ class RuntimeProtection(private val context: Context) {
     }
     
     /**
-     * 检测 Xposed/LSPosed
+     *  Xposed/LSPosed
      */
     private fun detectXposed(): DetectionResult {
         val details = mutableListOf<String>()
         
-        // Method1: 检查 Xposed 类
+        // Method1:  Xposed 
         val xposedClasses = listOf(
             "de.robv.android.xposed.XposedBridge",
             "de.robv.android.xposed.XposedHelpers",
@@ -367,14 +367,14 @@ class RuntimeProtection(private val context: Context) {
         for (className in xposedClasses) {
             try {
                 Class.forName(className)
-                details.add("Xposed 类: $className")
+                details.add("Xposed : $className")
                 return DetectionResult(true, details.joinToString("; "))
             } catch (e: ClassNotFoundException) {
-                // Class不存在，继续检查
+                // Class，
             }
         }
         
-        // Method2: 检查文件路径
+        // Method2: 
         val xposedPaths = listOf(
             "/system/framework/XposedBridge.jar",
             "/system/lib/libxposed_art.so",
@@ -385,12 +385,12 @@ class RuntimeProtection(private val context: Context) {
         )
         for (path in xposedPaths) {
             if (File(path).exists()) {
-                details.add("Xposed 路径: $path")
+                details.add("Xposed : $path")
                 return DetectionResult(true, details.joinToString("; "))
             }
         }
         
-        // Method3: 检查堆栈
+        // Method3: 
         try {
             throw Exception("Stack trace check")
         } catch (e: Exception) {
@@ -398,7 +398,7 @@ class RuntimeProtection(private val context: Context) {
             if (stackTrace.contains("xposed", ignoreCase = true) ||
                 stackTrace.contains("lsposed", ignoreCase = true) ||
                 stackTrace.contains("edxposed", ignoreCase = true)) {
-                details.add("堆栈中发现 Xposed")
+                details.add(" Xposed")
                 return DetectionResult(true, details.joinToString("; "))
             }
         }
@@ -407,7 +407,7 @@ class RuntimeProtection(private val context: Context) {
     }
     
     /**
-     * 检测 Root
+     *  Root
      */
     private fun isRooted(): Boolean {
         val rootPaths = listOf(
@@ -428,7 +428,7 @@ class RuntimeProtection(private val context: Context) {
     }
     
     /**
-     * 检测模拟器
+     * 
      */
     private fun isEmulator(): Boolean {
         return Build.FINGERPRINT.startsWith("generic") ||
@@ -444,7 +444,7 @@ class RuntimeProtection(private val context: Context) {
     }
     
     /**
-     * 验证签名
+     * 
      */
     @Suppress("DEPRECATION")
     private fun verifySignature(): Boolean {
@@ -475,20 +475,20 @@ class RuntimeProtection(private val context: Context) {
     }
     
     /**
-     * 验证应用完整性
+     * App
      */
     private fun verifyAppIntegrity(): Boolean {
         return try {
             val apkPath = context.applicationInfo.sourceDir
             val apkFile = File(apkPath)
             
-            // Check APK 文件存在
+            // Check APK 
             if (!apkFile.exists()) return false
             
-            // Check文件大小合理
+            // Check
             if (apkFile.length() < 1024) return false
             
-            // 可以添加更多检查，如 DEX 文件哈希验证
+            // ， DEX 
             true
         } catch (e: Exception) {
             AppLogger.e(TAG, "Integrity check failed", e)
@@ -497,9 +497,9 @@ class RuntimeProtection(private val context: Context) {
     }
     
     /**
-     * 检测 DEX 文件篡改
-     * 通过比较 classes.dex 的 CRC 值来检测运行时 DEX 是否被修改。
-     * 首次运行时记录 CRC 基准值，后续运行时对比。
+     *  DEX 
+     *  classes.dex  CRC  DEX 。
+     *  CRC ，。
      */
     private fun detectMemoryTampering(): Boolean {
         return try {
@@ -513,12 +513,12 @@ class RuntimeProtection(private val context: Context) {
             val savedCrc = prefs.getLong("dex_crc", -1L)
             
             if (savedCrc == -1L) {
-                // 首次运行，保存基准值
+                // ，Save
                 prefs.edit().putLong("dex_crc", currentCrc).apply()
                 return false
             }
             
-            // CRC 不匹配表示 DEX 已被修改
+            // CRC  DEX 
             currentCrc != savedCrc
         } catch (e: Exception) {
             AppLogger.w(TAG, "DEX CRC check failed: ${e.message}")
@@ -528,7 +528,7 @@ class RuntimeProtection(private val context: Context) {
 }
 
 /**
- * 保护检查结果
+ * 
  */
 data class ProtectionResult(
     val threatLevel: Int,
@@ -544,7 +544,7 @@ data class ProtectionResult(
 }
 
 /**
- * 威胁信息
+ * 
  */
 data class ThreatInfo(
     val type: String,
@@ -553,7 +553,7 @@ data class ThreatInfo(
 )
 
 /**
- * 检测结果
+ * 
  */
 data class DetectionResult(
     val detected: Boolean,

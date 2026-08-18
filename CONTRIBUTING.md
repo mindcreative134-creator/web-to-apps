@@ -1,7 +1,5 @@
 # Contributing Guide
 
-**English** | [简体中文](CONTRIBUTING_CN.md)
-
 ## Project Structure
 
 ```

@@ -13,105 +13,127 @@ import java.io.FileOutputStream
 import java.net.URI
 
 /**
- * Note.
+ * Favicon Fetcher
+ *
+ * High-performance, resilient website icon fetcher supporting multiple strategies:
+ * 1. HTML head parsing (link rel="icon", apple-touch-icon, og:image, msapplication-TileImage)
+ * 2. Root /favicon.ico direct fetch
+ * 3. Google Favicon v2 Service
+ * 4. DuckDuckGo Icon Service
+ * 5. Unavatar Icon Fallback
  * 
- * ：
- * 1. /favicon.ico
- * 2. HTML link
- * 3. Google Favicon
+ * Automatically upscales small icons to high-resolution 192x192 PNG for crisp display.
  */
 object FaviconFetcher {
     
     private const val TAG = "FaviconFetcher"
     
-    // Min（）
-    private const val MIN_ICON_SIZE = 32
-    
-    // Note.
     private const val PREFERRED_ICON_SIZE = 192
     
-    // Pre-compiled regex for parsing icon sizes like "192x192"
     private val ICON_SIZE_REGEX = Regex("(\\d+)x(\\d+)")
     
-    // Pre-compiled regex for HTML icon link parsing (avoid Pattern.compile per call)
-    private val LINK_ICON_REGEX = Regex("""<link[^>]*rel\s*=\s*["'](?:icon|shortcut icon|apple-touch-icon)["'][^>]*>""", RegexOption.IGNORE_CASE)
+    private val LINK_ICON_REGEX = Regex("""<link[^>]*rel\s*=\s*["'](?:icon|shortcut icon|apple-touch-icon|apple-touch-icon-precomposed|mask-icon|fluid-icon)["'][^>]*>""", RegexOption.IGNORE_CASE)
     private val HREF_REGEX = Regex("""href\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
     private val SIZES_REGEX = Regex("""sizes\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
     private val OG_IMAGE_REGEX = Regex("""<meta[^>]*property\s*=\s*["']og:image["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*>""", RegexOption.IGNORE_CASE)
+    private val OG_IMAGE_REGEX_2 = Regex("""<meta[^>]*content\s*=\s*["']([^"']+)["'][^>]*property\s*=\s*["']og:image["'][^>]*>""", RegexOption.IGNORE_CASE)
+    private val MS_TILE_REGEX = Regex("""<meta[^>]*name\s*=\s*["']msapplication-TileImage["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*>""", RegexOption.IGNORE_CASE)
     
     private val client get() = NetworkModule.defaultClient
     
     /**
-     * Note.
-     * 
-     * @param context parameter
-     * @param url parameter
-     * @return result
+     * Fetches the best available favicon for the given URL and saves it as a PNG file.
+     *
+     * @param context Application context
+     * @param url Website URL
+     * @return Absolute file path of the saved PNG icon, or null if fetch failed.
      */
     suspend fun fetchFavicon(context: Context, url: String): String? = withContext(Dispatchers.IO) {
         try {
             val normalizedUrl = normalizeUrl(url)
             val baseUrl = getBaseUrl(normalizedUrl)
+            val host = getHost(normalizedUrl)
             
-            AppLogger.d(TAG, "开始获取网站图标: $baseUrl")
+            AppLogger.d(TAG, "Fetching favicon for: $baseUrl (host: $host)")
             
-            // 1: HTML
+            // Strategy 1: HTML link tags & og:image parsing
             val htmlIcons = tryParseHtmlForIcons(normalizedUrl)
             if (htmlIcons.isNotEmpty()) {
-                // ，
                 val sortedIcons = htmlIcons.sortedByDescending { it.size }
                 for (iconInfo in sortedIcons) {
                     val iconUrl = resolveIconUrl(baseUrl, iconInfo.href)
                     val savedPath = downloadAndSaveIcon(context, iconUrl)
                     if (savedPath != null) {
-                        AppLogger.d(TAG, "从 HTML 获取图标成功: ${iconInfo.href}")
+                        AppLogger.d(TAG, "Successfully fetched icon from HTML tag: ${iconInfo.href}")
                         return@withContext savedPath
                     }
                 }
             }
             
-            // 2: favicon.ico
+            // Strategy 2: Direct /favicon.ico
             val faviconUrl = "$baseUrl/favicon.ico"
             val faviconPath = downloadAndSaveIcon(context, faviconUrl)
             if (faviconPath != null) {
-                AppLogger.d(TAG, "从 favicon.ico 获取图标成功")
+                AppLogger.d(TAG, "Successfully fetched icon from direct /favicon.ico")
                 return@withContext faviconPath
             }
             
-            // 3: Google Favicon （）
-            val googleFaviconUrl = "https://www.google.com/s2/favicons?sz=128&domain_url=$baseUrl"
-            val googlePath = downloadAndSaveIcon(context, googleFaviconUrl)
-            if (googlePath != null) {
-                AppLogger.d(TAG, "从 Google Favicon 服务获取图标成功")
-                return@withContext googlePath
+            // Strategy 3: Google Favicon v2 API (High Quality)
+            if (host.isNotBlank()) {
+                val googleV2Url = "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=$normalizedUrl&size=128"
+                val googleV2Path = downloadAndSaveIcon(context, googleV2Url)
+                if (googleV2Path != null) {
+                    AppLogger.d(TAG, "Successfully fetched icon from Google Favicon v2")
+                    return@withContext googleV2Path
+                }
+
+                // Strategy 4: Standard Google Favicon API
+                val googleFaviconUrl = "https://www.google.com/s2/favicons?domain=$host&sz=128"
+                val googlePath = downloadAndSaveIcon(context, googleFaviconUrl)
+                if (googlePath != null) {
+                    AppLogger.d(TAG, "Successfully fetched icon from Google Favicons")
+                    return@withContext googlePath
+                }
+                
+                // Strategy 5: DuckDuckGo Icons API
+                val ddgUrl = "https://icons.duckduckgo.com/ip3/$host.ico"
+                val ddgPath = downloadAndSaveIcon(context, ddgUrl)
+                if (ddgPath != null) {
+                    AppLogger.d(TAG, "Successfully fetched icon from DuckDuckGo")
+                    return@withContext ddgPath
+                }
+
+                // Strategy 6: Unavatar API Fallback
+                val unavatarUrl = "https://unavatar.io/$host"
+                val unavatarPath = downloadAndSaveIcon(context, unavatarUrl)
+                if (unavatarPath != null) {
+                    AppLogger.d(TAG, "Successfully fetched icon from Unavatar")
+                    return@withContext unavatarPath
+                }
             }
             
-            AppLogger.w(TAG, "无法获取网站图标: $url")
+            AppLogger.w(TAG, "Could not fetch favicon for: $url")
             null
             
         } catch (e: Exception) {
-            AppLogger.e(TAG, "获取网站图标失败: $url", e)
+            AppLogger.e(TAG, "Failed to fetch favicon for: $url", e)
             null
         }
     }
     
-    /**
-     * Note.
-     */
     private data class IconInfo(
         val href: String,
         val size: Int = 0,
         val type: String = ""
     )
     
-    /**
-     * HTML
-     */
     private fun tryParseHtmlForIcons(url: String): List<IconInfo> {
         return try {
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+                .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8")
+                .header("Accept-Language", "en-US,en;q=0.9")
                 .build()
             
             val response = client.newCall(request).execute()
@@ -120,14 +142,12 @@ object FaviconFetcher {
             val html = response.body?.string() ?: return emptyList()
             val icons = mutableListOf<IconInfo>()
             
-            // link
+            // link rel icon
             LINK_ICON_REGEX.findAll(html).forEach { linkMatch ->
                 val linkTag = linkMatch.value
-                
                 val hrefMatch = HREF_REGEX.find(linkTag)
                 if (hrefMatch != null) {
-                    val href = hrefMatch.groupValues[1].takeIf { it.isNotBlank() } ?: return@forEach
-                    
+                    val href = hrefMatch.groupValues[1].trim().takeIf { it.isNotBlank() } ?: return@forEach
                     var size = 0
                     SIZES_REGEX.find(linkTag)?.let { sizesMatch ->
                         val sizesStr = sizesMatch.groupValues[1]
@@ -135,38 +155,44 @@ object FaviconFetcher {
                             size = sizeMatch.groupValues[1].toIntOrNull() ?: 0
                         }
                     }
-                    
-                    // Filter
-                    if (size == 0 || size >= MIN_ICON_SIZE) {
-                        icons.add(IconInfo(href, size))
+                    if (linkTag.contains("apple-touch-icon", ignoreCase = true) && size == 0) {
+                        size = 180
                     }
+                    icons.add(IconInfo(href, size))
                 }
             }
             
-            // meta og:image（）
-            OG_IMAGE_REGEX.find(html)?.let { ogMatch ->
-                val ogImage = ogMatch.groupValues[1]
+            // og:image
+            val ogMatch = OG_IMAGE_REGEX.find(html) ?: OG_IMAGE_REGEX_2.find(html)
+            ogMatch?.let {
+                val ogImage = it.groupValues[1].trim()
                 if (ogImage.isNotBlank()) {
                     icons.add(IconInfo(ogImage, PREFERRED_ICON_SIZE))
+                }
+            }
+
+            // msapplication-TileImage
+            MS_TILE_REGEX.find(html)?.let {
+                val tileImage = it.groupValues[1].trim()
+                if (tileImage.isNotBlank()) {
+                    icons.add(IconInfo(tileImage, 144))
                 }
             }
             
             icons
             
         } catch (e: Exception) {
-            AppLogger.w(TAG, "解析 HTML 获取图标失败", e)
+            AppLogger.w(TAG, "Error parsing HTML for icons: ${e.message}")
             emptyList()
         }
     }
     
-    /**
-     * Note.
-     */
     private fun downloadAndSaveIcon(context: Context, iconUrl: String): String? {
         return try {
             val request = Request.Builder()
                 .url(iconUrl)
-                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+                .header("Accept", "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8")
                 .build()
             
             val response = client.newCall(request).execute()
@@ -175,65 +201,63 @@ object FaviconFetcher {
             val bytes = response.body?.bytes() ?: return null
             if (bytes.isEmpty()) return null
             
-            // Verify
-            val options = BitmapFactory.Options().apply {
-                inJustDecodeBounds = true
-            }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-            
-            if (options.outWidth <= 0 || options.outHeight <= 0) {
-                AppLogger.w(TAG, "无效的图片: $iconUrl")
+            // Decode bitmap from bytes
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            if (bitmap == null) {
+                AppLogger.w(TAG, "BitmapFactory could not decode image: $iconUrl")
                 return null
             }
             
-            // Check
-            if (options.outWidth < MIN_ICON_SIZE && options.outHeight < MIN_ICON_SIZE) {
-                AppLogger.w(TAG, "图标太小: ${options.outWidth}x${options.outHeight}")
+            if (bitmap.width <= 0 || bitmap.height <= 0) {
+                bitmap.recycle()
                 return null
             }
             
-            // Save
+            // Upscale small icons to PREFERRED_ICON_SIZE (192x192) for crisp quality
+            val finalBitmap = if (bitmap.width < PREFERRED_ICON_SIZE || bitmap.height < PREFERRED_ICON_SIZE) {
+                try {
+                    val scaled = Bitmap.createScaledBitmap(bitmap, PREFERRED_ICON_SIZE, PREFERRED_ICON_SIZE, true)
+                    if (scaled != bitmap) {
+                        bitmap.recycle()
+                    }
+                    scaled
+                } catch (e: Exception) {
+                    bitmap
+                }
+            } else {
+                bitmap
+            }
+            
             val iconsDir = File(context.filesDir, "website_icons")
-            iconsDir.mkdirs()
+            if (!iconsDir.exists()) {
+                iconsDir.mkdirs()
+            }
             
             val fileName = "favicon_${System.currentTimeMillis()}.png"
             val outputFile = File(iconsDir, fileName)
             
-            // PNG（）
-            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            if (bitmap == null) {
-                AppLogger.w(TAG, "无法解码图片: $iconUrl")
-                return null
-            }
-            
             FileOutputStream(outputFile).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                finalBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             }
-            bitmap.recycle()
+            finalBitmap.recycle()
             
-            AppLogger.d(TAG, "图标已保存: ${outputFile.absolutePath} (${options.outWidth}x${options.outHeight})")
+            AppLogger.d(TAG, "Favicon saved: ${outputFile.absolutePath} (${finalBitmap.width}x${finalBitmap.height})")
             outputFile.absolutePath
             
         } catch (e: Exception) {
-            AppLogger.w(TAG, "下载图标失败: $iconUrl", e)
+            AppLogger.w(TAG, "Failed downloading icon: $iconUrl", e)
             null
         }
     }
     
-    /**
-     * URL
-     */
     private fun normalizeUrl(url: String): String {
         var normalized = url.trim()
         if (!normalized.startsWith("http://") && !normalized.startsWith("https://")) {
             normalized = "https://$normalized"
         }
-        return upgradeRemoteHttpToHttps(normalized)
+        return normalized
     }
     
-    /**
-     * URL（ + + ）
-     */
     private fun getBaseUrl(url: String): String {
         return try {
             val uri = URI(url)
@@ -251,40 +275,22 @@ object FaviconFetcher {
             }
         }
     }
+
+    private fun getHost(url: String): String {
+        return try {
+            val uri = URI(url)
+            uri.host ?: ""
+        } catch (e: Exception) {
+            url.removePrefix("https://").removePrefix("http://").substringBefore("/")
+        }
+    }
     
-    /**
-     * URL（）
-     */
     private fun resolveIconUrl(baseUrl: String, href: String): String {
-        val resolved = when {
+        return when {
             href.startsWith("http://") || href.startsWith("https://") -> href
             href.startsWith("//") -> "https:$href"
             href.startsWith("/") -> "$baseUrl$href"
             else -> "$baseUrl/$href"
         }
-        return upgradeRemoteHttpToHttps(resolved)
-    }
-
-    /**
-     * HTTP URL HTTPS（ HTTP）
-     */
-    private fun upgradeRemoteHttpToHttps(url: String): String {
-        if (!url.startsWith("http://")) return url
-        return try {
-            val uri = URI(url)
-            val host = uri.host ?: return url
-            // Note.
-            if (host == "localhost" || host == "127.0.0.1" || host == "0.0.0.0"
-                || host.startsWith("192.168.") || host.startsWith("10.")
-                || host.endsWith(".local")) {
-                url
-            } else {
-                url.replaceFirst("http://", "https://")
-            }
-        } catch (e: Exception) {
-            url
-        }
     }
 }
-
-

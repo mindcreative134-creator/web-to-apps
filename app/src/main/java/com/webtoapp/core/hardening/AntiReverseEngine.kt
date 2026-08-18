@@ -8,38 +8,38 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * 反逆向工程引擎
  * 
- * 超越 360 加固的多维度反逆向保护：
  * 
- * 1. 多层反调试（4 层防护）：
- *    - L1: ptrace 自占位（抢占调试位）
- *    - L2: 时序检测（检测单步执行导致的时间异常）
- *    - L3: 信号陷阱（SIGTRAP 自处理，干扰调试器）
- *    - L4: 子线程监控（专用线程持续检查 TracerPid）
+ *  360 ：
  * 
- * 2. 高级 Frida 检测（5 层检测）：
- *    - 端口扫描（27042-27045 + 自定义端口）
- *    - /proc/self/maps 内存映射扫描
- *    - 进程列表扫描（frida-server/frida-agent）
- *    - 内存特征扫描（搜索 Frida 字符串模式）
- *    - 线程名扫描（检测 gum-js-loop/gmain 等特征线程）
+ * 1. （4 ）：
+ *    - L1: ptrace （）
+ *    - L2: （）
+ *    - L3: （SIGTRAP ，）
+ *    - L4: （ TracerPid）
  * 
- * 3. 深度 Xposed/LSPosed 检测：
- *    - 类加载检测（XposedBridge 等）
- *    - ART 方法 Hook 检测（检查方法入口点是否被修改）
- *    - 堆栈痕迹分析（异常堆栈中的 Xposed 帧）
+ * 2.  Frida （5 ）：
+ *    - （27042-27045 + Custom）
+ *    - /proc/self/maps 
+ *    - （frida-server/frida-agent）
+ *    - （ Frida ）
+ *    - （ gum-js-loop/gmain ）
  * 
- * 4. Magisk/Shamiko 检测：
- *    - 挂载信息分析（/proc/self/mountinfo）
- *    - 系统属性检测（通过 Native 调用）
- *    - MagiskHide 绕过检测
+ * 3.  Xposed/LSPosed ：
+ *    - （XposedBridge ）
+ *    - ART  Hook （）
+ *    - （ Xposed ）
  * 
- * 5. 反内存 Dump：
- *    - mprotect 保护关键代码页
- *    - inotify 监控 /proc/self/maps
+ * 4. Magisk/Shamiko ：
+ *    - （/proc/self/mountinfo）
+ *    - （ Native ）
+ *    - MagiskHide 
  * 
- * 6. 反截屏：
+ * 5.  Dump：
+ *    - mprotect 
+ *    - inotify  /proc/self/maps
+ * 
+ * 6. ：
  *    - WindowManager.LayoutParams.FLAG_SECURE
  */
 class AntiReverseEngine(private val context: Context) {
@@ -49,7 +49,7 @@ class AntiReverseEngine(private val context: Context) {
     }
     
     /**
-     * 反逆向配置
+     * 
      */
     data class AntiReverseConfig(
         val multiLayerAntiDebug: Boolean = true,
@@ -61,10 +61,10 @@ class AntiReverseEngine(private val context: Context) {
     )
     
     /**
-     * 写入反逆向配置到 APK
+     *  APK
      */
     fun writeAntiReverseConfig(zipOut: ZipOutputStream, config: AntiReverseConfig) {
-        AppLogger.d(TAG, "写入反逆向配置")
+        AppLogger.d(TAG, "")
         
         val configData = generateAntiReverseConfigData(config)
         
@@ -73,37 +73,37 @@ class AntiReverseEngine(private val context: Context) {
         zipOut.write(configData)
         zipOut.closeEntry()
         
-        // 写入反调试检查点配置
+        // Note
         if (config.multiLayerAntiDebug) {
             writeAntiDebugCheckpoints(zipOut)
         }
         
-        // 写入 Frida 检测特征库
+        //  Frida 
         if (config.advancedFridaDetection) {
             writeFridaSignatures(zipOut)
         }
         
-        // 写入 Xposed 检测配置
+        //  Xposed 
         if (config.deepXposedDetection) {
             writeXposedDetectionConfig(zipOut)
         }
         
-        AppLogger.d(TAG, "反逆向配置写入完成")
+        AppLogger.d(TAG, "")
     }
     
     /**
-     * 生成反逆向配置数据
+     * 
      */
     private fun generateAntiReverseConfigData(config: AntiReverseConfig): ByteArray {
         val data = ByteArrayOutputStream()
         
-        // 魔数
+        // Note
         data.write(byteArrayOf(0x41, 0x52, 0x45, 0x56)) // "AREV"
         
-        // 版本
+        // Version
         data.write(byteArrayOf(0x00, 0x01))
         
-        // 配置位图
+        // Note
         var bitmap = 0
         if (config.multiLayerAntiDebug) bitmap = bitmap or 0x01
         if (config.advancedFridaDetection) bitmap = bitmap or 0x02
@@ -113,28 +113,28 @@ class AntiReverseEngine(private val context: Context) {
         if (config.antiScreenCapture) bitmap = bitmap or 0x20
         data.write(byteArrayOf(bitmap.toByte()))
         
-        // 检测间隔（毫秒）
+        // （）
         data.write(byteArrayOf(0x00, 0x00, 0x0B, 0xB8.toByte())) // 3000ms
         
-        // 随机化延迟范围（毫秒）
+        // （）
         data.write(byteArrayOf(0x00, 0x00, 0x03, 0xE8.toByte())) // ±1000ms
         
-        // 多层反调试配置
+        // Note
         if (config.multiLayerAntiDebug) {
-            // 4 层检测
+            // 4 
             data.write(byteArrayOf(0x04))
-            // 各层类型
+            // Note
             data.write(byteArrayOf(
                 0x01, // L1: ptrace
                 0x02, // L2: timing
                 0x03, // L3: signal
                 0x04  // L4: thread monitor
             ))
-            // 时序检测阈值（纳秒）
+            // （）
             data.write(byteArrayOf(0x00, 0x00, 0x27, 0x10)) // 10000ns
         }
         
-        // 随机填充
+        // Note
         val padding = ByteArray(24)
         SecureRandom().nextBytes(padding)
         data.write(padding)
@@ -143,23 +143,23 @@ class AntiReverseEngine(private val context: Context) {
     }
     
     /**
-     * 写入反调试检查点
-     * 在代码中多个位置插入检查点，即使绕过一个，其他仍然生效
+     * 
+     * ，，
      */
     private fun writeAntiDebugCheckpoints(zipOut: ZipOutputStream) {
         val checkpoints = ByteArrayOutputStream()
         
-        // 检查点头
+        // Note
         checkpoints.write(byteArrayOf(0x43, 0x4B, 0x50, 0x54)) // "CKPT"
         
-        // 检查点数量
+        // Note
         val pointCount = 8
         checkpoints.write(byteArrayOf(pointCount.toByte()))
         
-        // 各检查点配置：
-        // - 类型（ptrace/timing/signal/thread）
-        // - 触发时机（onCreate/onResume/delay/random）
-        // - 检测方法（native/java/mixed）
+        // ：
+        // - （ptrace/timing/signal/thread）
+        // - （onCreate/onResume/delay/random）
+        // - （native/java/mixed）
         val checkPointTypes = byteArrayOf(
             0x01, 0x01, 0x01,  // ptrace, onCreate, native
             0x02, 0x02, 0x02,  // timing, onResume, java
@@ -179,23 +179,23 @@ class AntiReverseEngine(private val context: Context) {
     }
     
     /**
-     * 写入 Frida 检测特征库
-     * 包含最新版 Frida 的各种特征签名
+     *  Frida 
+     *  Frida 
      */
     private fun writeFridaSignatures(zipOut: ZipOutputStream) {
         val sigs = ByteArrayOutputStream()
         
-        // 头部
+        // Note
         sigs.write(byteArrayOf(0x46, 0x52, 0x49, 0x44)) // "FRID"
         
-        // 端口特征
+        // Note
         val fridaPorts = intArrayOf(27042, 27043, 27044, 27045, 4444)
         sigs.write(fridaPorts.size.toByte().toInt())
         fridaPorts.forEach { port ->
             sigs.write(byteArrayOf((port shr 8).toByte(), port.toByte()))
         }
         
-        // 内存特征字符串
+        // Note
         val memoryPatterns = listOf(
             "LIBFRIDA", "frida-agent", "frida-gadget",
             "gum-js-loop", "gmain", "linjector",
@@ -209,7 +209,7 @@ class AntiReverseEngine(private val context: Context) {
             sigs.write(bytes)
         }
         
-        // 线程名特征
+        // Note
         val threadPatterns = listOf(
             "gum-js-loop", "gmain", "gdbus",
             "frida", "agent", "linjector"
@@ -221,7 +221,7 @@ class AntiReverseEngine(private val context: Context) {
             sigs.write(bytes)
         }
         
-        // 文件路径特征
+        // Note
         val filePaths = listOf(
             "/data/local/tmp/frida-server",
             "/data/local/tmp/re.frida.server",
@@ -243,15 +243,15 @@ class AntiReverseEngine(private val context: Context) {
     }
     
     /**
-     * 写入 Xposed 检测配置
+     *  Xposed 
      */
     private fun writeXposedDetectionConfig(zipOut: ZipOutputStream) {
         val config = ByteArrayOutputStream()
         
-        // 头部
+        // Note
         config.write(byteArrayOf(0x58, 0x50, 0x4F, 0x53)) // "XPOS"
         
-        // 检测类名列表
+        // Note
         val classNames = listOf(
             "de.robv.android.xposed.XposedBridge",
             "de.robv.android.xposed.XposedHelpers",
@@ -269,7 +269,7 @@ class AntiReverseEngine(private val context: Context) {
             config.write(bytes)
         }
         
-        // 文件路径检测列表
+        // Note
         val paths = listOf(
             "/system/framework/XposedBridge.jar",
             "/system/bin/app_process.orig",
@@ -287,9 +287,9 @@ class AntiReverseEngine(private val context: Context) {
             config.write(bytes)
         }
         
-        // ART Hook 检测方法标识
-        config.write(byteArrayOf(0x01)) // 启用 ART method entry point 检查
-        config.write(byteArrayOf(0x01)) // 启用堆栈帧分析
+        // ART Hook 
+        config.write(byteArrayOf(0x01)) // Enable ART method entry point 
+        config.write(byteArrayOf(0x01)) // Enable
         
         val entry = ZipEntry("assets/${AppHardeningEngine.HARDENING_ASSETS_DIR}/xposed_detect.dat")
         zipOut.putNextEntry(entry)

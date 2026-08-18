@@ -17,7 +17,7 @@ internal fun storageOperations() = CodeSnippetCategory(
         localStorage.setItem(key, JSON.stringify(value));
         return true;
     } catch (e) {
-        console.error('保存失败:', e);
+        console.error('Failed to save:', e);
         return false;
     }
 }
@@ -33,7 +33,7 @@ saveData('myKey', { name: 'value' });""",
         const data = localStorage.getItem(key);
         return data ? JSON.parse(data) : defaultValue;
     } catch (e) {
-        console.error('读取失败:', e);
+        console.error('Failed:', e);
         return defaultValue;
     }
 }
@@ -44,7 +44,7 @@ const data = loadData('myKey', {});""",
                 id = "storage-session",
                 name = AppStringsProvider.current().snippetSessionStorage,
                 description = AppStringsProvider.current().snippetSessionStorageDesc,
-                code = """// Save（页面关闭后清除）
+                code = """// Save（Close）
 sessionStorage.setItem('key', 'value');
 const value = sessionStorage.getItem('key');
 // Delete
@@ -134,10 +134,10 @@ internal fun networkOperations() = CodeSnippetCategory(
                 code = """async function fetchData(url) {
     try {
         const response = await fetch(url);
-        if (!response.ok) throw new Error('请求失败');
+        if (!response.ok) throw new Error('Failed');
         return await response.json();
     } catch (error) {
-        console.error('请求错误:', error);
+        console.error('Error:', error);
         return null;
     }
 }
@@ -157,7 +157,7 @@ fetchData('https://api.example.com/data').then(console.log);""",
         });
         return await response.json();
     } catch (error) {
-        console.error('请求错误:', error);
+        console.error('Error:', error);
         return null;
     }
 }
@@ -178,7 +178,7 @@ postData('https://api.example.com/submit', { name: 'value' });""",
         return await response.json();
     } catch (error) {
         if (error.name === 'AbortError') {
-            console.error('请求超时');
+            console.error('');
         }
         return null;
     }
@@ -195,7 +195,7 @@ postData('https://api.example.com/submit', { name: 'value' });""",
             const response = await fetch(url);
             if (response.ok) return await response.json();
         } catch (error) {
-            console.log('重试 ' + (i + 1) + '/' + retries);
+            console.log(' ' + (i + 1) + '/' + retries);
             if (i < retries - 1) {
                 await new Promise(r => setTimeout(r, delay));
             }
@@ -435,8 +435,8 @@ console.log(article);""",
     });
 }
 replaceText({
-    '旧文本': '新文本',
-    '广告': '[已屏蔽]'
+    '': '',
+    'Ad': '[]'
 });""",
                 tags = listOf(AppStringsProvider.current().tagReplace, AppStringsProvider.current().tagText)
             ),
@@ -453,7 +453,7 @@ replaceText({
     
     const btn = document.createElement('button');
     btn.id = 'translate-btn';
-    btn.innerHTML = '🌐 翻译';
+    btn.innerHTML = '🌐 Translate';
     btn.style.cssText = `
         position: fixed; z-index: 999999;
         left: ${"$"}{e.clientX}px; top: ${"$"}{e.clientY + 10}px;

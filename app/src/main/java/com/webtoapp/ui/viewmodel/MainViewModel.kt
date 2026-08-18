@@ -324,15 +324,10 @@ class MainViewModel(
             part.toIntOrNull()?.let { it in 0..255 } ?: false
         }
     }
-    private fun normalizeUrl(url: String, appType: AppType, allowHttp: Boolean = false): String {
+    private fun normalizeUrl(url: String, appType: AppType, allowHttp: Boolean = true): String {
         val trimmed = url.trim()
         if (appType != AppType.WEB) return trimmed
-        return if (allowHttp && trimmed.startsWith("http://", ignoreCase = true)) {
-            trimmed
-        } else {
-            val withScheme = ensureWebUrlScheme(trimmed)
-            upgradeRemoteHttpToHttps(withScheme)
-        }
+        return ensureWebUrlScheme(trimmed)
     }
     private suspend fun getCurrentThemeType(): String {
         return themeManager.themeTypeFlow.first().name

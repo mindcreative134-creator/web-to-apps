@@ -4,12 +4,12 @@ import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
 /**
- * 应用使用统计 DAO
+ * App DAO
  */
 @Dao
 interface AppUsageStatsDao {
     
-    // ==================== 使用统计 ====================
+    // ====================  ====================
     
     @Query("SELECT * FROM app_usage_stats WHERE appId = :appId")
     suspend fun getStatsByAppId(appId: Long): AppUsageStats?
@@ -39,7 +39,7 @@ interface AppUsageStatsDao {
     suspend fun deleteByAppId(appId: Long)
     
     /**
-     * 原子性地增加启动次数并更新最后使用时间
+     * 
      */
     @Query("""
         UPDATE app_usage_stats 
@@ -49,7 +49,7 @@ interface AppUsageStatsDao {
     suspend fun incrementLaunchCount(appId: Long, timestamp: Long = System.currentTimeMillis())
     
     /**
-     * 更新使用时长
+     * 
      */
     @Query("""
         UPDATE app_usage_stats 
@@ -61,24 +61,24 @@ interface AppUsageStatsDao {
     suspend fun addUsageDuration(appId: Long, durationMs: Long, timestamp: Long = System.currentTimeMillis())
     
     /**
-     * 汇总统计：总启动次数
+     * ：
      */
     @Query("SELECT COALESCE(SUM(launchCount), 0) FROM app_usage_stats")
     suspend fun getTotalLaunchCount(): Int
     
     /**
-     * 汇总统计：总使用时长
+     * ：
      */
     @Query("SELECT COALESCE(SUM(totalUsageMs), 0) FROM app_usage_stats")
     suspend fun getTotalUsageMs(): Long
     
     /**
-     * 汇总统计：活跃应用数（至少启动过 1 次）
+     * ：App（ 1 ）
      */
     @Query("SELECT COUNT(*) FROM app_usage_stats WHERE launchCount > 0")
     suspend fun getActiveAppCount(): Int
     
-    // ==================== 健康检测 ====================
+    // ====================  ====================
     
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHealthRecord(record: AppHealthRecord): Long
@@ -96,7 +96,7 @@ interface AppUsageStatsDao {
     suspend fun getRecentHealthRecords(appId: Long, limit: Int = 50): List<AppHealthRecord>
     
     /**
-     * 获取所有应用的最新健康状态（首页用）
+     * App（）
      */
     @Query("""
         SELECT h.* FROM app_health_records h
@@ -109,13 +109,13 @@ interface AppUsageStatsDao {
     fun getAllLatestHealthRecords(): Flow<List<AppHealthRecord>>
     
     /**
-     * 清理过期的健康记录（保留最近 7 天）
+     * （ 7 ）
      */
     @Query("DELETE FROM app_health_records WHERE checkedAt < :before")
     suspend fun cleanupOldRecords(before: Long)
     
     /**
-     * 计算近 24h 在线率
+     *  24h 
      */
     @Query("""
         SELECT CAST(

@@ -38,12 +38,12 @@ object ShellActivityInit {
                 appName = tempConfig?.appName ?: "ShellApp",
                 appVersion = versionName
             )
-            com.webtoapp.core.shell.ShellLogger.i("ShellActivity", "onCreate 开始")
+            com.webtoapp.core.shell.ShellLogger.i("ShellActivity", "onCreate ")
             
             // C system Activity( Window flags, CPU, animation)
             com.webtoapp.core.perf.SystemPerfOptimizer.optimizeActivity(activity)
         } catch (e: Exception) {
-            AppLogger.e("ShellActivity", "日志系统初始化失败", e)
+            AppLogger.e("ShellActivity", "Failed", e)
         }
     }
 
@@ -77,9 +77,9 @@ object ShellActivityInit {
                     autoStartManager.setScheduledStart(appId = 0L, enabled = false)
                 }
                 
-                com.webtoapp.core.shell.ShellLogger.i("ShellActivity", "自启动配置已注册: 开机=${autoStartConfig.bootStartEnabled}, 定时=${autoStartConfig.scheduledStartEnabled}")
+                com.webtoapp.core.shell.ShellLogger.i("ShellActivity", "Register: =${autoStartConfig.bootStartEnabled}, =${autoStartConfig.scheduledStartEnabled}")
             } catch (e: Exception) {
-                com.webtoapp.core.shell.ShellLogger.e("ShellActivity", "自启动配置注册失败", e)
+                com.webtoapp.core.shell.ShellLogger.e("ShellActivity", "RegisterFailed", e)
             }
         }
     }
@@ -93,11 +93,11 @@ object ShellActivityInit {
                 val isolationConfig = config.isolationConfig.toIsolationConfig()
                 val isolationManager = com.webtoapp.core.isolation.IsolationManager.getInstance(activity)
                 isolationManager.initialize(isolationConfig)
-                AppLogger.d("ShellActivity", "独立环境已初始化: enabled=${isolationConfig.enabled}")
-                com.webtoapp.core.shell.ShellLogger.i("ShellActivity", "独立环境已初始化")
+                AppLogger.d("ShellActivity", ": enabled=${isolationConfig.enabled}")
+                com.webtoapp.core.shell.ShellLogger.i("ShellActivity", "")
             } catch (e: Exception) {
-                AppLogger.e("ShellActivity", "独立环境初始化失败", e)
-                com.webtoapp.core.shell.ShellLogger.e("ShellActivity", "独立环境初始化失败", e)
+                AppLogger.e("ShellActivity", "Failed", e)
+                com.webtoapp.core.shell.ShellLogger.e("ShellActivity", "Failed", e)
             }
         }
     }
@@ -119,10 +119,10 @@ object ShellActivityInit {
                     keepCpuAwake = bgConfig?.keepCpuAwake ?: true
                 )
                 */
-                AppLogger.d("ShellActivity", "后台运行服务已启动")
-                com.webtoapp.core.shell.ShellLogger.i("ShellActivity", "后台运行服务已启动")
+                AppLogger.d("ShellActivity", "")
+                com.webtoapp.core.shell.ShellLogger.i("ShellActivity", "")
             } catch (e: Exception) {
-                com.webtoapp.core.shell.ShellLogger.e("ShellActivity", "后台运行服务启动失败", e)
+                com.webtoapp.core.shell.ShellLogger.e("ShellActivity", "Failed", e)
             }
         }
     }
@@ -135,7 +135,7 @@ object ShellActivityInit {
             @Suppress("DEPRECATION")
             activity.setTaskDescription(android.app.ActivityManager.TaskDescription(appName))
         } catch (e: Exception) {
-            com.webtoapp.core.shell.ShellLogger.w("ShellActivity", "setTaskDescription 失败", e)
+            com.webtoapp.core.shell.ShellLogger.w("ShellActivity", "setTaskDescription Failed", e)
         }
     }
 

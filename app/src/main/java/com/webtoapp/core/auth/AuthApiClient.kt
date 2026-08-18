@@ -55,14 +55,14 @@ class AuthApiClient(private val tokenManager: TokenManager) {
 
             if (response.isSuccessful) {
                 val json = JsonParser.parseString(responseBody).asJsonObject
-                AuthResult.Success(json.get("message")?.asString ?: "验证码已发送")
+                AuthResult.Success(json.get("message")?.asString ?: "Verification CodeSend")
             } else {
                 val errorMsg = parseErrorMessage(responseBody)
                 AuthResult.Error(errorMsg)
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Send verification code failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
@@ -108,7 +108,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Register failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
@@ -155,7 +155,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Login failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
@@ -185,11 +185,11 @@ class AuthApiClient(private val tokenManager: TokenManager) {
                 )
                 AuthResult.Success(tokenPair)
             } else {
-                AuthResult.Error("Token 刷新失败")
+                AuthResult.Error("Token RefreshFailed")
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Refresh token failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
@@ -200,7 +200,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
      */
     suspend fun getProfile(): AuthResult<UserProfile> = withContext(Dispatchers.IO) {
         try {
-            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("未登录")
+            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("Login")
 
             val request = Request.Builder()
                 .url("$BASE_URL/api/v1/user/profile")
@@ -221,11 +221,11 @@ class AuthApiClient(private val tokenManager: TokenManager) {
                 val refreshResult = tryRefreshAndRetry { getProfile() }
                 refreshResult
             } else {
-                AuthResult.Error("获取用户资料失败")
+                AuthResult.Error("Failed")
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Get profile failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
@@ -237,7 +237,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
         avatarUrl: String? = null
     ): AuthResult<UserProfile> = withContext(Dispatchers.IO) {
         try {
-            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("未登录")
+            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("Login")
 
             val body = JsonObject().apply {
                 username?.let { addProperty("username", it) }
@@ -263,7 +263,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Update profile failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
@@ -272,7 +272,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
      */
     suspend fun getProStatus(): AuthResult<ProStatus> = withContext(Dispatchers.IO) {
         try {
-            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("未登录")
+            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("Login")
 
             val request = Request.Builder()
                 .url("$BASE_URL/api/v1/user/pro-status")
@@ -294,11 +294,11 @@ class AuthApiClient(private val tokenManager: TokenManager) {
                 )
                 AuthResult.Success(proStatus)
             } else {
-                AuthResult.Error("获取会员状态失败")
+                AuthResult.Error("Failed")
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Get pro status failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
@@ -321,10 +321,10 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             val response = client.newCall(reqBuilder.build()).execute()
             // Always clear local tokens regardless of server response
             tokenManager.clearTokens()
-            AuthResult.Success("已退出登录")
+            AuthResult.Success("Logout")
         } catch (e: Exception) {
             tokenManager.clearTokens()
-            AuthResult.Success("已退出登录")
+            AuthResult.Success("Logout")
         }
     }
 
@@ -341,10 +341,10 @@ class AuthApiClient(private val tokenManager: TokenManager) {
 
             client.newCall(reqBuilder.build()).execute()
             tokenManager.clearTokens()
-            AuthResult.Success("已在所有设备登出")
+            AuthResult.Success("")
         } catch (e: Exception) {
             tokenManager.clearTokens()
-            AuthResult.Success("已在所有设备登出")
+            AuthResult.Success("")
         }
     }
 
@@ -358,7 +358,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
         newPassword: String
     ): AuthResult<String> = withContext(Dispatchers.IO) {
         try {
-            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("未登录")
+            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("Login")
 
             val body = JsonObject().apply {
                 addProperty("current_password", currentPassword)
@@ -376,13 +376,13 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             if (response.isSuccessful) {
                 // Password changed → tokens invalidated, need re-login
                 tokenManager.clearTokens()
-                AuthResult.Success("密码修改成功，请重新登录")
+                AuthResult.Success("PasswordSuccess，Login")
             } else {
                 AuthResult.Error(parseErrorMessage(responseBody))
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Change password failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
@@ -404,13 +404,13 @@ class AuthApiClient(private val tokenManager: TokenManager) {
 
             if (response.isSuccessful) {
                 val json = JsonParser.parseString(responseBody).asJsonObject
-                AuthResult.Success(json.get("message")?.asString ?: "验证码已发送")
+                AuthResult.Success(json.get("message")?.asString ?: "Verification CodeSend")
             } else {
                 AuthResult.Error(parseErrorMessage(responseBody))
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Forgot password failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
@@ -453,7 +453,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Reset password failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
@@ -467,7 +467,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
         reason: String = ""
     ): AuthResult<String> = withContext(Dispatchers.IO) {
         try {
-            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("未登录")
+            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("Login")
 
             val body = JsonObject().apply {
                 addProperty("password", password)
@@ -485,13 +485,13 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             if (response.isSuccessful) {
                 tokenManager.clearTokens()
                 val json = JsonParser.parseString(responseBody).asJsonObject
-                AuthResult.Success(json.get("message")?.asString ?: "账号已永久删除")
+                AuthResult.Success(json.get("message")?.asString ?: "Delete")
             } else {
                 AuthResult.Error(parseErrorMessage(responseBody))
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Delete account failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
@@ -541,7 +541,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Google login failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
@@ -552,7 +552,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
      */
     suspend fun uploadAvatar(imageBytes: ByteArray, mimeType: String = "image/jpeg"): AuthResult<AvatarUploadResult> = withContext(Dispatchers.IO) {
         try {
-            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("未登录")
+            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("Login")
 
             val ext = when (mimeType) {
                 "image/png" -> "png"
@@ -590,14 +590,14 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Upload avatar failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 
     // ─── Helper ───
 
     private suspend fun <T> tryRefreshAndRetry(retry: suspend () -> AuthResult<T>): AuthResult<T> {
-        val refresh = tokenManager.getRefreshToken() ?: return AuthResult.Error("登录已过期，请重新登录")
+        val refresh = tokenManager.getRefreshToken() ?: return AuthResult.Error("Login，Login")
         return when (val result = refreshToken(refresh)) {
             is AuthResult.Success -> {
                 tokenManager.saveTokens(result.data.accessToken, result.data.refreshToken)
@@ -605,7 +605,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             }
             is AuthResult.Error -> {
                 tokenManager.clearTokens()
-                AuthResult.Error("登录已过期，请重新登录")
+                AuthResult.Error("Login，Login")
             }
         }
     }
@@ -655,9 +655,9 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             if (detail != null && detail.isJsonPrimitive) return detail.asString
             val message = json.get("message")
             if (message != null && message.isJsonPrimitive) return message.asString
-            "操作失败"
+            "Failed"
         } catch (e: Exception) {
-            "操作失败"
+            "Failed"
         }
     }
 
@@ -686,7 +686,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
      */
     suspend fun bindEmail(email: String, verificationCode: String): AuthResult<String> = withContext(Dispatchers.IO) {
         try {
-            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("未登录")
+            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("Login")
 
             val body = JsonObject().apply {
                 addProperty("email", email)
@@ -703,13 +703,13 @@ class AuthApiClient(private val tokenManager: TokenManager) {
 
             if (response.isSuccessful) {
                 val json = JsonParser.parseString(responseBody).asJsonObject
-                AuthResult.Success(json.get("message")?.asString ?: "邮箱绑定成功")
+                AuthResult.Success(json.get("message")?.asString ?: "EmailSuccess")
             } else {
                 AuthResult.Error(parseErrorMessage(responseBody))
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Bind email failed", e)
-            AuthResult.Error("网络连接失败，请检查网络后重试")
+            AuthResult.Error("Failed，")
         }
     }
 }

@@ -7,33 +7,33 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * 应用加固引擎 - 总控制器
+ * App - 
  * 
- * 协调所有加固模块，按顺序执行加固流程：
- * 1. DEX 保护（加壳/分片/VMP）
- * 2. Native SO 保护（加密/混淆/符号处理）
- * 3. 代码混淆（字符串加密/类名混淆/控制流）
- * 4. 反逆向工程保护写入
- * 5. 运行时自保护 (RASP) 配置写入
- * 6. 环境检测配置写入
- * 7. 防篡改校验数据生成
- * 8. 威胁响应策略配置
+ * ，：
+ * 1. DEX （//VMP）
+ * 2. Native SO （//）
+ * 3. （//）
+ * 4. 
+ * 5.  (RASP) 
+ * 6. 
+ * 7. 
+ * 8. 
  */
 class AppHardeningEngine(private val context: Context) {
     
     companion object {
         private const val TAG = "AppHardeningEngine"
         
-        // 加固元数据文件
+        // Note
         const val HARDENING_META_FILE = "hardening_meta.json"
         const val HARDENING_ASSETS_DIR = "hardening"
         const val HARDENING_DEX_DIR = "hardening/dex"
         const val HARDENING_SO_DIR = "hardening/so"
         
-        // 加固版本（用于兼容性判断）
+        // Version（）
         const val HARDENING_VERSION = 1
         
-        // 加固魔数
+        // Note
         const val HARDENING_MAGIC = 0x57544148 // "WTAH" = WebToApp Hardening
     }
     
@@ -45,7 +45,7 @@ class AppHardeningEngine(private val context: Context) {
     private val runtimeShield = RuntimeShield(context)
     
     /**
-     * 加固结果
+     * 
      */
     data class HardeningResult(
         val success: Boolean,
@@ -56,7 +56,7 @@ class AppHardeningEngine(private val context: Context) {
     )
     
     /**
-     * 加固统计
+     * 
      */
     data class HardeningStats(
         val dexFilesProtected: Int = 0,
@@ -69,14 +69,14 @@ class AppHardeningEngine(private val context: Context) {
     )
     
     /**
-     * 执行完整加固流程
      * 
-     * @param config 加固配置
-     * @param zipOut APK 输出流
-     * @param packageName 包名
-     * @param signatureHash 签名哈希
-     * @param onProgress 进度回调
-     * @return 加固结果
+     * 
+     * @param config 
+     * @param zipOut APK 
+     * @param packageName Package Name
+     * @param signatureHash 
+     * @param onProgress 
+     * @return 
      */
     fun performHardening(
         config: AppHardeningConfig,
@@ -96,11 +96,11 @@ class AppHardeningEngine(private val context: Context) {
         var stats = HardeningStats()
         
         try {
-            AppLogger.d(TAG, "开始应用加固，等级: ${config.hardeningLevel}")
-            onProgress?.invoke(0, "初始化加固引擎...")
+            AppLogger.d(TAG, "App，: ${config.hardeningLevel}")
+            onProgress?.invoke(0, "...")
             
-            // ========== 阶段 1: DEX 保护 ==========
-            onProgress?.invoke(10, "DEX 保护处理中...")
+            // ==========  1: DEX  ==========
+            onProgress?.invoke(10, "DEX Processing...")
             val dexResult = performDexProtection(config, zipOut, packageName, signatureHash)
             if (dexResult.success) {
                 protectedFeatures.addAll(dexResult.features)
@@ -109,8 +109,8 @@ class AppHardeningEngine(private val context: Context) {
                 warnings.addAll(dexResult.warnings)
             }
             
-            // ========== 阶段 2: Native SO 保护 ==========
-            onProgress?.invoke(25, "Native SO 保护处理中...")
+            // ==========  2: Native SO  ==========
+            onProgress?.invoke(25, "Native SO Processing...")
             val soResult = performNativeProtection(config, zipOut, packageName)
             if (soResult.success) {
                 protectedFeatures.addAll(soResult.features)
@@ -119,8 +119,8 @@ class AppHardeningEngine(private val context: Context) {
                 warnings.addAll(soResult.warnings)
             }
             
-            // ========== 阶段 3: 代码混淆 ==========
-            onProgress?.invoke(40, "代码混淆处理中...")
+            // ==========  3:  ==========
+            onProgress?.invoke(40, "Processing...")
             val obfResult = performCodeObfuscation(config, zipOut, packageName, signatureHash)
             if (obfResult.success) {
                 protectedFeatures.addAll(obfResult.features)
@@ -130,33 +130,33 @@ class AppHardeningEngine(private val context: Context) {
                 )
             }
             
-            // ========== 阶段 4: 反逆向工程配置 ==========
-            onProgress?.invoke(55, "反逆向工程保护配置中...")
+            // ==========  4:  ==========
+            onProgress?.invoke(55, "...")
             val antiRevResult = performAntiReverseSetup(config, zipOut)
             if (antiRevResult.success) {
                 protectedFeatures.addAll(antiRevResult.features)
             }
             
-            // ========== 阶段 5: 运行时自保护 (RASP) ==========
-            onProgress?.invoke(70, "运行时自保护配置中...")
+            // ==========  5:  (RASP) ==========
+            onProgress?.invoke(70, "...")
             val raspResult = performRaspSetup(config, zipOut, packageName, signatureHash)
             if (raspResult.success) {
                 protectedFeatures.addAll(raspResult.features)
             }
             
-            // ========== 阶段 6: 环境检测配置 ==========
-            onProgress?.invoke(80, "环境检测配置中...")
+            // ==========  6:  ==========
+            onProgress?.invoke(80, "...")
             val envResult = performEnvironmentDetectionSetup(config, zipOut)
             if (envResult.success) {
                 protectedFeatures.addAll(envResult.features)
             }
             
-            // ========== 阶段 7: 写入加固元数据 ==========
-            onProgress?.invoke(90, "写入加固元数据...")
+            // ==========  7:  ==========
+            onProgress?.invoke(90, "...")
             writeHardeningMetadata(config, zipOut, packageName, signatureHash, protectedFeatures)
             
-            // ========== 阶段 8: 最终校验 ==========
-            onProgress?.invoke(95, "最终校验...")
+            // ==========  8:  ==========
+            onProgress?.invoke(95, "...")
             val totalLayers = protectedFeatures.size
             stats = stats.copy(
                 antiReverseChecks = countAntiReverseChecks(config),
@@ -164,8 +164,8 @@ class AppHardeningEngine(private val context: Context) {
                 hardeningTimeMs = System.currentTimeMillis() - startTime
             )
             
-            onProgress?.invoke(100, "加固完成")
-            AppLogger.d(TAG, "加固完成，保护层数: $totalLayers, 耗时: ${stats.hardeningTimeMs}ms")
+            onProgress?.invoke(100, "")
+            AppLogger.d(TAG, "，: $totalLayers, : ${stats.hardeningTimeMs}ms")
             
             return HardeningResult(
                 success = true,
@@ -175,8 +175,8 @@ class AppHardeningEngine(private val context: Context) {
             )
             
         } catch (e: Exception) {
-            AppLogger.e(TAG, "加固过程异常", e)
-            errors.add("加固异常: ${e.message}")
+            AppLogger.e(TAG, "", e)
+            errors.add(": ${e.message}")
             return HardeningResult(
                 success = false,
                 protectedFeatures = protectedFeatures,
@@ -188,7 +188,7 @@ class AppHardeningEngine(private val context: Context) {
     }
     
     /**
-     * DEX 保护处理
+     * DEX 
      */
     private fun performDexProtection(
         config: AppHardeningConfig,
@@ -226,13 +226,13 @@ class AppHardeningEngine(private val context: Context) {
             
             return ProtectionPhaseResult(true, features, count = count)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "DEX 保护失败", e)
-            return ProtectionPhaseResult(false, features, listOf("DEX 保护: ${e.message}"), count)
+            AppLogger.e(TAG, "DEX Failed", e)
+            return ProtectionPhaseResult(false, features, listOf("DEX : ${e.message}"), count)
         }
     }
     
     /**
-     * Native SO 保护处理
+     * Native SO 
      */
     private fun performNativeProtection(
         config: AppHardeningConfig,
@@ -269,13 +269,13 @@ class AppHardeningEngine(private val context: Context) {
             
             return ProtectionPhaseResult(true, features, count = count)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Native SO 保护失败", e)
-            return ProtectionPhaseResult(false, features, listOf("SO 保护: ${e.message}"), count)
+            AppLogger.e(TAG, "Native SO Failed", e)
+            return ProtectionPhaseResult(false, features, listOf("SO : ${e.message}"), count)
         }
     }
     
     /**
-     * 代码混淆处理
+     * 
      */
     private fun performCodeObfuscation(
         config: AppHardeningConfig,
@@ -310,13 +310,13 @@ class AppHardeningEngine(private val context: Context) {
             
             return CodeObfuscationResult(true, features, stringsCount, classesCount)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "代码混淆失败", e)
+            AppLogger.e(TAG, "Failed", e)
             return CodeObfuscationResult(false, features, stringsCount, classesCount)
         }
     }
     
     /**
-     * 反逆向工程配置
+     * 
      */
     private fun performAntiReverseSetup(
         config: AppHardeningConfig,
@@ -345,13 +345,13 @@ class AppHardeningEngine(private val context: Context) {
             
             return ProtectionPhaseResult(true, features)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "反逆向配置失败", e)
-            return ProtectionPhaseResult(false, features, listOf("反逆向: ${e.message}"))
+            AppLogger.e(TAG, "Failed", e)
+            return ProtectionPhaseResult(false, features, listOf(": ${e.message}"))
         }
     }
     
     /**
-     * 运行时自保护 (RASP) 配置
+     *  (RASP) 
      */
     private fun performRaspSetup(
         config: AppHardeningConfig,
@@ -394,13 +394,13 @@ class AppHardeningEngine(private val context: Context) {
             
             return ProtectionPhaseResult(true, features)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "RASP 配置失败", e)
+            AppLogger.e(TAG, "RASP Failed", e)
             return ProtectionPhaseResult(false, features, listOf("RASP: ${e.message}"))
         }
     }
     
     /**
-     * 环境检测配置
+     * 
      */
     private fun performEnvironmentDetectionSetup(
         config: AppHardeningConfig,
@@ -427,13 +427,13 @@ class AppHardeningEngine(private val context: Context) {
             
             return ProtectionPhaseResult(true, features)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "环境检测配置失败", e)
-            return ProtectionPhaseResult(false, features, listOf("环境检测: ${e.message}"))
+            AppLogger.e(TAG, "Failed", e)
+            return ProtectionPhaseResult(false, features, listOf(": ${e.message}"))
         }
     }
     
     /**
-     * 写入加固元数据
+     * 
      */
     private fun writeHardeningMetadata(
         config: AppHardeningConfig,
@@ -459,14 +459,14 @@ class AppHardeningEngine(private val context: Context) {
             appendLine("  \"responseDelay\": ${config.responseDelay},")
             appendLine("  \"enableHoneypot\": ${config.enableHoneypot},")
             appendLine("  \"enableSelfDestruct\": ${config.enableSelfDestruct},")
-            // 反逆向
+            // Note
             appendLine("  \"antiDebugMultiLayer\": ${config.antiDebugMultiLayer},")
             appendLine("  \"antiFridaAdvanced\": ${config.antiFridaAdvanced},")
             appendLine("  \"antiXposedDeep\": ${config.antiXposedDeep},")
             appendLine("  \"antiMagiskDetect\": ${config.antiMagiskDetect},")
             appendLine("  \"antiMemoryDump\": ${config.antiMemoryDump},")
             appendLine("  \"antiScreenCapture\": ${config.antiScreenCapture},")
-            // 环境检测
+            // Note
             appendLine("  \"detectEmulatorAdvanced\": ${config.detectEmulatorAdvanced},")
             appendLine("  \"detectVirtualApp\": ${config.detectVirtualApp},")
             appendLine("  \"detectUSBDebugging\": ${config.detectUSBDebugging},")
@@ -492,7 +492,7 @@ class AppHardeningEngine(private val context: Context) {
     }
     
     /**
-     * 计算反逆向检查总数
+     * 
      */
     private fun countAntiReverseChecks(config: AppHardeningConfig): Int {
         var count = 0
@@ -511,7 +511,7 @@ class AppHardeningEngine(private val context: Context) {
     }
     
     /**
-     * 保护阶段结果
+     * 
      */
     data class ProtectionPhaseResult(
         val success: Boolean,
@@ -521,7 +521,7 @@ class AppHardeningEngine(private val context: Context) {
     )
     
     /**
-     * 代码混淆结果
+     * 
      */
     data class CodeObfuscationResult(
         val success: Boolean,

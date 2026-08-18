@@ -1019,7 +1019,7 @@ private fun getFrameworkDisplayName(framework: FrontendFramework): String {
         FrontendFramework.ANGULAR -> "Angular"
         FrontendFramework.SVELTE -> "Svelte"
         FrontendFramework.VITE -> "Vite"
-        FrontendFramework.UNKNOWN -> "静态网站"
+        FrontendFramework.UNKNOWN -> "Website"
     }
 }
 

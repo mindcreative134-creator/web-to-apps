@@ -63,13 +63,13 @@ fun DataBackupCard(
                 result.onSuccess { exportResult ->
                     Toast.makeText(
                         context,
-                        "导出成功！共 ${exportResult.appCount} 个应用，${exportResult.resourceCount} 个资源文件",
+                        "Exported successfully！ ${exportResult.appCount} App，${exportResult.resourceCount} ",
                         Toast.LENGTH_LONG
                     ).show()
                 }.onFailure { e ->
                     Toast.makeText(
                         context,
-                        "导出失败: ${e.message}",
+                        "Failed to export: ${e.message}",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -100,13 +100,13 @@ fun DataBackupCard(
                 result.onSuccess { importResult ->
                     Toast.makeText(
                         context,
-                        "导入成功！共导入 ${importResult.importedCount}/${importResult.totalCount} 个应用",
+                        "ImportSuccess！Import ${importResult.importedCount}/${importResult.totalCount} App",
                         Toast.LENGTH_LONG
                     ).show()
                 }.onFailure { e ->
                     Toast.makeText(
                         context,
-                        "导入失败: ${e.message}",
+                        "ImportFailed: ${e.message}",
                         Toast.LENGTH_LONG
                     ).show()
                 }

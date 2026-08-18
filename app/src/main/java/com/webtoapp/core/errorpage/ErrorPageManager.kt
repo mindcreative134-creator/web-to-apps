@@ -1,19 +1,17 @@
 package com.webtoapp.core.errorpage
 
-import com.webtoapp.util.upgradeRemoteHttpToHttps
-
 /**
- * 网络错误页管理器
- * Material Design 3 风格 + 多语言支持 (中/英/阿)
+ * Error
+ * Material Design 3  +  (//)
  */
 class ErrorPageManager(private val config: ErrorPageConfig) {
 
     /**
-     * 生成完整的错误页 HTML
-     * @param errorCode WebView 错误码
-     * @param description 错误描述
-     * @param failedUrl 失败的原始 URL
-     * @return 完整的 HTML 字符串，或 null（DEFAULT 模式不拦截）
+     * Error HTML
+     * @param errorCode WebView Error
+     * @param description Error
+     * @param failedUrl Failed URL
+     * @return  HTML ， null（DEFAULT ）
      */
     @Suppress("UNUSED_PARAMETER")
     fun generateErrorPage(errorCode: Int, description: String, failedUrl: String?): String? {
@@ -25,7 +23,7 @@ class ErrorPageManager(private val config: ErrorPageConfig) {
         }
     }
 
-    // ======================== i18n 字符串 ========================
+    // ======================== i18n  ========================
 
     private data class I18nStrings(
         val title: String,
@@ -54,7 +52,19 @@ class ErrorPageManager(private val config: ErrorPageConfig) {
                 dir = "rtl",
                 langCode = "ar"
             )
-            "ENGLISH" -> I18nStrings(
+            "HINDI" -> I18nStrings(
+                title = "यह साइट उपलब्ध नहीं है",
+                subtitle = "कृपया अपना इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें",
+                retryButton = "पुनः प्रयास करें",
+                autoRetryPrefix = "पुनः प्रयास ",
+                autoRetrySuffix = " सेकंड में",
+                gameLink = "प्रतीक्षा करते समय गेम खेलें",
+                gameLabel = "गेम",
+                gameClose = "बंद करें",
+                dir = "ltr",
+                langCode = "hi"
+            )
+            else -> I18nStrings(
                 title = "This site can\u2019t be reached",
                 subtitle = "Check your internet connection and try again",
                 retryButton = "Retry",
@@ -66,22 +76,10 @@ class ErrorPageManager(private val config: ErrorPageConfig) {
                 dir = "ltr",
                 langCode = "en"
             )
-            else -> I18nStrings(
-                title = "无法访问此网站",
-                subtitle = "请检查网络连接后重试",
-                retryButton = "重试",
-                autoRetryPrefix = "将在 ",
-                autoRetrySuffix = " 秒后重试",
-                gameLink = "等待时玩个小游戏",
-                gameLabel = "小游戏",
-                gameClose = "关闭",
-                dir = "ltr",
-                langCode = "zh"
-            )
         }
     }
 
-    // ======================== Material Design 3 页面 ========================
+    // ======================== Material Design 3  ========================
 
     private fun generateBuiltInPage(errorCode: Int, description: String, failedUrl: String?): String {
         val style = config.builtInStyle
@@ -91,13 +89,12 @@ class ErrorPageManager(private val config: ErrorPageConfig) {
         val gameType = config.miniGameType
         val autoRetry = config.autoRetrySeconds
 
-        // 如果是旧风格（非 Material），委托给 ErrorPageStyles
+        // Material Design or custom styles
         if (style != ErrorPageStyle.MATERIAL) {
             return generateLegacyPage(style, strings, retryBtnText, showGame, gameType, autoRetry, failedUrl)
         }
 
         val safeUrl = failedUrl
-            ?.let { upgradeRemoteHttpToHttps(it) }
             ?.replace("'", "\\'")
             ?.replace("\"", "&quot;")
             ?: ""
@@ -189,7 +186,7 @@ body{
 
 @keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
 
-/* 游戏容器 */
+/*  */
 .game-overlay{
     position:fixed;top:0;left:0;width:100%;height:100%;z-index:100;
     display:none;flex-direction:column;align-items:center;justify-content:center;
@@ -276,7 +273,7 @@ function startGame(){
         """.trimIndent()
     }
 
-    // ======================== 旧风格兼容 ========================
+    // ========================  ========================
 
     private fun generateLegacyPage(
         style: ErrorPageStyle,
@@ -292,7 +289,6 @@ function startGame(){
         val gameJs = if (showGame) ErrorPageGames.getGameJs(gameType) else ""
 
         val safeUrl = failedUrl
-            ?.let { upgradeRemoteHttpToHttps(it) }
             ?.replace("'", "\\'")
             ?.replace("\"", "&quot;")
             ?: ""
@@ -327,7 +323,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;d
 .game-link:hover,.game-link:active{opacity:0.8;}
 @keyframes fadeUp{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);}}
 
-/* 游戏容器 */
+/*  */
 .game-overlay{
     position:fixed;top:0;left:0;width:100%;height:100%;z-index:100;
     display:none;flex-direction:column;align-items:center;justify-content:center;
@@ -403,7 +399,7 @@ function startGame(){
     }
 
     /**
-     * 生成自定义媒体错误页
+     * CustomError
      */
     private fun generateMediaPage(failedUrl: String?): String {
         val strings = getStrings()
@@ -411,7 +407,6 @@ function startGame(){
         val retryBtnText = config.retryButtonText.ifBlank { strings.retryButton }
         val isVideo = mediaPath.endsWith(".mp4") || mediaPath.endsWith(".webm")
         val safeUrl = failedUrl
-            ?.let { upgradeRemoteHttpToHttps(it) }
             ?.replace("'", "\\'")
             ?.replace("\"", "&quot;")
             ?: ""

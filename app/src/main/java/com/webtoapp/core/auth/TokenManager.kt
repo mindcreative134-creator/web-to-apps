@@ -8,10 +8,10 @@ import com.webtoapp.core.logging.AppLogger
 import java.util.UUID
 
 /**
- * 认证令牌存储。
+ * 。
  *
- * 优先使用 EncryptedSharedPreferences。
- * 如果安全存储不可用，则敏感登录数据只保留在内存中，不再静默回退到明文磁盘。
+ *  EncryptedSharedPreferences。
+ * ，Login，。
  */
 class TokenManager(context: Context) {
 
@@ -46,7 +46,7 @@ class TokenManager(context: Context) {
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
     } catch (e: Exception) {
-        AppLogger.e(TAG, "EncryptedSharedPreferences 不可用，敏感登录数据将不再落明文磁盘", e)
+        AppLogger.e(TAG, "EncryptedSharedPreferences ，Login", e)
         null
     }
 
@@ -75,7 +75,7 @@ class TokenManager(context: Context) {
     private fun warnInMemoryFallbackOnce() {
         if (!warnedInMemoryFallback) {
             warnedInMemoryFallback = true
-            AppLogger.w(TAG, "安全存储不可用，登录态和用户信息只在当前进程内保留")
+            AppLogger.w(TAG, "，LoginCurrent")
         }
     }
 

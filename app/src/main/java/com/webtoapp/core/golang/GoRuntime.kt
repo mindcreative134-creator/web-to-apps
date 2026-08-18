@@ -16,10 +16,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Go Web 应用运行时管理器
+ * Go Web App
  *
- * Go 编译为静态链接的原生 ELF 二进制，不需要运行时解释器。
- * 用户提供预编译的 ARM/ARM64 二进制文件，通过 ProcessBuilder 直接执行。
+ * Go Link ELF ，。
+ *  ARM/ARM64 ， ProcessBuilder 。
  */
 class GoRuntime(private val context: Context) {
 
@@ -44,20 +44,20 @@ class GoRuntime(private val context: Context) {
     private val goOutputBuffer = StringBuffer()
     private val goStderrBuffer = StringBuffer()
 
-    // ==================== 公开 API ====================
+    // ====================  API ====================
 
     fun getProjectsDir(): File = File(context.filesDir, "go_projects").also { it.mkdirs() }
 
     fun getProjectDir(projectId: String): File = File(getProjectsDir(), projectId)
 
     /**
-     * 启动 Go 服务器
+     *  Go 
      *
-     * @param projectDir Go 项目根目录
-     * @param binaryName 预编译二进制文件名
-     * @param port 监听端口（0=自动分配）
-     * @param envVars 额外环境变量
-     * @return 实际使用的端口号，失败返回 -1
+     * @param projectDir Go 
+     * @param binaryName 
+     * @param port （0=）
+     * @param envVars 
+     * @return ，FailedBack -1
      */
     suspend fun startServer(
         projectDir: String,
@@ -71,32 +71,32 @@ class GoRuntime(private val context: Context) {
 
             val projDir = File(projectDir)
 
-            // 验证并准备二进制
+            // Note
             val binaryPath = GoDependencyManager.prepareBinary(context, projDir, binaryName)
             if (binaryPath == null) {
-                _serverState.value = ServerState.Error("Go 二进制无效或 ABI 不兼容")
+                _serverState.value = ServerState.Error("Go None ABI ")
                 return@withContext -1
             }
 
-            // 分配端口
+            // Note
             val projectId = projDir.name
             val serverPort = PortManager.allocateForGo(projectId, port)
             if (serverPort < 0) {
-                _serverState.value = ServerState.Error("无法分配端口")
+                _serverState.value = ServerState.Error("None")
                 return@withContext -1
             }
             currentPort = serverPort
 
             val command = listOf(binaryPath)
 
-            AppLogger.i(TAG, "启动 Go 服务器: $binaryPath")
-            AppLogger.i(TAG, "工作目录: $projectDir, 端口: $serverPort")
-            ShellLogger.i(TAG, "启动 Go 服务器: $binaryPath, 端口: $serverPort")
+            AppLogger.i(TAG, " Go : $binaryPath")
+            AppLogger.i(TAG, ": $projectDir, : $serverPort")
+            ShellLogger.i(TAG, " Go : $binaryPath, : $serverPort")
 
             val processBuilder = ProcessBuilder(command)
             processBuilder.directory(projDir)
 
-            // 设置环境变量
+            // Settings
             val env = processBuilder.environment()
             env["PORT"] = serverPort.toString()
             env["HOST"] = "127.0.0.1"
@@ -105,14 +105,14 @@ class GoRuntime(private val context: Context) {
             env["HOME"] = context.filesDir.absolutePath
             env["TMPDIR"] = context.cacheDir.absolutePath
 
-            // 用户自定义环境变量
+            // Custom
             envVars.forEach { (k, v) -> env[k] = v }
 
             goOutputBuffer.setLength(0)
             goStderrBuffer.setLength(0)
             goProcess = processBuilder.start()
 
-            // stdout 日志线程
+            // stdout 
             goProcess?.inputStream?.let { stream ->
                 Thread {
                     try {
@@ -125,7 +125,7 @@ class GoRuntime(private val context: Context) {
                 }.apply { isDaemon = true; start() }
             }
 
-            // stderr 日志线程
+            // stderr 
             goProcess?.errorStream?.let { stream ->
                 Thread {
                     try {
@@ -138,24 +138,24 @@ class GoRuntime(private val context: Context) {
                 }.apply { isDaemon = true; start() }
             }
 
-            // 等待服务器就绪
+            // Note
             val ready = waitForServerReady(serverPort)
             if (ready) {
                 val pid = getProcessPid(goProcess)
                 goProcess?.let { PortManager.registerProcess(serverPort, it, pid) }
                 _serverState.value = ServerState.Running(serverPort, pid)
-                AppLogger.i(TAG, "Go 服务器已启动: 127.0.0.1:$serverPort (PID: $pid)")
-                ShellLogger.i(TAG, "Go 服务器已启动: 127.0.0.1:$serverPort")
+                AppLogger.i(TAG, "Go : 127.0.0.1:$serverPort (PID: $pid)")
+                ShellLogger.i(TAG, "Go : 127.0.0.1:$serverPort")
                 serverPort
             } else {
                 stopServer()
-                _serverState.value = ServerState.Error("Go 服务器启动超时")
+                _serverState.value = ServerState.Error("Go ")
                 -1
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, "启动 Go 服务器失败", e)
-            ShellLogger.e(TAG, "启动 Go 服务器失败: ${e.message}")
-            _serverState.value = ServerState.Error("启动失败: ${e.message}")
+            AppLogger.e(TAG, " Go Failed", e)
+            ShellLogger.e(TAG, " Go Failed: ${e.message}")
+            _serverState.value = ServerState.Error("Failed: ${e.message}")
             -1
         }
     }
@@ -168,11 +168,11 @@ class GoRuntime(private val context: Context) {
                     Thread.sleep(200)
                     if (process.isAliveCompat()) process.destroyForciblyCompat()
                 } catch (e: Exception) { AppLogger.d(TAG, "Force kill Go process failed", e) }
-                AppLogger.i(TAG, "Go 服务器已停止")
-                ShellLogger.i(TAG, "Go 服务器已停止")
+                AppLogger.i(TAG, "Go ")
+                ShellLogger.i(TAG, "Go ")
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "停止 Go 服务器异常: ${e.message}")
+            AppLogger.w(TAG, " Go : ${e.message}")
         } finally {
             if (currentPort > 0) PortManager.release(currentPort)
             goProcess = null
@@ -191,11 +191,11 @@ class GoRuntime(private val context: Context) {
         return if (isServerRunning() && currentPort > 0) "http://127.0.0.1:$currentPort" else null
     }
 
-    // ==================== 项目检测 ====================
+    // ====================  ====================
 
     /**
-     * 在项目目录中检测可执行的 Go 二进制
-     * @return 二进制文件名，未找到返回 null
+     *  Go 
+     * @return ，Back null
      */
     fun detectBinary(projectDir: File): String? {
         val searchDirs = listOf(
@@ -209,7 +209,7 @@ class GoRuntime(private val context: Context) {
                 if (file.isFile && file.length() > 1000) {
                     val elfInfo = GoDependencyManager.parseElf(file)
                     if (elfInfo.isValid && GoDependencyManager.isCompatible(elfInfo)) {
-                        AppLogger.i(TAG, "检测到 Go 二进制: ${file.name} (${elfInfo.abiName})")
+                        AppLogger.i(TAG, " Go : ${file.name} (${elfInfo.abiName})")
                         return file.name
                     }
                 }
@@ -219,7 +219,7 @@ class GoRuntime(private val context: Context) {
     }
 
     /**
-     * 检测 Go 框架类型
+     *  Go 
      */
     fun detectFramework(projectDir: File): String {
         val goMod = File(projectDir, "go.mod")
@@ -252,7 +252,7 @@ class GoRuntime(private val context: Context) {
     }
 
     /**
-     * 检测静态文件目录
+     * 
      */
     fun detectStaticDir(projectDir: File): String {
         val candidates = listOf("static", "public", "web", "dist", "assets", "www")
@@ -266,7 +266,7 @@ class GoRuntime(private val context: Context) {
     }
 
     /**
-     * 导入 Go 项目
+     * Import Go 
      */
     fun createProject(projectId: String, sourceDir: File): File {
         val projectDir = File(getProjectsDir(), projectId)
@@ -285,25 +285,25 @@ class GoRuntime(private val context: Context) {
                 destFile.parentFile?.mkdirs()
                 file.copyTo(destFile, overwrite = true)
             }
-        AppLogger.i(TAG, "Go 项目文件已复制到: ${projectDir.absolutePath}")
+        AppLogger.i(TAG, "Go Copied: ${projectDir.absolutePath}")
         return projectDir
     }
 
     /**
-     * 生成 Go 项目预览 HTML
+     *  Go  HTML
      */
     fun generatePreviewHtml(projectDir: File, framework: String, binaryName: String): String {
         val goMod = File(projectDir, "go.mod")
         val goModContent = if (goMod.exists()) {
-            try { goMod.readText().take(4000) } catch (_: Exception) { "# 无法读取" }
-        } else "# 无 go.mod"
+            try { goMod.readText().take(4000) } catch (_: Exception) { "# None" }
+        } else "# None go.mod"
 
         val mainGo = listOf("main.go", "server.go", "app.go")
             .map { File(projectDir, it) }
             .firstOrNull { it.exists() }
         val sourceCode = if (mainGo != null) {
-            try { mainGo.readText().take(8000) } catch (_: Exception) { "// 无法读取" }
-        } else "// 未找到入口文件"
+            try { mainGo.readText().take(8000) } catch (_: Exception) { "// None" }
+        } else "// "
 
         val fileList = projectDir.walkTopDown()
             .filter { it.isFile }
@@ -318,32 +318,32 @@ class GoRuntime(private val context: Context) {
         val filesHtml = fileList.joinToString("\n") { "  <li>$it</li>" }
 
         val statusBadge = if (binaryDetected != null) {
-            """<span class="badge ready">二进制就绪: $binaryDetected</span>"""
+            """<span class="badge ready">: $binaryDetected</span>"""
         } else {
-            """<span class="badge warn">未检测到可执行二进制</span>"""
+            """<span class="badge warn"></span>"""
         }
 
         val entryFileName = mainGo?.name ?: "main.go"
         val fileCount = "${fileList.size}${if (fileList.size >= 30) "+" else ""}"
         val tipText = if (binaryDetected != null) {
-            "已检测到预编译二进制 ($binaryDetected)，可直接启动服务器。"
+            " ($binaryDetected)，。"
         } else {
-            "需要提供预编译的 ARM/ARM64 二进制文件才能运行。"
+            " ARM/ARM64 。"
         }
 
         return """<!DOCTYPE html>
 <html lang="zh"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>$frameworkLabel - Go 项目预览</title>
+<title>$frameworkLabel - Go </title>
 <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,system-ui,sans-serif;background:#0d1117;color:#c9d1d9;padding:16px;line-height:1.6}.header{text-align:center;padding:24px 0;border-bottom:1px solid #30363d;margin-bottom:20px}.header h1{font-size:22px;color:#00ADD8;margin-bottom:8px}.badge{display:inline-block;background:#00ADD8;color:#fff;padding:4px 12px;border-radius:12px;font-size:13px;margin:4px}.badge.warn{background:#d29922}.badge.ready{background:#2ea043}.section{background:#161b22;border:1px solid #30363d;border-radius:8px;margin-bottom:16px;overflow:hidden}.section-title{padding:12px 16px;background:#21262d;font-weight:600;font-size:14px;color:#8b949e;border-bottom:1px solid #30363d}pre{padding:16px;overflow-x:auto;font-size:13px;font-family:'SF Mono',Consolas,monospace;white-space:pre-wrap;word-break:break-all;color:#c9d1d9;max-height:400px;overflow-y:auto}ul{padding:12px 16px 12px 32px;font-size:13px}li{padding:2px 0;color:#8b949e}.tip{background:#1a2332;border:1px solid #00ADD8;border-radius:8px;padding:16px;margin-top:16px;font-size:13px;color:#00ADD8}</style></head><body>
-<div class="header"><h1>🔵 $frameworkLabel Go 项目</h1><span class="badge">$frameworkLabel</span>$statusBadge</div>
+<div class="header"><h1>🔵 $frameworkLabel Go </h1><span class="badge">$frameworkLabel</span>$statusBadge</div>
 <div class="section"><div class="section-title">📄 $entryFileName</div><pre>$escapedSource</pre></div>
 <div class="section"><div class="section-title">📦 go.mod</div><pre>$escapedGoMod</pre></div>
-<div class="section"><div class="section-title">📁 项目文件 ($fileCount)</div><ul>$filesHtml</ul></div>
-<div class="tip">💡 此项目是 $frameworkLabel Go 后端应用。$tipText</div>
+<div class="section"><div class="section-title">📁  ($fileCount)</div><ul>$filesHtml</ul></div>
+<div class="tip">💡  $frameworkLabel Go App。$tipText</div>
 </body></html>"""
     }
 
-    // ==================== 内部方法 ====================
+    // ====================  ====================
 
     private suspend fun waitForServerReady(port: Int): Boolean {
         repeat(MAX_HEALTH_CHECK_RETRIES) { attempt ->
@@ -356,7 +356,7 @@ class GoRuntime(private val context: Context) {
                 conn.requestMethod = "GET"
                 val code = conn.responseCode
                 if (code in 200..499) {
-                    AppLogger.i(TAG, "Go 服务器就绪 (尝试 ${attempt + 1})")
+                    AppLogger.i(TAG, "Go  ( ${attempt + 1})")
                     return true
                 }
             } catch (e: Exception) {
@@ -371,13 +371,13 @@ class GoRuntime(private val context: Context) {
                     Thread.sleep(200)
                     val stdout = goOutputBuffer.toString().trim().ifEmpty { "(no stdout)" }
                     val stderr = goStderrBuffer.toString().trim().ifEmpty { "(no stderr)" }
-                    AppLogger.e(TAG, "Go 进程意外退出, exitCode=$exitCode\nstdout: $stdout\nstderr: $stderr")
+                    AppLogger.e(TAG, "Go , exitCode=$exitCode\nstdout: $stdout\nstderr: $stderr")
                     return false
                 }
             }
             delay(HEALTH_CHECK_INTERVAL_MS)
         }
-        AppLogger.e(TAG, "Go 服务器启动超时 (${MAX_HEALTH_CHECK_RETRIES * HEALTH_CHECK_INTERVAL_MS}ms)")
+        AppLogger.e(TAG, "Go  (${MAX_HEALTH_CHECK_RETRIES * HEALTH_CHECK_INTERVAL_MS}ms)")
         return false
     }
 

@@ -21,15 +21,15 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * 依赖下载专用通知管理器
  * 
- * 通知栏实时显示：
- * - 文件名 + 进度百分比
- * - 已下载 / 总大小
- * - 下载速度
- * - ETA 倒计时
- * - 下载 URL
- * - 暂停/继续 Action 按钮
+ * 
+ * ：
+ * -  + 
+ * -  / 
+ * - 
+ * - ETA 
+ * -  URL
+ * - / Action 
  */
 @SuppressLint("StaticFieldLeak")
 class DependencyDownloadNotification private constructor(private val context: Context) {
@@ -63,7 +63,7 @@ class DependencyDownloadNotification private constructor(private val context: Co
         observeEngine()
     }
     
-    // ==================== 初始化 ====================
+    // ====================  ====================
     
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -100,7 +100,7 @@ class DependencyDownloadNotification private constructor(private val context: Co
         )
     }
     
-    // ==================== 状态监听 ====================
+    // ====================  ====================
     
     private fun observeEngine() {
         scope.launch {
@@ -117,7 +117,7 @@ class DependencyDownloadNotification private constructor(private val context: Co
         }
     }
     
-    // ==================== 通知构建 ====================
+    // ==================== Build ====================
     
     private fun hasPermission(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -136,7 +136,7 @@ class DependencyDownloadNotification private constructor(private val context: Co
         val etaText = DependencyDownloadEngine.formatEta(dl.etaSeconds)
         val startText = DependencyDownloadEngine.formatTime(dl.startTimeMillis)
         
-        // BigText 详情
+        // BigText 
         val details = buildString {
             append("$sizeText · $speedText · ${AppStringsProvider.current().depDownloadRemaining} $etaText\n")
             append("${AppStringsProvider.current().depDownloadStarted}: $startText\n")

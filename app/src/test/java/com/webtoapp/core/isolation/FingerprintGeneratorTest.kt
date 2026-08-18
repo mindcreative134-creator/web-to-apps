@@ -42,9 +42,9 @@ class FingerprintGeneratorTest {
     fun `supported countries include key entries`() {
         val countries = FingerprintGenerator.getSupportedCountries()
 
-        assertThat(countries).contains("中国")
-        assertThat(countries).contains("美国")
-        assertThat(countries).contains("欧洲")
-        assertThat(countries).contains("亚洲")
+        assertThat(countries).contains("India")
+        assertThat(countries).contains("United States")
+        assertThat(countries).contains("Europe")
+        assertThat(countries).contains("Asia")
     }
 }

@@ -195,9 +195,9 @@ fun SearchUsersSheet(
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.Sort, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                         val sortOptions = listOf(
-                            "relevance" to "相关度",
-                            "newest" to "最新",
-                            "likes" to "最多点赞",
+                            "relevance" to "",
+                            "newest" to "",
+                            "likes" to "",
                         )
                         sortOptions.forEach { (key, label) ->
                             val isSelected = selectedSortBy == key

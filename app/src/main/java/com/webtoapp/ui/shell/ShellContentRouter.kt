@@ -46,7 +46,7 @@ fun ShellContentRouter(
         }
         appType == "GALLERY" -> {
             // Gallery appmode
-            AppLogger.d("ShellScreen", "进入 GALLERY 分支，显示 ShellGalleryPlayer")
+            AppLogger.d("ShellScreen", " GALLERY ， ShellGalleryPlayer")
             ShellGalleryPlayer(
                 galleryConfig = config.galleryConfig,
                 onBack = onActivityFinish
@@ -110,7 +110,7 @@ fun ShellContentRouter(
             )
         }
         appType == "PYTHON_APP" -> {
-            AppLogger.i("ShellScreen", "进入 PYTHON_APP 分支，启动 PythonAppShellMode")
+            AppLogger.i("ShellScreen", " PYTHON_APP ， PythonAppShellMode")
             AppLogger.i("ShellScreen", "pythonAppConfig: framework=${config.pythonAppConfig.framework}, entry=${config.pythonAppConfig.entryFile}, module=${config.pythonAppConfig.entryModule}, server=${config.pythonAppConfig.serverType}, port=${config.pythonAppConfig.port}")
             PythonAppShellMode(
                 config = config,
@@ -124,7 +124,7 @@ fun ShellContentRouter(
             )
         }
         appType == "GO_APP" -> {
-            AppLogger.i("ShellScreen", "进入 GO_APP 分支，启动 GoAppShellMode")
+            AppLogger.i("ShellScreen", " GO_APP ， GoAppShellMode")
             GoAppShellMode(
                 config = config,
                 webViewConfig = webViewConfig,
@@ -137,7 +137,7 @@ fun ShellContentRouter(
             )
         }
         appType == "MULTI_WEB" -> {
-            AppLogger.i("ShellScreen", "进入 MULTI_WEB 分支，启动 MultiWebShellMode, mode=${config.multiWebConfig.displayMode}, sites=${config.multiWebConfig.sites.size}")
+            AppLogger.i("ShellScreen", " MULTI_WEB ， MultiWebShellMode, mode=${config.multiWebConfig.displayMode}, sites=${config.multiWebConfig.sites.size}")
             MultiWebShellMode(
                 config = config,
                 webViewConfig = webViewConfig,
@@ -171,7 +171,7 @@ fun ShellContentRouter(
         else -> {
             // WebView( app)
             val resolvedUrl = normalizeShellTargetUrlForSecurity(deepLinkUrl ?: config.targetUrl)
-            AppLogger.d("ShellScreen", "进入 WebView 分支 (else)，加载 URL: $resolvedUrl")
+            AppLogger.d("ShellScreen", " WebView  (else)， URL: $resolvedUrl")
             // for setOnChildScrollUpCallback WebView
             var swipeChildWebView: WebView? = null
             AndroidView(

@@ -144,8 +144,8 @@ internal fun MyModulesSheet(
     moduleToDelete?.let { module ->
         ItemDeleteConfirmDialog(
             itemName = module.name,
-            storeName = "市场",
-            actionVerb = "安装此模块",
+            storeName = "",
+            actionVerb = "",
             isDeleting = isDeleting,
             onConfirm = {
                 isDeleting = true
@@ -180,7 +180,7 @@ internal fun MyModulesSheet(
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        "${myModules.size} 个模块",
+                        "${myModules.size} ",
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
@@ -196,7 +196,7 @@ internal fun MyModulesSheet(
                     totalDownloads = totalDownloads,
                     avgRating = avgRating,
                     totalLikes = totalLikes,
-                    downloadLabel = "总安装"
+                    downloadLabel = ""
                 )
             }
 
@@ -204,14 +204,14 @@ internal fun MyModulesSheet(
 
             // contentstate( )
             if (isLoading) {
-                PublishedItemLoadingState("加载我的模块...")
+                PublishedItemLoadingState("My Profile...")
             } else if (errorMsg != null) {
                 PublishedItemErrorState(errorMsg) { loadMyModules() }
             } else if (myModules.isEmpty()) {
                 PublishedItemEmptyState(
                     icon = Icons.Outlined.Extension,
                     title = AppStringsProvider.current().storeNoPublishedModules,
-                    subtitle = "将你开发的扩展模块发布到市场\n让更多用户体验你的创意",
+                    subtitle = "Extension Modules\n",
                     onAction = onDismiss
                 )
             } else {

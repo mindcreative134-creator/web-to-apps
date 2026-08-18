@@ -1586,7 +1586,7 @@ fun FilePreviewPanel(
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            "${content.lines().size} 行 · ${file.formatSize()}",
+                            "${content.lines().size}  · ${file.formatSize()}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline
                         )

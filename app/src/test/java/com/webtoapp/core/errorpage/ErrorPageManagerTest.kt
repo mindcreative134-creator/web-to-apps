@@ -37,14 +37,14 @@ class ErrorPageManagerTest {
             ErrorPageConfig(
                 mode = ErrorPageMode.CUSTOM_MEDIA,
                 customMediaPath = "/storage/error.mp4",
-                retryButtonText = "重试加载"
+                retryButtonText = "Retry Loading"
             )
         )
 
         val html = manager.generateErrorPage(-6, "timeout", "https://example.com")
 
         assertThat(html).contains("<video")
-        assertThat(html).contains("重试加载")
+        assertThat(html).contains("Retry Loading")
         assertThat(html).contains("/storage/error.mp4")
     }
 
@@ -71,7 +71,7 @@ class ErrorPageManagerTest {
                 builtInStyle = ErrorPageStyle.NEON,
                 showMiniGame = true,
                 miniGameType = MiniGameType.MAZE,
-                retryButtonText = "再试一次",
+                retryButtonText = "Try Again",
                 autoRetrySeconds = 5
             )
         )
@@ -82,13 +82,30 @@ class ErrorPageManagerTest {
             "https://example.com/path?x='1'&y=\"2\""
         )
 
-        assertThat(html).contains("再试一次")
-        assertThat(html).contains("将在 ")
-        assertThat(html).contains(" 秒后重试")
+        assertThat(html).contains("Try Again")
+        assertThat(html).contains("Retrying in ")
         assertThat(html).contains("showGame()")
         assertThat(html).contains("gameCanvas")
         assertThat(html).contains("\\'1\\'")
         assertThat(html).contains("&quot;2&quot;")
+    }
+
+    @Test
+    fun `builtin mode supports hindi localization`() {
+        val manager = ErrorPageManager(
+            ErrorPageConfig(
+                mode = ErrorPageMode.BUILTIN_STYLE,
+                language = "HINDI",
+                showMiniGame = true,
+                autoRetrySeconds = 5
+            )
+        )
+
+        val html = manager.generateErrorPage(-2, "dns", "https://example.com")
+
+        assertThat(html).contains("यह साइट उपलब्ध नहीं है")
+        assertThat(html).contains("पुनः प्रयास करें")
+        assertThat(html).contains("पुनः प्रयास ")
     }
 
     @Test
@@ -103,7 +120,7 @@ class ErrorPageManagerTest {
 
         val html = manager.generateErrorPage(-2, "dns", "https://example.com")
 
-        assertThat(html).doesNotContain("自动重试中")
+        assertThat(html).doesNotContain("id=\"autoRetry\"")
         assertThat(html).doesNotContain("showGame()")
         assertThat(html).doesNotContain("gameOverlay")
     }

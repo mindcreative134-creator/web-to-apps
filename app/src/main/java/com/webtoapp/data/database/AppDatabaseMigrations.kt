@@ -5,15 +5,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.webtoapp.core.logging.AppLogger
 
 /**
- * Android 壳应用数据库迁移定义
+ * Android App
  * 
- * 版本记录：
- * - 28: 引入 AppUsageStats, AppHealthRecords
- * - 29: 添加 cloudConfig
- * - 30: 添加 multiWebConfig
- * - 31: 添加 browserDisguiseConfig
- * - 32: 添加 deviceDisguiseConfig
- * - 33: 添加 extensionEnabled
+ * Version：
+ * - 28:  AppUsageStats, AppHealthRecords
+ * - 29:  cloudConfig
+ * - 30:  multiWebConfig
+ * - 31:  browserDisguiseConfig
+ * - 32:  deviceDisguiseConfig
+ * - 33:  extensionEnabled
  */
 object AppDatabaseMigrations {
 
@@ -29,7 +29,7 @@ object AppDatabaseMigrations {
                 try {
                     db.execSQL("ALTER TABLE web_apps ADD COLUMN $columnName $columnType DEFAULT $defaultValue")
                 } catch (e: Exception) {
-                    AppLogger.w("AppDatabase", "迁移 $startVersion->$endVersion 跳过列 $columnName: ${e.message}")
+                    AppLogger.w("AppDatabase", " $startVersion->$endVersion  $columnName: ${e.message}")
                 }
             }
         }
@@ -37,7 +37,7 @@ object AppDatabaseMigrations {
 
     val MIGRATION_28_29 = object : Migration(28, 29) {
         override fun migrate(db: SupportSQLiteDatabase) {
-            AppLogger.i("AppDatabase", "迁移 28->29: 添加使用统计和健康检测表")
+            AppLogger.i("AppDatabase", " 28->29: ")
 
             db.execSQL(
                 """
@@ -75,7 +75,7 @@ object AppDatabaseMigrations {
             db.execSQL("CREATE INDEX IF NOT EXISTS index_app_health_records_appId ON app_health_records(appId)")
             db.execSQL("CREATE INDEX IF NOT EXISTS index_app_health_records_checkedAt ON app_health_records(checkedAt)")
 
-            AppLogger.i("AppDatabase", "迁移 28->29 完成")
+            AppLogger.i("AppDatabase", " 28->29 ")
         }
     }
 
@@ -90,7 +90,7 @@ object AppDatabaseMigrations {
                 db.execSQL("ALTER TABLE web_apps ADD COLUMN extensionEnabled INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("UPDATE web_apps SET extensionEnabled = 1 WHERE extensionModuleIds != '[]' AND extensionModuleIds != ''")
             } catch (e: Exception) {
-                AppLogger.w("AppDatabase", "迁移 33->34 跳过列 extensionEnabled: ${e.message}")
+                AppLogger.w("AppDatabase", " 33->34  extensionEnabled: ${e.message}")
             }
         }
     }

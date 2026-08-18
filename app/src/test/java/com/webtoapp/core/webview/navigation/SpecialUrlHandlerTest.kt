@@ -58,12 +58,12 @@ class SpecialUrlHandlerTest {
     }
 
     @Test
-    fun `system browser launch upgrades insecure http urls`() {
+    fun `system browser launch opens requested url`() {
         handler.openInSystemBrowser("http://example.com/path")
 
         val intent = shadowOf(application).nextStartedActivity
         assertThat(intent).isNotNull()
         assertThat(intent.action).isEqualTo(Intent.ACTION_VIEW)
-        assertThat(intent.dataString).isEqualTo("https://example.com/path")
+        assertThat(intent.dataString).isEqualTo("http://example.com/path")
     }
 }

@@ -25,7 +25,7 @@ class ScheduledStartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != AutoStartManager.ACTION_SCHEDULED_START) return
 
-        AppLogger.d(TAG, "收到定时启动广播")
+        AppLogger.d(TAG, "")
 
         // goAsync()
         val pendingResult = goAsync()
@@ -62,7 +62,7 @@ class ScheduledStartReceiver : BroadcastReceiver() {
             // ★ ：
             autoStartManager.rescheduleAfterTrigger()
         } catch (e: Exception) {
-            AppLogger.e(TAG, "定时启动处理异常", e)
+            AppLogger.e(TAG, "", e)
         } finally {
             try {
                 if (wakeLock.isHeld) wakeLock.release()
@@ -80,24 +80,24 @@ class ScheduledStartReceiver : BroadcastReceiver() {
         val config = try {
             ShellRuntimeServices.shellMode.getConfig()
         } catch (e: Exception) {
-            AppLogger.e(TAG, "获取 Shell 配置失败", e)
+            AppLogger.e(TAG, " Shell Failed", e)
             return
         }
 
         val autoStartConfig = config?.autoStartConfig
         if (autoStartConfig?.scheduledStartEnabled != true) {
-            AppLogger.d(TAG, "Shell 模式：定时自启动未启用，跳过")
+            AppLogger.d(TAG, "Shell ：Enable，")
             return
         }
 
         if (autoStartConfig.scheduledDays.contains(dayOfWeek)) {
-            AppLogger.d(TAG, "Shell 模式：今天(周$dayOfWeek)在启动日期列表中，启动应用")
+            AppLogger.d(TAG, "Shell ：($dayOfWeek)，App")
             AutoStartLauncher.launch(
                 context = context,
                 source = "ScheduledStart/Shell"
             )
         } else {
-            AppLogger.d(TAG, "Shell 模式：今天(周$dayOfWeek)不在启动日期列表中，跳过")
+            AppLogger.d(TAG, "Shell ：($dayOfWeek)，")
         }
     }
 
@@ -106,19 +106,19 @@ class ScheduledStartReceiver : BroadcastReceiver() {
      */
     private fun handleMainAppMode(context: Context, autoStartManager: AutoStartManager, dayOfWeek: Int) {
         val config = autoStartManager.getScheduledStartConfig() ?: run {
-            AppLogger.d(TAG, "主应用模式：无定时配置，跳过")
+            AppLogger.d(TAG, "App：None，")
             return
         }
 
         if (config.days.contains(dayOfWeek)) {
-            AppLogger.d(TAG, "主应用模式：今天(周$dayOfWeek)在启动日期列表中，启动应用 ${config.appId}")
+            AppLogger.d(TAG, "App：($dayOfWeek)，App ${config.appId}")
             AutoStartLauncher.launch(
                 context = context,
                 source = "ScheduledStart/Main",
                 appId = config.appId
             )
         } else {
-            AppLogger.d(TAG, "主应用模式：今天(周$dayOfWeek)不在启动日期列表中，跳过")
+            AppLogger.d(TAG, "App：($dayOfWeek)，")
         }
     }
 }

@@ -822,7 +822,7 @@ private fun ModulesTabContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "$total 个模块",
+                    "$total ",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

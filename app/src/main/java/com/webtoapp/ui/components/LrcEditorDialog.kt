@@ -89,7 +89,7 @@ fun LrcEditorDialog(
                 duration = this.duration.toLong()
             }
         } catch (e: Exception) {
-            AppLogger.e("LrcEditor", "初始化播放器失败", e)
+            AppLogger.e("LrcEditor", "Failed", e)
         }
     }
     
@@ -170,7 +170,7 @@ fun LrcEditorDialog(
             Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
                 // Note
                 TopAppBar(
-                    title = { Text("编辑 LRC") },
+                    title = { Text("Edit LRC") },
                     navigationIcon = {
                         IconButton(onClick = {
                             mediaPlayer?.release()
@@ -195,7 +195,7 @@ fun LrcEditorDialog(
                             ) {
                                 Icon(Icons.Default.Save, null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("保存")
+                                Text("Save")
                             }
                         }
                     }
@@ -223,7 +223,7 @@ fun LrcEditorDialog(
                         Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
                             Text(bgm.name, style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "${editingLines.size} 行歌词",
+                                "${editingLines.size} ",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -238,7 +238,7 @@ fun LrcEditorDialog(
                                 selectedLineIndex = editingLines.size - 1
                             }
                         ) {
-                            Icon(Icons.Default.Add, "添加行")
+                            Icon(Icons.Default.Add, "")
                         }
                     }
                 }
@@ -380,7 +380,7 @@ fun LrcEditorDialog(
                                     currentPosition = newPos.toLong()
                                 }
                             }) {
-                                Icon(Icons.Default.Replay5, "后退5秒")
+                                Icon(Icons.Default.Replay5, "5")
                             }
                             
                             Spacer(modifier = Modifier.width(16.dp))
@@ -416,7 +416,7 @@ fun LrcEditorDialog(
                                     currentPosition = newPos.toLong()
                                 }
                             }) {
-                                Icon(Icons.Default.Forward5, "前进5秒")
+                                Icon(Icons.Default.Forward5, "Forward5")
                             }
                         }
                     }
@@ -512,7 +512,7 @@ private fun LrcLineEditor(
                     )
                 } else {
                     Text(
-                        line.text.ifEmpty { "(空行)" },
+                        line.text.ifEmpty { "()" },
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (line.text.isEmpty()) 
                             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
@@ -546,7 +546,7 @@ private fun LrcLineEditor(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "时间调整:",
+                        ":",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -592,7 +592,7 @@ private fun LrcLineEditor(
                     ) {
                         Icon(Icons.Default.Timer, null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("设为当前", style = MaterialTheme.typography.labelSmall)
+                        Text("Current", style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 
@@ -609,7 +609,7 @@ private fun LrcLineEditor(
                             onClick = onMoveUp,
                             modifier = Modifier.size(32.dp)
                         ) {
-                            Icon(Icons.Default.KeyboardArrowUp, "上移", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.KeyboardArrowUp, "", modifier = Modifier.size(18.dp))
                         }
                     }
                     
@@ -619,7 +619,7 @@ private fun LrcLineEditor(
                             onClick = onMoveDown,
                             modifier = Modifier.size(32.dp)
                         ) {
-                            Icon(Icons.Default.KeyboardArrowDown, "下移", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.KeyboardArrowDown, "", modifier = Modifier.size(18.dp))
                         }
                     }
                     

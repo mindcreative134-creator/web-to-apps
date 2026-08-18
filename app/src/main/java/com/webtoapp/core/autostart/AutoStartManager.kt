@@ -87,7 +87,7 @@ class AutoStartManager(private val context: Context) {
             }
             apply()
         }
-        AppLogger.d(TAG, "开机自启动 ${if (enabled) "已启用 (delay=${safeDelay}ms)" else "已禁用"}, appId=$appId")
+        AppLogger.d(TAG, " ${if (enabled) "Enable (delay=${safeDelay}ms)" else "Disable"}, appId=$appId")
     }
 
     /**
@@ -150,7 +150,7 @@ class AutoStartManager(private val context: Context) {
             }
             cancelAlarm()
         }
-        AppLogger.d(TAG, "定时自启动 ${if (enabled) "已启用" else "已禁用"}, appId=$appId, time=$time, times=${times}, days=$days")
+        AppLogger.d(TAG, " ${if (enabled) "Enable" else "Disable"}, appId=$appId, time=$time, times=${times}, days=$days")
     }
 
     /**
@@ -251,10 +251,10 @@ class AutoStartManager(private val context: Context) {
         val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(nextTrigger.time)
 
         return when (daysDiff) {
-            0 -> "今天 $timeStr"
-            1 -> "明天 $timeStr"
+            0 -> " $timeStr"
+            1 -> " $timeStr"
             else -> {
-                val dayNames = arrayOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+                val dayNames = arrayOf("", "", "", "", "", "", "")
                 val calendarDow = nextTrigger.get(Calendar.DAY_OF_WEEK)
                 val ourDow = if (calendarDow == Calendar.SUNDAY) 7 else calendarDow - 1
                 "${dayNames[ourDow - 1]} $timeStr"
@@ -269,14 +269,14 @@ class AutoStartManager(private val context: Context) {
         // Note.
         val now = System.currentTimeMillis()
         if (now - lastScheduleTimestamp < SCHEDULE_DEBOUNCE_MS) {
-            AppLogger.d(TAG, "防重复调度：距上次调度不足 ${SCHEDULE_DEBOUNCE_MS}ms，跳过")
+            AppLogger.d(TAG, "： ${SCHEDULE_DEBOUNCE_MS}ms，")
             return
         }
         lastScheduleTimestamp = now
 
         val nextTrigger = calculateNextTriggerTime(times, days)
         if (nextTrigger == null) {
-            AppLogger.w(TAG, "无法计算下一次启动时间 (times=$times, days=$days)")
+            AppLogger.w(TAG, "None (times=$times, days=$days)")
             return
         }
 
@@ -301,7 +301,7 @@ class AutoStartManager(private val context: Context) {
                     nextTrigger.timeInMillis,
                     pendingIntent
                 )
-                AppLogger.d(TAG, "精确闹钟已设置: ${formatDate(nextTrigger.time)}")
+                AppLogger.d(TAG, "Settings: ${formatDate(nextTrigger.time)}")
             } else {
                 // ，
                 alarmManager.setAndAllowWhileIdle(
@@ -309,11 +309,11 @@ class AutoStartManager(private val context: Context) {
                     nextTrigger.timeInMillis,
                     pendingIntent
                 )
-                AppLogger.w(TAG, "精确闹钟权限不可用，使用近似闹钟: ${formatDate(nextTrigger.time)}")
+                AppLogger.w(TAG, "，: ${formatDate(nextTrigger.time)}")
             }
         } catch (e: SecurityException) {
             // Android 12+ SecurityException
-            AppLogger.w(TAG, "设置精确闹钟被拒绝，降级为近似闹钟", e)
+            AppLogger.w(TAG, "Settings，", e)
             try {
                 alarmManager.setAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
@@ -321,7 +321,7 @@ class AutoStartManager(private val context: Context) {
                     pendingIntent
                 )
             } catch (ex: Exception) {
-                AppLogger.e(TAG, "设置闹钟完全失败", ex)
+                AppLogger.e(TAG, "SettingsFailed", ex)
             }
         }
     }
@@ -347,7 +347,7 @@ class AutoStartManager(private val context: Context) {
         )
 
         alarmManager.cancel(pendingIntent)
-        AppLogger.d(TAG, "定时闹钟已取消")
+        AppLogger.d(TAG, "Cancel")
     }
 
     /**
@@ -507,13 +507,13 @@ class AutoStartManager(private val context: Context) {
     fun getOemBrandName(): String? {
         val manufacturer = Build.MANUFACTURER.lowercase(Locale.ROOT)
         return when {
-            manufacturer.contains("xiaomi") || manufacturer.contains("redmi") -> "小米/Redmi"
-            manufacturer.contains("huawei") || manufacturer.contains("honor") -> "华为/荣耀"
+            manufacturer.contains("xiaomi") || manufacturer.contains("redmi") -> "/Redmi"
+            manufacturer.contains("huawei") || manufacturer.contains("honor") -> "/"
             manufacturer.contains("oppo") || manufacturer.contains("realme") -> "OPPO/realme"
             manufacturer.contains("vivo") || manufacturer.contains("iqoo") -> "vivo/iQOO"
-            manufacturer.contains("oneplus") -> "一加/OnePlus"
-            manufacturer.contains("samsung") -> "三星/Samsung"
-            manufacturer.contains("meizu") -> "魅族/Meizu"
+            manufacturer.contains("oneplus") -> "/OnePlus"
+            manufacturer.contains("samsung") -> "/Samsung"
+            manufacturer.contains("meizu") -> "/Meizu"
             else -> null
         }
     }

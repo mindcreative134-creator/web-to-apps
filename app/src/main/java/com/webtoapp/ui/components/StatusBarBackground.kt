@@ -60,7 +60,7 @@ fun StatusBarBackground(
                     }
                 }
             } catch (e: Exception) {
-                AppLogger.e("StatusBarBackground", "加载状态栏背景图片失败: $backgroundImagePath", e)
+                AppLogger.e("StatusBarBackground", "Failed: $backgroundImagePath", e)
                 null
             }
         } else {
@@ -158,7 +158,7 @@ fun StatusBarOverlay(
                     }
                 }
             } catch (e: Exception) {
-                AppLogger.e("StatusBarOverlay", "加载状态栏背景图片失败: $backgroundImagePath", e)
+                AppLogger.e("StatusBarOverlay", "Failed: $backgroundImagePath", e)
                 null
             }
         } else {

@@ -43,14 +43,14 @@ data class AppModifyConfig(
     // Note: brief English comment.
     val splashEnabled: Boolean = false,
     val splashType: String = "IMAGE",      // "IMAGE" or "VIDEO"
-    val splashPath: String? = null,        // Media文件路径
-    val splashDuration: Int = 3,           // Image显示时长（秒）
-    val splashClickToSkip: Boolean = true, // Yes否允许点击跳过
-    val splashVideoStartMs: Long = 0,      // Video裁剪起始（毫秒）
-    val splashVideoEndMs: Long = 5000,     // Video裁剪结束（毫秒）
-    val splashLandscape: Boolean = false,  // Yes否横屏显示
-    val splashFillScreen: Boolean = true,  // Yes否铺满屏幕
-    val splashEnableAudio: Boolean = false, // Yes否启用视频音频
+    val splashPath: String? = null,        // Media
+    val splashDuration: Int = 3,           // ImageDisplay Duration（）
+    val splashClickToSkip: Boolean = true, // Yes
+    val splashVideoStartMs: Long = 0,      // Video（）
+    val splashVideoEndMs: Long = 5000,     // Video（）
+    val splashLandscape: Boolean = false,  // Yes
+    val splashFillScreen: Boolean = true,  // Yes
+    val splashEnableAudio: Boolean = false, // YesEnable
     
     // Note: brief English comment.
     val activationEnabled: Boolean = false,
@@ -95,7 +95,7 @@ sealed class AppModifyResult {
  * Note: brief English comment.
  */
 enum class AppFilterType {
-    ALL,        // 所有应用
-    USER,       // User应用
-    SYSTEM      // System应用
+    ALL,        // App
+    USER,       // UserApp
+    SYSTEM      // SystemApp
 }

@@ -8,10 +8,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * 扩展模块面板桥接
+ * Extension Modules
  * 
- * 提供统一的扩展模块 UI 管理，支持多种UI类型
- * UI类型包括：悬浮按钮、工具栏、侧边栏、底部栏、悬浮面板、迷你按钮、自定义UI
+ * Extension Modules UI ，UI
+ * UI：、、、、、、CustomUI
  */
 class ExtensionPanelBridge(
     private val context: Context,
@@ -21,17 +21,17 @@ class ExtensionPanelBridge(
         const val JS_INTERFACE_NAME = "ExtensionPanel"
     }
     
-    // 已注册的模块 UI 信息
+    // Register UI 
     private val registeredModules = mutableMapOf<String, ModuleUIInfo>()
     
-    // 当前活跃的模块ID
+    // CurrentID
     private var activeModuleId: String? = null
     
-    // WebView 引用
+    // WebView 
     private var webViewRef: WebView? = null
 
     /**
-     * 模块 UI 信息
+     *  UI 
      */
     data class ModuleUIInfo(
         val id: String,
@@ -49,11 +49,11 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 注册模块到面板
-     * @param moduleId 模块ID
-     * @param name 模块名称
-     * @param icon 模块图标（emoji）
-     * @param color 主题色（十六进制）
+     * Register
+     * @param moduleId ID
+     * @param name 
+     * @param icon Icon（emoji）
+     * @param color Theme Color（）
      */
     @JavascriptInterface
     fun registerModule(moduleId: String, name: String, icon: String, color: String) {
@@ -69,12 +69,12 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 注册模块（带UI配置）
-     * @param moduleId 模块ID
-     * @param name 模块名称
-     * @param icon 模块图标（emoji）
-     * @param uiType UI类型
-     * @param uiConfigJson UI配置JSON
+     * Register（UI）
+     * @param moduleId ID
+     * @param name 
+     * @param icon Icon（emoji）
+     * @param uiType UI
+     * @param uiConfigJson UIJSON
      */
     @JavascriptInterface
     fun registerModuleWithConfig(
@@ -97,9 +97,9 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 注册模块面板内容
-     * @param moduleId 模块ID
-     * @param panelHtml 面板HTML内容
+     * Register
+     * @param moduleId ID
+     * @param panelHtml HTML
      */
     @JavascriptInterface
     fun registerModulePanel(moduleId: String, panelHtml: String) {
@@ -111,7 +111,7 @@ class ExtensionPanelBridge(
     }
 
     /**
-     * 显示模块面板
+     * 
      */
     @JavascriptInterface
     fun showModulePanel(moduleId: String) {
@@ -125,7 +125,7 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 隐藏面板
+     * 
      */
     @JavascriptInterface
     fun hidePanel() {
@@ -136,7 +136,7 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 显示 Toast 提示
+     *  Toast Notice
      */
     @JavascriptInterface
     fun showToast(message: String, duration: Int = 2000) {
@@ -148,10 +148,10 @@ class ExtensionPanelBridge(
         }
     }
     
-    // ==================== 侧边栏控制 ====================
+    // ====================  ====================
     
     /**
-     * 显示侧边栏
+     * 
      */
     @JavascriptInterface
     fun showSidebar(moduleId: String) {
@@ -164,7 +164,7 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 隐藏侧边栏
+     * 
      */
     @JavascriptInterface
     fun hideSidebar(moduleId: String) {
@@ -177,7 +177,7 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 切换侧边栏
+     * 
      */
     @JavascriptInterface
     fun toggleSidebar(moduleId: String) {
@@ -189,10 +189,10 @@ class ExtensionPanelBridge(
         }
     }
     
-    // ==================== 悬浮面板控制 ====================
+    // ====================  ====================
     
     /**
-     * 显示悬浮面板
+     * 
      */
     @JavascriptInterface
     fun showFloatingPanel(moduleId: String) {
@@ -205,7 +205,7 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 隐藏悬浮面板
+     * 
      */
     @JavascriptInterface
     fun hideFloatingPanel(moduleId: String) {
@@ -218,7 +218,7 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 更新悬浮面板内容
+     * 
      */
     @JavascriptInterface
     fun updateFloatingPanelContent(moduleId: String, html: String) {
@@ -231,10 +231,10 @@ class ExtensionPanelBridge(
         }
     }
     
-    // ==================== 底部栏控制 ====================
+    // ====================  ====================
     
     /**
-     * 设置底部栏可见性
+     * Settings
      */
     @JavascriptInterface
     fun setBottomBarVisible(visible: Boolean) {
@@ -246,10 +246,10 @@ class ExtensionPanelBridge(
         }
     }
     
-    // ==================== 工具栏控制 ====================
+    // ====================  ====================
     
     /**
-     * 切换工具栏折叠状态
+     * 
      */
     @JavascriptInterface
     fun toggleToolbarCollapse(moduleId: String) {
@@ -261,10 +261,10 @@ class ExtensionPanelBridge(
         }
     }
     
-    // ==================== 迷你按钮控制 ====================
+    // ====================  ====================
     
     /**
-     * 更新迷你按钮徽章
+     * 
      */
     @JavascriptInterface
     fun updateMiniButtonBadge(moduleId: String, count: Int) {
@@ -277,7 +277,7 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 显示迷你按钮弹出面板
+     * 
      */
     @JavascriptInterface
     fun showMiniButtonPanel(moduleId: String) {
@@ -290,7 +290,7 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 隐藏迷你按钮弹出面板
+     * 
      */
     @JavascriptInterface
     fun hideMiniButtonPanel(moduleId: String) {
@@ -302,10 +302,10 @@ class ExtensionPanelBridge(
         }
     }
     
-    // ==================== 自定义UI控制 ====================
+    // ==================== CustomUI ====================
     
     /**
-     * 更新自定义UI内容
+     * CustomUI
      */
     @JavascriptInterface
     fun updateCustomUI(moduleId: String, html: String) {
@@ -318,17 +318,17 @@ class ExtensionPanelBridge(
         }
     }
     
-    // ==================== 通用方法 ====================
+    // ====================  ====================
     
     /**
-     * 更新面板 UI
+     *  UI
      */
     private fun updatePanelUI() {
         webViewRef?.evaluateJavascript("__WTA_PANEL__.updateModules()", null)
     }
     
     /**
-     * 设置FAB可见性
+     * SettingsFAB
      */
     @JavascriptInterface
     fun setFabVisible(visible: Boolean) {
@@ -341,7 +341,7 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 设置FAB位置
+     * SettingsFAB
      */
     @JavascriptInterface
     fun setFabPosition(bottom: Int, right: Int) {
@@ -354,7 +354,7 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 获取已注册模块列表（JSON格式）
+     * Register（JSON）
      */
     @JavascriptInterface
     fun getRegisteredModules(): String {
@@ -365,7 +365,7 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 获取支持的UI类型列表
+     * UI
      */
     @JavascriptInterface
     fun getSupportedUITypes(): String {
@@ -373,7 +373,7 @@ class ExtensionPanelBridge(
     }
     
     /**
-     * 获取支持的位置列表
+     * 
      */
     @JavascriptInterface
     fun getSupportedPositions(): String {

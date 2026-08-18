@@ -9,31 +9,31 @@ import kotlinx.coroutines.withContext
 import java.io.*
 
 /**
- * 纯净构建引擎
+ * Build
  * 
- * 第一性原理：
- * 前端项目构建的本质是什么？
- * 1. 解析入口文件
- * 2. 递归解析依赖
- * 3. 转换代码（TypeScript -> JavaScript, JSX -> JavaScript）
- * 4. 打包成 bundle
- * 5. 生成 HTML
+ * ：
+ * Build？
+ * 1. 
+ * 2. 
+ * 3. （TypeScript -> JavaScript, JSX -> JavaScript）
+ * 4. Build bundle
+ * 5.  HTML
  * 
- * 我们不需要完整的 Node.js 环境
- * 我们只需要一个能做这些事的工具
+ *  Node.js 
  * 
- * esbuild 就是这样的工具：
- * - 用 Go 编写，编译为原生二进制
- * - 支持 Android
- * - 可以直接构建 Vue/React/Vite 项目
- * - 速度极快
  * 
- * 但如果连 esbuild 都无法下载怎么办？
+ * esbuild ：
+ * -  Go ，
+ * -  Android
+ * - Build Vue/React/Vite 
+ * - 
  * 
- * 终极方案：纯 Kotlin 实现的 JavaScript 打包器
- * - 不依赖任何外部二进制
- * - 完全在 JVM 上运行
- * - 支持基本的模块解析和打包
+ *  esbuild None？
+ * 
+ * ： Kotlin  JavaScript Build
+ * - 
+ * -  JVM 
+ * - Build
  */
 class PureBuildEngine(private val context: Context) {
     
@@ -43,7 +43,7 @@ class PureBuildEngine(private val context: Context) {
         // detectEntryFile
         private val PACKAGE_JSON_MAIN_REGEX = Regex(""""main"\s*:\s*"([^"]+)"""")
         
-        // buildSimpleBundle - import/export 处理
+        // buildSimpleBundle - import/export 
         private val IMPORT_FROM_REGEX = Regex("""import\s+.*?from\s+['"][^'"]+['"];?\s*""")
         private val IMPORT_SIDE_EFFECT_REGEX = Regex("""import\s+['"][^'"]+['"];?\s*""")
         private val EXPORT_DEFAULT_REGEX = Regex("""export\s+default\s+""")
@@ -69,12 +69,12 @@ class PureBuildEngine(private val context: Context) {
     val logs: StateFlow<List<String>> = _logs
     
     /**
-     * 构建项目
+     * Build
      * 
-     * 策略：
-     * 1. 如果项目已有 dist 目录，直接使用
-     * 2. 如果有 esbuild，使用 esbuild 构建
-     * 3. 否则使用纯 Kotlin 打包器
+     * ：
+     * 1.  dist ，
+     * 2.  esbuild， esbuild Build
+     * 3.  Kotlin Build
      */
     suspend fun build(
         projectPath: String,
@@ -85,23 +85,23 @@ class PureBuildEngine(private val context: Context) {
             _state.value = PureBuildState.Analyzing
             _logs.value = emptyList()
             
-            log("分析项目: $projectPath")
+            log(": $projectPath")
             
             val projectDir = File(projectPath)
             if (!projectDir.exists()) {
-                throw Exception("项目目录不存在")
+                throw Exception("")
             }
             
-            // Check是否已有构建输出
+            // CheckBuild
             val existingDist = findExistingDist(projectDir)
             if (existingDist != null) {
-                log("发现已构建的输出: ${existingDist.name}")
+                log("Build: ${existingDist.name}")
                 _state.value = PureBuildState.Copying(0f)
                 
                 val outputDir = File(outputPath)
                 copyDirectory(existingDist, outputDir) { progress ->
                     _state.value = PureBuildState.Copying(progress)
-                    onProgress("复制文件", progress)
+                    onProgress("Copy", progress)
                 }
                 
                 _state.value = PureBuildState.Success(outputPath)
@@ -113,38 +113,38 @@ class PureBuildEngine(private val context: Context) {
                 ))
             }
             
-            // Check esbuild 是否可用
+            // Check esbuild 
             if (NativeNodeEngine.isAvailable(context)) {
-                log("使用 esbuild 构建")
+                log(" esbuild Build")
                 return@withContext buildWithEsbuild(projectDir, File(outputPath), onProgress)
             }
             
-            // 尝试初始化 esbuild
-            log("初始化构建工具...")
+            //  esbuild
+            log("Build...")
             val initResult = NativeNodeEngine.initialize(context) { step, progress ->
                 log(step)
                 onProgress(step, progress * 0.3f)
             }
             
             if (initResult.isSuccess && NativeNodeEngine.isAvailable(context)) {
-                log("使用 esbuild 构建")
+                log(" esbuild Build")
                 return@withContext buildWithEsbuild(projectDir, File(outputPath), onProgress)
             }
             
-            // 最后手段：纯 Kotlin 打包
-            log("使用内置打包器")
+            // ： Kotlin Build
+            log("Build")
             return@withContext buildWithPureKotlin(projectDir, File(outputPath), onProgress)
             
         } catch (e: Exception) {
             AppLogger.e(TAG, "Build failed", e)
-            log("错误: ${e.message}")
-            _state.value = PureBuildState.Error(e.message ?: "未知错误")
+            log("Error: ${e.message}")
+            _state.value = PureBuildState.Error(e.message ?: "UnknownError")
             Result.failure(e)
         }
     }
     
     /**
-     * 查找已有的构建输出
+     * Build
      */
     private fun findExistingDist(projectDir: File): File? {
         val candidates = listOf("dist", "build", "out", ".output", "public")
@@ -152,11 +152,11 @@ class PureBuildEngine(private val context: Context) {
         for (name in candidates) {
             val dir = File(projectDir, name)
             if (dir.exists() && dir.isDirectory) {
-                // Check是否包含 index.html
+                // Check index.html
                 if (File(dir, "index.html").exists()) {
                     return dir
                 }
-                // Check子目录
+                // Check
                 dir.listFiles()?.forEach { subDir ->
                     if (subDir.isDirectory && File(subDir, "index.html").exists()) {
                         return subDir
@@ -165,7 +165,7 @@ class PureBuildEngine(private val context: Context) {
             }
         }
         
-        // Check项目根目录是否就是构建输出
+        // CheckBuild
         if (File(projectDir, "index.html").exists()) {
             return projectDir
         }
@@ -174,7 +174,7 @@ class PureBuildEngine(private val context: Context) {
     }
     
     /**
-     * 使用 esbuild 构建
+     *  esbuild Build
      */
     private suspend fun buildWithEsbuild(
         projectDir: File,
@@ -183,15 +183,15 @@ class PureBuildEngine(private val context: Context) {
     ): Result<BuildResult> = withContext(Dispatchers.IO) {
         _state.value = PureBuildState.Building("esbuild", 0f)
         
-        // 检测入口文件
+        // Note
         val entryFile = detectEntryFile(projectDir)
-            ?: throw Exception("找不到入口文件")
+            ?: throw Exception("")
         
-        log("入口文件: ${entryFile.name}")
+        log(": ${entryFile.name}")
         
         outputDir.mkdirs()
         
-        // Build参数
+        // Build
         val args = mutableListOf(
             entryFile.absolutePath,
             "--bundle",
@@ -203,14 +203,14 @@ class PureBuildEngine(private val context: Context) {
             "--sourcemap"
         )
         
-        // If it is JSX/TSX，添加相应 loader
+        // If it is JSX/TSX， loader
         if (entryFile.extension in listOf("jsx", "tsx")) {
             args.add("--loader:.jsx=jsx")
             args.add("--loader:.tsx=tsx")
         }
         
-        log("执行 esbuild...")
-        onProgress("构建中", 0.5f)
+        log(" esbuild...")
+        onProgress("Build", 0.5f)
         
         val result = NativeNodeEngine.executeEsbuild(
             context = context,
@@ -220,13 +220,13 @@ class PureBuildEngine(private val context: Context) {
         )
         
         if (result.exitCode != 0) {
-            throw Exception("esbuild 构建失败: ${result.stderr}")
+            throw Exception("esbuild Build failed: ${result.stderr}")
         }
         
         // Generate index.html
         generateIndexHtml(outputDir, entryFile.nameWithoutExtension)
         
-        // Copy静态资源
+        // Copy
         copyStaticAssets(projectDir, outputDir)
         
         _state.value = PureBuildState.Success(outputDir.absolutePath)
@@ -241,50 +241,50 @@ class PureBuildEngine(private val context: Context) {
     }
     
     /**
-     * 使用纯 Kotlin 打包
+     *  Kotlin Build
      * 
-     * 这是最后的手段，功能有限但不依赖任何外部工具
+     * ，
      */
     private suspend fun buildWithPureKotlin(
         projectDir: File,
         outputDir: File,
         onProgress: (String, Float) -> Unit
     ): Result<BuildResult> = withContext(Dispatchers.IO) {
-        _state.value = PureBuildState.Building("内置打包器", 0f)
-        log("使用内置打包器（功能有限）")
+        _state.value = PureBuildState.Building("Build", 0f)
+        log("Build（）")
         
         outputDir.mkdirs()
         
-        // 检测入口文件
+        // Note
         val entryFile = detectEntryFile(projectDir)
         
         if (entryFile != null) {
-            // 简单打包：收集所有 JS/TS 文件
-            log("收集源文件...")
-            onProgress("收集文件", 0.3f)
+            // Build： JS/TS 
+            log("...")
+            onProgress("", 0.3f)
             
             val sourceFiles = collectSourceFiles(projectDir)
-            log("找到 ${sourceFiles.size} 个源文件")
+            log(" ${sourceFiles.size} ")
             
-            // 简单合并（不做真正的模块解析）
-            log("打包中...")
-            onProgress("打包", 0.6f)
+            // （）
+            log("Build...")
+            onProgress("Build", 0.6f)
             
             val bundleContent = buildSimpleBundle(sourceFiles, entryFile)
             
-            // 写入输出
+            // Note
             File(outputDir, "bundle.js").writeText(bundleContent)
             
             // Generate index.html
             generateIndexHtml(outputDir, "bundle", isModule = false)
         }
         
-        // Copy静态资源
-        log("复制静态资源...")
-        onProgress("复制资源", 0.8f)
+        // Copy
+        log("Copy...")
+        onProgress("Copy", 0.8f)
         copyStaticAssets(projectDir, outputDir)
         
-        // 如果有 index.html，复制它
+        //  index.html，Copy
         val indexHtml = File(projectDir, "index.html")
         if (indexHtml.exists()) {
             indexHtml.copyTo(File(outputDir, "index.html"), overwrite = true)
@@ -302,7 +302,7 @@ class PureBuildEngine(private val context: Context) {
     }
     
     /**
-     * 检测入口文件
+     * 
      */
     private fun detectEntryFile(projectDir: File): File? {
         val candidates = listOf(
@@ -318,19 +318,19 @@ class PureBuildEngine(private val context: Context) {
             if (file.exists()) return file
         }
         
-        // 从 package.json 读取
+        //  package.json 
         val packageJson = File(projectDir, "package.json")
         if (packageJson.exists()) {
             try {
                 val content = packageJson.readText()
-                // 简单解析 main 字段
+                //  main 
                 val mainMatch = PACKAGE_JSON_MAIN_REGEX.find(content)
                 mainMatch?.groupValues?.get(1)?.let { main ->
                     val mainFile = File(projectDir, main)
                     if (mainFile.exists()) return mainFile
                 }
             } catch (e: Exception) {
-                AppLogger.w(TAG, "解析 package.json 失败", e)
+                AppLogger.w(TAG, " package.json Failed", e)
             }
         }
         
@@ -338,7 +338,7 @@ class PureBuildEngine(private val context: Context) {
     }
     
     /**
-     * 收集源文件
+     * 
      */
     private fun collectSourceFiles(projectDir: File): List<File> {
         val extensions = setOf("js", "jsx", "ts", "tsx", "mjs")
@@ -356,10 +356,10 @@ class PureBuildEngine(private val context: Context) {
     }
     
     /**
-     * 简单打包
+     * Build
      * 
-     * 注意：这是一个非常简化的实现
-     * 不支持真正的模块解析，只是简单合并
+     * ：
+     * ，
      */
     private fun buildSimpleBundle(files: List<File>, entryFile: File): String {
         val sb = StringBuilder()
@@ -369,7 +369,7 @@ class PureBuildEngine(private val context: Context) {
         sb.appendLine("'use strict';")
         sb.appendLine()
         
-        // 按依赖顺序排序（简单实现：入口文件放最后）
+        // （：）
         val sortedFiles = files.sortedBy { 
             if (it == entryFile) 1 else 0 
         }
@@ -379,7 +379,7 @@ class PureBuildEngine(private val context: Context) {
             
             var content = file.readText()
             
-            // 移除 import/export 语句（简化处理）
+            //  import/export （）
             content = content
                 .replace(IMPORT_FROM_REGEX, "")
                 .replace(IMPORT_SIDE_EFFECT_REGEX, "")
@@ -387,12 +387,12 @@ class PureBuildEngine(private val context: Context) {
                 .replace(EXPORT_NAMED_REGEX, "")
                 .replace(EXPORT_DECLARATION_REGEX, "$1 ")
             
-            // 简单的 TypeScript 转换（移除类型注解）
+            //  TypeScript （）
             if (file.extension in listOf("ts", "tsx")) {
                 content = stripTypeAnnotations(content)
             }
             
-            // 简单的 JSX 转换
+            //  JSX 
             if (file.extension in listOf("jsx", "tsx")) {
                 content = transformJsx(content)
             }
@@ -407,36 +407,36 @@ class PureBuildEngine(private val context: Context) {
     }
     
     /**
-     * 移除 TypeScript 类型注解（简化实现）
+     *  TypeScript （）
      */
     private fun stripTypeAnnotations(code: String): String {
         var result = code
         
-        // 移除类型导入
+        // Import
         result = result.replace(TS_TYPE_IMPORT_REGEX, "")
         
-        // 移除变量类型注解 (: Type)
+        //  (: Type)
         result = result.replace(TS_TYPE_ANNOTATION_REGEX, "")
         
-        // 移除函数返回类型
+        // Back
         result = result.replace(TS_RETURN_TYPE_REGEX, ") ")
         
-        // 移除泛型参数
+        // Note
         result = result.replace(TS_GENERICS_REGEX, "")
         
-        // 移除 interface 和 type 声明
+        //  interface  type 
         result = result.replace(TS_INTERFACE_TYPE_REGEX, "")
         
         return result
     }
     
     /**
-     * 简单的 JSX 转换
+     *  JSX 
      */
     private fun transformJsx(code: String): String {
         var result = code
         
-        // 自闭合标签: <Component /> -> React.createElement(Component)
+        // : <Component /> -> React.createElement(Component)
         result = result.replace(
             JSX_SELF_CLOSING_REGEX
         ) { match ->
@@ -448,7 +448,7 @@ class PureBuildEngine(private val context: Context) {
             }
         }
         
-        // 简单标签: <div>content</div> -> React.createElement('div', null, 'content')
+        // : <div>content</div> -> React.createElement('div', null, 'content')
         result = result.replace(
             JSX_SIMPLE_TAG_REGEX
         ) { match ->
@@ -466,7 +466,7 @@ class PureBuildEngine(private val context: Context) {
     }
     
     /**
-     * 生成 index.html
+     *  index.html
      */
     private fun generateIndexHtml(outputDir: File, bundleName: String, isModule: Boolean = true) {
         val moduleAttr = if (isModule) """ type="module"""" else ""
@@ -494,13 +494,13 @@ class PureBuildEngine(private val context: Context) {
     }
     
     /**
-     * 复制静态资源
+     * Copy
      */
     private fun copyStaticAssets(projectDir: File, outputDir: File) {
         val assetDirs = listOf("public", "static", "assets")
         val assetExtensions = setOf("css", "png", "jpg", "jpeg", "gif", "svg", "ico", "woff", "woff2", "ttf", "eot")
         
-        // Copy资源目录
+        // Copy
         for (dirName in assetDirs) {
             val dir = File(projectDir, dirName)
             if (dir.exists() && dir.isDirectory) {
@@ -508,14 +508,14 @@ class PureBuildEngine(private val context: Context) {
             }
         }
         
-        // Copy根目录的静态文件
+        // Copy
         projectDir.listFiles()?.filter { 
             it.isFile && it.extension in assetExtensions 
         }?.forEach { file ->
             file.copyTo(File(outputDir, file.name), overwrite = true)
         }
         
-        // Copy src 目录下的 CSS
+        // Copy src  CSS
         val srcDir = File(projectDir, "src")
         if (srcDir.exists()) {
             srcDir.walkTopDown()
@@ -527,7 +527,7 @@ class PureBuildEngine(private val context: Context) {
     }
     
     /**
-     * 复制目录
+     * Copy
      */
     private fun copyDirectory(src: File, dest: File, onProgress: (Float) -> Unit) {
         if (!src.exists()) return
@@ -566,7 +566,7 @@ class PureBuildEngine(private val context: Context) {
 }
 
 /**
- * 构建状态
+ * Build
  */
 sealed class PureBuildState {
     object Idle : PureBuildState()
@@ -578,7 +578,7 @@ sealed class PureBuildState {
 }
 
 /**
- * 构建结果
+ * Build
  */
 data class BuildResult(
     val outputPath: String,
@@ -588,11 +588,11 @@ data class BuildResult(
 )
 
 /**
- * 构建方法
+ * Build
  */
 enum class BuildMethod {
-    EXISTING_DIST,  // 使用已有的构建输出
-    ESBUILD,        // 使用 esbuild
-    PURE_KOTLIN     // 使用纯 Kotlin 打包器
+    EXISTING_DIST,  // Build
+    ESBUILD,        //  esbuild
+    PURE_KOTLIN     //  Kotlin Build
 }
 

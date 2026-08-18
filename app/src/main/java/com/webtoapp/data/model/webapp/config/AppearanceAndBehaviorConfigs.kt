@@ -47,10 +47,10 @@ data class Announcement(
 )
 
 enum class TranslateLanguage(val code: String, val displayName: String) {
-    CHINESE("zh-CN", "中文（简体）"),
-    CHINESE_TW("zh-TW", "中文（繁體）"),
+    CHINESE("zh-CN", "（）"),
+    CHINESE_TW("zh-TW", "（）"),
     ENGLISH("en", "English"),
-    JAPANESE("ja", "日本語"),
+    JAPANESE("ja", ""),
     KOREAN("ko", "한국어"),
     FRENCH("fr", "Français"),
     GERMAN("de", "Deutsch"),
@@ -70,7 +70,7 @@ enum class TranslateLanguage(val code: String, val displayName: String) {
 }
 
 enum class TranslateEngine(val displayName: String) {
-    AUTO("自动选择"),
+    AUTO(""),
     GOOGLE("Google Translate"),
     MYMEMORY("MyMemory"),
     LIBRE("LibreTranslate"),

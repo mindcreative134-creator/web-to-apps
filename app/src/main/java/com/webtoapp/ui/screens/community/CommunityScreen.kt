@@ -82,10 +82,10 @@ fun CommunityScreen(
         "html", "css", "javascript", "typescript", "vue", "react", "angular",
         "svelte", "nextjs", "nuxtjs", "nodejs", "python", "php", "go",
         "webtoapp", "pwa", "responsive", "animation", "game", "tool",
-        "新闻阅读", "视频播放", "社交工具", "办公效率", "学习教育",
-        "游戏娱乐", "生活服务", "购物比价", "隐私安全", "系统工具",
-        "广告拦截", "暗黑模式", "离线使用", "视频下载", "自定义图标",
-        "启动画面", "后台运行", "多语言", "脱壳包装", "模块扩展",
+        "", "", "", "", "",
+        "", "", "", "", "",
+        "Ad", "Dark Mode", "", "", "CustomIcon",
+        "", "", "", "", "",
     ) }
 
     // Phase 1 v2: 3 tab definitions

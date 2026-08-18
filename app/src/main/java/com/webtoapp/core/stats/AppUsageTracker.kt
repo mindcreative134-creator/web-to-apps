@@ -8,8 +8,8 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * 应用使用追踪器
- * 追踪每个 App 的启动和使用时长
+ * App
+ *  App 
  */
 class AppUsageTracker(
     private val repository: AppStatsRepository
@@ -20,12 +20,12 @@ class AppUsageTracker(
     
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     
-    // 正在使用中的会话：appId → 开始时间
+    // ：appId → 
     private val activeSessions = ConcurrentHashMap<Long, Long>()
     
     /**
-     * 记录应用启动
-     * 在 WebViewActivity / ShellActivity 的 onCreate 中调用
+     * App
+     *  WebViewActivity / ShellActivity  onCreate 
      */
     fun trackLaunch(appId: Long) {
         activeSessions[appId] = System.currentTimeMillis()
@@ -36,13 +36,13 @@ class AppUsageTracker(
     }
     
     /**
-     * 记录应用关闭
-     * 在 WebViewActivity / ShellActivity 的 onDestroy 中调用
+     * AppClose
+     *  WebViewActivity / ShellActivity  onDestroy 
      */
     fun trackClose(appId: Long) {
         val startTime = activeSessions.remove(appId) ?: return
         val duration = System.currentTimeMillis() - startTime
-        if (duration > 1000) { // 忽略不到 1 秒的会话
+        if (duration > 1000) { //  1 
             scope.launch {
                 repository.recordUsageDuration(appId, duration)
             }
@@ -51,8 +51,8 @@ class AppUsageTracker(
     }
     
     /**
-     * 记录应用暂停（进入后台）
-     * 在 onPause 中调用，保存当前会话时长
+     * App（）
+     *  onPause ，SaveCurrent
      */
     fun trackPause(appId: Long) {
         val startTime = activeSessions[appId] ?: return
@@ -62,13 +62,13 @@ class AppUsageTracker(
                 repository.recordUsageDuration(appId, duration)
             }
         }
-        // 重置开始时间
+        // Note
         activeSessions[appId] = System.currentTimeMillis()
     }
     
     /**
-     * 记录应用恢复（从后台回来）
-     * 在 onResume 中调用
+     * App（）
+     *  onResume 
      */
     fun trackResume(appId: Long) {
         activeSessions[appId] = System.currentTimeMillis()

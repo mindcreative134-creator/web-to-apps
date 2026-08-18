@@ -121,7 +121,7 @@ fun ShellSplashOverlay(
                                         
                                         if (hasEncrypted) {
                                             // Encryption: file
-                                            AppLogger.d("ShellSplash", "检测到加密启动画面视频")
+                                            AppLogger.d("ShellSplash", "")
                                             val decryptor = com.webtoapp.core.crypto.AssetDecryptor(ctx)
                                             val decryptedData = decryptor.loadAsset(assetPath)
                                             val tempFile = java.io.File(ctx.cacheDir, "splash_video_${System.currentTimeMillis()}.mp4")
@@ -267,7 +267,7 @@ fun MediaContentDisplay(
                                     
                                     if (hasEncrypted) {
                                         // Encryption: file
-                                        AppLogger.d("MediaContent", "检测到加密媒体视频")
+                                        AppLogger.d("MediaContent", "")
                                         val decryptor = com.webtoapp.core.crypto.AssetDecryptor(ctx)
                                         val decryptedData = decryptor.loadAsset(assetPath)
                                         val tempFile = java.io.File(ctx.cacheDir, "media_video_${System.currentTimeMillis()}.mp4")

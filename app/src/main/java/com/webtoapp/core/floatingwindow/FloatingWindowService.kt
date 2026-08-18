@@ -15,13 +15,13 @@ import com.webtoapp.core.logging.AppLogger
 import com.webtoapp.data.model.FloatingWindowConfig
 
 /**
- * 悬浮小窗前台服务
- * 管理悬浮窗的生命周期，确保窗口不会被系统回收
+ * Floating Window
+ * Floating Window，
  *
- * 使用前台服务是因为：
- * 1. 悬浮窗需要持续显示，不会因后台限制被杀
- * 2. Android 8.0+ 要求后台服务必须有前台通知
- * 3. 通知可以提供快捷操作（恢复/关闭）
+ * ：
+ * 1. Floating Window，
+ * 2. Android 8.0+ 
+ * 3. （/Close）
  */
 class FloatingWindowService : Service() {
 
@@ -48,7 +48,7 @@ class FloatingWindowService : Service() {
         fun getInstance(): FloatingWindowService? = instance
         
         /**
-         * 检查是否有悬浮窗权限
+         * Floating Window
          */
         fun canDrawOverlays(context: android.content.Context): Boolean {
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -59,7 +59,7 @@ class FloatingWindowService : Service() {
         }
         
         /**
-         * 请求悬浮窗权限
+         * Floating Window
          */
         fun requestOverlayPermission(context: android.content.Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -80,7 +80,7 @@ class FloatingWindowService : Service() {
         instance = this
         floatingWindowManager = FloatingWindowManager(this)
         createNotificationChannel()
-        AppLogger.i(TAG, "FloatingWindowService 已创建")
+        AppLogger.i(TAG, "FloatingWindowService Create")
     }
     
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -98,23 +98,23 @@ class FloatingWindowService : Service() {
                             configJson, FloatingWindowConfig::class.java
                         )
                     } catch (e: Exception) {
-                        AppLogger.e(TAG, "解析悬浮窗配置失败", e)
+                        AppLogger.e(TAG, "Floating WindowFailed", e)
                         FloatingWindowConfig(enabled = true)
                     }
                 } else {
                     FloatingWindowConfig(enabled = true)
                 }
                 
-                // 启动前台通知
+                // Note
                 startForeground(NOTIFICATION_ID, createNotification(appName))
                 
-                // 创建悬浮窗
+                // CreateFloating Window
                 floatingWindowManager.onDismiss = {
                     stopSelf()
                 }
                 floatingWindowManager.show(config, appName, url)
                 
-                AppLogger.i(TAG, "悬浮窗已启动: url=$url, size=${config.windowSizePercent}%, opacity=${config.opacity}%")
+                AppLogger.i(TAG, "Floating Window: url=$url, size=${config.windowSizePercent}%, opacity=${config.opacity}%")
             }
             
             ACTION_DISMISS -> {
@@ -139,22 +139,22 @@ class FloatingWindowService : Service() {
     override fun onDestroy() {
         floatingWindowManager.dismiss()
         instance = null
-        AppLogger.i(TAG, "FloatingWindowService 已销毁")
+        AppLogger.i(TAG, "FloatingWindowService ")
         super.onDestroy()
     }
     
     /**
-     * 获取悬浮窗管理器
+     * Floating Window
      */
     fun getManager(): FloatingWindowManager = floatingWindowManager
     
     /**
-     * 获取悬浮窗中的 WebView
+     * Floating Window WebView
      */
     fun getWebView(): WebView? = floatingWindowManager.getWebView()
     
     /**
-     * 创建通知渠道
+     * Create
      */
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -172,7 +172,7 @@ class FloatingWindowService : Service() {
     }
     
     /**
-     * 创建前台通知
+     * Create
      */
     private fun createNotification(appName: String = ""): Notification {
         val title = AppStringsProvider.current().floatingWindowNotificationTitle
@@ -182,7 +182,7 @@ class FloatingWindowService : Service() {
             AppStringsProvider.current().floatingWindowNotificationContentDefault
         }
         
-        // 关闭悬浮窗的 PendingIntent
+        // CloseFloating Window PendingIntent
         val dismissIntent = Intent(this, FloatingWindowService::class.java).apply {
             putExtra(EXTRA_ACTION, ACTION_DISMISS)
         }

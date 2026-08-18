@@ -159,7 +159,7 @@ class AiModuleDeveloperViewModel(
         
         if (state.userInput.isBlank()) {
             viewModelScope.launch {
-                _events.emit(AiModuleDeveloperEvent.ShowToast("请输入功能需求"))
+                _events.emit(AiModuleDeveloperEvent.ShowToast(""))
             }
             return
         }
@@ -303,7 +303,7 @@ class AiModuleDeveloperViewModel(
                 }
                 // Savesessionstate( module)
                 saveSessionState()
-                _events.emit(AiModuleDeveloperEvent.ShowToast("模块生成成功"))
+                _events.emit(AiModuleDeveloperEvent.ShowToast("Generated successfully"))
             }
         }
     }
@@ -343,7 +343,7 @@ class AiModuleDeveloperViewModel(
         
         if (jsCode.isBlank()) {
             viewModelScope.launch {
-                _events.emit(AiModuleDeveloperEvent.ShowToast("没有代码可验证"))
+                _events.emit(AiModuleDeveloperEvent.ShowToast(""))
             }
             return
         }
@@ -362,7 +362,7 @@ class AiModuleDeveloperViewModel(
     fun copyCode(code: String) {
         viewModelScope.launch {
             _events.emit(AiModuleDeveloperEvent.CopyToClipboard(code))
-            _events.emit(AiModuleDeveloperEvent.ShowToast("已复制到剪贴板"))
+            _events.emit(AiModuleDeveloperEvent.ShowToast("Copied"))
         }
     }
     
@@ -389,12 +389,12 @@ class AiModuleDeveloperViewModel(
         viewModelScope.launch {
             extensionManager.addModule(finalModule)
                 .onSuccess { savedModule ->
-                    _events.emit(AiModuleDeveloperEvent.ShowToast("模块已保存"))
+                    _events.emit(AiModuleDeveloperEvent.ShowToast("Save"))
                     _events.emit(AiModuleDeveloperEvent.ModuleCreated(savedModule.id))
                     onSuccess(savedModule)
                 }
                 .onFailure { e ->
-                    _events.emit(AiModuleDeveloperEvent.ShowToast("保存失败: ${e.message}"))
+                    _events.emit(AiModuleDeveloperEvent.ShowToast("Failed to save: ${e.message}"))
                 }
         }
     }
@@ -469,7 +469,7 @@ class AiModuleDeveloperViewModel(
             }
             
             viewModelScope.launch {
-                _events.emit(AiModuleDeveloperEvent.ShowToast("已切换到 ${nextModel.alias ?: nextModel.model.name}"))
+                _events.emit(AiModuleDeveloperEvent.ShowToast(" ${nextModel.alias ?: nextModel.model.name}"))
             }
             
             // if userinput,
@@ -478,7 +478,7 @@ class AiModuleDeveloperViewModel(
             }
         } else {
             viewModelScope.launch {
-                _events.emit(AiModuleDeveloperEvent.ShowToast("没有其他可用模型"))
+                _events.emit(AiModuleDeveloperEvent.ShowToast(""))
             }
         }
     }
@@ -645,10 +645,10 @@ class AiModuleDeveloperViewModel(
                     // clear
                     _hasInterruptedSession.value = false
                     
-                    _events.emit(AiModuleDeveloperEvent.ShowToast("已恢复上次会话"))
+                    _events.emit(AiModuleDeveloperEvent.ShowToast(""))
                 }
             } catch (e: Exception) {
-                _events.emit(AiModuleDeveloperEvent.ShowToast("恢复会话失败: ${e.message}"))
+                _events.emit(AiModuleDeveloperEvent.ShowToast("Failed: ${e.message}"))
             }
         }
     }
@@ -662,7 +662,7 @@ class AiModuleDeveloperViewModel(
         viewModelScope.launch {
             clearSessionState()
             _hasInterruptedSession.value = false
-            _events.emit(AiModuleDeveloperEvent.ShowToast("已放弃上次会话"))
+            _events.emit(AiModuleDeveloperEvent.ShowToast(""))
         }
     }
     

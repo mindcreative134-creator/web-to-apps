@@ -959,7 +959,7 @@ fun WebViewScreen(
                     title = {
                         Column {
                             Text(
-                                text = if (isTestMode) "模块测试" else pageTitle.ifEmpty { webApp?.name ?: "WebApp" },
+                                text = if (isTestMode) "" else pageTitle.ifEmpty { webApp?.name ?: "WebApp" },
                                 style = MaterialTheme.typography.titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1029,7 +1029,7 @@ fun WebViewScreen(
                         Box {
                             var showToolbarMenu by remember { mutableStateOf(false) }
                             IconButton(onClick = { showToolbarMenu = true }) {
-                                Icon(Icons.Default.MoreVert, "更多")
+                                Icon(Icons.Default.MoreVert, "")
                             }
                             DropdownMenu(
                                 expanded = showToolbarMenu,

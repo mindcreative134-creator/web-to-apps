@@ -17,7 +17,7 @@ class ProjectDetectorTest {
             assertThat(result.framework).isEqualTo(FrontendFramework.UNKNOWN)
             assertThat(result.outputDir).isEqualTo(projectDir.absolutePath)
             assertThat(result.issues).isEmpty()
-            assertThat(result.suggestions.any { it.contains("静态网站") }).isTrue()
+            assertThat(result.suggestions.any { it.contains("Static website") }).isTrue()
         }
     }
 
@@ -28,7 +28,7 @@ class ProjectDetectorTest {
 
             assertThat(result.framework).isEqualTo(FrontendFramework.UNKNOWN)
             assertThat(result.issues).isNotEmpty()
-            assertThat(result.issues.first().message).contains("未找到 package.json")
+            assertThat(result.issues.first().message).contains("package.json not found")
         }
     }
 

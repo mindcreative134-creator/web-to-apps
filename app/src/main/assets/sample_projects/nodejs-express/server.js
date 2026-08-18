@@ -1,6 +1,6 @@
 /**
- * 待办事项应用 — 暗色主题版
- * Node.js 内置 http 模块，零依赖
+ *  — 
+ * Node.js  http ，
  */
 const http = require('http');
 const fs = require('fs');
@@ -12,10 +12,10 @@ const DATA_FILE = path.join(__dirname, 'todos.json');
 const loadTodos = () => {
   try { if (fs.existsSync(DATA_FILE)) return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch (e) { }
   return [
-    { id: 1, text: '欢迎使用待办事项 👋', done: false, createdAt: Date.now() },
-    { id: 2, text: '点击圆圈完成任务 ✓', done: true, createdAt: Date.now() - 1000 },
-    { id: 3, text: '点击 × 删除任务', done: false, createdAt: Date.now() - 2000 },
-    { id: 4, text: '支持数据持久化', done: false, createdAt: Date.now() - 3000 }
+    { id: 1, text: ' 👋', done: false, createdAt: Date.now() },
+    { id: 2, text: ' ✓', done: true, createdAt: Date.now() - 1000 },
+    { id: 3, text: ' × ', done: false, createdAt: Date.now() - 2000 },
+    { id: 4, text: '', done: false, createdAt: Date.now() - 3000 }
   ];
 };
 const saveTodos = (todos) => fs.writeFileSync(DATA_FILE, JSON.stringify(todos, null, 2));
@@ -76,7 +76,7 @@ server.listen(PORT, '0.0.0.0', () => console.log(`✅ Todo on http://0.0.0.0:${P
 
 function getPage() {
   return `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no"><title>待办事项</title>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no"><title></title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--bg:#0a0a1a;--card:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.07);--text:#f0f0ff;--text2:rgba(240,240,255,0.55);--text3:rgba(240,240,255,0.3);--purple:#a855f7;--radius:14px}
@@ -116,12 +116,12 @@ body::before{content:'';position:fixed;top:-40%;left:-40%;width:180%;height:180%
 .stat,.todo{animation:fadeIn .4s ease backwards}
 </style></head><body>
 <div class="c">
-<div class="hdr"><h1>📝 待办事项</h1><p>Express + Node.js 驱动</p></div>
-<div class="stats"><div class="stat"><div class="stat-val" id="total">0</div><div class="stat-label">全部</div></div><div class="stat"><div class="stat-val" id="active">0</div><div class="stat-label">待办</div></div><div class="stat"><div class="stat-val" id="done">0</div><div class="stat-label">完成</div></div></div>
-<div class="input-row"><input type="text" id="inp" placeholder="添加新任务..." maxlength="100" onkeydown="if(event.key==='Enter')addTodo()"><button class="add-btn" onclick="addTodo()">+</button></div>
-<div class="filter-row"><div class="filter active" onclick="setFilter('all',this)">全部</div><div class="filter" onclick="setFilter('active',this)">待办</div><div class="filter" onclick="setFilter('done',this)">已完成</div></div>
+<div class="hdr"><h1>📝 </h1><p>Express + Node.js </p></div>
+<div class="stats"><div class="stat"><div class="stat-val" id="total">0</div><div class="stat-label"></div></div><div class="stat"><div class="stat-val" id="active">0</div><div class="stat-label"></div></div><div class="stat"><div class="stat-val" id="done">0</div><div class="stat-label"></div></div></div>
+<div class="input-row"><input type="text" id="inp" placeholder="..." maxlength="100" onkeydown="if(event.key==='Enter')addTodo()"><button class="add-btn" onclick="addTodo()">+</button></div>
+<div class="filter-row"><div class="filter active" onclick="setFilter('all',this)"></div><div class="filter" onclick="setFilter('active',this)"></div><div class="filter" onclick="setFilter('done',this)"></div></div>
 <div class="todo-list" id="list"></div>
-<div style="text-align:center"><button class="clr" id="clrBtn" onclick="clearDone()" disabled>清除已完成</button></div>
+<div style="text-align:center"><button class="clr" id="clrBtn" onclick="clearDone()" disabled></button></div>
 <div class="ft"><div class="ft-b">📝 Express · Node.js · WebToApp</div></div>
 </div>
 <script>
@@ -135,7 +135,7 @@ document.getElementById('active').textContent=todos.filter(function(t){return !t
 var dn=todos.filter(function(t){return t.done}).length;
 document.getElementById('done').textContent=dn;
 document.getElementById('clrBtn').disabled=dn===0;
-if(f.length===0){list.innerHTML='<div class="empty">🎉 '+(filter==='all'?'暂无任务':'没有匹配')+'</div>';return}
+if(f.length===0){list.innerHTML='<div class="empty">🎉 '+(filter==='all'?'':'')+'</div>';return}
 list.innerHTML=f.map(function(t,i){return '<div class="todo'+(t.done?' done':'')+'" style="animation-delay:'+(i*0.04)+'s"><div class="check" onclick="tog('+t.id+')">'+(t.done?'✓':'')+'</div><div class="t-text" onclick="tog('+t.id+')">'+esc(t.text)+'</div><button class="del" onclick="del('+t.id+')">×</button></div>'}).join('')}
 function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
 function addTodo(){var v=document.getElementById('inp').value.trim();if(!v)return;fetch('/api/todos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:v})}).then(function(r){return r.json()}).then(function(j){if(j.success){todos.unshift(j.data);document.getElementById('inp').value='';render()}})}

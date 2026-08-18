@@ -69,7 +69,7 @@ fun StreamingMessageBubble(
         ) {
             if (isUser) {
                 Text(
-                    "你",
+                    "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium
@@ -104,7 +104,7 @@ fun StreamingMessageBubble(
                     }
                 }
                 Text(
-                    "AI 助手",
+                    "AI ",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium
@@ -217,7 +217,7 @@ private fun StreamingIndicator() {
         color = MaterialTheme.colorScheme.primary.copy(alpha = alpha * 0.2f)
     ) {
         Text(
-            "生成中",
+            "",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary.copy(alpha = alpha),
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

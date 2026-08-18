@@ -97,13 +97,13 @@ class AppCloner(private val context: Context) {
         }
         
         try {
-            safeProgress(10, "准备图标...")
+            safeProgress(10, "Icon...")
             
             // Note: brief English comment.
             val iconBitmap = prepareIcon(config)
             val icon = IconCompat.createWithBitmap(iconBitmap)
             
-            safeProgress(50, "创建快捷方式...")
+            safeProgress(50, "Create...")
             
             // Note: brief English comment.
             // Note: brief English comment.
@@ -117,7 +117,7 @@ class AppCloner(private val context: Context) {
             
             val needsSplashLauncher = hasSplash || hasActivation || hasAnnouncement
             
-            AppLogger.d("AppCloner", "快捷方式配置: hasSplash=$hasSplash, hasActivation=$hasActivation, hasAnnouncement=$hasAnnouncement, needsSplashLauncher=$needsSplashLauncher")
+            AppLogger.d("AppCloner", ": hasSplash=$hasSplash, hasActivation=$hasActivation, hasAnnouncement=$hasAnnouncement, needsSplashLauncher=$needsSplashLauncher")
             
             // Note: brief English comment.
             val launchIntent = if (needsSplashLauncher) {
@@ -156,12 +156,12 @@ class AppCloner(private val context: Context) {
                 context.packageManager.getLaunchIntentForPackage(config.originalApp.packageName)?.apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                } ?: return@withContext AppModifyResult.Error("无法获取应用启动 Intent")
+                } ?: return@withContext AppModifyResult.Error("NoneApp Intent")
             }
 
             // Note: brief English comment.
             if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
-                return@withContext AppModifyResult.Error("当前启动器不支持创建快捷方式")
+                return@withContext AppModifyResult.Error("CurrentCreate")
             }
 
             // Note: brief English comment.
@@ -173,7 +173,7 @@ class AppCloner(private val context: Context) {
                 .setIntent(launchIntent)
                 .build()
 
-            safeProgress(80, "请求创建...")
+            safeProgress(80, "Create...")
             
             val result = withContext(Dispatchers.Main) {
                 ShortcutManagerCompat.requestPinShortcut(context, shortcutInfo, null)
@@ -185,13 +185,13 @@ class AppCloner(private val context: Context) {
                 safeProgress(100, "Done")
                 AppModifyResult.ShortcutSuccess
             } else {
-                AppModifyResult.Error("创建快捷方式失败，请检查权限设置")
+                AppModifyResult.Error("CreateFailed，Settings")
             }
             
         } catch (e: Exception) {
-            AppLogger.e("AppCloner", "创建快捷方式失败", e)
+            AppLogger.e("AppCloner", "CreateFailed", e)
             AppLogger.e("AppCloner", "Operation failed", e)
-            AppModifyResult.Error(e.message ?: "创建快捷方式失败")
+            AppModifyResult.Error(e.message ?: "CreateFailed")
         }
     }
 
@@ -280,22 +280,22 @@ class AppCloner(private val context: Context) {
         }
         
         try {
-            AppLogger.d("AppCloner", "开始克隆: ${config.originalApp.packageName}")
-            safeProgress(0, "准备克隆...")
+            AppLogger.d("AppCloner", ": ${config.originalApp.packageName}")
+            safeProgress(0, "...")
             
             val sourceApk = File(config.originalApp.apkPath)
             if (!sourceApk.exists()) {
-                AppLogger.e("AppCloner", "源 APK 不存在: ${config.originalApp.apkPath}")
-                return@withContext AppModifyResult.Error("无法访问原应用 APK")
+                AppLogger.e("AppCloner", " APK : ${config.originalApp.apkPath}")
+                return@withContext AppModifyResult.Error("NoneApp APK")
             }
             
-            AppLogger.d("AppCloner", "源 APK 大小: ${sourceApk.length()} bytes")
+            AppLogger.d("AppCloner", " APK : ${sourceApk.length()} bytes")
             
             // Note: brief English comment.
             val newPackageName = generateClonePackageName(config.originalApp.packageName)
-            AppLogger.d("AppCloner", "新包名: $newPackageName")
+            AppLogger.d("AppCloner", "Package Name: $newPackageName")
             
-            safeProgress(10, "复制 APK...")
+            safeProgress(10, "Copy APK...")
             
             // Note: brief English comment.
             val unsignedApk = File(tempDir, "clone_unsigned.apk")
@@ -304,7 +304,7 @@ class AppCloner(private val context: Context) {
             unsignedApk.delete()
             signedApk.delete()
             
-            safeProgress(20, "修改包名和应用名...")
+            safeProgress(20, "Package NameApp...")
             
             // Note: brief English comment.
             var iconBitmap: Bitmap? = null
@@ -312,11 +312,11 @@ class AppCloner(private val context: Context) {
                 iconBitmap = config.newIconPath?.let { loadBitmapFromPath(it) }
                     ?: config.originalApp.icon?.let { drawableToBitmap(it) }
             } catch (e: Exception) {
-                AppLogger.e("AppCloner", "加载图标失败: ${e.message}")
+                AppLogger.e("AppCloner", "IconFailed: ${e.message}")
                 // Note: brief English comment.
             }
             
-            AppLogger.d("AppCloner", "开始修改 APK...")
+            AppLogger.d("AppCloner", " APK...")
             modifyApk(
                 sourceApk = sourceApk,
                 outputApk = unsignedApk,
@@ -329,27 +329,27 @@ class AppCloner(private val context: Context) {
                 // Note: brief English comment.
             }
             
-            AppLogger.d("AppCloner", "APK 修改完成，大小: ${unsignedApk.length()} bytes")
+            AppLogger.d("AppCloner", "APK ，: ${unsignedApk.length()} bytes")
             
             iconBitmap?.recycle()
             
-            safeProgress(70, "签名 APK...")
+            safeProgress(70, " APK...")
             
             // Signature
-            AppLogger.d("AppCloner", "开始签名...")
+            AppLogger.d("AppCloner", "...")
             val signSuccess = signer.sign(unsignedApk, signedApk)
             if (!signSuccess) {
                 AppLogger.e("AppCloner", "Signing failed")
                 unsignedApk.delete()
-                return@withContext AppModifyResult.Error("APK 签名失败")
+                return@withContext AppModifyResult.Error("APK Failed")
             }
             
-            AppLogger.d("AppCloner", "签名完成，最终大小: ${signedApk.length()} bytes")
+            AppLogger.d("AppCloner", "，: ${signedApk.length()} bytes")
 
             // Note: brief English comment.
             debugApkStructure(signedApk)
 
-            safeProgress(90, "准备安装...")
+            safeProgress(90, "...")
             
             // Cleanup temp files
             unsignedApk.delete()
@@ -363,9 +363,9 @@ class AppCloner(private val context: Context) {
             AppModifyResult.CloneSuccess(signedApk.absolutePath)
             
         } catch (e: Exception) {
-            AppLogger.e("AppCloner", "克隆失败", e)
+            AppLogger.e("AppCloner", "Failed", e)
             AppLogger.e("AppCloner", "Operation failed", e)
-            AppModifyResult.Error(e.message ?: "克隆失败: ${e.javaClass.simpleName}")
+            AppModifyResult.Error(e.message ?: "Failed: ${e.javaClass.simpleName}")
         }
     }
 
@@ -447,7 +447,7 @@ class AppCloner(private val context: Context) {
                         entry.name == "AndroidManifest.xml" -> {
                             try {
                                 val originalData = zipIn.getInputStream(entry).readBytes()
-                                AppLogger.d("AppCloner", "AndroidManifest.xml 原始大小: ${originalData.size} bytes")
+                                AppLogger.d("AppCloner", "AndroidManifest.xml : ${originalData.size} bytes")
 
                                 // Note: brief English comment.
                                 // Note: brief English comment.
@@ -462,10 +462,10 @@ class AppCloner(private val context: Context) {
                                     )
                                 }
 
-                                AppLogger.d("AppCloner", "AndroidManifest.xml 修改后大小: ${modifiedData.size} bytes")
+                                AppLogger.d("AppCloner", "AndroidManifest.xml : ${modifiedData.size} bytes")
                                 writeEntryDeflated(zipOut, entry.name, modifiedData)
                             } catch (e: Exception) {
-                                AppLogger.e("AppCloner", "修改 AndroidManifest.xml 失败: ${e.message}", e)
+                                AppLogger.e("AppCloner", " AndroidManifest.xml Failed: ${e.message}", e)
                                 // Note: brief English comment.
                                 copyEntry(zipIn, zipOut, entry)
                             }
@@ -475,17 +475,17 @@ class AppCloner(private val context: Context) {
                         entry.name == "resources.arsc" -> {
                             try {
                                 val originalData = zipIn.getInputStream(entry).readBytes()
-                                AppLogger.d("AppCloner", "resources.arsc 原始大小: ${originalData.size} bytes")
+                                AppLogger.d("AppCloner", "resources.arsc : ${originalData.size} bytes")
                                 
                                 var modifiedData = arscEditor.modifyAppName(
                                     originalData, originalAppName, newAppName
                                 )
                                 modifiedData = arscEditor.modifyIconPathsToPng(modifiedData)
                                 
-                                AppLogger.d("AppCloner", "resources.arsc 修改后大小: ${modifiedData.size} bytes")
+                                AppLogger.d("AppCloner", "resources.arsc : ${modifiedData.size} bytes")
                                 writeEntryStored(zipOut, entry.name, modifiedData)
                             } catch (e: Exception) {
-                                AppLogger.e("AppCloner", "修改 resources.arsc 失败: ${e.message}", e)
+                                AppLogger.e("AppCloner", " resources.arsc Failed: ${e.message}", e)
                                 // Note: brief English comment.
                                 copyEntry(zipIn, zipOut, entry)
                             }
@@ -782,14 +782,14 @@ class AppCloner(private val context: Context) {
             val info = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
 
             if (info == null) {
-                AppLogger.e("AppCloner", "getPackageArchiveInfo 返回 null，无法解析 APK: ${apkFile.absolutePath}")
+                AppLogger.e("AppCloner", "getPackageArchiveInfo Back null，None APK: ${apkFile.absolutePath}")
             } else {
                 val appInfo = info.applicationInfo
                 val flagsApp = appInfo?.flags ?: 0
                 val isDebuggable = (flagsApp and ApplicationInfo.FLAG_DEBUGGABLE) != 0
                 val isTestOnly = (flagsApp and ApplicationInfo.FLAG_TEST_ONLY) != 0
 
-                AppLogger.d("AppCloner", "解析克隆 APK 成功: packageName=${info.packageName}, " +
+                AppLogger.d("AppCloner", " APK Success: packageName=${info.packageName}, " +
                         "versionName=${info.versionName}, " +
                         "activities=${info.activities?.size ?: 0}, " +
                         "services=${info.services?.size ?: 0}, " +
@@ -797,7 +797,7 @@ class AppCloner(private val context: Context) {
                         "debuggable=$isDebuggable, testOnly=$isTestOnly, appFlags=0x${flagsApp.toString(16)}")
             }
         } catch (e: Exception) {
-            AppLogger.e("AppCloner", "调试解析克隆 APK 时发生异常: ${apkFile.absolutePath}", e)
+            AppLogger.e("AppCloner", " APK : ${apkFile.absolutePath}", e)
         }
     }
 

@@ -5,13 +5,13 @@ import com.google.gson.annotations.SerializedName
 import com.webtoapp.core.i18n.AppStringsProvider
 
 /**
- * Agent 工具定义
+ * Agent 
  * 
- * 定义 AI Agent 可以调用的工具，用于代码检查、测试、修复等
+ *  AI Agent ，、、
  */
 
 /**
- * 工具类型
+ * 
  */
 enum class AgentToolType(val icon: String) {
     SYNTAX_CHECK("search"),
@@ -65,7 +65,7 @@ enum class AgentToolType(val icon: String) {
 }
 
 /**
- * 工具参数定义
+ * 
  */
 data class ToolParameter(
     @SerializedName("name")
@@ -83,7 +83,7 @@ data class ToolParameter(
 )
 
 /**
- * 工具定义
+ * 
  */
 data class AgentToolDefinition(
     @SerializedName("name")
@@ -100,7 +100,7 @@ data class AgentToolDefinition(
     }
     
     /**
-     * 转换为 OpenAI Function Calling 格式
+     *  OpenAI Function Calling 
      */
     fun toFunctionSchema(): JsonObject {
         return JsonObject().apply {
@@ -126,7 +126,7 @@ data class AgentToolDefinition(
 }
 
 /**
- * 工具调用请求
+ * 
  */
 data class ToolCallRequest(
     @SerializedName("tool_name")
@@ -138,7 +138,7 @@ data class ToolCallRequest(
 )
 
 /**
- * 工具调用结果
+ * 
  */
 data class ToolCallResult(
     @SerializedName("call_id")
@@ -156,7 +156,7 @@ data class ToolCallResult(
 )
 
 /**
- * 语法检查结果
+ * 
  */
 data class SyntaxCheckResult(
     @SerializedName("valid")
@@ -168,7 +168,7 @@ data class SyntaxCheckResult(
 )
 
 /**
- * 代码错误
+ * Error
  */
 data class CodeError(
     @SerializedName("line")
@@ -186,7 +186,7 @@ data class CodeError(
 )
 
 /**
- * 代码警告
+ * Warning
  */
 data class CodeWarning(
     @SerializedName("line")
@@ -200,17 +200,17 @@ data class CodeWarning(
 )
 
 /**
- * 错误严重程度
+ * Error
  */
 enum class ErrorSeverity {
-    ERROR,      // Error，必须修复
-    WARNING,    // Warning，建议修复
-    INFO,       // Info，可选优化
-    HINT        // 提示
+    ERROR,      // Error，
+    WARNING,    // Warning，
+    INFO,       // Info，
+    HINT        // Notice
 }
 
 /**
- * 安全扫描结果
+ * 
  */
 data class SecurityScanResult(
     @SerializedName("safe")
@@ -222,7 +222,7 @@ data class SecurityScanResult(
 )
 
 /**
- * 安全问题
+ * 
  */
 data class SecurityIssue(
     @SerializedName("type")
@@ -238,7 +238,7 @@ data class SecurityIssue(
 )
 
 /**
- * 风险等级
+ * 
  */
 enum class RiskLevel {
     LOW,
@@ -248,7 +248,7 @@ enum class RiskLevel {
 }
 
 /**
- * 模块验证结果
+ * 
  */
 data class ModuleValidationResult(
     @SerializedName("valid")
@@ -258,7 +258,7 @@ data class ModuleValidationResult(
 )
 
 /**
- * 验证问题
+ * 
  */
 data class ValidationIssue(
     @SerializedName("field")
@@ -270,44 +270,44 @@ data class ValidationIssue(
 )
 
 /**
- * 工具链执行事件
  * 
- * 用于跟踪工具链执行过程中的各种事件
+ * 
+ * 
  * 
  * Requirements: 5.5
  */
 sealed class ToolChainEvent {
     /**
-     * 工具链开始执行
-     * @param totalTools 工具链中的工具总数
+     * 
+     * @param totalTools 
      */
     data class ChainStarted(val totalTools: Int) : ToolChainEvent()
     
     /**
-     * 单个工具开始执行
-     * @param toolIndex 工具在链中的索引
-     * @param request 工具调用请求
+     * 
+     * @param toolIndex 
+     * @param request 
      */
     data class ToolStarted(val toolIndex: Int, val request: ToolCallRequest) : ToolChainEvent()
     
     /**
-     * 单个工具执行完成
-     * @param toolIndex 工具在链中的索引
-     * @param result 工具执行结果
+     * 
+     * @param toolIndex 
+     * @param result 
      */
     data class ToolCompleted(val toolIndex: Int, val result: ToolCallResult) : ToolChainEvent()
     
     /**
-     * 工具链执行完成
-     * @param results 所有工具的执行结果
+     * 
+     * @param results 
      */
     data class ChainCompleted(val results: List<ToolCallResult>) : ToolChainEvent()
     
     /**
-     * 工具链执行失败
-     * @param failedToolIndex 失败的工具索引
-     * @param error 错误信息
-     * @param completedResults 已完成的工具结果
+     * Failed
+     * @param failedToolIndex Failed
+     * @param error Error
+     * @param completedResults 
      */
     data class ChainFailed(
         val failedToolIndex: Int,
@@ -317,7 +317,7 @@ sealed class ToolChainEvent {
 }
 
 /**
- * 预定义的 Agent 工具集
+ *  Agent 
  */
 object AgentTools {
     
@@ -453,7 +453,7 @@ object AgentTools {
     )
     
     /**
-     * 获取所有工具定义
+     * 
      */
     fun getAllTools(): List<AgentToolDefinition> = listOf(
         syntaxCheck,
@@ -471,7 +471,7 @@ object AgentTools {
     )
     
     /**
-     * 根据名称获取工具
+     * 
      */
     fun getToolByName(name: String): AgentToolDefinition? {
         return getAllTools().find { it.name == name }

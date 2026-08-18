@@ -145,14 +145,14 @@ internal fun buildExtractionToken(
 }
 
 internal fun extractAssetsRecursive(context: Context, assetPath: String, destDir: File) {
-    AppLogger.d("extractAssets", "提取: assetPath='$assetPath' -> destDir='${destDir.absolutePath}'")
+    AppLogger.d("extractAssets", ": assetPath='$assetPath' -> destDir='${destDir.absolutePath}'")
     destDir.mkdirs()
     val children = context.assets.list(assetPath)
     if (children == null) {
-        AppLogger.w("extractAssets", "assets.list('$assetPath') 返回 null")
+        AppLogger.w("extractAssets", "assets.list('$assetPath') Back null")
         return
     }
-    AppLogger.d("extractAssets", "assets.list('$assetPath') -> ${children.size} 项: ${children.take(20).joinToString()}")
+    AppLogger.d("extractAssets", "assets.list('$assetPath') -> ${children.size} : ${children.take(20).joinToString()}")
 
     if (children.isEmpty()) {
         // = file
@@ -160,7 +160,7 @@ internal fun extractAssetsRecursive(context: Context, assetPath: String, destDir
             val destFile = File(destDir.parentFile, destDir.name)
             destFile.outputStream().use { output ->
                 val bytes = input.copyTo(output)
-                AppLogger.d("extractAssets", "  文件(叶子): $assetPath -> ${destFile.absolutePath} ($bytes bytes)")
+                AppLogger.d("extractAssets", "  (): $assetPath -> ${destFile.absolutePath} ($bytes bytes)")
             }
         }
         return
@@ -183,12 +183,12 @@ internal fun extractAssetsRecursive(context: Context, assetPath: String, destDir
                 childDest.outputStream().use { output ->
                     val bytes = input.copyTo(output)
                     extractedFiles++
-                    AppLogger.d("extractAssets", "  文件: $child ($bytes bytes)")
+                    AppLogger.d("extractAssets", "  : $child ($bytes bytes)")
                 }
             }
         }
     }
-    AppLogger.i("extractAssets", "'$assetPath' 提取完成: $extractedFiles 个文件, $extractedDirs 个子目录")
+    AppLogger.i("extractAssets", "'$assetPath' : $extractedFiles , $extractedDirs ")
 }
 
 

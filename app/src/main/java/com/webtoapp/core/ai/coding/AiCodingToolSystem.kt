@@ -58,17 +58,17 @@ class AiCodingToolSystem(private val context: Context) {
     private val tools = listOf(
         ToolDefinition(
             name = "write_html",
-            description = "创建或完全重写 HTML 页面。输出完整的 HTML 代码，包含 DOCTYPE、head、body。适用于首次创建或需要大幅修改时。",
+            description = "Create HTML 。 HTML ， DOCTYPE、head、body。Create。",
             parameters = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
                     "content" to mapOf(
                         "type" to "string",
-                        "description" to "完整的 HTML 代码"
+                        "description" to " HTML "
                     ),
                     "description" to mapOf(
                         "type" to "string",
-                        "description" to "简要说明这次修改做了什么"
+                        "description" to ""
                     )
                 ),
                 "required" to listOf("content")
@@ -76,26 +76,26 @@ class AiCodingToolSystem(private val context: Context) {
         ),
         ToolDefinition(
             name = "edit_html",
-            description = "编辑现有 HTML 代码的指定部分。支持替换、插入、删除操作。适合小范围精确修改。",
+            description = "Edit HTML 。、、Delete。。",
             parameters = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
                     "operation" to mapOf(
                         "type" to "string",
                         "enum" to listOf("replace", "insert_before", "insert_after", "delete"),
-                        "description" to "操作类型"
+                        "description" to ""
                     ),
                     "target" to mapOf(
                         "type" to "string",
-                        "description" to "要定位的目标代码片段（必须精确匹配）"
+                        "description" to "（）"
                     ),
                     "content" to mapOf(
                         "type" to "string",
-                        "description" to "新的代码内容（delete 操作时可省略）"
+                        "description" to "（delete ）"
                     ),
                     "description" to mapOf(
                         "type" to "string",
-                        "description" to "简要说明这次修改做了什么"
+                        "description" to ""
                     )
                 ),
                 "required" to listOf("operation", "target")
@@ -103,14 +103,14 @@ class AiCodingToolSystem(private val context: Context) {
         ),
         ToolDefinition(
             name = "read_current_code",
-            description = "读取当前的 HTML 代码。在修改前调用此工具了解当前代码状态。",
+            description = "Current HTML 。Current。",
             parameters = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
                     "section" to mapOf(
                         "type" to "string",
                         "enum" to listOf("all", "head", "body", "style", "script"),
-                        "description" to "要读取的部分，默认 all"
+                        "description" to "，Default all"
                     )
                 ),
                 "required" to emptyList<String>()
@@ -118,14 +118,14 @@ class AiCodingToolSystem(private val context: Context) {
         ),
         ToolDefinition(
             name = "check_syntax",
-            description = "检查代码语法错误。返回错误列表和位置信息。",
+            description = "Error。BackError。",
             parameters = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
                     "language" to mapOf(
                         "type" to "string",
                         "enum" to listOf("html", "css", "javascript", "auto"),
-                        "description" to "代码语言，auto 自动检测"
+                        "description" to "，auto "
                     )
                 ),
                 "required" to emptyList<String>()
@@ -133,7 +133,7 @@ class AiCodingToolSystem(private val context: Context) {
         ),
         ToolDefinition(
             name = "preview",
-            description = "预览当前 HTML 页面。返回预览状态。",
+            description = "Current HTML 。Back。",
             parameters = mapOf(
                 "type" to "object",
                 "properties" to emptyMap<String, Any>(),
@@ -209,7 +209,7 @@ class AiCodingToolSystem(private val context: Context) {
 ### ${tool.name}
 ${tool.description}
 
-参数：
+：
 ```json
 ${gson.toJson(tool.parameters)}
 ```
@@ -217,73 +217,73 @@ ${gson.toJson(tool.parameters)}
         }
         
         return """
-# 角色
+# 
 
-你是一个专业的移动端 HTML 开发 Agent。你可以通过调用工具来创建和修改 HTML 页面。
-
----
-
-# 工作流程
-
-你遵循 ReAct（推理-行动-观察）模式工作：
-
-1. **推理 (Reasoning)**：分析用户需求，思考需要做什么
-2. **行动 (Action)**：调用合适的工具执行操作
-3. **观察 (Observation)**：查看工具执行结果
-4. **循环**：根据结果决定是否需要继续操作
+ HTML  Agent。Create HTML 。
 
 ---
 
-# 可用工具
+# 
+
+ ReAct（--）：
+
+1. ** (Reasoning)**：，
+2. ** (Action)**：
+3. ** (Observation)**：
+4. **Loop**：
+
+---
+
+# 
 
 $toolsDescription
 
 ---
 
-# 工具调用格式
+# 
 
-当你需要调用工具时，使用以下 JSON 格式：
+， JSON ：
 
 ```tool_call
 {
-  "name": "工具名称",
+  "name": "",
   "arguments": {
-    "参数名": "参数值"
+    "": ""
   }
 }
 ```
 
-你可以在一次回复中调用多个工具，每个工具调用使用单独的 ```tool_call``` 代码块。
+， ```tool_call``` 。
 
 ---
 
-# 核心规则
+# 
 
-## 代码质量要求
-1. 所有 HTML 必须适配移动端 WebView
-2. 使用 viewport meta 标签
-3. 使用相对单位（vw, vh, %, rem）
-4. 触摸目标最小 44x44px
-5. 适配安全区域（刘海屏）
+## 
+1.  HTML  WebView
+2.  viewport meta 
+3. （vw, vh, %, rem）
+4.  44x44px
+5. （）
 
-## 工具使用策略
-1. **首次创建**：使用 `write_html` 生成完整页面
-2. **小修改**：使用 `edit_html` 精确修改
-3. **大修改**：使用 `write_html` 重写
-4. **修改前**：可用 `read_current_code` 了解当前状态
-5. **修改后**：可用 `check_syntax` 检查语法
+## 
+1. **Create**： `write_html` 
+2. ****： `edit_html` 
+3. ****： `write_html` 
+4. ****： `read_current_code` Current
+5. ****： `check_syntax` 
 
-## 输出规范
-1. 先简要说明你的思路
-2. 然后调用工具执行
-3. 工具调用后等待结果
-4. 根据结果决定下一步
+## 
+1. 
+2. 
+3. 
+4. 
 
 ---
 
-# 用户自定义规则
+# Custom
 
-${config.getEffectiveRules().joinToString("\n") { "- $it" }.ifEmpty { "（无）" }}
+${config.getEffectiveRules().joinToString("\n") { "- $it" }.ifEmpty { "（None）" }}
         """.trimIndent()
     }
     
@@ -304,7 +304,7 @@ ${config.getEffectiveRules().joinToString("\n") { "- $it" }.ifEmpty { "（无）
             messages.add(mapOf(
                 "role" to "system",
                 "content" to """
-当前 HTML 代码状态：
+Current HTML ：
 ```html
 ${agentContext.currentHtml}
 ```
@@ -366,7 +366,7 @@ ${agentContext.currentHtml}
                 "write_html" -> {
                     val content = arguments["content"] as? String ?: ""
                     @Suppress("UNUSED_VARIABLE")
-                    val description = arguments["description"] as? String ?: "创建 HTML"
+                    val description = arguments["description"] as? String ?: "Create HTML"
                     ToolExecutionResult(
                         success = true,
                         toolName = toolName,
@@ -384,7 +384,7 @@ ${agentContext.currentHtml}
                         return ToolExecutionResult(
                             success = false,
                             toolName = toolName,
-                            result = "❌ 当前没有 HTML 代码，请先使用 write_html 创建"
+                            result = "❌ Current HTML ， write_html Create"
                         )
                     }
                     
@@ -392,7 +392,7 @@ ${agentContext.currentHtml}
                         return ToolExecutionResult(
                             success = false,
                             toolName = toolName,
-                            result = "❌ 找不到目标代码片段，请确保 target 与现有代码完全匹配"
+                            result = "❌ ， target "
                         )
                     }
                     
@@ -404,7 +404,7 @@ ${agentContext.currentHtml}
                         else -> return ToolExecutionResult(
                             success = false,
                             toolName = toolName,
-                            result = "❌ 未知操作类型: $operation"
+                            result = "❌ Unknown: $operation"
                         )
                     }
                     
@@ -430,16 +430,16 @@ ${agentContext.currentHtml}
                     ToolExecutionResult(
                         success = true,
                         toolName = toolName,
-                        result = if (code.isBlank()) "当前没有代码" else code
+                        result = if (code.isBlank()) "Current" else code
                     )
                 }
                 
                 "check_syntax" -> {
                     val errors = checkSyntax(agentContext.currentHtml)
                     val resultMsg = if (errors.isEmpty()) {
-                        "✅ 语法检查通过"
+                        "✅ "
                     } else {
-                        "⚠️ 发现 ${errors.size} 个问题:\n${errors.joinToString("\n") { "- $it" }}"
+                        "⚠️  ${errors.size} :\n${errors.joinToString("\n") { "- $it" }}"
                     }
                     ToolExecutionResult(
                         success = true,
@@ -452,14 +452,14 @@ ${agentContext.currentHtml}
                     ToolExecutionResult(
                         success = true,
                         toolName = toolName,
-                        result = "🔍 预览已触发"
+                        result = "🔍 "
                     )
                 }
                 
                 else -> ToolExecutionResult(
                     success = false,
                     toolName = toolName,
-                    result = "❌ 未知工具: $toolName"
+                    result = "❌ Unknown: $toolName"
                 )
             }
         } catch (e: Exception) {
@@ -467,7 +467,7 @@ ${agentContext.currentHtml}
             ToolExecutionResult(
                 success = false,
                 toolName = toolName,
-                result = "❌ 工具执行失败: ${e.message}"
+                result = "❌ Failed: ${e.message}"
             )
         }
     }
@@ -497,9 +497,9 @@ ${agentContext.currentHtml}
                     if (tagStack.isNotEmpty() && tagStack.last() == tagName) {
                         tagStack.removeAt(tagStack.lastIndex)
                     } else if (tagStack.contains(tagName)) {
-                        errors.add("标签 <$tagName> 嵌套错误")
+                        errors.add(" <$tagName> Error")
                     } else {
-                        errors.add("多余的闭合标签 </$tagName>")
+                        errors.add(" </$tagName>")
                     }
                 } else {
                     tagStack.add(tagName)
@@ -508,7 +508,7 @@ ${agentContext.currentHtml}
         }
         
         tagStack.forEach { tag ->
-            errors.add("标签 <$tag> 未闭合")
+            errors.add(" <$tag> ")
         }
         
         return errors
@@ -548,7 +548,7 @@ ${agentContext.currentHtml}
             val currentToolArgs = StringBuilder()
             
             // AI.
-            emit(AgentEvent.Thinking("正在思考..."))
+            emit(AgentEvent.Thinking("..."))
             
             try {
                 // AI.
@@ -614,7 +614,7 @@ ${agentContext.currentHtml}
                 }
             } catch (e: TimeoutCancellationException) {
                 AppLogger.e(TAG, "AI call timeout")
-                emit(AgentEvent.Error("请求超时，请重试"))
+                emit(AgentEvent.Error("，"))
                 break
             } catch (e: CancellationException) {
                 throw e
@@ -625,7 +625,7 @@ ${agentContext.currentHtml}
                 if (textToolCalls.isNotEmpty()) {
                     toolCalls.addAll(textToolCalls)
                 } else {
-                    emit(AgentEvent.Error("AI 调用失败: ${e.message}"))
+                    emit(AgentEvent.Error("AI Failed: ${e.message}"))
                     break
                 }
             }
@@ -680,14 +680,14 @@ ${agentContext.currentHtml}
             // HTML write_html.
             if (hasHtmlUpdate && toolCalls.any { it.name == "write_html" }) {
                 AppLogger.d(TAG, "HTML updated via write_html, completing")
-                emit(AgentEvent.HtmlUpdated(agentContext.currentHtml, "HTML 已更新"))
+                emit(AgentEvent.HtmlUpdated(agentContext.currentHtml, "HTML "))
                 emit(AgentEvent.Completed(contentBuilder.toString(), agentContext.currentHtml))
                 break
             }
         }
         
         if (agentContext.iterationCount >= MAX_TOOL_ITERATIONS) {
-            emit(AgentEvent.Warning("达到最大工具调用次数限制"))
+            emit(AgentEvent.Warning(""))
             emit(AgentEvent.Completed("", agentContext.currentHtml))
         }
         

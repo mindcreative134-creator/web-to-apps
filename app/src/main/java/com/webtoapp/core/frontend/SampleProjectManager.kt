@@ -116,7 +116,7 @@ object SampleProjectManager {
     }
     
     /**
-     * Get app版本号
+     * Get appVersion
      */
     private fun getAppVersionCode(context: Context): Long {
         return try {

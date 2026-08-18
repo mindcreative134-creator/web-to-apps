@@ -127,49 +127,52 @@ class ArscRebuilder {
                 AppLogger.d(TAG, "Discovered old icon paths (for ZIP replacement): $_lastDiscoveredIconPaths")
             }
             
-            // Note: brief English comment.
             var modified = false
             val appNamePatterns = listOf(
+                "Web to App - WebToApp Pro",
+                "WebToApp Pro: ऐप बिल्डर",
+                "WebToApp Pro",
+                "Web to App",
                 "WebToApp - Convert Any Website to Android App",
                 "WebToApp"
             )
             
             for (i in strings.indices) {
                 val str = strings[i]
-                // Note: brief English comment.
                 for (pattern in appNamePatterns) {
-                    if (str.startsWith(pattern) && !str.contains("/") && !str.contains(".")) {
+                    if ((str.equals(pattern, ignoreCase = true) || str.startsWith(pattern, ignoreCase = true)) 
+                        && !str.contains("/") && !str.contains(".") && !str.contains("http")) {
                         AppLogger.d(TAG, "Found app_name at index $i: '$str' -> '$targetAppName'")
                         strings[i] = targetAppName
                         modified = true
                         break
                     }
                 }
-                if (modified) break
             }
             
             if (!modified) {
-                AppLogger.w(TAG, "app_name not found in string pool, trying pattern matching...")
-                // Note: brief English comment.
+                AppLogger.w(TAG, "app_name not found in string pool with primary patterns, trying fuzzy pattern matching...")
                 for (i in strings.indices) {
                     val str = strings[i]
-                    if (str.trim().startsWith("WebToApp") && 
+                    val lower = str.trim().lowercase()
+                    if ((lower.startsWith("web to app") || lower.startsWith("webtoapp") || lower.contains("webtoapp pro") || lower.contains("ऐप बिल्डर")) && 
                         str.length < 100 && 
                         !str.contains("Theme") && 
                         !str.contains("http") &&
-                        !str.contains(".")) {
+                        !str.contains(".") &&
+                        !str.contains("/")) {
                         AppLogger.d(TAG, "Found potential app_name at index $i: '$str'")
                         strings[i] = targetAppName
                         modified = true
-                        break
                     }
                 }
             }
             
             if (!modified) {
-                AppLogger.e(TAG, "Could not find app_name to replace")
+                AppLogger.e(TAG, "Could not find app_name to replace in string pool")
                 if (!replaceIcons) return arscData
-                // If replaceIcons is true, continue even without app name modification
+            } else {
+                AppLogger.i(TAG, "Successfully replaced app_name in ARSC with: '$targetAppName'")
             }
             
             // Note: brief English comment.
@@ -182,7 +185,7 @@ class ArscRebuilder {
             // Note: brief English comment.
             newArsc.putShort(tableType)
             newArsc.putShort(tableHeaderSize)
-            newArsc.putInt(tableHeaderSize + newStringPool.size + remainingData.size) // 新的总大小
+            newArsc.putInt(tableHeaderSize + newStringPool.size + remainingData.size) // 
             newArsc.putInt(packageCount)
             
             // Note: brief English comment.
@@ -240,9 +243,9 @@ class ArscRebuilder {
             // Note: brief English comment.
             buf.position(buf.position() + 256)
             
-            val typeStringsOffset = buf.int  // 类型字符串池偏移（相对于 package header 开始）
+            val typeStringsOffset = buf.int  // （ package header ）
             val lastPublicType = buf.int
-            val keyStringsOffset = buf.int   // 键名字符串池偏移
+            val keyStringsOffset = buf.int   // 
             val lastPublicKey = buf.int
             
             // Note: brief English comment.

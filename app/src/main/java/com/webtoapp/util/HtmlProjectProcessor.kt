@@ -564,7 +564,7 @@ $trimmed
             encodingCache.put(cacheKey, encoding)
             encoding
         } catch (e: Exception) {
-            AppLogger.e(TAG, "检测编码失败: ${file.path}", e)
+            AppLogger.e(TAG, "Failed: ${file.path}", e)
             "UTF-8"
         }
     }
@@ -591,7 +591,7 @@ $trimmed
             }
             file.readText(charset)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "读取文件失败: ${file.path}", e)
+            AppLogger.e(TAG, "Failed: ${file.path}", e)
             // Fallback attempt
             try {
                 file.readText(Charsets.UTF_8)

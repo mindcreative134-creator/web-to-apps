@@ -206,7 +206,7 @@ fun ModuleCard(
                         )
                         onPublish?.let { publish ->
                             DropdownMenuItem(
-                                text = { Text("发布到市场") },
+                                text = { Text("") },
                                 onClick = { showMenu = false; publish() },
                                 leadingIcon = { Icon(Icons.Outlined.CloudUpload, null) }
                             )

@@ -1144,7 +1144,7 @@ private fun UploadBgmDialog(
             PremiumButton(
                 onClick = {
                     val uri = bgmUri ?: return@PremiumButton
-                    val name = bgmName.ifBlank { "未命名" }
+                    val name = bgmName.ifBlank { "Untitled" }
                     
                     isUploading = true
                     scope.launch {
@@ -1402,7 +1402,7 @@ private fun LrcThemePreviewCard(
             Spacer(modifier = Modifier.height(8.dp))
             
             Text(
-                "动画: ${theme.animationType.displayName} | 位置: ${theme.position.displayName}",
+                ": ${theme.animationType.displayName} | : ${theme.position.displayName}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1450,7 +1450,7 @@ private fun LrcPreviewDialog(
                 duration = this.duration.toLong()
             }
         } catch (e: Exception) {
-            AppLogger.e("LrcPreview", "初始化播放器失败", e)
+            AppLogger.e("LrcPreview", "Failed", e)
         }
     }
     

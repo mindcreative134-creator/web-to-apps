@@ -22,8 +22,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
 /**
- * AI API 客户端
- * 支持多种 AI 服务提供商
+ * AI API 
+ *  AI 
  */
 class AiApiClient(private val context: Context) {
     
@@ -35,27 +35,27 @@ class AiApiClient(private val context: Context) {
     private val imageSupport by lazy { AiImageSupport(gson, client) }
     
     /**
-     * 清理 API Key，移除所有换行符和空白字符
+     *  API Key，
      */
     private fun String.sanitize(): String = this.replace("\n", "").replace("\r", "").trim()
     
     private val client get() = NetworkModule.streamingClient
     
     /**
-     * 智能拼接 URL，避免重复的路径段（如 /v1/v1）
+     *  URL，（ /v1/v1）
      */
     private fun buildApiUrl(baseUrl: String, endpoint: String): String {
         val trimmedBase = baseUrl.trimEnd('/')
         val trimmedEndpoint = endpoint.trimStart('/')
         
-        // 检查 baseUrl 是否已经包含 endpoint 的前缀路径（如 /v1）
-        // 例如: baseUrl="https://api.example.com/v1", endpoint="/v1/models"
-        // 应该变成 "https://api.example.com/v1/models" 而不是 "https://api.example.com/v1/v1/models"
+        //  baseUrl  endpoint （ /v1）
+        // : baseUrl="https://api.example.com/v1", endpoint="/v1/models"
+        //  "https://api.example.com/v1/models"  "https://api.example.com/v1/v1/models"
         val endpointParts = trimmedEndpoint.split("/").filter { it.isNotEmpty() }
         if (endpointParts.isNotEmpty()) {
-            val firstPart = endpointParts.first() // 例如 "v1"
+            val firstPart = endpointParts.first() //  "v1"
             if (trimmedBase.endsWith("/$firstPart")) {
-                // baseUrl 已经包含第一段，跳过
+                // baseUrl ，
                 val remainingEndpoint = endpointParts.drop(1).joinToString("/")
                 return "$trimmedBase/$remainingEndpoint"
             }
@@ -65,12 +65,12 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * 测试 API 连接
+     *  API 
      */
     suspend fun testConnection(apiKey: ApiKeyConfig): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
             val baseUrl = (apiKey.baseUrl ?: apiKey.provider.baseUrl).trimEnd('/')
-            // 使用自定义端点（如果配置了）
+            // Custom（）
             val modelsEndpoint = apiKey.getEffectiveModelsEndpoint()
             val fullUrl = buildApiUrl(baseUrl, modelsEndpoint)
             val displayUrl = when (apiKey.provider) {
@@ -82,7 +82,7 @@ class AiApiClient(private val context: Context) {
             
             val request = when (apiKey.provider) {
                 AiProvider.GOOGLE -> {
-                    // Google Gemini 使用不同的认证方式
+                    // Google Gemini 
                     Request.Builder()
                         .url("$fullUrl?key=${apiKey.apiKey.trim()}")
                         .get()
@@ -97,7 +97,7 @@ class AiApiClient(private val context: Context) {
                         .build()
                 }
                 AiProvider.OLLAMA, AiProvider.LM_STUDIO, AiProvider.VLLM -> {
-                    // 本地模型不需要 API Key
+                    //  API Key
                     val builder = Request.Builder().url(fullUrl).get()
                     if (apiKey.apiKey.isNotBlank()) {
                         builder.header("Authorization", "Bearer ${apiKey.apiKey.sanitize()}")
@@ -136,15 +136,15 @@ class AiApiClient(private val context: Context) {
                 val errorBody = response.body?.string() ?: ""
                 AppLogger.e("AiApiClient", "API connection test FAILED: code=$responseCode, body=$errorBody")
                 
-                // 提供更详细的错误信息
+                // Error
                 val errorMsg = when (responseCode) {
-                    400 -> "请求参数错误 (400): $errorBody"
-                    401 -> "API Key 无效或已过期 (401)"
-                    403 -> "访问被拒绝 (403): 请检查权限或配额"
-                    404 -> "端点不存在 (404): 请检查 Base URL 是否正确，当前: $fullUrl"
-                    429 -> "请求过于频繁 (429)"
-                    500, 502, 503 -> "服务器错误 ($responseCode)"
-                    else -> "连接失败: $responseCode - ${errorBody.take(200)}"
+                    400 -> "Error (400): $errorBody"
+                    401 -> "API Key None (401)"
+                    403 -> " (403): "
+                    404 -> " (404):  Base URL ，Current: $fullUrl"
+                    429 -> " (429)"
+                    500, 502, 503 -> "Error ($responseCode)"
+                    else -> "Failed: $responseCode - ${errorBody.take(200)}"
                 }
                 Result.failure(Exception(errorMsg))
             }
@@ -155,12 +155,12 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * 获取模型列表（从 API 实时获取）
+     * （ API ）
      */
     suspend fun fetchModels(apiKey: ApiKeyConfig): Result<List<AiModel>> = withContext(Dispatchers.IO) {
         try {
             val baseUrl = (apiKey.baseUrl ?: apiKey.provider.baseUrl).trimEnd('/')
-            // 使用自定义端点（如果配置了）
+            // Custom（）
             val modelsEndpoint = apiKey.getEffectiveModelsEndpoint()
             val fullUrl = buildApiUrl(baseUrl, modelsEndpoint)
             
@@ -219,89 +219,89 @@ class AiApiClient(private val context: Context) {
                 val body = response.body?.string() ?: ""
                 val models = parseModelsResponse(apiKey.provider, body)
                 if (models.isEmpty()) {
-                    // API 返回空列表时，使用 LiteLLM 注册表的默认模型列表
+                    // API Back， LiteLLM RegisterDefault
                     val fallbackModels = getRegistryFallbackModels(apiKey.provider)
                     if (fallbackModels.isNotEmpty()) {
                         AppLogger.i("AiApiClient", "API returned empty, using ${fallbackModels.size} models from LiteLLM registry")
                         Result.success(fallbackModels)
                     } else {
-                        Result.failure(Exception("API 返回的模型列表为空"))
+                        Result.failure(Exception("API Back"))
                     }
                 } else {
-                    // 使用注册表数据补充模型信息
+                    // Register
                     val enriched = models.map { model -> enrichModelWithRegistry(model, apiKey.provider) }
                     Result.success(enriched)
                 }
             } else {
                 val errorBody = response.body?.string() ?: ""
-                // API 请求失败时也尝试使用注册表
+                // API FailedRegister
                 val fallbackModels = getRegistryFallbackModels(apiKey.provider)
                 if (fallbackModels.isNotEmpty()) {
                     AppLogger.i("AiApiClient", "API failed (${response.code}), using ${fallbackModels.size} models from LiteLLM registry")
                     Result.success(fallbackModels)
                 } else {
-                    Result.failure(Exception("获取模型列表失败: ${response.code} - $errorBody"))
+                    Result.failure(Exception("Failed: ${response.code} - $errorBody"))
                 }
             }
         } catch (e: Exception) {
-            // 网络异常时也尝试使用注册表
+            // Register
             val fallbackModels = getRegistryFallbackModels(apiKey.provider)
             if (fallbackModels.isNotEmpty()) {
                 AppLogger.i("AiApiClient", "Network error, using ${fallbackModels.size} models from LiteLLM registry")
                 Result.success(fallbackModels)
             } else {
-                Result.failure(Exception("获取模型列表出错: ${e.message}"))
+                Result.failure(Exception(": ${e.message}"))
             }
         }
     }
     
     /**
-     * 从 LiteLLM 注册表获取供应商的默认模型列表
+     *  LiteLLM RegisterDefault
      */
     private fun getRegistryFallbackModels(provider: AiProvider): List<AiModel> {
         return modelCatalog.getRegistryFallbackModels(provider)
     }
     
     /**
-     * 使用 LiteLLM 注册表数据补充模型信息
+     *  LiteLLM Register
      */
     private fun enrichModelWithRegistry(model: AiModel, provider: AiProvider): AiModel {
         return modelCatalog.enrichModelWithRegistry(model, provider)
     }
     
     /**
-     * 解析模型列表响应（支持各供应商不同的响应格式）
+     * （）
      */
     private fun parseModelsResponse(provider: AiProvider, response: String): List<AiModel> {
         return modelCatalog.parseModelsResponse(provider, response)
     }
     
     /**
-     * 根据模型名称推断能力
-     * 优先使用 LiteLLM 注册表数据，回退到基于名称的推断
+     * 
+     *  LiteLLM Register，
      */
     private fun inferCapabilities(modelId: String, provider: AiProvider? = null): List<ModelCapability> {
         return modelInference.inferCapabilities(modelId, provider)
     }
     
     /**
-     * 根据模型名称推断上下文长度
-     * 优先使用 LiteLLM 注册表数据，回退到基于名称的推断
+     * 
+     *  LiteLLM Register，
      */
     private fun inferContextLength(modelId: String, provider: AiProvider? = null): Int {
         return modelInference.inferContextLength(modelId, provider)
     }
     
     /**
-     * 根据模型名称推断输入价格（$/百万token）
-     * 优先使用 LiteLLM 注册表数据，回退到基于名称的推断
+     * （$/token）
+     *  LiteLLM Register，
      */
     private fun inferInputPrice(modelId: String, provider: AiProvider? = null): Double {
         return modelInference.inferInputPrice(modelId, provider)
     }
     
     /**
-     * 生成应用图标
+     * AppIcon
      */
     suspend fun generateAppIcon(
         context: Context,
@@ -314,7 +314,7 @@ class AiApiClient(private val context: Context) {
             val baseUrl = apiKey.baseUrl ?: apiKey.provider.baseUrl
             val iconPrompt = buildIconPrompt(prompt)
             
-            // 读取参考图片（最多3张）
+            // （3）
             val imageDataList = referenceImages.take(3).mapNotNull { path ->
                 try {
                     val bytes = if (path.startsWith("content://")) {
@@ -374,7 +374,7 @@ class AiApiClient(private val context: Context) {
         return if (response.isSuccessful) {
             parseImageFromGeminiResponse(response.body?.string() ?: "")
         } else {
-            Result.failure(Exception("生成失败: ${response.code}"))
+            Result.failure(Exception("Generation failed: ${response.code}"))
         }
     }
     
@@ -418,7 +418,7 @@ class AiApiClient(private val context: Context) {
         return if (response.isSuccessful) {
             parseImageFromChatResponse(response.body?.string() ?: "")
         } else {
-            Result.failure(Exception("生成失败: ${response.code}"))
+            Result.failure(Exception("Generation failed: ${response.code}"))
         }
     }
     
@@ -430,15 +430,15 @@ class AiApiClient(private val context: Context) {
         return imageSupport.parseImageFromChatResponse(body)
     }
     
-    // ==================== 通用聊天接口 ====================
+    // ====================  ====================
     
     /**
-     * 通用聊天接口
-     * @param apiKey API密钥配置
-     * @param model 模型
-     * @param messages 消息列表，格式为 [{"role": "system/user/assistant", "content": "..."}]
-     * @param temperature 温度参数
-     * @return 返回AI响应文本
+     * 
+     * @param apiKey API
+     * @param model 
+     * @param messages ， [{"role": "system/user/assistant", "content": "..."}]
+     * @param temperature 
+     * @return BackAI
      */
     suspend fun chat(
         apiKey: ApiKeyConfig,
@@ -447,11 +447,11 @@ class AiApiClient(private val context: Context) {
         temperature: Float = 0.7f
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
-            // 优先使用用户自定义的baseUrl，否则使用供应商默认的baseUrl
+            // CustombaseUrl，DefaultbaseUrl
             val baseUrl = when {
                 !apiKey.baseUrl.isNullOrBlank() -> apiKey.baseUrl.trimEnd('/')
                 apiKey.provider.baseUrl.isNotBlank() -> apiKey.provider.baseUrl.trimEnd('/')
-                else -> return@withContext Result.failure(Exception("未配置API地址，请在设置中填写Base URL"))
+                else -> return@withContext Result.failure(Exception("API，SettingsBase URL"))
             }
             
             when (apiKey.provider) {
@@ -469,7 +469,7 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * Gemini 聊天
+     * Gemini 
      */
     private fun chatWithGemini(
         baseUrl: String,
@@ -478,7 +478,7 @@ class AiApiClient(private val context: Context) {
         messages: List<Map<String, String>>,
         temperature: Float
     ): Result<String> {
-        // 转换消息格式
+        // Note
         val contents = com.google.gson.JsonArray()
         var systemInstruction: String? = null
         
@@ -526,7 +526,7 @@ class AiApiClient(private val context: Context) {
         return if (response.isSuccessful) {
             parseGeminiChatResponse(response.body?.string() ?: "")
         } else {
-            Result.failure(Exception("请求失败: ${response.code} - ${response.body?.string()}"))
+            Result.failure(Exception("Failed: ${response.code} - ${response.body?.string()}"))
         }
     }
     
@@ -535,7 +535,7 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * Anthropic/Claude 聊天
+     * Anthropic/Claude 
      */
     private fun chatWithAnthropic(
         baseUrl: String,
@@ -544,7 +544,7 @@ class AiApiClient(private val context: Context) {
         messages: List<Map<String, String>>,
         temperature: Float
     ): Result<String> {
-        // 提取系统消息
+        // Note
         val systemMessage = messages.find { it["role"] == "system" }?.get("content")
         val chatMessages = messages.filter { it["role"] != "system" }
         
@@ -576,7 +576,7 @@ class AiApiClient(private val context: Context) {
         return if (response.isSuccessful) {
             parseAnthropicChatResponse(response.body?.string() ?: "")
         } else {
-            Result.failure(Exception("请求失败: ${response.code} - ${response.body?.string()}"))
+            Result.failure(Exception("Failed: ${response.code} - ${response.body?.string()}"))
         }
     }
     
@@ -585,7 +585,7 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * 智谱GLM 聊天
+     * GLM 
      */
     private fun chatWithGLM(
         baseUrl: String,
@@ -620,12 +620,12 @@ class AiApiClient(private val context: Context) {
         return if (response.isSuccessful) {
             parseOpenAIChatResponse(response.body?.string() ?: "")
         } else {
-            Result.failure(Exception("请求失败: ${response.code} - ${response.body?.string()}"))
+            Result.failure(Exception("Failed: ${response.code} - ${response.body?.string()}"))
         }
     }
     
     /**
-     * 火山引擎 聊天
+     *  
      */
     private fun chatWithVolcano(
         baseUrl: String,
@@ -660,12 +660,12 @@ class AiApiClient(private val context: Context) {
         return if (response.isSuccessful) {
             parseOpenAIChatResponse(response.body?.string() ?: "")
         } else {
-            Result.failure(Exception("请求失败: ${response.code} - ${response.body?.string()}"))
+            Result.failure(Exception("Failed: ${response.code} - ${response.body?.string()}"))
         }
     }
     
     /**
-     * Ollama 聊天
+     * Ollama 
      */
     private fun chatWithOllama(
         baseUrl: String,
@@ -705,17 +705,17 @@ class AiApiClient(private val context: Context) {
                 val json = gson.fromJson(response.body?.string() ?: "", JsonObject::class.java)
                 val content = json.getAsJsonObject("message")?.get("content")?.asString
                 if (content != null) Result.success(content)
-                else Result.failure(Exception("无法解析响应"))
+                else Result.failure(Exception("None"))
             } catch (e: Exception) {
                 Result.failure(e)
             }
         } else {
-            Result.failure(Exception("请求失败: ${response.code} - ${response.body?.string()}"))
+            Result.failure(Exception("Failed: ${response.code} - ${response.body?.string()}"))
         }
     }
     
     /**
-     * Cohere 聊天
+     * Cohere 
      */
     private fun chatWithCohere(
         baseUrl: String,
@@ -755,17 +755,17 @@ class AiApiClient(private val context: Context) {
                     ?.get(0)?.asJsonObject?.get("text")?.asString
                     ?: json.get("text")?.asString
                 if (content != null) Result.success(content)
-                else Result.failure(Exception("无法解析响应"))
+                else Result.failure(Exception("None"))
             } catch (e: Exception) {
                 Result.failure(e)
             }
         } else {
-            Result.failure(Exception("请求失败: ${response.code} - ${response.body?.string()}"))
+            Result.failure(Exception("Failed: ${response.code} - ${response.body?.string()}"))
         }
     }
     
     /**
-     * OpenAI 兼容格式聊天（适用于大多数供应商）
+     * OpenAI （）
      */
     private fun chatWithOpenAICompatible(
         baseUrl: String,
@@ -800,7 +800,7 @@ class AiApiClient(private val context: Context) {
         return if (response.isSuccessful) {
             parseOpenAIChatResponse(response.body?.string() ?: "")
         } else {
-            Result.failure(Exception("请求失败: ${response.code} - ${response.body?.string()}"))
+            Result.failure(Exception("Failed: ${response.code} - ${response.body?.string()}"))
         }
     }
     
@@ -809,10 +809,10 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * 流式聊天 - 返回Flow实时输出内容
-     * 支持 Google Gemini、Anthropic Claude 和 OpenAI 兼容格式
+     *  - BackFlow
+     *  Google Gemini、Anthropic Claude  OpenAI 
      * 
-     * 优化：添加节流机制，减少UI更新频率，避免卡顿
+     * ：，UI，
      */
     fun chatStream(
         apiKey: ApiKeyConfig,
@@ -820,18 +820,18 @@ class AiApiClient(private val context: Context) {
         messages: List<Map<String, String>>,
         temperature: Float = 0.7f
     ): Flow<StreamEvent> = callbackFlow {
-        // 优先使用用户自定义的baseUrl，否则使用供应商默认的baseUrl
+        // CustombaseUrl，DefaultbaseUrl
         val baseUrl = when {
             !apiKey.baseUrl.isNullOrBlank() -> apiKey.baseUrl.trimEnd('/')
             apiKey.provider.baseUrl.isNotBlank() -> apiKey.provider.baseUrl.trimEnd('/')
             else -> {
-                trySend(StreamEvent.Error("未配置API地址，请在设置中填写Base URL"))
+                trySend(StreamEvent.Error("API，SettingsBase URL"))
                 close()
                 return@callbackFlow
             }
         }
         
-        // 根据供应商构建不同的请求
+        // Build
         val request = when (apiKey.provider) {
             AiProvider.GOOGLE -> buildGeminiStreamRequest(baseUrl, apiKey.apiKey.trim(), model.id, messages, temperature)
             AiProvider.ANTHROPIC -> buildAnthropicStreamRequest(baseUrl, apiKey.apiKey.sanitize(), model.id, messages, temperature)
@@ -846,14 +846,14 @@ class AiApiClient(private val context: Context) {
             override fun onFailure(call: Call, e: IOException) {
                 val errorMsg = when {
                     e.message?.contains("connection abort", ignoreCase = true) == true -> 
-                        "网络连接中断，请检查网络后重试"
+                        "，"
                     e.message?.contains("timeout", ignoreCase = true) == true -> 
-                        "请求超时，请检查网络连接"
+                        "，"
                     e.message?.contains("Unable to resolve host", ignoreCase = true) == true -> 
-                        "无法连接服务器，请检查网络或API地址"
+                        "None，API"
                     e.message?.contains("Connection refused", ignoreCase = true) == true -> 
-                        "服务器拒绝连接，请检查API地址是否正确"
-                    else -> e.message ?: "网络连接失败"
+                        "，API"
+                    else -> e.message ?: "Failed"
                 }
                 trySend(StreamEvent.Error(errorMsg))
                 close(e)
@@ -864,24 +864,24 @@ class AiApiClient(private val context: Context) {
                     val errorBody = response.body?.string() ?: ""
                     response.body?.close()
                     
-                    // Parse错误信息
+                    // ParseError
                     val errorMsg = when (response.code) {
                         400 -> {
                             try {
                                 val json = gson.fromJson(errorBody, JsonObject::class.java)
                                 val error = json.getAsJsonObject("error")
                                 val message = error?.get("message")?.asString ?: errorBody
-                                "请求参数错误: $message"
+                                "Error: $message"
                             } catch (e: Exception) {
-                                "请求参数错误: $errorBody"
+                                "Error: $errorBody"
                             }
                         }
-                        401 -> "API Key 无效或已过期，请检查设置"
-                        403 -> "API 访问被拒绝，请检查权限或配额"
-                        404 -> "模型不存在或 API 端点错误，请检查模型名称"
-                        429 -> "请求过于频繁，请稍后重试"
-                        500, 502, 503 -> "服务器错误，请稍后重试"
-                        else -> "请求失败: ${response.code} - $errorBody"
+                        401 -> "API Key None，Settings"
+                        403 -> "API ，"
+                        404 -> " API Error，"
+                        429 -> "，Later"
+                        500, 502, 503 -> "Error，Later"
+                        else -> "Failed: ${response.code} - $errorBody"
                     }
                     
                     trySend(StreamEvent.Error(errorMsg))
@@ -891,7 +891,7 @@ class AiApiClient(private val context: Context) {
                 
                 try {
                     val reader = response.body?.source() ?: run {
-                        trySend(StreamEvent.Error("响应体为空"))
+                        trySend(StreamEvent.Error(""))
                         close()
                         return
                     }
@@ -899,7 +899,7 @@ class AiApiClient(private val context: Context) {
                     val contentBuilder = StringBuilder()
                     var doneSent = false
                     var hasReceivedData = false
-                    var lastReceivedPayload = ""  // 记录最后收到的数据，用于调试
+                    var lastReceivedPayload = ""  // ，
                     
                     var currentEvent: String? = null
                     val dataBuffer = StringBuilder()
@@ -909,7 +909,7 @@ class AiApiClient(private val context: Context) {
                         dataBuffer.setLength(0)
                         if (payload.isEmpty()) return
                         hasReceivedData = true
-                        lastReceivedPayload = payload.take(500)  // Save最后收到的数据（截取前500字符）
+                        lastReceivedPayload = payload.take(500)  // Save（500）
                         AppLogger.d("AiApiClient", "StreamChat received payload: ${payload.take(200)}...")
                         if (payload == "[DONE]" || currentEvent == "done" || currentEvent == "message_stop") {
                             if (!doneSent) {
@@ -924,16 +924,16 @@ class AiApiClient(private val context: Context) {
                             // Error handling
                             val error = json.getAsJsonObject("error")
                             if (error != null) {
-                                val errorMsg = error.get("message")?.asString ?: "API返回错误"
+                                val errorMsg = error.get("message")?.asString ?: "APIBackError"
                                 trySend(StreamEvent.Error(errorMsg))
                                 close()
                                 return
                             }
                             
-                            // 根据供应商解析响应
+                            // Note
                             when (apiKey.provider) {
                                 AiProvider.GOOGLE -> {
-                                    // Gemini 流式响应格式
+                                    // Gemini 
                                     val candidates = json.getAsJsonArray("candidates")
                                     val content = candidates?.get(0)?.asJsonObject
                                         ?.getAsJsonObject("content")
@@ -946,7 +946,7 @@ class AiApiClient(private val context: Context) {
                                     }
                                 }
                                 AiProvider.OLLAMA -> {
-                                    // Ollama 流式响应: {"message":{"content":"..."},"done":false}
+                                    // Ollama : {"message":{"content":"..."},"done":false}
                                     val isDone = json.get("done")?.asBoolean ?: false
                                     val content = json.getAsJsonObject("message")?.get("content")?.asString
                                     if (!content.isNullOrEmpty()) {
@@ -959,7 +959,7 @@ class AiApiClient(private val context: Context) {
                                     }
                                 }
                                 AiProvider.ANTHROPIC -> {
-                                    // Anthropic 流式响应格式
+                                    // Anthropic 
                                     val type = json.get("type")?.asString
                                     when (type) {
                                         "content_block_delta" -> {
@@ -979,7 +979,7 @@ class AiApiClient(private val context: Context) {
                                     }
                                 }
                                 else -> {
-                                    // OpenAI 兼容格式
+                                    // OpenAI 
                                     val choiceObj = json.getAsJsonArray("choices")?.get(0)?.asJsonObject
                                     val delta = choiceObj?.getAsJsonObject("delta")
                                     
@@ -988,7 +988,7 @@ class AiApiClient(private val context: Context) {
                                     if (reasoning != null) trySend(StreamEvent.Thinking(reasoning))
                                     
                                     if (content != null) {
-                                        // Debug：检测空格字符
+                                        // Debug：
                                         val spaceCount = content.count { it == ' ' }
                                         val hasSpecialSpaces = content.any { it.code in listOf(0x00A0, 0x3000, 0x2003, 0x2002) }
                                         if (spaceCount > 0 || hasSpecialSpaces) {
@@ -997,7 +997,7 @@ class AiApiClient(private val context: Context) {
                                             AppLogger.d("AiApiClient", "🔍 StreamChat Space Debug - charCodes: ${content.map { "${it}(${it.code})" }}")
                                         }
                                         
-                                        // 注意：之前这里会跳过开头的纯空白内容，可能导致空格丢失
+                                        // ：，
                                         val shouldAppend = if (contentBuilder.isEmpty()) content.any { !it.isWhitespace() } else true
                                         if (shouldAppend) {
                                             contentBuilder.append(content)
@@ -1009,7 +1009,7 @@ class AiApiClient(private val context: Context) {
                                 }
                             }
                         } catch (_: Exception) {
-                            // 忽略无法解析的分片
+                            // None
                         }
                     }
                     
@@ -1028,7 +1028,7 @@ class AiApiClient(private val context: Context) {
                                 if (doneSent) break
                             }
                             else -> {
-                                // 某些实现直接输出 JSON 行（非SSE）
+                                //  JSON （SSE）
                                 try {
                                     val json = gson.fromJson(line, JsonObject::class.java)
                                     val choiceObj = json.getAsJsonArray("choices")?.get(0)?.asJsonObject
@@ -1045,37 +1045,37 @@ class AiApiClient(private val context: Context) {
                                         }
                                     }
                                 } catch (_: Exception) {
-                                    // 忽略非JSON行
+                                    // JSON
                                 }
                             }
                         }
                     }
-                    // Handle最后一个未刷新的事件
+                    // HandleRefresh
                     if (dataBuffer.isNotEmpty() && !doneSent) {
                         flushEvent()
                     }
                     
-                    // 确保发送Done事件
+                    // SendDone
                     if (!doneSent) {
                         if (contentBuilder.isEmpty()) {
                             val debugInfo = if (!hasReceivedData) {
-                                "未收到任何数据，API可能不支持流式输出"
+                                "，API"
                             } else {
-                                // 记录详细日志帮助调试
-                                AppLogger.e("AiApiClient", "StreamChat 解析失败，最后收到的数据: $lastReceivedPayload")
-                                "API返回数据格式异常，请查看日志或尝试其他模型。数据预览: ${lastReceivedPayload.take(100)}..."
+                                // Note
+                                AppLogger.e("AiApiClient", "StreamChat Failed，: $lastReceivedPayload")
+                                "APIBack，。: ${lastReceivedPayload.take(100)}..."
                             }
                             trySend(StreamEvent.Error(debugInfo))
                         } else {
                             trySend(StreamEvent.Done(contentBuilder.toString()))
                         }
                     }
-                    // 确保关闭 response body
+                    // Close response body
                     response.body?.close()
                     close()
                 } catch (e: Exception) {
                     response.body?.close()
-                    trySend(StreamEvent.Error(e.message ?: "读取响应失败"))
+                    trySend(StreamEvent.Error(e.message ?: "Failed"))
                     close(e)
                 }
             }
@@ -1085,7 +1085,7 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * 构建 Google Gemini 流式请求
+     * Build Google Gemini 
      */
     private fun buildGeminiStreamRequest(
         baseUrl: String,
@@ -1132,7 +1132,7 @@ class AiApiClient(private val context: Context) {
             })
         }
         
-        // Gemini 流式 API 使用 streamGenerateContent 端点
+        // Gemini  API  streamGenerateContent 
         return Request.Builder()
             .url("$baseUrl/v1beta/models/$modelId:streamGenerateContent?alt=sse&key=$apiKey")
             .header("Content-Type", "application/json")
@@ -1141,7 +1141,7 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * 构建 Anthropic Claude 流式请求
+     * Build Anthropic Claude 
      */
     private fun buildAnthropicStreamRequest(
         baseUrl: String,
@@ -1181,7 +1181,7 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * 构建 OpenAI 兼容格式流式请求
+     * Build OpenAI 
      */
     private fun buildOpenAIStreamRequest(
         baseUrl: String,
@@ -1206,7 +1206,7 @@ class AiApiClient(private val context: Context) {
             addProperty("stream", true)
         }
         
-        // 使用自定义端点（如果配置了）
+        // Custom（）
         val streamEndpoint = apiKey.getEffectiveChatEndpoint()
         
         AppLogger.d("AiApiClient", "Building stream request: baseUrl=$baseUrl, endpoint=$streamEndpoint")
@@ -1221,7 +1221,7 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * 构建 Ollama 流式请求
+     * Build Ollama 
      */
     private fun buildOllamaStreamRequest(
         baseUrl: String,
@@ -1258,11 +1258,11 @@ class AiApiClient(private val context: Context) {
         return builder.build()
     }
     
-    // ==================== Tool Calling 接口 ====================
+    // ==================== Tool Calling  ====================
     
     /**
-     * 带工具调用的聊天接口
-     * 支持 OpenAI 兼容格式的 Function Calling
+     * 
+     *  OpenAI  Function Calling
      */
     suspend fun chatWithTools(
         apiKey: ApiKeyConfig,
@@ -1275,7 +1275,7 @@ class AiApiClient(private val context: Context) {
             val baseUrl = when {
                 !apiKey.baseUrl.isNullOrBlank() -> apiKey.baseUrl.trimEnd('/')
                 apiKey.provider.baseUrl.isNotBlank() -> apiKey.provider.baseUrl.trimEnd('/')
-                else -> return@withContext Result.failure(Exception("未配置API地址"))
+                else -> return@withContext Result.failure(Exception("API"))
             }
             
             when (apiKey.provider) {
@@ -1289,7 +1289,7 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * OpenAI 格式的 Tool Calling
+     * OpenAI  Tool Calling
      */
     private fun chatWithToolsOpenAI(
         baseUrl: String,
@@ -1331,19 +1331,19 @@ class AiApiClient(private val context: Context) {
         return if (response.isSuccessful) {
             parseOpenAIToolResponse(response.body?.string() ?: "")
         } else {
-            Result.failure(Exception("请求失败: ${response.code} - ${response.body?.string()}"))
+            Result.failure(Exception("Failed: ${response.code} - ${response.body?.string()}"))
         }
     }
     
     /**
-     * 解析 OpenAI Tool Calling 响应
+     *  OpenAI Tool Calling 
      */
     private fun parseOpenAIToolResponse(body: String): Result<ToolCallResponse> {
         return responseParser.parseOpenAIToolResponse(body)
     }
     
     /**
-     * Gemini 格式的 Tool Calling
+     * Gemini  Tool Calling
      */
     private fun chatWithToolsGemini(
         baseUrl: String,
@@ -1374,7 +1374,7 @@ class AiApiClient(private val context: Context) {
             }
         }
         
-        // 转换工具格式为 Gemini 格式
+        //  Gemini 
         val geminiTools = com.google.gson.JsonArray()
         val functionDeclarations = com.google.gson.JsonArray()
         
@@ -1418,19 +1418,19 @@ class AiApiClient(private val context: Context) {
         return if (response.isSuccessful) {
             parseGeminiToolResponse(response.body?.string() ?: "")
         } else {
-            Result.failure(Exception("请求失败: ${response.code} - ${response.body?.string()}"))
+            Result.failure(Exception("Failed: ${response.code} - ${response.body?.string()}"))
         }
     }
     
     /**
-     * 解析 Gemini Tool Calling 响应
+     *  Gemini Tool Calling 
      */
     private fun parseGeminiToolResponse(body: String): Result<ToolCallResponse> {
         return responseParser.parseGeminiToolResponse(body)
     }
     
     /**
-     * Anthropic 格式的 Tool Calling
+     * Anthropic  Tool Calling
      */
     private fun chatWithToolsAnthropic(
         baseUrl: String,
@@ -1451,7 +1451,7 @@ class AiApiClient(private val context: Context) {
             })
         }
         
-        // 转换工具格式为 Anthropic 格式
+        //  Anthropic 
         val anthropicTools = com.google.gson.JsonArray()
         tools.forEach { tool ->
             val function = tool["function"] as? Map<*, *> ?: return@forEach
@@ -1483,22 +1483,22 @@ class AiApiClient(private val context: Context) {
         return if (response.isSuccessful) {
             parseAnthropicToolResponse(response.body?.string() ?: "")
         } else {
-            Result.failure(Exception("请求失败: ${response.code} - ${response.body?.string()}"))
+            Result.failure(Exception("Failed: ${response.code} - ${response.body?.string()}"))
         }
     }
     
     /**
-     * 解析 Anthropic Tool Calling 响应
+     *  Anthropic Tool Calling 
      */
     private fun parseAnthropicToolResponse(body: String): Result<ToolCallResponse> {
         return responseParser.parseAnthropicToolResponse(body)
     }
     
-    // ==================== 流式 Tool Calling 接口 ====================
+    // ====================  Tool Calling  ====================
     
     /**
-     * 流式带工具调用的聊天接口
-     * 支持实时输出工具参数（如 HTML 代码）
+     * 
+     * （ HTML ）
      */
     fun chatStreamWithTools(
         apiKey: ApiKeyConfig,
@@ -1511,13 +1511,13 @@ class AiApiClient(private val context: Context) {
             !apiKey.baseUrl.isNullOrBlank() -> apiKey.baseUrl.trimEnd('/')
             apiKey.provider.baseUrl.isNotBlank() -> apiKey.provider.baseUrl.trimEnd('/')
             else -> {
-                trySend(ToolStreamEvent.Error("未配置API地址"))
+                trySend(ToolStreamEvent.Error("API"))
                 close()
                 return@callbackFlow
             }
         }
         
-        // Build请求
+        // Build
         val request = buildOpenAIStreamWithToolsRequest(baseUrl, apiKey, model.id, messages, tools, temperature)
         
         trySend(ToolStreamEvent.Started)
@@ -1527,14 +1527,14 @@ class AiApiClient(private val context: Context) {
             override fun onFailure(call: Call, e: IOException) {
                 val errorMsg = when {
                     e.message?.contains("connection abort", ignoreCase = true) == true -> 
-                        "网络连接中断，请检查网络后重试"
+                        "，"
                     e.message?.contains("timeout", ignoreCase = true) == true -> 
-                        "请求超时，请检查网络连接"
+                        "，"
                     e.message?.contains("Unable to resolve host", ignoreCase = true) == true -> 
-                        "无法连接服务器，请检查网络或API地址"
+                        "None，API"
                     e.message?.contains("Connection refused", ignoreCase = true) == true -> 
-                        "服务器拒绝连接，请检查API地址是否正确"
-                    else -> e.message ?: "网络连接失败"
+                        "，API"
+                    else -> e.message ?: "Failed"
                 }
                 trySend(ToolStreamEvent.Error(errorMsg))
                 close(e)
@@ -1545,25 +1545,25 @@ class AiApiClient(private val context: Context) {
                     val errorBody = response.body?.string() ?: ""
                     response.body?.close()
                     
-                    // Parse错误信息
+                    // ParseError
                     val errorMsg = when (response.code) {
                         400 -> {
-                            // 尝试解析具体错误
+                            // Error
                             try {
                                 val json = gson.fromJson(errorBody, JsonObject::class.java)
                                 val error = json.getAsJsonObject("error")
                                 val message = error?.get("message")?.asString ?: errorBody
-                                "请求参数错误: $message"
+                                "Error: $message"
                             } catch (e: Exception) {
-                                "请求参数错误: $errorBody"
+                                "Error: $errorBody"
                             }
                         }
-                        401 -> "API Key 无效或已过期，请检查设置"
-                        403 -> "API 访问被拒绝，请检查权限或配额"
-                        404 -> "模型不存在或 API 端点错误，请检查模型名称"
-                        429 -> "请求过于频繁，请稍后重试"
-                        500, 502, 503 -> "服务器错误，请稍后重试"
-                        else -> "请求失败: ${response.code} - $errorBody"
+                        401 -> "API Key None，Settings"
+                        403 -> "API ，"
+                        404 -> " API Error，"
+                        429 -> "，Later"
+                        500, 502, 503 -> "Error，Later"
+                        else -> "Failed: ${response.code} - $errorBody"
                     }
                     
                     trySend(ToolStreamEvent.Error(errorMsg))
@@ -1573,7 +1573,7 @@ class AiApiClient(private val context: Context) {
                 
                 try {
                     val reader = response.body?.source() ?: run {
-                        trySend(ToolStreamEvent.Error("响应体为空"))
+                        trySend(ToolStreamEvent.Error(""))
                         close()
                         return
                     }
@@ -1581,14 +1581,14 @@ class AiApiClient(private val context: Context) {
                     val textBuilder = StringBuilder()
                     val thinkingBuilder = StringBuilder()
                     
-                    // 工具调用状态
+                    // Note
                     val toolCallsMap = mutableMapOf<Int, ToolCallState>()
                     val completedToolCalls = mutableListOf<ToolCallInfo>()
                     
                     var doneSent = false
                     val dataBuffer = StringBuilder()
                     
-                    // Handle单个 JSON chunk
+                    // Handle JSON chunk
                     fun processStreamChunk(
                         json: JsonObject,
                         textBuilder: StringBuilder,
@@ -1596,7 +1596,7 @@ class AiApiClient(private val context: Context) {
                         toolCallsMap: MutableMap<Int, ToolCallState>,
                         completedToolCalls: MutableList<ToolCallInfo>
                     ) {
-                        // 记录原始 JSON 用于调试
+                        //  JSON 
                         AppLogger.d("AiApiClient", "📦 Raw chunk: ${json.toString().take(300)}...")
                         
                         val choicesArray = json.getAsJsonArray("choices")
@@ -1613,12 +1613,12 @@ class AiApiClient(private val context: Context) {
                         
                         AppLogger.d("AiApiClient", "📝 Delta: ${delta?.toString()?.take(200) ?: "null"}, finishReason: $finishReason")
                         
-                        // Handle文本内容
+                        // Handle
                         delta?.get("content")?.let { contentElem ->
                             if (!contentElem.isJsonNull) {
                                 val content = contentElem.asString
                                 if (content.isNotEmpty()) {
-                                    // Debug：检测空格字符
+                                    // Debug：
                                     val spaceCount = content.count { it == ' ' }
                                     val hasSpecialSpaces = content.any { it.code in listOf(0x00A0, 0x3000, 0x2003, 0x2002) }
                                     if (spaceCount > 0 || hasSpecialSpaces) {
@@ -1633,8 +1633,8 @@ class AiApiClient(private val context: Context) {
                             }
                         }
                         
-                        // Handle思考内容 - 支持多种字段名
-                        // MiniMax 使用 reasoning_content
+                        // Handle - 
+                        // MiniMax  reasoning_content
                         val thinkingContent = delta?.get("reasoning_content")?.let { 
                             if (!it.isJsonNull) it.asString else null 
                         } ?: delta?.get("reasoning")?.let { 
@@ -1649,8 +1649,8 @@ class AiApiClient(private val context: Context) {
                             trySend(ToolStreamEvent.ThinkingDelta(thinkingContent, thinkingBuilder.toString()))
                         }
                         
-                        // Handle工具调用 - 支持多种格式
-                        // 1. OpenAI 标准格式: delta.tool_calls
+                        // Handle - 
+                        // 1. OpenAI : delta.tool_calls
                         delta?.getAsJsonArray("tool_calls")?.forEach { tc ->
                             val tcObj = tc.asJsonObject
                             val index = tcObj.get("index")?.asInt ?: 0
@@ -1687,7 +1687,7 @@ class AiApiClient(private val context: Context) {
                             }
                         }
                         
-                        // 2. 旧版 OpenAI 格式: delta.function_call
+                        // 2.  OpenAI : delta.function_call
                         if (toolCallsMap.isEmpty()) {
                             delta?.getAsJsonObject("function_call")?.let { funcCall ->
                                 AppLogger.d("AiApiClient", "Tool call chunk (delta.function_call): $funcCall")
@@ -1715,7 +1715,7 @@ class AiApiClient(private val context: Context) {
                             }
                         }
                         
-                        // 3. 某些模型在 message 而不是 delta 中返回工具调用（非流式部分）
+                        // 3.  message  delta Back（）
                         if (toolCallsMap.isEmpty()) {
                             choiceObj.getAsJsonObject("message")?.let { message ->
                                 message.getAsJsonArray("tool_calls")?.forEach { tc ->
@@ -1748,7 +1748,7 @@ class AiApiClient(private val context: Context) {
                                     }
                                 }
                                 
-                                // 旧版格式: message.function_call
+                                // : message.function_call
                                 message.getAsJsonObject("function_call")?.let { funcCall ->
                                     AppLogger.d("AiApiClient", "Tool call chunk (message.function_call): $funcCall")
                                     
@@ -1773,8 +1773,8 @@ class AiApiClient(private val context: Context) {
                             }
                         }
                         
-                        // Check是否完成
-                        // Support多种 finish_reason: tool_calls, function_call, stop
+                        // Check
+                        // Support finish_reason: tool_calls, function_call, stop
                         if (finishReason == "tool_calls" || finishReason == "function_call" || finishReason == "stop") {
                             AppLogger.d("AiApiClient", "Finish reason: $finishReason, toolCallsMap size: ${toolCallsMap.size}")
                             toolCallsMap.values.forEach { state ->
@@ -1805,25 +1805,25 @@ class AiApiClient(private val context: Context) {
                                         trySend(ToolStreamEvent.Done(textBuilder.toString(), completedToolCalls))
                                     }
                                 } else if (data.isNotEmpty()) {
-                                    // 累积数据到 buffer
+                                    //  buffer
                                     dataBuffer.append(data)
                                     
-                                    // 尝试解析累积的 JSON
+                                    //  JSON
                                     val fullPayload = dataBuffer.toString()
                                     try {
                                         val json = gson.fromJson(fullPayload, JsonObject::class.java)
-                                        // Parse成功，处理这个事件并清空 buffer
+                                        // ParseSuccess， buffer
                                         AppLogger.d("AiApiClient", "Parsed JSON chunk, length: ${fullPayload.length}")
                                         dataBuffer.setLength(0)
                                         processStreamChunk(json, textBuilder, thinkingBuilder, toolCallsMap, completedToolCalls)
                                     } catch (e: Exception) {
-                                        // JSON 不完整，保留 buffer 继续累积
+                                        // JSON ， buffer 
                                         AppLogger.d("AiApiClient", "JSON incomplete, buffer size: ${dataBuffer.length}, waiting for more data...")
                                     }
                                 }
                             }
                             line.isBlank() -> {
-                                // Empty行表示事件结束，尝试处理累积的数据
+                                // Empty，
                                 if (dataBuffer.isNotEmpty()) {
                                     val payload = dataBuffer.toString().trim()
                                     dataBuffer.setLength(0)
@@ -1841,7 +1841,7 @@ class AiApiClient(private val context: Context) {
                         }
                     }
                     
-                    // Handle最后的数据
+                    // Handle
                     if (dataBuffer.isNotEmpty() && !doneSent) {
                         val payload = dataBuffer.toString().trim()
                         dataBuffer.setLength(0)
@@ -1860,12 +1860,12 @@ class AiApiClient(private val context: Context) {
                         trySend(ToolStreamEvent.Done(textBuilder.toString(), completedToolCalls))
                     }
                     
-                    // 确保关闭 response body
+                    // Close response body
                     response.body?.close()
                     close()
                 } catch (e: Exception) {
                     response.body?.close()
-                    trySend(ToolStreamEvent.Error(e.message ?: "读取响应失败"))
+                    trySend(ToolStreamEvent.Error(e.message ?: "Failed"))
                     close(e)
                 }
             }
@@ -1875,7 +1875,7 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * 工具调用状态（用于流式解析）
+     * （）
      */
     private class ToolCallState {
         var id: String = ""
@@ -1884,7 +1884,7 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * 构建 OpenAI 格式的流式工具调用请求
+     * Build OpenAI 
      */
     private fun buildOpenAIStreamWithToolsRequest(
         baseUrl: String,
@@ -1922,45 +1922,45 @@ class AiApiClient(private val context: Context) {
             addProperty("max_tokens", 16384)
             addProperty("stream", true)
             
-            // 强制模型使用工具（如果提供了工具）
-            // 根据模型类型选择合适的 tool_choice 值
-            // 某些模型（如 DeepSeek、GLM）可能不支持 "required"
+            // （）
+            //  tool_choice 
+            // （ DeepSeek、GLM） "required"
             if (tools.isNotEmpty()) {
                 val modelLower = modelId.lowercase()
                 val providerName = apiKey.provider.name.lowercase()
                 val toolChoice = when {
-                    // DeepSeek 模型使用 "auto"，因为 "required" 可能不被支持
+                    // DeepSeek  "auto"， "required" 
                     modelLower.contains("deepseek") -> "auto"
-                    // GLM 模型使用 "auto"
+                    // GLM  "auto"
                     modelLower.contains("glm") -> "auto"
-                    // Qwen 模型使用 "auto"
+                    // Qwen  "auto"
                     modelLower.contains("qwen") -> "auto"
-                    // 豆包模型使用 "auto"
+                    //  "auto"
                     modelLower.contains("doubao") -> "auto"
-                    // 硅基流动平台的模型使用 "auto"
+                    //  "auto"
                     providerName == "siliconflow" -> "auto"
-                    // MiniMax 模型使用 "auto"
+                    // MiniMax  "auto"
                     providerName == "minimax" || modelLower.contains("minimax") -> "auto"
-                    // 火山引擎使用 "auto"
+                    //  "auto"
                     providerName == "volcano" -> "auto"
-                    // OpenAI 和其他支持 "required" 的模型
-                    else -> "auto"  // 改为默认使用 "auto"，更兼容
+                    // OpenAI  "required" 
+                    else -> "auto"  // Default "auto"，
                 }
                 addProperty("tool_choice", toolChoice)
             }
             
-            // 为支持思考模式的模型添加特殊参数
+            // Note
             val modelLower = modelId.lowercase()
             when {
-                // DeepSeek 思考模型
+                // DeepSeek 
                 modelLower.contains("deepseek") && (modelLower.contains("reasoner") || modelLower.contains("r1")) -> {
-                    // DeepSeek R1 默认启用思考，无需额外参数
+                    // DeepSeek R1 DefaultEnable，None
                 }
-                // Qwen 思考模型
+                // Qwen 
                 modelLower.contains("qwen") && modelLower.contains("qwq") -> {
-                    // QwQ 默认启用思考
+                    // QwQ DefaultEnable
                 }
-                // Claude 思考模式 (需要 extended_thinking)
+                // Claude  ( extended_thinking)
                 modelLower.contains("claude") && modelLower.contains("thinking") -> {
                     add("thinking", JsonObject().apply {
                         addProperty("type", "enabled")
@@ -1969,7 +1969,7 @@ class AiApiClient(private val context: Context) {
                 }
             }
             
-            // Enable流式选项以获取更多信息
+            // Enable
             add("stream_options", JsonObject().apply {
                 addProperty("include_usage", true)
             })
@@ -1981,7 +1981,7 @@ class AiApiClient(private val context: Context) {
             else -> "/v1/chat/completions"
         }
         
-        // 记录完整的请求体用于调试
+        // Note
         val requestBodyJson = gson.toJson(body)
         AppLogger.d("AiApiClient", "🔧 Tool calling request URL: $baseUrl$streamEndpoint")
         AppLogger.d("AiApiClient", "🔧 Tool calling request model: $modelId")
@@ -1997,11 +1997,11 @@ class AiApiClient(private val context: Context) {
             .build()
     }
     
-    // ==================== 图像生成接口 ====================
+    // ====================  ====================
     
     /**
-     * 生成图像
-     * @return 返回 base64 编码的图像数据
+     * 
+     * @return Back base64 
      */
     suspend fun generateImage(
         prompt: String,
@@ -2014,7 +2014,7 @@ class AiApiClient(private val context: Context) {
             val baseUrl = when {
                 !apiKey.baseUrl.isNullOrBlank() -> apiKey.baseUrl.trimEnd('/')
                 apiKey.provider.baseUrl.isNotBlank() -> apiKey.provider.baseUrl.trimEnd('/')
-                else -> return@withContext Result.failure(Exception("未配置API地址"))
+                else -> return@withContext Result.failure(Exception("API"))
             }
             
             when (apiKey.provider) {
@@ -2025,7 +2025,7 @@ class AiApiClient(private val context: Context) {
                     generateImageWithGemini(baseUrl, apiKey.apiKey, model.model.id, prompt)
                 }
                 else -> {
-                    // 尝试使用 OpenAI 兼容格式
+                    //  OpenAI 
                     generateImageWithOpenAICompatible(baseUrl, apiKey.apiKey, model.model.id, prompt, width, height)
                 }
             }
@@ -2035,7 +2035,7 @@ class AiApiClient(private val context: Context) {
     }
     
     /**
-     * 使用 DALL-E 格式生成图像
+     *  DALL-E 
      */
     private fun generateImageWithDallE(
         baseUrl: String,
@@ -2067,12 +2067,12 @@ class AiApiClient(private val context: Context) {
             parseImageFromDallEResponse(response.body?.string() ?: "")
         } else {
             val errorBody = response.body?.string() ?: ""
-            Result.failure(Exception("图像生成失败: ${response.code} - $errorBody"))
+            Result.failure(Exception("Generation failed: ${response.code} - $errorBody"))
         }
     }
     
     /**
-     * 使用 Gemini 生成图像
+     *  Gemini 
      */
     private fun generateImageWithGemini(
         baseUrl: String,
@@ -2107,12 +2107,12 @@ class AiApiClient(private val context: Context) {
             parseImageFromGeminiImageResponse(response.body?.string() ?: "")
         } else {
             val errorBody = response.body?.string() ?: ""
-            Result.failure(Exception("图像生成失败: ${response.code} - $errorBody"))
+            Result.failure(Exception("Generation failed: ${response.code} - $errorBody"))
         }
     }
     
     /**
-     * 使用 OpenAI 兼容格式生成图像
+     *  OpenAI 
      */
     private fun generateImageWithOpenAICompatible(
         baseUrl: String,
@@ -2122,26 +2122,26 @@ class AiApiClient(private val context: Context) {
         width: Int,
         height: Int
     ): Result<String> {
-        // 尝试 DALL-E 格式
+        //  DALL-E 
         return generateImageWithDallE(baseUrl, apiKey, modelId, prompt, width, height)
     }
     
     /**
-     * 解析 DALL-E 响应
+     *  DALL-E 
      */
     private fun parseImageFromDallEResponse(body: String): Result<String> {
         return imageSupport.parseImageFromDallEResponse(body)
     }
     
     /**
-     * 解析 Gemini 图像响应
+     *  Gemini 
      */
     private fun parseImageFromGeminiImageResponse(body: String): Result<String> {
         return imageSupport.parseImageFromGeminiImageResponse(body)
     }
     
     /**
-     * 下载图像并转为 base64
+     *  base64
      */
     private fun downloadImageAsBase64(url: String): Result<String> {
         return imageSupport.downloadImageAsBase64(url)

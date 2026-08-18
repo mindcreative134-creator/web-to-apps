@@ -5,17 +5,17 @@ import com.google.gson.JsonObject
 import java.io.File
 
 /**
- * 前端项目检测器
  * 
- * 自动检测项目类型、依赖等配置
- * 支持导入已构建好的 dist 目录
+ * 
+ * 、
+ * ImportBuild dist 
  */
 object ProjectDetector {
     
     private const val TAG = "ProjectDetector"
     private val gson = com.webtoapp.util.GsonProvider.gson
     
-    // 框架检测规则
+    // Note
     private val frameworkDetectors = mapOf(
         "vue" to FrontendFramework.VUE,
         "@vue/cli" to FrontendFramework.VUE,
@@ -27,7 +27,7 @@ object ProjectDetector {
         "svelte" to FrontendFramework.SVELTE
     )
     
-    // Database检测规则
+    // Database
     private val databaseDetectors = mapOf(
         "sqlite3" to DatabaseType.SQLITE,
         "better-sqlite3" to DatabaseType.SQLITE,
@@ -42,9 +42,9 @@ object ProjectDetector {
     )
 
     
-    // 依赖分类规则
+    // Note
     private val categoryDetectors = mapOf(
-        // UI 库
+        // UI 
         "element-ui" to DependencyCategory.UI_LIBRARY,
         "element-plus" to DependencyCategory.UI_LIBRARY,
         "ant-design-vue" to DependencyCategory.UI_LIBRARY,
@@ -54,7 +54,7 @@ object ProjectDetector {
         "tailwindcss" to DependencyCategory.UI_LIBRARY,
         "bootstrap" to DependencyCategory.UI_LIBRARY,
         
-        // 状态管理
+        // Note
         "vuex" to DependencyCategory.STATE_MANAGEMENT,
         "pinia" to DependencyCategory.STATE_MANAGEMENT,
         "redux" to DependencyCategory.STATE_MANAGEMENT,
@@ -62,22 +62,22 @@ object ProjectDetector {
         "mobx" to DependencyCategory.STATE_MANAGEMENT,
         "zustand" to DependencyCategory.STATE_MANAGEMENT,
         
-        // 路由
+        // Note
         "vue-router" to DependencyCategory.ROUTER,
         "react-router" to DependencyCategory.ROUTER,
         "react-router-dom" to DependencyCategory.ROUTER,
         
-        // HTTP 客户端
+        // HTTP 
         "axios" to DependencyCategory.HTTP_CLIENT,
         "ky" to DependencyCategory.HTTP_CLIENT,
         
-        // Build工具
+        // Build
         "vite" to DependencyCategory.BUILD_TOOL,
         "webpack" to DependencyCategory.BUILD_TOOL,
         "rollup" to DependencyCategory.BUILD_TOOL,
         "esbuild" to DependencyCategory.BUILD_TOOL,
         
-        // 测试
+        // Note
         "jest" to DependencyCategory.TESTING,
         "vitest" to DependencyCategory.TESTING,
         "mocha" to DependencyCategory.TESTING,
@@ -85,79 +85,79 @@ object ProjectDetector {
     )
     
     /**
-     * 检测项目
+     * 
      */
     fun detectProject(projectPath: String): ProjectDetectionResult {
         val projectDir = File(projectPath)
         val issues = mutableListOf<ProjectIssue>()
         val suggestions = mutableListOf<String>()
         
-        // 首先检查是否有 dist/build 目录（已构建的项目）
+        //  dist/build （Build）
         val distDir = findDistDirectory(projectDir)
         if (distDir != null) {
-            suggestions.add("检测到已构建的输出目录: ${distDir.name}，可直接导入")
+            suggestions.add("Build: ${distDir.name}，Import")
         }
         
         // Check package.json
         val packageJsonFile = File(projectDir, "package.json")
         if (!packageJsonFile.exists()) {
-            // 没有 package.json，检查是否是纯静态目录
+            //  package.json，
             if (distDir != null || hasIndexHtml(projectDir)) {
                 return createStaticResult(projectDir, distDir, issues, suggestions)
             }
-            return createErrorResult("未找到 package.json 文件，也没有检测到静态文件", issues)
+            return createErrorResult("package.json not found, and no static HTML entry detected", issues)
         }
         
         val packageJson = try {
             gson.fromJson(packageJsonFile.readText(), JsonObject::class.java)
         } catch (e: Exception) {
-            AppLogger.d(TAG, "解析 package.json 失败", e)
-            return createErrorResult("package.json 格式错误: ${e.message}", issues)
+            AppLogger.d(TAG, "Failed to parse package.json", e)
+            return createErrorResult("package.json format error: ${e.message}", issues)
         }
         
-        // Parse依赖
+        // Parse dependencies
         val dependencies = parseDependencies(packageJson, "dependencies", false)
         val devDependencies = parseDependencies(packageJson, "devDependencies", true)
         val allDeps = dependencies + devDependencies
         
-        // 检测框架
+        // Detect framework
         val framework = detectFramework(allDeps, projectDir)
         val frameworkVersion = getFrameworkVersion(framework, allDeps)
         
-        // 检测包管理器
+        // Detect package manager
         val packageManager = detectPackageManager(projectDir)
         
-        // 检测 TypeScript
+        // Detect TypeScript
         val hasTypeScript = allDeps.any { it.name == "typescript" } ||
                            File(projectDir, "tsconfig.json").exists()
         
-        // 检测数据库
+        // Detect databases
         val databases = detectDatabases(allDeps)
         
-        // Parse脚本
+        // Parse scripts
         val scripts = parseScripts(packageJson)
         
-        // 确定构建命令和输出目录
+        // Determine build configuration
         val (buildCommand, outputDir) = determineBuildConfig(framework, scripts, projectDir)
         
-        // 确定开发命令
+        // Determine dev command
         val devCommand = determineDevCommand(scripts)
         
-        // Check是否有已构建的输出
+        // Check build output
         val hasDistFolder = distDir != null
         if (!hasDistFolder) {
             issues.add(ProjectIssue(
                 severity = IssueSeverity.WARNING,
                 type = IssueType.NO_DIST_FOLDER,
-                message = "未检测到构建输出目录（dist/build）",
-                suggestion = "请先在电脑上运行 npm run build 构建项目，然后导入构建后的文件夹"
+                message = "Build output directory not found (dist/build)",
+                suggestion = "Run npm run build before importing"
             ))
         }
         
-        // 检测运行时需求（后端、SSR、环境变量）
+        // Detect runtime requirements
         val runtimeRequirement = detectRuntimeRequirement(projectDir, framework, allDeps, scripts)
         
-        // Generate建议
+        // Generate suggestions
         generateSuggestions(framework, allDeps, databases, hasDistFolder, runtimeRequirement, suggestions)
         
         return ProjectDetectionResult(
@@ -180,7 +180,7 @@ object ProjectDetector {
 
     
     /**
-     * 查找 dist 目录
+     * Find dist directory
      */
     private fun findDistDirectory(projectDir: File): File? {
         val possibleDirs = listOf("dist", "build", "out", ".output/public", "public")
@@ -194,14 +194,14 @@ object ProjectDetector {
     }
     
     /**
-     * 检查目录是否包含 index.html
+     * Check if index.html exists
      */
     private fun hasIndexHtml(dir: File): Boolean {
         return File(dir, "index.html").exists()
     }
     
     /**
-     * 创建静态项目结果
+     * Create static website result
      */
     private fun createStaticResult(
         projectDir: File,
@@ -215,11 +215,11 @@ object ProjectDetector {
             issues.add(ProjectIssue(
                 severity = IssueSeverity.ERROR,
                 type = IssueType.MISSING_CONFIG,
-                message = "未找到 index.html 文件"
+                message = "index.html entry file not found"
             ))
         }
         
-        suggestions.add("检测到静态网站项目，将直接导入所有文件")
+        suggestions.add("Static website detected, can be imported directly")
         
         return ProjectDetectionResult(
             framework = FrontendFramework.UNKNOWN,
@@ -239,7 +239,7 @@ object ProjectDetector {
     }
     
     /**
-     * 解析依赖
+     * 
      */
     private fun parseDependencies(
         packageJson: JsonObject,
@@ -264,7 +264,7 @@ object ProjectDetector {
     }
     
     /**
-     * 检测框架
+     * 
      */
     private fun detectFramework(deps: List<DependencyInfo>, projectDir: File): FrontendFramework {
         val depNames = deps.map { it.name }.toSet()
@@ -297,7 +297,7 @@ object ProjectDetector {
     }
     
     /**
-     * 获取框架版本
+     * Version
      */
     private fun getFrameworkVersion(framework: FrontendFramework, deps: List<DependencyInfo>): String? {
         val frameworkPackage = when (framework) {
@@ -317,7 +317,7 @@ object ProjectDetector {
     }
     
     /**
-     * 检测包管理器
+     * 
      */
     private fun detectPackageManager(projectDir: File): PackageManager {
         return when {
@@ -329,7 +329,7 @@ object ProjectDetector {
     }
     
     /**
-     * 检测数据库
+     * 
      */
     private fun detectDatabases(deps: List<DependencyInfo>): List<DatabaseType> {
         return deps.mapNotNull { dep ->
@@ -338,7 +338,7 @@ object ProjectDetector {
     }
     
     /**
-     * 解析脚本
+     * 
      */
     private fun parseScripts(packageJson: JsonObject): Map<String, String> {
         val scripts = packageJson.getAsJsonObject("scripts") ?: return emptyMap()
@@ -346,7 +346,7 @@ object ProjectDetector {
     }
     
     /**
-     * 确定构建配置
+     * OKBuild
      */
     private fun determineBuildConfig(
         framework: FrontendFramework,
@@ -374,7 +374,7 @@ object ProjectDetector {
     }
     
     /**
-     * 确定开发命令
+     * OK
      */
     private fun determineDevCommand(scripts: Map<String, String>): String? {
         return when {
@@ -386,7 +386,7 @@ object ProjectDetector {
     }
     
     /**
-     * 检测运行时需求（后端、SSR、环境变量）
+     * （、SSR、）
      */
     private fun detectRuntimeRequirement(
         projectDir: File,
@@ -396,7 +396,7 @@ object ProjectDetector {
     ): ProjectRuntimeRequirement {
         val depNames = deps.map { it.name }.toSet()
         
-        // 1. 检测后端框架
+        // 1. 
         val backendFramework = when {
             "express" in depNames -> BackendFramework.EXPRESS
             "fastify" in depNames -> BackendFramework.FASTIFY
@@ -406,11 +406,11 @@ object ProjectDetector {
             else -> BackendFramework.NONE
         }
         
-        // 2. 检测是否有后端入口文件
+        // 2. 
         val serverDirs = listOf("server", "api", "backend", "src/server", "src/api")
         val hasServerDir = serverDirs.any { File(projectDir, it).exists() }
         
-        // 检测 scripts 中是否有后端启动命令
+        //  scripts 
         val hasServerScript = scripts.keys.any { key ->
             key.contains("server", ignoreCase = true) || 
             key.contains("api", ignoreCase = true) ||
@@ -419,10 +419,10 @@ object ProjectDetector {
         
         val needsBackend = backendFramework != BackendFramework.NONE || hasServerDir || hasServerScript
         
-        // 3. 检测 SSR 模式
+        // 3.  SSR 
         val isSSR = when (framework) {
             FrontendFramework.NEXT -> {
-                // 检查是否配置了静态导出
+                // Export
                 val nextConfig = File(projectDir, "next.config.js")
                 val canStaticExport = if (nextConfig.exists()) {
                     val content = nextConfig.readText()
@@ -431,7 +431,7 @@ object ProjectDetector {
                 !canStaticExport
             }
             FrontendFramework.NUXT -> {
-                // 检查是否配置了静态生成
+                // Note
                 val nuxtConfig = File(projectDir, "nuxt.config.js")
                 val canStaticExport = if (nuxtConfig.exists()) {
                     val content = nuxtConfig.readText()
@@ -442,7 +442,7 @@ object ProjectDetector {
             else -> false
         }
         
-        // 4. 解析环境变量需求
+        // 4. 
         val envVarHints = mutableMapOf<String, String>()
         val envExample = File(projectDir, ".env.example")
         if (envExample.exists()) {
@@ -452,14 +452,14 @@ object ProjectDetector {
                     val parts = trimmed.split("=", limit = 2)
                     if (parts.size >= 1) {
                         val key = parts[0].trim()
-                        // 尝试从注释中提取说明
-                        envVarHints[key] = "请配置环境变量 $key"
+                        // Note
+                        envVarHints[key] = " $key"
                     }
                 }
             }
         }
         
-        // 5. 检测后端入口文件
+        // 5. 
         val backendEntryFile = serverDirs.firstNotNullOfOrNull { dir ->
             val serverIndex = File(projectDir, "$dir/index.js")
             if (serverIndex.exists()) "$dir/index.js" else null
@@ -479,7 +479,7 @@ object ProjectDetector {
     }
     
     /**
-     * 生成建议
+     * 
      */
     private fun generateSuggestions(
         framework: FrontendFramework,
@@ -490,38 +490,38 @@ object ProjectDetector {
         suggestions: MutableList<String>
     ) {
         if (runtimeRequirement.needsNodeRuntime) {
-            // 需要后端运行时
+            // Note
             if (runtimeRequirement.backendFramework != BackendFramework.NONE) {
                 val fwName = runtimeRequirement.backendFramework.name.lowercase()
                     .replaceFirstChar { it.uppercase() }
-                suggestions.add("🚀 检测到 $fwName 后端框架，建议使用 Node.js 应用模式打包")
+                suggestions.add("🚀  $fwName ， Node.js AppBuild")
             }
             if (runtimeRequirement.isSSR) {
-                suggestions.add("⚠️ 检测到 SSR 框架，需要 Node.js 运行时或切换到静态导出模式")
+                suggestions.add("⚠️  SSR ， Node.js Export")
             }
             if (runtimeRequirement.backendEntryFile != null) {
-                suggestions.add("📄 后端入口文件: ${runtimeRequirement.backendEntryFile}")
+                suggestions.add("📄 : ${runtimeRequirement.backendEntryFile}")
             }
         } else if (!hasDistFolder) {
-            suggestions.add("💡 请先在电脑上构建项目：npm run build")
-            suggestions.add("💡 然后选择构建输出目录（通常是 dist 或 build）导入")
+            suggestions.add("💡 Build：npm run build")
+            suggestions.add("💡 Build（ dist  build）Import")
         }
         
         if (runtimeRequirement.envVarHints.isNotEmpty()) {
-            suggestions.add("🔑 检测到 ${runtimeRequirement.envVarHints.size} 个环境变量需要配置")
+            suggestions.add("🔑  ${runtimeRequirement.envVarHints.size} ")
         }
         
         if (databases.isNotEmpty()) {
             if (runtimeRequirement.needsNodeRuntime) {
-                suggestions.add("🗃️ 检测到数据库依赖，Node.js 模式下可使用 SQLite")
+                suggestions.add("🗃️ ，Node.js  SQLite")
             } else {
-                suggestions.add("⚠️ 检测到数据库依赖，纯静态模式无法使用后端数据库")
+                suggestions.add("⚠️ ，None")
             }
         }
     }
     
     /**
-     * 创建错误结果
+     * CreateError
      */
     private fun createErrorResult(message: String, issues: MutableList<ProjectIssue>): ProjectDetectionResult {
         issues.add(ProjectIssue(

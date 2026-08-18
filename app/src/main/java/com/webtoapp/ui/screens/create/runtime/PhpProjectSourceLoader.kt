@@ -14,13 +14,13 @@ class PhpProjectSourceLoader {
     suspend fun copyDocumentTreeToTempDir(context: Context, treeUri: Uri, tempDir: File): File =
         withContext(Dispatchers.IO) {
             val treeDoc = DocumentFile.fromTreeUri(context, treeUri)
-                ?: throw ProjectImportException("目录不存在")
+                ?: throw ProjectImportException("")
             if (!treeDoc.exists()) {
-                throw ProjectImportException("目录不存在")
+                throw ProjectImportException("")
             }
             copyDocumentTreeToLocal(context, treeDoc, tempDir)
             if (tempDir.listFiles().isNullOrEmpty()) {
-                throw ProjectImportException("目录不存在")
+                throw ProjectImportException("")
             }
             tempDir
         }
@@ -44,11 +44,11 @@ class PhpProjectSourceLoader {
                         entry = zipStream.nextEntry
                     }
                 }
-            } ?: throw ProjectImportException("ZIP 解压失败")
+            } ?: throw ProjectImportException("ZIP Failed")
 
             val projectDir = unwrapSingleDirectoryRoot(tempDir)
             if (!projectDir.walkTopDown().maxDepth(3).any { it.extension == "php" }) {
-                throw ProjectImportException("ZIP 中未找到 PHP 文件")
+                throw ProjectImportException("ZIP  PHP ")
             }
             projectDir
         }

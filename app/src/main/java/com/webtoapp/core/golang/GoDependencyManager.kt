@@ -6,47 +6,47 @@ import com.webtoapp.core.logging.AppLogger
 import java.io.File
 
 /**
- * Go 运行时依赖管理器
+ * Go 
  * 
- * Go 的特殊性：Go 编译为静态链接的原生 ELF 二进制，不需要运行时解释器。
- * 用户需要提供预编译的 ARM/ARM64 二进制文件。
+ * Go ：Go Link ELF ，。
+ *  ARM/ARM64 。
  * 
- * 本管理器负责：
- * - 验证 Go 二进制的 ABI 兼容性（ELF header 检查）
- * - 将二进制放置到可执行位置（nativeLibraryDir 或 filesDir）
- * - 设置执行权限
- * - 管理 Go 项目目录
+ * ：
+ * -  Go  ABI （ELF header ）
+ * - （nativeLibraryDir  filesDir）
+ * - Settings
+ * -  Go 
  */
 object GoDependencyManager {
     
     private const val TAG = "GoDependencyManager"
     
-    // ==================== 目录管理 ====================
+    // ====================  ====================
     
     /**
-     * 获取 Go 项目存储根目录
+     *  Go 
      */
     fun getProjectsDir(context: Context): File {
         return File(context.filesDir, "go_projects").also { it.mkdirs() }
     }
     
     /**
-     * 获取 Go 二进制缓存目录
+     *  Go 
      */
     fun getBinDir(context: Context): File {
         return File(context.filesDir, "go_bins").also { it.mkdirs() }
     }
     
     /**
-     * 获取设备主 ABI
+     *  ABI
      */
     fun getDeviceAbi(): String {
         return Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
     }
     
-    // ==================== ELF 验证 ====================
+    // ==================== ELF  ====================
     
-    /** ELF 架构常量 */
+    /** ELF  */
     private const val ELF_CLASS_32 = 1
     private const val ELF_CLASS_64 = 2
     private const val ELF_MACHINE_ARM = 0x28     // ARM (armeabi-v7a)
@@ -62,7 +62,7 @@ object GoDependencyManager {
     )
     
     /**
-     * 解析 ELF 文件头，验证架构兼容性
+     *  ELF ，
      */
     fun parseElf(file: File): ElfInfo {
         if (!file.exists() || file.length() < 20) {
@@ -86,7 +86,7 @@ object GoDependencyManager {
             val elfClass = header[4].toInt() and 0xFF
             val is64Bit = elfClass == ELF_CLASS_64
             
-            // e_machine 在 offset 18 (little-endian)
+            // e_machine  offset 18 (little-endian)
             val machine = (header[18].toInt() and 0xFF) or ((header[19].toInt() and 0xFF) shl 8)
             
             val abiName = when (machine) {
@@ -99,47 +99,47 @@ object GoDependencyManager {
             
             return ElfInfo(isValid = true, is64Bit = is64Bit, machine = machine, abiName = abiName)
         } catch (e: Exception) {
-            AppLogger.w(TAG, "ELF 解析失败: ${e.message}")
+            AppLogger.w(TAG, "ELF Failed: ${e.message}")
             return ElfInfo(isValid = false)
         }
     }
     
     /**
-     * 检查 ELF 二进制是否与当前设备 ABI 兼容
+     *  ELF Current ABI 
      */
     fun isCompatible(elfInfo: ElfInfo): Boolean {
         if (!elfInfo.isValid) return false
         val deviceAbi = getDeviceAbi()
-        // 精确匹配
+        // Note
         if (elfInfo.abiName == deviceAbi) return true
-        // arm64 设备可以运行 arm32 二进制
+        // arm64  arm32 
         if (deviceAbi == "arm64-v8a" && elfInfo.abiName == "armeabi-v7a") return true
-        // x86_64 设备可以运行 x86 二进制
+        // x86_64  x86 
         if (deviceAbi == "x86_64" && elfInfo.abiName == "x86") return true
         return false
     }
     
     /**
-     * 准备 Go 二进制到可执行位置
+     *  Go 
      * 
-     * @param projectDir 项目目录
-     * @param binaryName 二进制文件名
-     * @return 可执行的二进制路径，失败返回 null
+     * @param projectDir 
+     * @param binaryName 
+     * @return ，FailedBack null
      */
     fun prepareBinary(context: Context, projectDir: File, binaryName: String): String? {
         val sourceBinary = findBinaryInProject(projectDir, binaryName) ?: return null
         
         val elfInfo = parseElf(sourceBinary)
         if (!elfInfo.isValid) {
-            AppLogger.e(TAG, "$binaryName 不是有效的 ELF 二进制")
+            AppLogger.e(TAG, "$binaryName  ELF ")
             return null
         }
         if (!isCompatible(elfInfo)) {
-            AppLogger.e(TAG, "$binaryName ABI 不兼容: ${elfInfo.abiName}, 设备: ${getDeviceAbi()}")
+            AppLogger.e(TAG, "$binaryName ABI : ${elfInfo.abiName}, : ${getDeviceAbi()}")
             return null
         }
         
-        // 复制到 bin 目录并设置执行权限
+        // Copy bin Settings
         val binDir = getBinDir(context)
         val destBinary = File(binDir, binaryName)
         
@@ -147,16 +147,16 @@ object GoDependencyManager {
             sourceBinary.copyTo(destBinary, overwrite = true)
             destBinary.setExecutable(true, false)
             destBinary.setReadable(true, true)
-            AppLogger.i(TAG, "Go 二进制已准备: ${destBinary.absolutePath} (${elfInfo.abiName}, ${destBinary.length()} bytes)")
+            AppLogger.i(TAG, "Go : ${destBinary.absolutePath} (${elfInfo.abiName}, ${destBinary.length()} bytes)")
             return destBinary.absolutePath
         } catch (e: Exception) {
-            AppLogger.e(TAG, "准备 Go 二进制失败", e)
+            AppLogger.e(TAG, " Go Failed", e)
             return null
         }
     }
     
     /**
-     * 在项目目录中查找二进制文件
+     * 
      */
     private fun findBinaryInProject(projectDir: File, binaryName: String): File? {
         val searchDirs = listOf(
@@ -173,15 +173,15 @@ object GoDependencyManager {
     }
     
     /**
-     * 清理 Go 二进制缓存
+     *  Go 
      */
     fun clearCache(context: Context) {
         getBinDir(context).deleteRecursively()
-        AppLogger.i(TAG, "Go 二进制缓存已清理")
+        AppLogger.i(TAG, "Go ")
     }
     
     /**
-     * 获取缓存大小
+     * 
      */
     fun getCacheSize(context: Context): Long {
         return getBinDir(context).walkTopDown().filter { it.isFile }.sumOf { it.length() }

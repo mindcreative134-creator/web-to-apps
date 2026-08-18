@@ -10,10 +10,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 前端项目构建器
+ * Build
  * 
- * 使用 PureBuildEngine 构建前端项目
- * 不依赖 Node.js 运行时
+ *  PureBuildEngine Build
+ *  Node.js 
  */
 class NodeProjectBuilder(private val context: Context) {
     
@@ -23,16 +23,16 @@ class NodeProjectBuilder(private val context: Context) {
     
     private val buildEngine = PureBuildEngine(context)
     
-    // Build状态
+    // Build
     private val _buildState = MutableStateFlow<NodeBuildState>(NodeBuildState.Idle)
     val buildState: StateFlow<NodeBuildState> = _buildState
     
-    // Build日志
+    // Build
     private val _buildLogs = MutableStateFlow<List<BuildLogEntry>>(emptyList())
     val buildLogs: StateFlow<List<BuildLogEntry>> = _buildLogs
     
     /**
-     * 构建项目
+     * Build
      */
     suspend fun buildProject(
         projectPath: String,
@@ -43,24 +43,24 @@ class NodeProjectBuilder(private val context: Context) {
         try {
             val projectDir = File(projectPath)
             if (!projectDir.exists()) {
-                throw Exception("项目目录不存在: $projectPath")
+                throw Exception(": $projectPath")
             }
             
-            // 检测项目
+            // Note
             _buildState.value = NodeBuildState.Analyzing
-            addLog(LogLevel.INFO, "分析项目...")
+            addLog(LogLevel.INFO, "...")
             
             val detection = ProjectDetector.detectProject(projectPath)
-            addLog(LogLevel.INFO, "框架: ${getFrameworkName(detection.framework)}")
-            addLog(LogLevel.INFO, "包管理器: ${detection.packageManager}")
+            addLog(LogLevel.INFO, ": ${getFrameworkName(detection.framework)}")
+            addLog(LogLevel.INFO, ": ${detection.packageManager}")
             
-            // 准备输出目录
+            // Note
             val outputDir = File(context.filesDir, "frontend_builds/${System.currentTimeMillis()}")
             outputDir.mkdirs()
             
-            // 使用 PureBuildEngine 构建
-            _buildState.value = NodeBuildState.Building(0f, "构建中...")
-            addLog(LogLevel.INFO, "开始构建...")
+            //  PureBuildEngine Build
+            _buildState.value = NodeBuildState.Building(0f, "Build...")
+            addLog(LogLevel.INFO, "Build...")
             
             val buildResult = buildEngine.build(
                 projectPath = projectPath,
@@ -76,8 +76,8 @@ class NodeProjectBuilder(private val context: Context) {
             
             val result = buildResult.getOrThrow()
             
-            addLog(LogLevel.INFO, "构建完成: ${result.fileCount} 个文件, ${formatSize(result.totalSize)}")
-            addLog(LogLevel.INFO, "构建方法: ${result.method.name}")
+            addLog(LogLevel.INFO, "Build: ${result.fileCount} , ${formatSize(result.totalSize)}")
+            addLog(LogLevel.INFO, "Build: ${result.method.name}")
             
             _buildState.value = NodeBuildState.Success(result.outputPath, 0)
             
@@ -91,14 +91,14 @@ class NodeProjectBuilder(private val context: Context) {
             
         } catch (e: Exception) {
             AppLogger.d(TAG, "Build failed", e)
-            addLog(LogLevel.ERROR, "构建失败: ${e.message}")
-            _buildState.value = NodeBuildState.Error(e.message ?: "未知错误", _buildLogs.value)
+            addLog(LogLevel.ERROR, "Build failed: ${e.message}")
+            _buildState.value = NodeBuildState.Error(e.message ?: "UnknownError", _buildLogs.value)
             Result.failure(e)
         }
     }
     
     /**
-     * 添加日志
+     * 
      */
     private fun addLog(level: LogLevel, message: String) {
         val entry = BuildLogEntry(
@@ -110,7 +110,7 @@ class NodeProjectBuilder(private val context: Context) {
     }
     
     /**
-     * 重置状态
+     * 
      */
     fun reset() {
         _buildState.value = NodeBuildState.Idle
@@ -119,7 +119,7 @@ class NodeProjectBuilder(private val context: Context) {
     }
     
     /**
-     * 获取框架名称
+     * 
      */
     private fun getFrameworkName(framework: FrontendFramework): String {
         return when (framework) {
@@ -135,7 +135,7 @@ class NodeProjectBuilder(private val context: Context) {
     }
     
     /**
-     * 格式化文件大小
+     * 
      */
     private fun formatSize(bytes: Long): String {
         return when {
@@ -147,7 +147,7 @@ class NodeProjectBuilder(private val context: Context) {
 }
 
 /**
- * Node.js 构建状态
+ * Node.js Build
  */
 sealed class NodeBuildState {
     object Idle : NodeBuildState()
@@ -161,7 +161,7 @@ sealed class NodeBuildState {
 }
 
 /**
- * 构建配置
+ * Build
  */
 data class NodeBuildConfig(
     val buildCommand: String? = null,
@@ -172,7 +172,7 @@ data class NodeBuildConfig(
 )
 
 /**
- * 构建结果
+ * Build
  */
 data class NodeBuildResult(
     val outputPath: String,

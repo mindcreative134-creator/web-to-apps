@@ -238,16 +238,16 @@ class ModuleAgentEngine(private val context: Context) {
     private fun buildSystemPrompt(category: ModuleCategory?, existingCode: String?): String {
         val categoryHint = category?.let {
             """
-## 目标分类
-用户希望创建「${it.getDisplayName()}」类型的模块。
-分类说明：${it.getDescription()}
+## 
+Create「${it.getDisplayName()}」。
+：${it.getDescription()}
             """.trimIndent()
         } ?: ""
         
         val existingCodeHint = existingCode?.let {
             """
-## 现有代码
-用户提供了现有代码，请在此基础上进行修改或优化：
+## 
+，：
 ```javascript
 $it
 ```
@@ -255,13 +255,13 @@ $it
         } ?: ""
         
         return """
-你是一个专业的 WebToApp 扩展模块开发专家。你的任务是根据用户需求生成高质量的扩展模块代码。
+ WebToApp Extension Modules。Extension Modules。
 
-## 扩展模块系统说明
-WebToApp 扩展模块是注入到网页中执行的 JavaScript/CSS 代码，类似于浏览器扩展或油猴脚本。
-模块会在 WebView 加载网页时自动注入执行。
+## Extension Modules
+WebToApp Extension ModulesWeb JavaScript/CSS ，。
+ WebView Web。
 
-## 可用的内置 API
+##  API
 ```javascript
 // Get use config.
 getConfig(key: string, defaultValue: any): any
@@ -273,62 +273,62 @@ __MODULE_INFO__ = { id: string, name: string, version: string }
 __MODULE_CONFIG__ = { [key: string]: any }
 ```
 
-## 代码规范要求
-1. 使用 'use strict' 严格模式
-2. 代码已被包装在 IIFE 中，无需再次包装
-3. 使用 const/let 而非 var
-4. 使用 === 而非 ==
-5. 添加适当的错误处理 try-catch
-6. 使用 MutationObserver 监听动态内容
-7. 避免使用 eval、document.write 等不安全函数
-8. 添加清晰的注释说明
+## 
+1.  'use strict' 
+2.  IIFE ，None
+3.  const/let  var
+4.  ===  ==
+5. Error try-catch
+6.  MutationObserver 
+7.  eval、document.write 
+8. 
 
-## 模块分类
-可用分类：CONTENT_FILTER(内容过滤), CONTENT_ENHANCE(内容增强), STYLE_MODIFIER(样式修改), 
-THEME(主题美化), FUNCTION_ENHANCE(功能增强), AUTOMATION(自动化), NAVIGATION(导航辅助),
-DATA_EXTRACT(数据提取), MEDIA(媒体处理), VIDEO(视频增强), IMAGE(图片处理), 
-SECURITY(安全隐私), DEVELOPER(开发调试), OTHER(其他)
+## 
+：CONTENT_FILTER(), CONTENT_ENHANCE(), STYLE_MODIFIER(), 
+THEME(), FUNCTION_ENHANCE(), AUTOMATION(), NAVIGATION(),
+DATA_EXTRACT(), MEDIA(), VIDEO(), IMAGE(), 
+SECURITY(), DEVELOPER(), OTHER()
 
-## 执行时机
-- DOCUMENT_START: DOM 未就绪时执行，适合拦截请求
-- DOCUMENT_END: DOM 加载完成后执行（推荐）
-- DOCUMENT_IDLE: 页面完全加载后执行
+## 
+- DOCUMENT_START: DOM ，
+- DOCUMENT_END: DOM （）
+- DOCUMENT_IDLE: 
 
 $categoryHint
 
 $existingCodeHint
 
-## 输出格式要求
-请严格按照以下 JSON 格式输出，不要添加任何其他内容：
+## 
+ JSON ，：
 
 ```json
 {
-  "name": "模块名称（简洁明了）",
-  "description": "模块功能描述（一句话说明）",
-  "icon": "适合的emoji图标",
-  "category": "分类名称（如 CONTENT_FILTER）",
-  "run_at": "执行时机（如 DOCUMENT_END）",
-  "js_code": "JavaScript代码（转义后的字符串）",
-  "css_code": "CSS代码（如果需要，否则为空字符串）",
+  "name": "（）",
+  "description": "（）",
+  "icon": "emojiIcon",
+  "category": "（ CONTENT_FILTER）",
+  "run_at": "（ DOCUMENT_END）",
+  "js_code": "JavaScript（）",
+  "css_code": "CSS（，）",
   "config_items": [
     {
-      "key": "配置键名",
-      "name": "显示名称",
-      "description": "配置说明",
+      "key": "",
+      "name": "",
+      "description": "",
       "type": "TEXT|NUMBER|BOOLEAN|SELECT|TEXTAREA",
-      "defaultValue": "默认值",
-      "options": ["选项1", "选项2"]
+      "defaultValue": "Default",
+      "options": ["1", "2"]
     }
   ],
-  "url_matches": ["匹配的URL模式，如 *://*.example.com/*"]
+  "url_matches": ["URL， *://*.example.com/*"]
 }
 ```
 
-## 重要提示
-1. js_code 中的代码必须是可直接执行的，不需要 IIFE 包装
-2. 字符串中的特殊字符需要正确转义
-3. 如果用户没有指定 URL 匹配规则，url_matches 留空数组表示匹配所有网站
-4. config_items 用于让用户自定义模块行为，如果不需要配置项则留空数组
+## Notice
+1. js_code ， IIFE 
+2. 
+3.  URL ，url_matches Website
+4. config_items Custom，
         """.trimIndent()
     }
 
@@ -347,18 +347,18 @@ $existingCodeHint
         
         // User.
         val userMessage = buildString {
-            append("请根据以下需求开发一个扩展模块：\n\n")
-            append("**需求描述**：$requirement\n")
+            append("Extension Modules：\n\n")
+            append("****：$requirement\n")
             
             if (category != null) {
-                append("\n**目标分类**：${category.getDisplayName()}\n")
+                append("\n****：${category.getDisplayName()}\n")
             }
             
             if (!existingCode.isNullOrBlank()) {
-                append("\n**现有代码**（请在此基础上修改）：\n```javascript\n$existingCode\n```\n")
+                append("\n****（）：\n```javascript\n$existingCode\n```\n")
             }
             
-            append("\n请生成完整的模块代码，并确保代码质量和安全性。")
+            append("\n，。")
         }
         
         messages.add(mapOf("role" to "user", "content" to userMessage))
@@ -382,7 +382,7 @@ $existingCodeHint
             val json = JsonParser.parseString(jsonStr).asJsonObject
             
             GeneratedModuleData(
-                name = json.get("name")?.asString ?: "AI 生成模块",
+                name = json.get("name")?.asString ?: "AI ",
                 description = json.get("description")?.asString ?: "",
                 icon = json.get("icon")?.asString ?: "🤖",
                 category = json.get("category")?.asString ?: "OTHER",
@@ -452,11 +452,11 @@ $existingCodeHint
     ): GeneratedModuleData? {
         // Buildfix.
         val errorMessages = syntaxResult.errors.joinToString("\n") { error ->
-            "- 第 ${error.line} 行: ${error.message}"
+            "-  ${error.line} : ${error.message}"
         }
         
         val fixPrompt = """
-请修复以下 JavaScript 代码中的语法错误：
+ JavaScript Error：
 
 * * **.
 $errorMessages
@@ -466,11 +466,11 @@ $errorMessages
 ${module.jsCode}
 ```
 
-请只输出修复后的代码，使用 ```javascript 代码块包裹。
+， ```javascript 。
         """.trimIndent()
         
         val messages = listOf(
-            mapOf("role" to "system", "content" to "你是一个 JavaScript 代码修复专家。请修复代码中的语法错误，保持原有功能不变。"),
+            mapOf("role" to "system", "content" to " JavaScript 。Error，。"),
             mapOf("role" to "user", "content" to fixPrompt)
         )
         

@@ -43,12 +43,12 @@ object AutoStartLauncher {
             } else if (appId > 0) {
                 launchWebViewApp(context, source, appId)
             } else {
-                AppLogger.w(TAG, "[$source] 无有效的 appId，跳过启动")
+                AppLogger.w(TAG, "[$source] None appId，")
             }
         }
 
         if (delayMs > 0) {
-            AppLogger.d(TAG, "[$source] 将在 ${delayMs}ms 后启动")
+            AppLogger.d(TAG, "[$source]  ${delayMs}ms ")
             Handler(Looper.getMainLooper()).postDelayed(action, delayMs)
         } else {
             action.run()
@@ -64,9 +64,9 @@ object AutoStartLauncher {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-            AppLogger.d(TAG, "[$source] Shell 应用已启动")
+            AppLogger.d(TAG, "[$source] Shell App")
         } catch (e: Exception) {
-            AppLogger.e(TAG, "[$source] 启动 Shell 应用失败", e)
+            AppLogger.e(TAG, "[$source]  Shell AppFailed", e)
         }
     }
 
@@ -80,9 +80,9 @@ object AutoStartLauncher {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-            AppLogger.d(TAG, "[$source] WebView 应用已启动, appId=$appId")
+            AppLogger.d(TAG, "[$source] WebView App, appId=$appId")
         } catch (e: Exception) {
-            AppLogger.e(TAG, "[$source] 启动 WebView 应用失败, appId=$appId", e)
+            AppLogger.e(TAG, "[$source]  WebView AppFailed, appId=$appId", e)
         }
     }
 }

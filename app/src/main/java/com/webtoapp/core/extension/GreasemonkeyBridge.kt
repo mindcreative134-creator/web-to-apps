@@ -18,12 +18,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Greasemonkey / Tampermonkey API 桥接层
+ * Greasemonkey / Tampermonkey API 
  * 
- * 通过 @JavascriptInterface 暴露 Native 方法给 JS，
- * 配合 JS 端的 GM_* polyfill 脚本实现完整的油猴 API。
+ *  @JavascriptInterface  Native  JS，
+ *  JS  GM_* polyfill  API。
  * 
- * 注册名: __WTA_GM_BRIDGE__
+ * Register: __WTA_GM_BRIDGE__
  */
 class GreasemonkeyBridge(
     private val context: Context,
@@ -34,15 +34,15 @@ class GreasemonkeyBridge(
         private const val TAG = "GreasemonkeyBridge"
         private const val PREFS_PREFIX = "gm_storage_"
     
-    // ==================== JS Polyfill 生成 ====================
+    // ==================== JS Polyfill  ====================
     
         /**
-         * 生成 GM_* API polyfill JS 代码
+         *  GM_* API polyfill JS 
          *
-         * @param scriptId 脚本唯一 ID（用于存储隔离）
-         * @param grants @grant 声明的 API 列表
-         * @param scriptInfo 脚本元信息（用于 GM_info）
-         * @param resources @resource 资源映射
+         * @param scriptId  ID（）
+         * @param grants @grant  API 
+         * @param scriptInfo （ GM_info）
+         * @param resources @resource 
          */
         fun generatePolyfillScript(
             scriptId: String,
@@ -310,7 +310,7 @@ class GreasemonkeyBridge(
                 val status = response.code
                 val statusText = response.message
                 
-                // 收集响应头
+                // Note
                 val responseHeaders = JSONObject()
                 response.headers.forEach { (name, value) ->
                     responseHeaders.put(name.lowercase(), value)

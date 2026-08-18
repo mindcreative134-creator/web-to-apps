@@ -4,24 +4,24 @@ import android.content.Context
 import com.webtoapp.core.logging.AppLogger
 
 /**
- * Native 加密引擎 JNI 桥接
- * 提供 Native 层的加密/解密功能
+ * Native  JNI 
+ *  Native /
  */
 object NativeCrypto {
     
     private const val TAG = "NativeCrypto"
     
-    // Native 库是否已加载
+    // Native 
     @Volatile
     private var isLoaded = false
     
-    // Native 库是否可用
+    // Native 
     @Volatile
     private var isAvailable = false
     
     /**
-     * 加载 Native 库
-     * 在模拟器或某些设备上可能加载失败，此时会回退到 Java 实现
+     *  Native 
+     * Failed， Java 
      */
     fun load(): Boolean {
         if (isLoaded) return isAvailable
@@ -34,8 +34,8 @@ object NativeCrypto {
                 AppLogger.i(TAG, "Native crypto library loaded successfully")
                 true
             } catch (e: UnsatisfiedLinkError) {
-                // 在模拟器或某些设备上可能没有对应架构的 native 库
-                // 这是正常情况，会自动回退到 Java 实现
+                //  native 
+                // ， Java 
                 AppLogger.w(TAG, "Native crypto library not available: ${e.message}")
                 AppLogger.w(TAG, "This is normal on emulators or some devices, using Java fallback")
                 false
@@ -46,7 +46,7 @@ object NativeCrypto {
                 AppLogger.e(TAG, "Unexpected error loading native crypto library", e)
                 false
             } catch (e: Error) {
-                // 捕获所有 Error（包括 NoClassDefFoundError, ExceptionInInitializerError 等）
+                //  Error（ NoClassDefFoundError, ExceptionInInitializerError ）
                 AppLogger.e(TAG, "Critical error loading native crypto library: ${e.message}")
                 false
             }
@@ -58,7 +58,7 @@ object NativeCrypto {
     }
     
     /**
-     * 检查 Native 库是否可用
+     *  Native 
      */
     fun isNativeAvailable(): Boolean {
         load()
@@ -66,7 +66,7 @@ object NativeCrypto {
     }
     
     /**
-     * 初始化加密引擎
+     * 
      */
     fun initialize(context: Context): Boolean {
         if (!load()) {
@@ -83,11 +83,11 @@ object NativeCrypto {
     }
     
     /**
-     * 解密数据
      * 
-     * @param encrypted 加密的数据
-     * @param context 上下文
-     * @return 解密后的数据，失败返回 null
+     * 
+     * @param encrypted 
+     * @param context 
+     * @return ，FailedBack null
      */
     fun decryptData(encrypted: ByteArray, context: Context): ByteArray? {
         if (!isAvailable) {
@@ -108,12 +108,12 @@ object NativeCrypto {
     }
     
     /**
-     * 验证完整性
+     * 
      */
     fun checkIntegrity(context: Context): Boolean {
         if (!isAvailable) {
             AppLogger.w(TAG, "Native library not available, skipping integrity check")
-            return true  // 如果 Native 不可用，跳过检查
+            return true  //  Native ，
         }
         
         return try {
@@ -125,7 +125,7 @@ object NativeCrypto {
     }
     
     /**
-     * 获取签名哈希
+     * 
      */
     fun getSignatureHashString(context: Context): String? {
         if (!isAvailable) {
@@ -141,7 +141,7 @@ object NativeCrypto {
     }
     
     /**
-     * 清除缓存
+     * Clear Cache
      */
     fun clear() {
         if (isAvailable) {
@@ -153,15 +153,15 @@ object NativeCrypto {
         }
     }
     
-    // ==================== Native 方法 ====================
+    // ==================== Native  ====================
     
     /**
-     * 初始化加密引擎
+     * 
      */
     private external fun init(context: Context): Boolean
     
     /**
-     * 解密数据
+     * 
      */
     private external fun decrypt(
         encrypted: ByteArray,
@@ -170,27 +170,27 @@ object NativeCrypto {
     ): ByteArray?
     
     /**
-     * 验证完整性
+     * 
      */
     private external fun verifyIntegrity(context: Context): Boolean
     
     /**
-     * 清除缓存
+     * Clear Cache
      */
     private external fun clearCache()
     
     /**
-     * 获取签名哈希
+     * 
      */
     private external fun getSignatureHash(context: Context): String
 }
 
 /**
- * 混合解密器
- * 三层策略：
- * 1. 优化版 Native (恒定时间 AES, 标准 PBKDF2) — 最优先
- * 2. 原始 Native (兼容旧数据) — 备选
- * 3. Java 实现 — 最终回退
+ * 
+ * ：
+ * 1.  Native ( AES,  PBKDF2) — 
+ * 2.  Native () — 
+ * 3. Java  — 
  */
 class HybridDecryptor(private val context: Context) {
     
@@ -199,7 +199,7 @@ class HybridDecryptor(private val context: Context) {
     private val optimizedAvailable: Boolean
     
     init {
-        // 检查优化版 Native 引擎
+        //  Native 
         optimizedAvailable = try {
             NativeCryptoOptimized.isAvailable().also { available ->
                 if (available) {
@@ -214,7 +214,7 @@ class HybridDecryptor(private val context: Context) {
             false
         }
         
-        // 检查原始 Native 引擎
+        //  Native 
         nativeAvailable = try {
             NativeCrypto.isNativeAvailable().also { available ->
                 if (available) {
@@ -231,10 +231,10 @@ class HybridDecryptor(private val context: Context) {
     }
     
     /**
-     * 解密数据 (三层策略)
+     *  ()
      */
     fun decrypt(encrypted: ByteArray): ByteArray {
-        // 策略 1: 优化版 Native 解密
+        //  1:  Native 
         if (optimizedAvailable) {
             try {
                 val result = decryptWithOptimized(encrypted)
@@ -247,7 +247,7 @@ class HybridDecryptor(private val context: Context) {
             }
         }
         
-        // 策略 2: 原始 Native 解密
+        //  2:  Native 
         if (nativeAvailable) {
             try {
                 val result = NativeCrypto.decryptData(encrypted, context)
@@ -262,18 +262,18 @@ class HybridDecryptor(private val context: Context) {
             }
         }
         
-        // 策略 3: Java 实现
+        //  3: Java 
         return javaDecryptor.decrypt(encrypted)
     }
     
     /**
-     * 使用优化版引擎解密
-     * 解析加密资源包格式: [4 bytes: path_len][path][IV(12)][ciphertext+tag(16)]
+     * 
+     * : [4 bytes: path_len][path][IV(12)][ciphertext+tag(16)]
      */
     private fun decryptWithOptimized(encrypted: ByteArray): ByteArray? {
         if (encrypted.size < 4) return null
         
-        // 读取路径长度
+        // Note
         val pathLen = ((encrypted[0].toInt() and 0xFF) shl 24) or
                       ((encrypted[1].toInt() and 0xFF) shl 16) or
                       ((encrypted[2].toInt() and 0xFF) shl 8) or
@@ -282,10 +282,10 @@ class HybridDecryptor(private val context: Context) {
         if (pathLen < 0 || pathLen > 1024) return null
         if (encrypted.size < 4 + pathLen + 12 + 16) return null
         
-        val aad = encrypted.copyOfRange(4, 4 + pathLen) // path 作为 AAD
+        val aad = encrypted.copyOfRange(4, 4 + pathLen) // path  AAD
         val encPart = encrypted.copyOfRange(4 + pathLen, encrypted.size) // IV + ciphertext + tag
         
-        // 获取密钥
+        // Note
         val keyManager = KeyManager.getInstance(context)
         val key = keyManager.getAppKey()
         val keyBytes = key.encoded
@@ -294,21 +294,21 @@ class HybridDecryptor(private val context: Context) {
     }
     
     /**
-     * 加载并解密资源
+     * 
      */
     fun loadAsset(assetPath: String): ByteArray {
         return javaDecryptor.loadAsset(assetPath)
     }
     
     /**
-     * 验证完整性
+     * 
      */
     fun verifyIntegrity(): Boolean {
         return try {
             if (nativeAvailable) {
                 NativeCrypto.checkIntegrity(context)
             } else {
-                // Java 实现的完整性检查
+                // Java 
                 IntegrityChecker(context).quickCheck()
             }
         } catch (e: Exception) {

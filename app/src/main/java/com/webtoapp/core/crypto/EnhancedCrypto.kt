@@ -17,14 +17,14 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * 增强版加密系统
  * 
- * 特性：
- * - HKDF 密钥派生
- * - Android Keystore 集成
- * - 内存安全保护
- * - 流式加密支持
- * - 多层密钥保护
+ * 
+ * ：
+ * - HKDF 
+ * - Android Keystore 
+ * - 
+ * - 
+ * - 
  */
 object EnhancedCrypto {
     
@@ -32,20 +32,20 @@ object EnhancedCrypto {
     private const val KEYSTORE_ALIAS = "WebToApp_MasterKey"
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     
-    // Encryption参数
+    // Encryption
     private const val AES_GCM_ALGORITHM = "AES/GCM/NoPadding"
     private const val HMAC_ALGORITHM = "HmacSHA256"
     private const val KEY_SIZE = 256
     private const val IV_SIZE = 12
     private const val TAG_SIZE = 128
     
-    // 流式加密块大小
+    // Note
     private const val STREAM_CHUNK_SIZE = 64 * 1024 // 64KB
     
     private val secureRandom = SecureRandom()
     
     /**
-     * HKDF (HMAC-based Key Derivation Function) 实现
+     * HKDF (HMAC-based Key Derivation Function) 
      * RFC 5869
      */
     object HKDF {
@@ -53,7 +53,7 @@ object EnhancedCrypto {
         
         /**
          * HKDF-Extract
-         * 从输入密钥材料提取伪随机密钥
+         * 
          */
         fun extract(salt: ByteArray?, ikm: ByteArray): ByteArray {
             val actualSalt = salt ?: ByteArray(HASH_LEN)
@@ -64,7 +64,7 @@ object EnhancedCrypto {
         
         /**
          * HKDF-Expand
-         * 将伪随机密钥扩展为所需长度
+         * 
          */
         fun expand(prk: ByteArray, info: ByteArray, length: Int): ByteArray {
             require(length <= 255 * HASH_LEN) { "Output length too large" }
@@ -90,7 +90,7 @@ object EnhancedCrypto {
         }
         
         /**
-         * 完整的 HKDF 派生
+         *  HKDF 
          */
         fun derive(
             ikm: ByteArray,
@@ -104,8 +104,8 @@ object EnhancedCrypto {
     }
     
     /**
-     * 安全密钥容器
-     * 提供内存保护，使用后自动清除
+     * 
+     * ，
      */
     class SecureKeyContainer(private val keyBytes: ByteArray) : AutoCloseable {
         @Volatile
@@ -123,7 +123,7 @@ object EnhancedCrypto {
         
         override fun close() {
             if (!isCleared) {
-                // Security清除密钥
+                // Security
                 keyBytes.fill(0)
                 isCleared = true
             }
@@ -135,14 +135,14 @@ object EnhancedCrypto {
     }
     
     /**
-     * 从 Android Keystore 获取或创建主密钥
+     *  Android Keystore Create
      */
     fun getOrCreateMasterKey(context: Context): SecretKey? {
         return try {
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
             keyStore.load(null)
             
-            // Check是否已存在
+            // Check
             if (keyStore.containsAlias(KEYSTORE_ALIAS)) {
                 val entry = keyStore.getEntry(KEYSTORE_ALIAS, null) as? KeyStore.SecretKeyEntry
                 return entry?.secretKey
@@ -172,35 +172,35 @@ object EnhancedCrypto {
     }
     
     /**
-     * 派生应用专用密钥
-     * 使用 HKDF 从多个因素派生
+     * App
+     *  HKDF 
      */
     fun deriveAppKey(
         packageName: String,
         signature: ByteArray,
         additionalEntropy: ByteArray? = null
     ): SecureKeyContainer {
-        // 组合输入密钥材料
+        // Note
         val ikm = ByteArrayOutputStream().apply {
             write(packageName.toByteArray())
             write(signature)
             additionalEntropy?.let { write(it) }
         }.toByteArray()
         
-        // 使用固定盐
+        // Note
         val salt = "WebToApp:KeyDerivation:v2".toByteArray()
         
-        // 上下文信息
+        // Note
         val info = "AES-256-GCM:AppEncryption".toByteArray()
         
-        // 派生密钥
+        // Note
         val keyBytes = HKDF.derive(ikm, salt, info, 32)
         
         return SecureKeyContainer(keyBytes)
     }
     
     /**
-     * 派生子密钥（用于不同用途）
+     * （）
      */
     fun deriveSubKey(
         masterKey: ByteArray,
@@ -209,7 +209,7 @@ object EnhancedCrypto {
     ): SecureKeyContainer {
         val info = ByteArrayOutputStream().apply {
             write(purpose.toByteArray())
-            write(0) // 分隔符
+            write(0) // 
             write(context)
         }.toByteArray()
         
@@ -218,7 +218,7 @@ object EnhancedCrypto {
     }
     
     /**
-     * 加密数据（带关联数据）
+     * （）
      */
     fun encrypt(
         plaintext: ByteArray,
@@ -235,12 +235,12 @@ object EnhancedCrypto {
         
         val ciphertext = cipher.doFinal(plaintext)
         
-        // 格式: IV + Ciphertext
+        // : IV + Ciphertext
         return iv + ciphertext
     }
     
     /**
-     * 解密数据
+     * 
      */
     fun decrypt(
         ciphertext: ByteArray,
@@ -262,8 +262,8 @@ object EnhancedCrypto {
     }
     
     /**
-     * 流式加密
-     * 适用于大文件，避免内存溢出
+     * 
+     * ，
      */
     fun encryptStream(
         input: InputStream,
@@ -274,7 +274,7 @@ object EnhancedCrypto {
     ): Long {
         val iv = ByteArray(IV_SIZE).also { secureRandom.nextBytes(it) }
         
-        // 写入 IV
+        //  IV
         output.write(iv)
         
         val cipher = Cipher.getInstance(AES_GCM_ALGORITHM)
@@ -287,7 +287,7 @@ object EnhancedCrypto {
         var totalRead = 0L
         var bytesRead: Int
         
-        // 先读取全部数据计算总大小（可选）
+        // （）
         val totalSize = input.available().toLong()
         
         while (input.read(buffer).also { bytesRead = it } != -1) {
@@ -299,7 +299,7 @@ object EnhancedCrypto {
             onProgress?.invoke(totalRead, totalSize)
         }
         
-        // 写入最终块（包含认证标签）
+        // （）
         val finalBlock = cipher.doFinal()
         output.write(finalBlock)
         
@@ -307,10 +307,10 @@ object EnhancedCrypto {
     }
     
     /**
-     * 流式解密
      * 
-     * NOTE: AES-GCM 要求完整密文才能验证认证标签，因此无法实现真正的流式解密。
-     * 对于超大文件（>50MB），调用方应考虑使用分块加密方案。
+     * 
+     * NOTE: AES-GCM ，None。
+     * （>50MB），。
      */
     fun decryptStream(
         input: InputStream,
@@ -319,7 +319,7 @@ object EnhancedCrypto {
         associatedData: ByteArray? = null,
         onProgress: ((Long, Long) -> Unit)? = null
     ): Long {
-        // 读取 IV
+        //  IV
         val iv = ByteArray(IV_SIZE)
         val ivRead = input.read(iv)
         require(ivRead == IV_SIZE) { "Failed to read IV" }
@@ -330,7 +330,7 @@ object EnhancedCrypto {
         
         associatedData?.let { cipher.updateAAD(it) }
         
-        // GCM 模式要求一次性读取所有数据（认证标签在末尾）
+        // GCM （）
         val encryptedData = input.readBytes()
         val maxDecryptSize = 50L * 1024 * 1024 // 50MB
         require(encryptedData.size <= maxDecryptSize) {
@@ -346,7 +346,7 @@ object EnhancedCrypto {
     }
     
     /**
-     * 计算 HMAC
+     *  HMAC
      */
     fun hmac(key: ByteArray, data: ByteArray): ByteArray {
         val mac = Mac.getInstance(HMAC_ALGORITHM)
@@ -355,7 +355,7 @@ object EnhancedCrypto {
     }
     
     /**
-     * 安全比较（防止时序攻击）
+     * （）
      */
     fun secureEquals(a: ByteArray, b: ByteArray): Boolean {
         if (a.size != b.size) return false
@@ -368,33 +368,33 @@ object EnhancedCrypto {
     }
     
     /**
-     * 生成安全随机字节
+     * 
      */
     fun randomBytes(size: Int): ByteArray {
         return ByteArray(size).also { secureRandom.nextBytes(it) }
     }
     
     /**
-     * 安全清除字节数组
+     * 
      */
     fun secureWipe(data: ByteArray) {
         data.fill(0)
-        // 额外的随机覆盖
+        // Note
         secureRandom.nextBytes(data)
         data.fill(0)
     }
 }
 
 /**
- * 多层密钥保护
- * 使用密钥包装技术保护敏感密钥
+ * 
+ * 
  */
 class KeyWrapper(private val context: Context) {
     
     private val masterKey: SecretKey? = EnhancedCrypto.getOrCreateMasterKey(context)
     
     /**
-     * 包装（加密）密钥
+     * （）
      */
     fun wrap(keyToWrap: SecretKey): ByteArray? {
         val master = masterKey ?: return null
@@ -406,7 +406,7 @@ class KeyWrapper(private val context: Context) {
             val iv = cipher.iv
             val wrapped = cipher.wrap(keyToWrap)
             
-            // 格式: IV长度(1) + IV + 包装密钥
+            // : IV(1) + IV + 
             ByteArray(1 + iv.size + wrapped.size).apply {
                 this[0] = iv.size.toByte()
                 System.arraycopy(iv, 0, this, 1, iv.size)
@@ -419,7 +419,7 @@ class KeyWrapper(private val context: Context) {
     }
     
     /**
-     * 解包（解密）密钥
+     * （）
      */
     fun unwrap(wrappedKey: ByteArray): SecretKey? {
         val master = masterKey ?: return null
@@ -442,8 +442,8 @@ class KeyWrapper(private val context: Context) {
 }
 
 /**
- * 加密文件头
- * 包含版本、算法信息和元数据
+ * 
+ * Version、
  */
 data class EncryptedFileHeader(
     val magic: Int = MAGIC,
@@ -457,7 +457,7 @@ data class EncryptedFileHeader(
         const val MAGIC = 0x57544132 // "WTA2"
         const val VERSION = 2
         const val ALG_AES_256_GCM = 1
-        const val HEADER_SIZE = 16 // 不含元数据
+        const val HEADER_SIZE = 16 // 
         
         const val FLAG_HAS_AAD = 0x01
         const val FLAG_COMPRESSED = 0x02

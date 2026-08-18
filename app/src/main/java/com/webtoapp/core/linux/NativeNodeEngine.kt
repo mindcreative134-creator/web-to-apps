@@ -14,46 +14,46 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Native Node.js 引擎
+ * Native Node.js 
  * 
- * 第一性原理设计：
- * - 不需要 PRoot
- * - 不需要 Linux rootfs
- * - 直接使用为 Android 编译的 Node.js 二进制
- * - Node.js 作为 native library 打包或运行时下载
+ * ：
+ * -  PRoot
+ * -  Linux rootfs
+ * -  Android  Node.js 
+ * - Node.js  native library Build
  * 
- * 核心原理：
- * Node.js 可以被编译为 Android 可执行文件
- * 我们使用 nodejs-mobile 项目提供的预编译二进制
- * 或者使用 esbuild 等纯 JavaScript 工具链
+ * ：
+ * Node.js  Android 
+ *  nodejs-mobile 
+ *  esbuild  JavaScript 
  */
 object NativeNodeEngine {
     
     private const val TAG = "NativeNodeEngine"
     
-    // Node.js 版本
+    // Node.js Version
     private const val NODE_VERSION = "18.19.0"
     
-    // nodejs-mobile 预编译二进制下载源
-    // 这是专门为 Android 编译的 Node.js
+    // nodejs-mobile 
+    //  Android  Node.js
     private val NODE_DOWNLOAD_URLS = mapOf(
         "arm64-v8a" to "https://github.com/nicolo-ribaudo/pnpm-prebuilt-android/releases/download/v8.15.4/pnpm-android-arm64",
         "armeabi-v7a" to "https://github.com/nicolo-ribaudo/pnpm-prebuilt-android/releases/download/v8.15.4/pnpm-android-arm"
     )
     
-    // 备用：使用 esbuild 作为构建工具（纯 Go 编译，支持 Android）
+    // ： esbuild Build（ Go ， Android）
     private val ESBUILD_DOWNLOAD_URLS = mapOf(
         "arm64-v8a" to "https://registry.npmmirror.com/@esbuild/android-arm64/-/android-arm64-0.20.0.tgz",
         "armeabi-v7a" to "https://registry.npmmirror.com/@esbuild/android-arm/-/android-arm-0.20.0.tgz",
         "x86_64" to "https://registry.npmmirror.com/@esbuild/android-x64/-/android-x64-0.20.0.tgz"
     )
     
-    // 状态
+    // Note
     private val _state = MutableStateFlow<NodeEngineState>(NodeEngineState.NotInitialized)
     val state: StateFlow<NodeEngineState> = _state
     
     /**
-     * 获取当前架构
+     * Current
      */
     fun getArchitecture(): String {
         return when {
@@ -66,21 +66,21 @@ object NativeNodeEngine {
     }
     
     /**
-     * 获取引擎目录
+     * 
      */
     private fun getEngineDir(context: Context): File {
         return File(context.filesDir, "node_engine")
     }
     
     /**
-     * 获取 esbuild 可执行文件路径
+     *  esbuild 
      */
     fun getEsbuildPath(context: Context): File {
         return File(getEngineDir(context), "esbuild")
     }
     
     /**
-     * 检查引擎是否可用
+     * 
      */
     fun isAvailable(context: Context): Boolean {
         val esbuild = getEsbuildPath(context)
@@ -88,61 +88,61 @@ object NativeNodeEngine {
     }
     
     /**
-     * 初始化引擎
      * 
-     * 策略：
-     * 1. 首先检查是否已有可用的构建工具
-     * 2. 如果没有，下载 esbuild（纯 Go 编译，无依赖）
-     * 3. esbuild 可以直接构建 Vue/React/Vite 项目
+     * 
+     * ：
+     * 1. Build
+     * 2. ， esbuild（ Go ，None）
+     * 3. esbuild Build Vue/React/Vite 
      */
     suspend fun initialize(
         context: Context,
         onProgress: (String, Float) -> Unit = { _, _ -> }
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            _state.value = NodeEngineState.Initializing("检查环境", 0f)
+            _state.value = NodeEngineState.Initializing("", 0f)
             
             val engineDir = getEngineDir(context)
             engineDir.mkdirs()
             
-            // Check是否已安装
+            // Check
             if (isAvailable(context)) {
                 _state.value = NodeEngineState.Ready
                 return@withContext Result.success(Unit)
             }
             
             // Download esbuild
-            _state.value = NodeEngineState.Initializing("下载构建工具", 0.1f)
-            onProgress("下载 esbuild...", 0.1f)
+            _state.value = NodeEngineState.Initializing("Build", 0.1f)
+            onProgress(" esbuild...", 0.1f)
             
             downloadEsbuild(context) { progress ->
-                _state.value = NodeEngineState.Initializing("下载构建工具", 0.1f + progress * 0.8f)
-                onProgress("下载 esbuild...", 0.1f + progress * 0.8f)
+                _state.value = NodeEngineState.Initializing("Build", 0.1f + progress * 0.8f)
+                onProgress(" esbuild...", 0.1f + progress * 0.8f)
             }
             
             // Verify
-            _state.value = NodeEngineState.Initializing("验证", 0.95f)
-            onProgress("验证安装...", 0.95f)
+            _state.value = NodeEngineState.Initializing("", 0.95f)
+            onProgress("...", 0.95f)
             
             if (!isAvailable(context)) {
-                throw Exception("esbuild 安装失败")
+                throw Exception("esbuild Failed")
             }
             
             _state.value = NodeEngineState.Ready
             onProgress("Done", 1f)
             
-            AppLogger.w(TAG, "Node 引擎初始化完成")
+            AppLogger.w(TAG, "Node ")
             Result.success(Unit)
             
         } catch (e: Exception) {
             AppLogger.e(TAG, "Initialization failed", e)
-            _state.value = NodeEngineState.Error(e.message ?: "未知错误")
+            _state.value = NodeEngineState.Error(e.message ?: "UnknownError")
             Result.failure(e)
         }
     }
     
     /**
-     * 下载 esbuild
+     *  esbuild
      */
     private suspend fun downloadEsbuild(
         context: Context,
@@ -150,7 +150,7 @@ object NativeNodeEngine {
     ) = withContext(Dispatchers.IO) {
         val arch = getArchitecture()
         val url = ESBUILD_DOWNLOAD_URLS[arch] 
-            ?: throw Exception("不支持的架构: $arch")
+            ?: throw Exception(": $arch")
         
         val engineDir = getEngineDir(context)
         val tempFile = File(engineDir, "esbuild.tgz")
@@ -158,16 +158,16 @@ object NativeNodeEngine {
         
         try {
             // Download
-            AppLogger.w(TAG, "下载 esbuild: $url")
+            AppLogger.w(TAG, " esbuild: $url")
             downloadFile(url, tempFile, onProgress)
             
             // Decompression tgz
             extractEsbuildFromTgz(tempFile, esbuildFile)
             
-            // Set执行权限
+            // Set
             esbuildFile.setExecutable(true, false)
             
-            AppLogger.w(TAG, "esbuild 安装完成: ${esbuildFile.absolutePath}")
+            AppLogger.w(TAG, "esbuild : ${esbuildFile.absolutePath}")
             
         } finally {
             tempFile.delete()
@@ -175,10 +175,10 @@ object NativeNodeEngine {
     }
     
     /**
-     * 从 tgz 中提取 esbuild 二进制
+     *  tgz  esbuild 
      */
     private fun extractEsbuildFromTgz(tgzFile: File, outputFile: File) {
-        // npm 包结构: package/bin/esbuild
+        // npm : package/bin/esbuild
         java.util.zip.GZIPInputStream(FileInputStream(tgzFile)).use { gzip ->
             org.apache.commons.compress.archivers.tar.TarArchiveInputStream(gzip).use { tar ->
                 var entry = tar.nextTarEntry
@@ -193,11 +193,11 @@ object NativeNodeEngine {
                 }
             }
         }
-        throw Exception("在包中找不到 esbuild 二进制文件")
+        throw Exception(" esbuild ")
     }
     
     /**
-     * 执行 esbuild 命令
+     *  esbuild 
      */
     suspend fun executeEsbuild(
         context: Context,
@@ -214,7 +214,7 @@ object NativeNodeEngine {
             return@withContext ExecutionResult(
                 exitCode = -1,
                 stdout = "",
-                stderr = "esbuild 未安装",
+                stderr = "esbuild ",
                 duration = 0
             )
         }
@@ -222,13 +222,13 @@ object NativeNodeEngine {
         val cmdList = mutableListOf(esbuild.absolutePath)
         cmdList.addAll(args)
         
-        AppLogger.d(TAG, "执行: ${cmdList.joinToString(" ")}")
+        AppLogger.d(TAG, ": ${cmdList.joinToString(" ")}")
         
         val processBuilder = ProcessBuilder(cmdList)
         processBuilder.directory(workingDir)
         processBuilder.redirectErrorStream(false)
         
-        // 环境变量
+        // Note
         val processEnv = processBuilder.environment()
         processEnv["HOME"] = context.filesDir.absolutePath
         processEnv["TMPDIR"] = context.cacheDir.absolutePath
@@ -274,7 +274,7 @@ object NativeNodeEngine {
     }
     
     /**
-     * 下载文件
+     * 
      */
     private suspend fun downloadFile(
         url: String,
@@ -289,7 +289,7 @@ object NativeNodeEngine {
         try {
             conn.connect()
             
-            // Handle重定向
+            // Handle
             var finalConn = conn
             var responseCode = conn.responseCode
             var redirectCount = 0
@@ -331,7 +331,7 @@ object NativeNodeEngine {
     }
     
     /**
-     * 重置引擎
+     * 
      */
     suspend fun reset(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
         try {
@@ -345,7 +345,7 @@ object NativeNodeEngine {
 }
 
 /**
- * 引擎状态
+ * 
  */
 sealed class NodeEngineState {
     object NotInitialized : NodeEngineState()
@@ -355,7 +355,7 @@ sealed class NodeEngineState {
 }
 
 /**
- * 执行结果
+ * 
  */
 data class ExecutionResult(
     val exitCode: Int,

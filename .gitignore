@@ -96,6 +96,8 @@ restore
 
 # Node.js
 node_modules/
+dist/
+admin/dist/
 
 # Python
 __pycache__/

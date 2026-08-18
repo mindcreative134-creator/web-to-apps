@@ -72,17 +72,17 @@ class AiCodingAgent(private val context: Context) {
         HtmlTool(
             type = AiCodingToolType.WRITE_HTML,
             name = "write_html",
-            description = "创建 HTML 文件并写入代码。将完整的 HTML 代码作为 html 参数传入。",
+            description = "Create HTML 。 HTML  html 。",
             parameters = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
                     "html" to mapOf(
                         "type" to "string",
-                        "description" to "完整的 HTML 代码，包含 <!DOCTYPE html> 声明"
+                        "description" to " HTML ， <!DOCTYPE html> "
                     ),
                     "filename" to mapOf(
                         "type" to "string",
-                        "description" to "文件名，默认为 index.html"
+                        "description" to "，Default index.html"
                     )
                 ),
                 "required" to listOf("html")
@@ -91,22 +91,22 @@ class AiCodingAgent(private val context: Context) {
         HtmlTool(
             type = AiCodingToolType.EDIT_HTML,
             name = "edit_html",
-            description = "编辑现有 HTML 代码的指定部分。支持替换、插入、删除操作。适合小范围修改，避免重写整个文件。",
+            description = "Edit HTML 。、、Delete。，。",
             parameters = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
                     "operation" to mapOf(
                         "type" to "string",
                         "enum" to listOf("replace", "insert_before", "insert_after", "delete"),
-                        "description" to "操作类型：replace=替换, insert_before=在目标前插入, insert_after=在目标后插入, delete=删除"
+                        "description" to "：replace=, insert_before=, insert_after=, delete=Delete"
                     ),
                     "target" to mapOf(
                         "type" to "string",
-                        "description" to "要定位的目标代码片段（必须精确匹配现有代码）"
+                        "description" to "（）"
                     ),
                     "content" to mapOf(
                         "type" to "string",
-                        "description" to "新的代码内容（delete 操作时可省略）"
+                        "description" to "（delete ）"
                     )
                 ),
                 "required" to listOf("operation", "target")
@@ -115,14 +115,14 @@ class AiCodingAgent(private val context: Context) {
         HtmlTool(
             type = AiCodingToolType.GET_CONSOLE_LOGS,
             name = "get_console_logs",
-            description = "获取页面运行时的控制台日志，包括 console.log、console.error、console.warn 输出和 JavaScript 运行时错误。",
+            description = "， console.log、console.error、console.warn  JavaScript Error。",
             parameters = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
                     "filter" to mapOf(
                         "type" to "string",
                         "enum" to listOf("all", "error", "warn", "log"),
-                        "description" to "日志过滤类型：all=全部, error=仅错误, warn=仅警告, log=仅普通日志"
+                        "description" to "：all=, error=Error, warn=Warning, log="
                     )
                 ),
                 "required" to emptyList<String>()
@@ -131,18 +131,18 @@ class AiCodingAgent(private val context: Context) {
         HtmlTool(
             type = AiCodingToolType.CHECK_SYNTAX,
             name = "check_syntax",
-            description = "检查 HTML/CSS/JavaScript 代码的语法错误，返回错误列表和位置信息。",
+            description = " HTML/CSS/JavaScript Error，BackError。",
             parameters = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
                     "code" to mapOf(
                         "type" to "string",
-                        "description" to "要检查的代码内容"
+                        "description" to ""
                     ),
                     "language" to mapOf(
                         "type" to "string",
                         "enum" to listOf("html", "css", "javascript"),
-                        "description" to "代码语言类型"
+                        "description" to ""
                     )
                 ),
                 "required" to listOf("code")
@@ -151,13 +151,13 @@ class AiCodingAgent(private val context: Context) {
         HtmlTool(
             type = AiCodingToolType.READ_CURRENT_CODE,
             name = "read_current_code",
-            description = "读取当前 HTML 代码的完整内容。在修改代码前调用此工具，了解现有代码结构和内容，确保编辑操作准确。",
+            description = "Current HTML 。，，Edit。",
             parameters = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
                     "include_line_numbers" to mapOf(
                         "type" to "boolean",
-                        "description" to "是否在输出中包含行号，便于定位代码位置。默认为 true"
+                        "description" to "，。Default true"
                     )
                 )
             )
@@ -165,23 +165,23 @@ class AiCodingAgent(private val context: Context) {
         HtmlTool(
             type = AiCodingToolType.GENERATE_IMAGE,
             name = "generate_image",
-            description = "使用 AI 生成图像。生成的图像会以 base64 格式返回，可直接嵌入到 HTML 的 img 标签中。",
+            description = " AI 。 base64 Back， HTML  img 。",
             parameters = mapOf(
                 "type" to "object",
                 "properties" to mapOf(
                     "prompt" to mapOf(
                         "type" to "string",
-                        "description" to "图像生成提示词，详细描述想要生成的图像内容、风格、颜色等"
+                        "description" to "Notice，、、"
                     ),
                     "style" to mapOf(
                         "type" to "string",
                         "enum" to listOf("realistic", "cartoon", "illustration", "icon", "abstract", "minimalist"),
-                        "description" to "图像风格：realistic=写实, cartoon=卡通, illustration=插画, icon=图标, abstract=抽象, minimalist=极简"
+                        "description" to "：realistic=, cartoon=, illustration=, icon=Icon, abstract=, minimalist="
                     ),
                     "size" to mapOf(
                         "type" to "string",
                         "enum" to listOf("small", "medium", "large"),
-                        "description" to "图像尺寸：small=256x256, medium=512x512, large=1024x1024"
+                        "description" to "：small=256x256, medium=512x512, large=1024x1024"
                     )
                 ),
                 "required" to listOf("prompt")
@@ -626,7 +626,7 @@ class AiCodingAgent(private val context: Context) {
                         return ToolExecutionResult(
                             success = false,
                             toolName = toolName,
-                            result = "错误：HTML 内容为空"
+                            result = "Error：HTML "
                         )
                     }
                     
@@ -677,7 +677,7 @@ class AiCodingAgent(private val context: Context) {
                         return ToolExecutionResult(
                             success = false,
                             toolName = toolName,
-                            result = "错误：当前没有 HTML 代码可编辑。请先使用 write_html 创建页面。"
+                            result = "Error：Current HTML Edit。 write_html Create。"
                         )
                     }
                     
@@ -685,7 +685,7 @@ class AiCodingAgent(private val context: Context) {
                         return ToolExecutionResult(
                             success = false,
                             toolName = toolName,
-                            result = "错误：target 参数不能为空"
+                            result = "Error：target "
                         )
                     }
                     
@@ -734,7 +734,7 @@ class AiCodingAgent(private val context: Context) {
                                     "insert_before" -> currentHtmlCode.replace(matchedRegion, content + "\n" + matchedRegion)
                                     "insert_after" -> currentHtmlCode.replace(matchedRegion, matchedRegion + "\n" + content)
                                     "delete" -> currentHtmlCode.replace(matchedRegion, "")
-                                    else -> return ToolExecutionResult(success = false, toolName = toolName, result = "未知操作: $operation")
+                                    else -> return ToolExecutionResult(success = false, toolName = toolName, result = "Unknown: $operation")
                                 }
                                 currentHtmlCode = newHtml
                                 return ToolExecutionResult(
@@ -754,7 +754,7 @@ class AiCodingAgent(private val context: Context) {
                             return ToolExecutionResult(
                                 success = false,
                                 toolName = toolName,
-                                result = "错误：在当前代码中找不到目标片段。请先调用 read_current_code 查看现有代码，确保 target 精确匹配。\n\n当前代码预览：\n$preview"
+                                result = "Error：Current。 read_current_code ， target 。\n\nCurrent：\n$preview"
                             )
                         }
                         // Note.
@@ -767,7 +767,7 @@ class AiCodingAgent(private val context: Context) {
                                 return ToolExecutionResult(
                                     success = false,
                                     toolName = toolName,
-                                    result = "错误：replace 操作需要提供 content 参数"
+                                    result = "Error：replace  content "
                                 )
                             }
                             currentHtmlCode.replace(target, content)
@@ -777,7 +777,7 @@ class AiCodingAgent(private val context: Context) {
                                 return ToolExecutionResult(
                                     success = false,
                                     toolName = toolName,
-                                    result = "错误：insert_before 操作需要提供 content 参数"
+                                    result = "Error：insert_before  content "
                                 )
                             }
                             currentHtmlCode.replace(target, content + target)
@@ -787,7 +787,7 @@ class AiCodingAgent(private val context: Context) {
                                 return ToolExecutionResult(
                                     success = false,
                                     toolName = toolName,
-                                    result = "错误：insert_after 操作需要提供 content 参数"
+                                    result = "Error：insert_after  content "
                                 )
                             }
                             currentHtmlCode.replace(target, target + content)
@@ -799,7 +799,7 @@ class AiCodingAgent(private val context: Context) {
                             return ToolExecutionResult(
                                 success = false,
                                 toolName = toolName,
-                                result = "错误：未知操作类型 '$operation'，支持的操作：replace, insert_before, insert_after, delete"
+                                result = "Error：Unknown '$operation'，：replace, insert_before, insert_after, delete"
                             )
                         }
                     }
@@ -818,11 +818,11 @@ class AiCodingAgent(private val context: Context) {
                     val filter = json.get("filter")?.asString ?: "all"
                     val logs = getConsoleLogs(filter)
                     val result = if (logs.isEmpty()) {
-                        "控制台暂无日志"
+                        "None"
                     } else {
                         logs.joinToString("\n") { log ->
                             "[${log.level.name}] ${log.message}" + 
-                            (log.source?.let { " (来源: $it:${log.lineNumber})" } ?: "")
+                            (log.source?.let { " (: $it:${log.lineNumber})" } ?: "")
                         }
                     }
                     ToolExecutionResult(
@@ -837,10 +837,10 @@ class AiCodingAgent(private val context: Context) {
                     val language = json.get("language")?.asString ?: "html"
                     val errors = checkSyntax(code, language)
                     val result = if (errors.isEmpty()) {
-                        "语法检查通过，未发现错误"
+                        "，Error"
                     } else {
-                        "发现 ${errors.size} 个问题:\n" + errors.joinToString("\n") { error ->
-                            "- [${error.severity.name}] 第${error.line}行: ${error.message}"
+                        " ${errors.size} :\n" + errors.joinToString("\n") { error ->
+                            "- [${error.severity.name}] ${error.line}: ${error.message}"
                         }
                     }
                     ToolExecutionResult(
@@ -855,7 +855,7 @@ class AiCodingAgent(private val context: Context) {
                         ToolExecutionResult(
                             success = true,
                             toolName = toolName,
-                            result = "当前没有 HTML 代码。请使用 write_html 创建新页面。"
+                            result = "Current HTML 。 write_html Create。"
                         )
                     } else {
                         val includeLineNumbers = try {
@@ -874,7 +874,7 @@ class AiCodingAgent(private val context: Context) {
                         ToolExecutionResult(
                             success = true,
                             toolName = toolName,
-                            result = "当前 HTML 代码（共 ${currentHtmlCode.lines().size} 行，${currentHtmlCode.length} 字符）：\n\n$codeOutput"
+                            result = "Current HTML （ ${currentHtmlCode.lines().size} ，${currentHtmlCode.length} ）：\n\n$codeOutput"
                         )
                     }
                 }
@@ -887,15 +887,15 @@ class AiCodingAgent(private val context: Context) {
                         ToolExecutionResult(
                             success = true,
                             toolName = toolName,
-                            result = "语法检查通过，未发现需要修复的错误。"
+                            result = "，Error。"
                         )
                     } else {
                         ToolExecutionResult(
                             success = true,
                             toolName = toolName,
-                            result = "发现 ${errors.size} 个问题：\n" + errors.joinToString("\n") { 
-                                "- [${it.severity.name}] 第${it.line}行: ${it.message}" 
-                            } + "\n\n请使用 write_html 或 edit_html 修复这些问题。"
+                            result = " ${errors.size} ：\n" + errors.joinToString("\n") { 
+                                "- [${it.severity.name}] ${it.line}: ${it.message}" 
+                            } + "\n\n write_html  edit_html 。"
                         )
                     }
                 }
@@ -917,7 +917,7 @@ class AiCodingAgent(private val context: Context) {
                     ToolExecutionResult(
                         success = false,
                         toolName = toolName,
-                        result = "未知工具: $toolName"
+                        result = "Unknown: $toolName"
                     )
                 }
             }
@@ -926,7 +926,7 @@ class AiCodingAgent(private val context: Context) {
             ToolExecutionResult(
                 success = false,
                 toolName = toolName,
-                result = "工具执行失败: ${e.message}"
+                result = "Failed: ${e.message}"
             )
         }
     }
@@ -946,7 +946,7 @@ class AiCodingAgent(private val context: Context) {
                 return ToolExecutionResult(
                     success = false,
                     toolName = "generate_image",
-                    result = "错误：未配置图像生成模型"
+                    result = "Error："
                 )
             }
             
@@ -958,7 +958,7 @@ class AiCodingAgent(private val context: Context) {
                 return ToolExecutionResult(
                     success = false,
                     toolName = "generate_image",
-                    result = "错误：找不到配置的图像模型"
+                    result = "Error："
                 )
             }
             
@@ -967,7 +967,7 @@ class AiCodingAgent(private val context: Context) {
                 return ToolExecutionResult(
                     success = false,
                     toolName = "generate_image",
-                    result = "错误：找不到图像模型对应的 API Key"
+                    result = "Error： API Key"
                 )
             }
             
@@ -998,7 +998,7 @@ class AiCodingAgent(private val context: Context) {
                     ToolExecutionResult(
                         success = false,
                         toolName = "generate_image",
-                        result = "图像生成失败: ${error.message}"
+                        result = "Generation failed: ${error.message}"
                     )
                 }
             )
@@ -1007,7 +1007,7 @@ class AiCodingAgent(private val context: Context) {
             ToolExecutionResult(
                 success = false,
                 toolName = "generate_image",
-                result = "图像生成失败: ${e.message}"
+                result = "Generation failed: ${e.message}"
             )
         }
     }
@@ -1112,14 +1112,14 @@ class AiCodingAgent(private val context: Context) {
             val savedModels = aiConfigManager.savedModelsFlow.first()
             
             if (apiKeys.isEmpty()) {
-                emit(HtmlAgentEvent.Error("请先在 AI 设置中配置 API Key"))
+                emit(HtmlAgentEvent.Error(" AI Settings API Key"))
                 return@flow
             }
             
             // Select.
             val selectedModel = selectModel(model, savedModels)
             if (selectedModel == null) {
-                emit(HtmlAgentEvent.Error("请先在 AI 设置中添加并保存模型"))
+                emit(HtmlAgentEvent.Error(" AI SettingsSave"))
                 return@flow
             }
             
@@ -1127,7 +1127,7 @@ class AiCodingAgent(private val context: Context) {
             
             val apiKey = apiKeys.find { it.id == selectedModel.apiKeyId }
             if (apiKey == null) {
-                emit(HtmlAgentEvent.Error("找不到模型对应的 API Key"))
+                emit(HtmlAgentEvent.Error(" API Key"))
                 return@flow
             }
             
@@ -1174,7 +1174,7 @@ class AiCodingAgent(private val context: Context) {
                 } catch (e: TimeoutCancellationException) {
                     AppLogger.w(TAG, "Tool calling timeout, falling back to simple mode")
                     useSimpleMode = true
-                    toolCallError = "请求超时"
+                    toolCallError = ""
                 } catch (e: Exception) {
                     AppLogger.w(TAG, "Tool calling failed: ${e.message}, falling back to simple mode")
                     useSimpleMode = true
@@ -1574,9 +1574,9 @@ class AiCodingAgent(private val context: Context) {
                 } else if (finalText.isNotEmpty()) {
                     // Note.
                     val textLower = finalText.lowercase()
-                    val isPromiseWithoutAction = textLower.contains("我来") || 
-                        textLower.contains("我将") || textLower.contains("我会") ||
-                        textLower.contains("让我") || textLower.contains("i will") ||
+                    val isPromiseWithoutAction = textLower.contains("") || 
+                        textLower.contains("") || textLower.contains("") ||
+                        textLower.contains("") || textLower.contains("i will") ||
                         textLower.contains("i'll") || textLower.contains("let me")
                     
                     if (isPromiseWithoutAction) {
