@@ -2,12 +2,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers.admin import router as admin_router
 from app.routers.auth import router as auth_router
-from app.database import engine, Base, SessionLocal
+from app.database import engine, Base, SessionLocal, init_db
 from app.models.user import User
 from app.utils.password_crypto import get_password_hash
 
-# Create database tables
-Base.metadata.create_all(bind=engine)
+# Initialize database tables safely
+init_db()
 
 def create_default_admin():
     db = SessionLocal()
