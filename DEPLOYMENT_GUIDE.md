@@ -34,7 +34,7 @@ Since you have a Render account, we will use it to host the FastAPI server and a
    - **Build Command**: `pip install -r requirements.txt`
    - **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
 4. In the **Environment** tab, add:
-   - `DATABASE_URL`: (Your Render Postgres Internal URL)
+   - `DATABASE_URL`: Your Render Postgres **External Database URL** (or Internal URL if Web Service and DB are in the same region)
    - `PYTHON_VERSION`: `3.11.0`
    - `ALLOWED_ORIGINS`: `*` (or your Vercel URL)
 

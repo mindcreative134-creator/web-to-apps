@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.0.0
+**New Features & Architecture**
+- Render & Vercel deployment configurations (`render.yaml`, `DEPLOYMENT_GUIDE.md`)
+- Dual-mode resilient database architecture with PostgreSQL support and automatic SQLite fallback
+- Complete Hindi & English localization support (`values-hi`)
+- Modernized Material Design 3 and Android 14+ / Google Play policy compliance
+
 ## v1.9.5
 **New Features**
 - Cookies persistence feature
