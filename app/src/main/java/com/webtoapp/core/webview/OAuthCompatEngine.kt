@@ -493,10 +493,10 @@ object OAuthCompatEngine {
      * request.
      */
     fun sanitizeHeaders(url: String, headers: Map<String, String>): Map<String, String> {
-        if (!isOAuthUrl(url)) return headers
         val clean = headers.toMutableMap()
         clean.remove("X-Requested-With")
         clean.remove("x-requested-with")
+        clean.remove("X-REQUESTED-WITH")
         com.webtoapp.core.kernel.BrowserKernel.getCleanUserAgent()?.let { ua ->
             clean["User-Agent"] = ua
         }

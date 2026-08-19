@@ -82,6 +82,9 @@ internal class UserAgentResolver(
         val legacyUa = config.userAgent?.takeIf { it.isNotBlank() }
         AppLogger.d("WebViewManager", "resolveUserAgent: DEFAULT mode, legacyUA=${legacyUa?.take(60) ?: "null"}")
         return legacyUa
+            ?: WebViewManager.STRICT_COMPAT_MOBILE_USER_AGENT
+            ?: WebViewManager.STRICT_COMPAT_MOBILE_UA_FALLBACK
+            ?: UserAgentMode.CHROME_MOBILE.userAgentString
     }
 
     fun isDesktopUaRequested(

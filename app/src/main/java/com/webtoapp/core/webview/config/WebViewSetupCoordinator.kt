@@ -83,7 +83,7 @@ internal class WebViewSetupCoordinator(
         val cookiePolicy = shields.getConfig().thirdPartyCookiePolicy
         cookieManager.setAcceptThirdPartyCookies(
             webView,
-            !shieldsActive || cookiePolicy == ThirdPartyCookiePolicy.ALLOW_ALL
+            !shieldsActive || cookiePolicy != ThirdPartyCookiePolicy.BLOCK_ALL_THIRD_PARTY
         )
         cookieManager.flush()
         AppLogger.d("WebViewManager", "Cookie persistence enabled (disableShields=${config.disableShields})")
