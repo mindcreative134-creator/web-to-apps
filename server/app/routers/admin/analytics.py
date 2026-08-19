@@ -58,7 +58,7 @@ def _fill_yearly(rows_dict: dict, now) -> list:
 def analytics_trends(
     admin: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
-    scope: str = Query("daily", regex="^(daily|monthly|yearly|all)$"),
+    scope: str = Query("daily", pattern="^(daily|monthly|yearly|all)$"),
 ):
     """
     Returns trend data for the admin analytics dashboard.

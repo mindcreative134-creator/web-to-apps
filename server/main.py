@@ -55,13 +55,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Root endpoint
-@app.get("/")
+# Root endpoint (handles both GET and HEAD health checks)
+@app.api_route("/", methods=["GET", "HEAD"])
 def read_root():
     return {"message": "Welcome to WebToApp API"}
 
 # API v1 Level Success Message
-@app.get("/api/v1")
+@app.api_route("/api/v1", methods=["GET", "HEAD"])
 def api_v1_root():
     return {
         "status": "success",
