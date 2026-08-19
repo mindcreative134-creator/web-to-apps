@@ -244,14 +244,14 @@ object BrowserKernel {
 
     private fun sanitizeUserAgentFallback(ua: String): String {
         var result = ua
-        //  " wv" 
-        result = result.replace(" wv)", ")")
-        result = result.replace(" wv ", " ")
         result = result.replace("; wv)", ")")
         result = result.replace(";wv)", ")")
-        //  "Version/X.X.X.X " (WebView )
-        result = result.replace(Regex("Version/[\\d.]+ "), "")
-        //  Chrome/
+        result = result.replace("; wv;", ";")
+        result = result.replace(";wv;", ";")
+        result = result.replace(" wv)", ")")
+        result = result.replace(" wv ", " ")
+        result = result.replace(" wv;", ";")
+        result = result.replace(Regex("Version/[\\d.]+\\s*"), "")
         if (!result.contains("Chrome/")) {
             result = result.replace("Safari/", "Chrome/131.0.0.0 Safari/")
         }

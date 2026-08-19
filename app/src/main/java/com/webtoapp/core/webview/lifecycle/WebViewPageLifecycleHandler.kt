@@ -230,8 +230,8 @@ internal class WebViewPageLifecycleHandler(
             return
         }
 
-        // Inform callbacks without overwriting server-rendered web content or SPA routes
-        callbacks.onError(statusCode, description)
+        // Web servers return their own HTML content (or Captcha/SPA page) for HTTP status codes (404, 429, etc.).
+        // We let the WebView render the page naturally without popping up an intrusive native error banner.
     }
 
     fun onReceivedSslError(

@@ -205,6 +205,7 @@ internal class SpecialUrlHandler(
         return WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            com.webtoapp.core.kernel.BrowserKernel.configureWebView(this)
             webViewClient = object : WebViewClient() {
                 private var handled = false
 

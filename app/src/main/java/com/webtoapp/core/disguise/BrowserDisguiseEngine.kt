@@ -87,15 +87,13 @@ object BrowserDisguiseEngine {
         var totalJsSize = 0
         var disguiseCoverage = 0f
         
-        // === 1. BrowserKernel (OAuth  only) ===
-        if (url != null && OAuthCompatEngine.isOAuthUrl(url)) {
-            try {
-                BrowserKernel.injectKernelJs(webView)
-                kernelInjected = true
-                AppLogger.d(TAG, "Layer1: BrowserKernel injected for OAuth: $url")
-            } catch (e: Exception) {
-                AppLogger.w(TAG, "Layer1: BrowserKernel injection failed", e)
-            }
+        // === 1. BrowserKernel (Universal base anti-detection for all pages) ===
+        try {
+            BrowserKernel.injectKernelJs(webView)
+            kernelInjected = true
+            AppLogger.d(TAG, "Layer1: BrowserKernel injected for: $url")
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "Layer1: BrowserKernel injection failed", e)
         }
         
         // === 2. BrowserDisguise (, if enabled) ===
