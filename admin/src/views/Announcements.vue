@@ -45,63 +45,78 @@
     <!-- Modal -->
     <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
       <div class="modal">
-        <h3 class="modal-title">{{ isEdit ? $t('announcements.modal.edit_title') : $t('announcements.modal.create_title') }}</h3>
-        <div class="form-group">
-          <label class="form-label">{{ $t('announcements.modal.title') }}</label>
-          <input v-model="form.title" class="input" :placeholder="$t('announcements.modal.title')" />
+        <div class="modal-header">
+          <h3 class="modal-title">📢 {{ isEdit ? $t('announcements.modal.edit_title') : $t('announcements.modal.create_title') }}</h3>
+          <button class="modal-close" @click="showModal = false" :title="$t('common.cancel')">✕</button>
         </div>
-        <div class="form-group">
-          <label class="form-label">{{ $t('announcements.modal.content') }}</label>
-          <textarea v-model="form.content" class="textarea" :placeholder="$t('announcements.modal.content')"></textarea>
-        </div>
-        <div class="form-group">
-          <label class="form-label">{{ $t('announcements.modal.content_en') }}</label>
-          <textarea v-model="form.content_en" class="textarea" placeholder="English content"></textarea>
-        </div>
-        <div class="form-row">
+
+        <div class="modal-body">
           <div class="form-group">
-            <label class="form-label">{{ $t('announcements.modal.display_type') }}</label>
-            <select v-model="form.display_type" class="select">
-              <option value="popup">{{ $t('projects.details.ann.form.types.popup') }}</option>
-              <option value="banner">{{ $t('projects.details.ann.form.types.banner') }}</option>
-              <option value="fullscreen">{{ $t('projects.details.ann.form.types.fullscreen') }}</option>
-            </select>
+            <label class="form-label">{{ $t('announcements.modal.title') }} <span style="color:var(--red)">*</span></label>
+            <input v-model="form.title" class="input" :placeholder="$t('announcements.modal.title')" />
           </div>
           <div class="form-group">
-            <label class="form-label">{{ $t('announcements.modal.audience') }}</label>
-            <select v-model="form.target_audience" class="select">
-              <option value="all">{{ $t('announcements.audiences.all') }}</option>
-              <option value="free">{{ $t('announcements.audiences.free') }}</option>
-              <option value="pro">{{ $t('announcements.audiences.pro') }}</option>
-              <option value="ultra">{{ $t('announcements.audiences.ultra') }}</option>
-            </select>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">{{ $t('announcements.modal.start') }}</label>
-            <input v-model="form.start_at" type="datetime-local" class="input" />
+            <label class="form-label">{{ $t('announcements.modal.content') }} <span style="color:var(--red)">*</span></label>
+            <textarea v-model="form.content" class="textarea" rows="3" :placeholder="$t('announcements.modal.content')"></textarea>
           </div>
           <div class="form-group">
-            <label class="form-label">{{ $t('announcements.modal.end') }}</label>
-            <input v-model="form.end_at" type="datetime-local" class="input" />
+            <label class="form-label">{{ $t('announcements.modal.content_en') }}</label>
+            <textarea v-model="form.content_en" class="textarea" rows="2" placeholder="English content (optional)"></textarea>
           </div>
-        </div>
-        <div class="form-group">
-          <label class="form-label">{{ $t('announcements.modal.action_url') }}</label>
-          <input v-model="form.action_url" class="input" :placeholder="$t('announcements.modal.action_url')" />
-        </div>
-        <div class="form-row">
+          <div class="form-row">
+            <div class="form-group" style="flex:1">
+              <label class="form-label">{{ $t('announcements.modal.display_type') }}</label>
+              <select v-model="form.display_type" class="select">
+                <option value="popup">{{ $t('projects.details.ann.form.types.popup') }}</option>
+                <option value="banner">{{ $t('projects.details.ann.form.types.banner') }}</option>
+                <option value="fullscreen">{{ $t('projects.details.ann.form.types.fullscreen') }}</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex:1">
+              <label class="form-label">{{ $t('announcements.modal.audience') }}</label>
+              <select v-model="form.target_audience" class="select">
+                <option value="all">{{ $t('announcements.audiences.all') }}</option>
+                <option value="free">{{ $t('announcements.audiences.free') }}</option>
+                <option value="pro">{{ $t('announcements.audiences.pro') }}</option>
+                <option value="ultra">{{ $t('announcements.audiences.ultra') }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group" style="flex:1">
+              <label class="form-label">{{ $t('announcements.modal.start') }}</label>
+              <input v-model="form.start_at" type="datetime-local" class="input" />
+            </div>
+            <div class="form-group" style="flex:1">
+              <label class="form-label">{{ $t('announcements.modal.end') }}</label>
+              <input v-model="form.end_at" type="datetime-local" class="input" />
+            </div>
+          </div>
           <div class="form-group">
-            <label class="form-label"><input type="checkbox" v-model="form.is_active" /> {{ $t('announcements.modal.activate') }}</label>
+            <label class="form-label">{{ $t('announcements.modal.action_url') }}</label>
+            <input v-model="form.action_url" class="input" :placeholder="$t('announcements.modal.action_url')" />
           </div>
-          <div class="form-group">
-            <label class="form-label"><input type="checkbox" v-model="form.dismissible" /> {{ $t('announcements.modal.dismissible') }}</label>
+          <div class="form-row" style="margin-top:4px">
+            <div class="form-group">
+              <label class="form-label" style="cursor:pointer; display:flex; align-items:center; gap:8px">
+                <input type="checkbox" v-model="form.is_active" style="accent-color:var(--accent)" />
+                {{ $t('announcements.modal.activate') }}
+              </label>
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="cursor:pointer; display:flex; align-items:center; gap:8px">
+                <input type="checkbox" v-model="form.dismissible" style="accent-color:var(--accent)" />
+                {{ $t('announcements.modal.dismissible') }}
+              </label>
+            </div>
           </div>
         </div>
-        <div class="form-actions">
+
+        <div class="modal-footer">
           <button class="btn btn-secondary" @click="showModal=false">{{ $t('common.cancel') }}</button>
-          <button class="btn btn-primary" @click="saveItem" :disabled="saving">{{ $t('common.save') }}</button>
+          <button class="btn btn-primary" @click="saveItem" :disabled="saving">
+            {{ isEdit ? $t('common.save') : '🚀 ' + $t('announcements.btn_create') }}
+          </button>
         </div>
       </div>
     </div>

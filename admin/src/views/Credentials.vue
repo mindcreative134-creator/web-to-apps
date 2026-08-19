@@ -55,12 +55,10 @@
 
     <!-- Create Modal -->
     <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
-      <div class="modal slide-up">
+      <div class="modal">
         <div class="modal-header">
-          <h3>{{ $t('credentials.btn_new') }}</h3>
-          <button class="btn-icon" @click="showModal = false">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-          </button>
+          <h3 class="modal-title">🛡️ {{ $t('credentials.btn_new') }}</h3>
+          <button class="modal-close" @click="showModal = false" :title="$t('common.cancel')">✕</button>
         </div>
         <div class="modal-body">
           <p class="modal-desc">{{ $t('credentials.modal.hint') }}</p>
@@ -75,10 +73,10 @@
             <input v-model="form.label" class="input" :placeholder="$t('credentials.table.label')" />
           </div>
         </div>
-        <div class="modal-actions">
-          <button class="btn btn-ghost" @click="showModal = false">{{ $t('common.cancel') }}</button>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" @click="showModal = false">{{ $t('common.cancel') }}</button>
           <button class="btn btn-primary" @click="handleCreate" :disabled="saving">
-            {{ saving ? $t('common.loading') : $t('credentials.btn_new') }}
+            {{ saving ? $t('common.loading') : '🛡️ ' + $t('credentials.btn_new') }}
           </button>
         </div>
       </div>

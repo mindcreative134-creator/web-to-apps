@@ -427,40 +427,124 @@ tbody tr:last-child td {
 }
 
 /* ─── Modal ─── */
+/* ─── Modal System ─── */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 1000;
   background: var(--bg-overlay);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
   display: flex;
   align-items: center;
   justify-content: center;
   animation: fadeIn 0.25s var(--ease-out);
-  padding: 20px;
+  padding: 16px;
+  overflow-y: auto;
 }
 
 .modal {
-  background: rgba(24, 24, 32, 0.95);
+  background: rgba(24, 24, 32, 0.98);
   backdrop-filter: blur(40px) saturate(1.5);
   border: 1px solid var(--border);
   border-radius: var(--r-xl);
-  padding: 28px;
+  padding: 24px 28px;
   width: 100%;
-  max-width: 560px;
-  box-shadow: var(--shadow-lg);
-  animation: modalIn 0.4s var(--ease-spring);
+  max-width: 580px;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 1px 1px rgba(255, 255, 255, 0.1);
+  animation: modalIn 0.3s var(--ease-spring);
+  position: relative;
+  margin: auto;
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-light);
+  flex-shrink: 0;
+}
+
+.modal-title {
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.modal-close,
+.modal .btn-close {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: all var(--t-fast);
+}
+
+.modal-close:hover,
+.modal .btn-close:hover {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #ef4444;
+}
+
+.modal-body {
+  overflow-y: auto;
+  padding-right: 6px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-footer,
+.modal-actions,
+.modal .form-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-light);
+  flex-shrink: 0;
+  background: inherit;
+}
+
+/* Modal Scrollbars */
+.modal-body::-webkit-scrollbar,
+.modal::-webkit-scrollbar {
+  width: 6px;
+}
+.modal-body::-webkit-scrollbar-track,
+.modal::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 6px;
+}
+.modal-body::-webkit-scrollbar-thumb,
+.modal::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+}
+.modal-body::-webkit-scrollbar-thumb:hover,
+.modal::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.6);
 }
 
 .modal-lg {
   max-width: 920px;
-  max-height: 88vh;
-  overflow-y: auto;
-}
-
-.modal-title {
-  font-size: 1.15rem;
-  font-weight: 600;
 }
 
 /* ─── Spinner ─── */

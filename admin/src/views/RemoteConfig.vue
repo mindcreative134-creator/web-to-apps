@@ -45,45 +45,57 @@
     <!-- Modal -->
     <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
       <div class="modal">
-        <h3 class="modal-title">{{ isEdit ? $t('config.modal.edit') : $t('config.modal.create') }}</h3>
-        <div class="form-group">
-          <label class="form-label">{{ $t('config.table.key') }}</label>
-          <input v-model="form.config_key" class="input" :placeholder="$t('config.modal.key_placeholder')" :disabled="isEdit" />
+        <div class="modal-header">
+          <h3 class="modal-title">⚙️ {{ isEdit ? $t('config.modal.edit') : $t('config.modal.create') }}</h3>
+          <button class="modal-close" @click="showModal = false" :title="$t('common.cancel')">✕</button>
         </div>
-        <div class="form-group">
-          <label class="form-label">{{ $t('config.table.value') }}</label>
-          <textarea v-model="form.config_value" class="textarea" :placeholder="$t('config.modal.value_placeholder')"></textarea>
-        </div>
-        <div class="form-row">
+
+        <div class="modal-body">
           <div class="form-group">
-            <label class="form-label">{{ $t('config.table.type') }}</label>
-            <select v-model="form.value_type" class="select">
-              <option value="string">String</option>
-              <option value="number">Number</option>
-              <option value="boolean">Boolean</option>
-              <option value="json">JSON</option>
-            </select>
+            <label class="form-label">{{ $t('config.table.key') }}</label>
+            <input v-model="form.config_key" class="input" :placeholder="$t('config.modal.key_placeholder')" :disabled="isEdit" />
           </div>
           <div class="form-group">
-            <label class="form-label">{{ $t('config.table.audience') }}</label>
-            <select v-model="form.target_audience" class="select">
-              <option value="all">{{ $t('announcements.audiences.all') }}</option>
-              <option value="free">{{ $t('announcements.audiences.free') }}</option>
-              <option value="pro">{{ $t('announcements.audiences.pro') }}</option>
-              <option value="ultra">{{ $t('announcements.audiences.ultra') }}</option>
-            </select>
+            <label class="form-label">{{ $t('config.table.value') }}</label>
+            <textarea v-model="form.config_value" class="textarea" rows="3" :placeholder="$t('config.modal.value_placeholder')"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group" style="flex:1">
+              <label class="form-label">{{ $t('config.table.type') }}</label>
+              <select v-model="form.value_type" class="select">
+                <option value="string">String</option>
+                <option value="number">Number</option>
+                <option value="boolean">Boolean</option>
+                <option value="json">JSON</option>
+              </select>
+            </div>
+            <div class="form-group" style="flex:1">
+              <label class="form-label">{{ $t('config.table.audience') }}</label>
+              <select v-model="form.target_audience" class="select">
+                <option value="all">{{ $t('announcements.audiences.all') }}</option>
+                <option value="free">{{ $t('announcements.audiences.free') }}</option>
+                <option value="pro">{{ $t('announcements.audiences.pro') }}</option>
+                <option value="ultra">{{ $t('announcements.audiences.ultra') }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">{{ $t('config.modal.desc') }}</label>
+            <input v-model="form.description" class="input" :placeholder="$t('config.modal.desc_placeholder')" />
+          </div>
+          <div v-if="isEdit" class="form-group">
+            <label class="form-label" style="cursor:pointer; display:flex; align-items:center; gap:8px">
+              <input type="checkbox" v-model="form.is_active" style="accent-color:var(--accent)" />
+              {{ $t('common.active') }}
+            </label>
           </div>
         </div>
-        <div class="form-group">
-          <label class="form-label">{{ $t('config.modal.desc') }}</label>
-          <input v-model="form.description" class="input" :placeholder="$t('config.modal.desc_placeholder')" />
-        </div>
-        <div v-if="isEdit" class="form-group">
-          <label class="form-label"><input type="checkbox" v-model="form.is_active" /> {{ $t('common.active') }}</label>
-        </div>
-        <div class="form-actions">
+
+        <div class="modal-footer">
           <button class="btn btn-secondary" @click="showModal=false">{{ $t('common.cancel') }}</button>
-          <button class="btn btn-primary" @click="saveItem" :disabled="saving">{{ $t('common.save') }}</button>
+          <button class="btn btn-primary" @click="saveItem" :disabled="saving">
+            {{ isEdit ? $t('common.save') : '💾 ' + $t('config.btn_add') }}
+          </button>
         </div>
       </div>
     </div>

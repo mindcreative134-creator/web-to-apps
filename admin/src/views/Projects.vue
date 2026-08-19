@@ -37,23 +37,30 @@
     <!-- Create Modal -->
     <div v-if="showCreate" class="modal-overlay" @click.self="showCreate = false">
       <div class="modal">
-        <h3 class="modal-title">{{ $t('projects.modal.title') }}</h3>
-        <div class="form-group">
-          <label class="form-label">{{ $t('projects.modal.name') }}</label>
-          <input v-model="form.project_name" class="input" :placeholder="$t('projects.modal.name')" />
+        <div class="modal-header">
+          <h3 class="modal-title">☁️ {{ $t('projects.modal.title') }}</h3>
+          <button class="modal-close" @click="showCreate = false" :title="$t('common.cancel')">✕</button>
         </div>
-        <div class="form-group">
-          <label class="form-label">{{ $t('projects.modal.package') }}</label>
-          <input v-model="form.package_name" class="input" :placeholder="$t('projects.modal.package')" />
+
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">{{ $t('projects.modal.name') }} <span style="color:var(--red)">*</span></label>
+            <input v-model="form.project_name" class="input" :placeholder="$t('projects.modal.name')" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">{{ $t('projects.modal.package') }}</label>
+            <input v-model="form.package_name" class="input" :placeholder="$t('projects.modal.package')" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">{{ $t('projects.modal.desc') }}</label>
+            <textarea v-model="form.description" class="textarea" rows="3" :placeholder="$t('projects.modal.desc')"></textarea>
+          </div>
         </div>
-        <div class="form-group">
-          <label class="form-label">{{ $t('projects.modal.desc') }}</label>
-          <textarea v-model="form.description" class="textarea" :placeholder="$t('projects.modal.desc')"></textarea>
-        </div>
-        <div class="form-actions">
+
+        <div class="modal-footer">
           <button class="btn btn-secondary" @click="showCreate = false">{{ $t('common.cancel') }}</button>
           <button class="btn btn-primary" @click="createProject" :disabled="creating">
-            {{ creating ? $t('projects.modal.creating') : $t('projects.modal.btn_create') }}
+            {{ creating ? $t('projects.modal.creating') : '🚀 ' + $t('projects.modal.btn_create') }}
           </button>
         </div>
       </div>
