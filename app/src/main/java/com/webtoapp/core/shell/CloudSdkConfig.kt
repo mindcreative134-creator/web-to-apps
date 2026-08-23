@@ -140,7 +140,7 @@ data class CloudSdkConfig(
     val autoInstallAfterDownload: Boolean = true
 ) {
     companion object {
-        const val DEFAULT_API_BASE_URL = "https://api.creativemindstudios.in"
+        const val DEFAULT_API_BASE_URL = "https://web-to-apps.onrender.com"
 
         /** DisableDefault */
         val DISABLED = CloudSdkConfig(enabled = false)

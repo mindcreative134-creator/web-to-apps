@@ -22,7 +22,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
 
     companion object {
         // API URL
-        const val BASE_URL = "https://api.creativemindstudios.in"
+        const val BASE_URL = "https://web-to-apps.onrender.com"
         private const val TAG = "AuthApiClient"
     }
 
