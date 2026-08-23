@@ -16,16 +16,15 @@ class EmailService:
         subject = "WebToApp Account Verification Code"
         body = f"Your WebToApp verification code is: {code}\n\nPlease enter this code in the app to complete your verification or password reset.\nThis code is valid for 15 minutes."
         
-        # Support both SMTP_HOST / SMTP_SERVER and SMTP_PASSWORD / SMTP_PASS
-        smtp_server = os.getenv("SMTP_HOST") or os.getenv("SMTP_SERVER")
-        smtp_port_raw = os.getenv("SMTP_PORT", "587")
+        smtp_server = os.getenv("SMTP_HOST") or os.getenv("SMTP_SERVER") or settings.SMTP_HOST
+        smtp_port_raw = os.getenv("SMTP_PORT", str(settings.SMTP_PORT))
         try:
             smtp_port = int(smtp_port_raw)
         except ValueError:
             smtp_port = 587
             
-        smtp_user = os.getenv("SMTP_USER")
-        smtp_pass = os.getenv("SMTP_PASSWORD") or os.getenv("SMTP_PASS")
+        smtp_user = os.getenv("SMTP_USER") or settings.SMTP_USER
+        smtp_pass = os.getenv("SMTP_PASSWORD") or os.getenv("SMTP_PASS") or settings.SMTP_PASSWORD
         
         # Check if dummy / placeholder / not configured
         is_dummy = (

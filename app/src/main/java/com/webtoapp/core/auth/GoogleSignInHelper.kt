@@ -163,17 +163,15 @@ object GoogleSignInHelper {
                 pendingOAuthState = state
                 pendingOAuthCodeVerifier = codeVerifier
 
-                // Google OAuth URL
+                // Google OAuth URL (Standard web authorization flow with server-side confidential exchange)
                 val authUri = Uri.parse(GOOGLE_AUTH_URL).buildUpon()
                     .appendQueryParameter("client_id", WEB_CLIENT_ID)
                     .appendQueryParameter("redirect_uri", REDIRECT_URI)
                     .appendQueryParameter("response_type", "code")
                     .appendQueryParameter("scope", "openid email profile")
                     .appendQueryParameter("state", state)
-                    .appendQueryParameter("code_challenge", codeChallenge)
-                    .appendQueryParameter("code_challenge_method", "S256")
                     .appendQueryParameter("access_type", "offline")
-                    .appendQueryParameter("prompt", "select_account") // Note.
+                    .appendQueryParameter("prompt", "select_account")
                     .build()
 
                 // Note.

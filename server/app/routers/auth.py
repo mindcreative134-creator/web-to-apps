@@ -251,7 +251,7 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
     Send a 6-digit password reset verification code to user email.
     """
     email = payload.email.strip().lower()
-    user = db.query(User).filter(User.email == email).first()
+    user = db.query(User).filter((User.email == email) | (User.google_email == email)).first()
     
     if not user:
         raise HTTPException(status_code=404, detail="No account found with this email address")
@@ -274,7 +274,7 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     Reset user password using the verification code and return new access tokens.
     """
     email = payload.email.strip().lower()
-    user = db.query(User).filter(User.email == email).first()
+    user = db.query(User).filter((User.email == email) | (User.google_email == email)).first()
     
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
