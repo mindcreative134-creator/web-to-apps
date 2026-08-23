@@ -1910,7 +1910,14 @@ builtins.__import__ = _w2a_import
     }
 
     /**
-     * Install APK
+     * Share APK safely
+     */
+    fun shareApk(apkFile: File) {
+        com.webtoapp.util.FileSaveHelper.shareFile(context, apkFile, "Share ${apkFile.name}")
+    }
+
+    /**
+     * Install APK / Open APK safely
      */
     fun installApk(apkFile: File): Boolean {
         return try {
@@ -1933,10 +1940,12 @@ builtins.__import__ = _w2a_import
             context.startActivity(intent)
             true
         } catch (e: Exception) {
-            AppLogger.e("ApkBuilder", "Operation failed", e)
-            false
+            AppLogger.e("ApkBuilder", "Direct install failed, opening share sheet", e)
+            shareApk(apkFile)
+            true
         }
     }
+
 
     /**
      * Get list of built APKs

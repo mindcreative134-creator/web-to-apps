@@ -41,7 +41,7 @@ object GoogleSignInHelper {
      * Use the Web Client ID here, not the Android Client ID.
      * The Web Client ID is required for server-side id_token validation.
      */
-    const val WEB_CLIENT_ID = "112374364944-34pvgaljamv9imq321bthgccqggf54a6.apps.googleusercontent.com"
+    const val WEB_CLIENT_ID = "581388901609-81oj20ejjdrgsl0vlm5r156ob67c9j6p.apps.googleusercontent.com"
 
     /**
      * OAuth 2.0 URL
@@ -226,7 +226,7 @@ object GoogleSignInHelper {
         val host = uri.host ?: return false
 
         // OAuth
-        if (scheme != "com.webtoapp" || host != "oauth2callback") {
+        if ((scheme != "com.webtoapp" && scheme != "com.creativemind.webtoapp") || host != "oauth2callback") {
             return false
         }
 
@@ -330,7 +330,7 @@ object GoogleSignInHelper {
      */
     fun isOAuthCallback(intent: Intent?): Boolean {
         val uri = intent?.data ?: return false
-        return uri.scheme == "com.webtoapp" && uri.host == "oauth2callback"
+        return (uri.scheme == "com.webtoapp" || uri.scheme == "com.creativemind.webtoapp") && uri.host == "oauth2callback"
     }
 
     // ─── PKCE Helpers ───

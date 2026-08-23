@@ -239,11 +239,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.webtoapp.pro.official"
+        applicationId = "com.creativemind.webtoapp"
         minSdk = 23
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.1.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -460,11 +460,14 @@ dependencies {
 // Run: ./gradlew downloadPhpBinary
 // This only needs to run once (the binary is gitignored).
 
-// Wire string generation task as a dependency of ALL Kotlin compilation tasks.
-// Without this, incremental builds may compile Kotlin before (re)generating the strings,
-// causing hundreds of "Unresolved reference" errors for generated string properties.
+// Wire string generation task as a dependency of ALL Kotlin compilation and KSP tasks.
+// Without this, incremental builds may compile Kotlin or run KSP before (re)generating the strings,
+// causing "Unresolved reference" errors or Gradle task dependency validation errors.
 afterEvaluate {
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+        dependsOn(generateAppStringsAccessors)
+    }
+    tasks.matching { it.name.startsWith("ksp") }.configureEach {
         dependsOn(generateAppStringsAccessors)
     }
 }

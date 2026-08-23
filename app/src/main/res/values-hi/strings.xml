@@ -62,7 +62,7 @@
     <string name="announcement_url" formatted="false">घोषणा URL</string>
     <string name="app_config" formatted="false">ऐप कॉन्फ़िगरेशन</string>
     <string name="app_description" formatted="false">किसी भी वेबसाइट को स्टैंडअलोन ऐप प्रो में बदलें</string>
-    <string name="app_name" formatted="false">WebToApp Pro: ऐप बिल्डर</string>
+    <string name="app_name" formatted="false">WebToApp: वेबसाइट टू ऐप मेकर</string>
     <string name="appearance" formatted="false">दिखावट (Appearance)</string>
     <string name="author" formatted="false">लेखक</string>
     <string name="auto_detect" formatted="false">ऑटो डिटेक्ट</string>

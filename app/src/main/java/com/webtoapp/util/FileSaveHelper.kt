@@ -82,4 +82,29 @@ object FileSaveHelper {
     fun getPublicPath(context: Context, file: File): String {
         return "Downloads/WebToApp/${file.name}"
     }
+
+    /**
+     * Share a file safely using system share sheet
+     */
+    fun shareFile(context: Context, file: File, title: String = "Share File") {
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = if (file.extension.lowercase() == "aab") "application/octet-stream" else "application/vnd.android.package-archive"
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = android.content.Intent.createChooser(intent, title).apply {
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Failed to share file", e)
+        }
+    }
 }
+

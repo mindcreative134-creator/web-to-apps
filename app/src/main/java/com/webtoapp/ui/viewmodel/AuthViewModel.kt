@@ -149,33 +149,32 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
     // --- Register ---
 
-    fun register(email: String, username: String, password: String, confirmPassword: String, verificationCode: String) {
+    fun register(email: String, username: String, password: String, confirmPassword: String, verificationCode: String = "") {
         if (email.isBlank() || username.isBlank() || password.isBlank()) {
-            _registerState.value = FormState.Error("")
-            return
-        }
-        if (verificationCode.isBlank()) {
-            _registerState.value = FormState.Error("Verification Code")
+            _registerState.value = FormState.Error("Please fill all fields")
             return
         }
         if (password != confirmPassword) {
-            _registerState.value = FormState.Error("Password")
+            _registerState.value = FormState.Error("Passwords do not match")
             return
         }
         if (password.length < 6) {
-            _registerState.value = FormState.Error("Password 6 ")
+            _registerState.value = FormState.Error("Password must be at least 6 characters")
             return
         }
         if (!username.matches(Regex("^[a-zA-Z0-9_]+$"))) {
-            _registerState.value = FormState.Error("Username、")
+            _registerState.value = FormState.Error("Username can only contain letters, numbers and underscores")
             return
         }
         viewModelScope.launch {
             _registerState.value = FormState.Loading
-            when (val result = authRepository.register(email, username, password, verificationCode)) {
+            // No verification code needed — server activates user directly
+            when (val result = authRepository.register(email, username, password, "")) {
                 is AuthResult.Success -> {
                     _authState.value = AuthState.LoggedIn(result.data)
                     _registerState.value = FormState.Success("RegisterSuccess")
+                    loadProStatus()
+                    startHeartbeat()
                 }
                 is AuthResult.Error -> {
                     _registerState.value = FormState.Error(result.message)

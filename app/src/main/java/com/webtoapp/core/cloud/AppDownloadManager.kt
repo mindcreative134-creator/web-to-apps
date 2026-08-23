@@ -256,7 +256,18 @@ class AppDownloadManager(private val context: Context) {
         _downloadedApps.update { it.filterNot { a -> a.appId == appId } }
     }
 
-    /** Install an APK */
+    /** Share or Export downloaded APK */
+    fun shareApk(filePath: String) {
+        try {
+            val file = File(filePath)
+            if (!file.exists()) return
+            com.webtoapp.util.FileSaveHelper.shareFile(context, file, "Share ${file.name}")
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Share APK failed", e)
+        }
+    }
+
+    /** Open / Install an APK safely */
     fun installApk(filePath: String) {
         try {
             val file = File(filePath)
@@ -274,9 +285,11 @@ class AppDownloadManager(private val context: Context) {
             }
             context.startActivity(intent)
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Install APK failed", e)
+            AppLogger.e(TAG, "Install APK direct action failed, sharing instead", e)
+            shareApk(filePath)
         }
     }
+
 
     // ═══════════════════════════════════════════
     // Notifications

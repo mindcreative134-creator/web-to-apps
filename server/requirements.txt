@@ -11,3 +11,6 @@ psutil
 pydantic-settings
 pydantic
 bcrypt
+google-auth
+requests
+httpx

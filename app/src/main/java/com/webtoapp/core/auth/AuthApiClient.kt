@@ -97,9 +97,9 @@ class AuthApiClient(private val tokenManager: TokenManager) {
                 val tokens = data.getAsJsonObject("tokens")
                 val loginResponse = LoginResponse(
                     user = user,
-                    accessToken = tokens.get("access_token").asString,
-                    refreshToken = tokens.get("refresh_token").asString,
-                    expiresIn = tokens.get("expires_in").asInt
+                    accessToken = tokens?.safeString("access_token") ?: "",
+                    refreshToken = tokens?.safeString("refresh_token") ?: "",
+                    expiresIn = tokens?.safeInt("expires_in", 604800) ?: 604800
                 )
                 AuthResult.Success(loginResponse)
             } else {
@@ -108,7 +108,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Register failed", e)
-            AuthResult.Error("Failed，")
+            AuthResult.Error(e.localizedMessage ?: "Registration failed")
         }
     }
 
@@ -144,9 +144,9 @@ class AuthApiClient(private val tokenManager: TokenManager) {
                 val tokens = data.getAsJsonObject("tokens")
                 val loginResponse = LoginResponse(
                     user = user,
-                    accessToken = tokens.get("access_token").asString,
-                    refreshToken = tokens.get("refresh_token").asString,
-                    expiresIn = tokens.get("expires_in").asInt
+                    accessToken = tokens?.safeString("access_token") ?: "",
+                    refreshToken = tokens?.safeString("refresh_token") ?: "",
+                    expiresIn = tokens?.safeInt("expires_in", 604800) ?: 604800
                 )
                 AuthResult.Success(loginResponse)
             } else {
@@ -155,7 +155,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Login failed", e)
-            AuthResult.Error("Failed，")
+            AuthResult.Error(e.localizedMessage ?: "Login failed")
         }
     }
 
@@ -179,17 +179,17 @@ class AuthApiClient(private val tokenManager: TokenManager) {
                 val json = JsonParser.parseString(responseBody).asJsonObject
                 val data = json.getAsJsonObject("data")
                 val tokenPair = TokenPair(
-                    accessToken = data.get("access_token").asString,
-                    refreshToken = data.get("refresh_token").asString,
-                    expiresIn = data.get("expires_in").asInt
+                    accessToken = data?.safeString("access_token") ?: "",
+                    refreshToken = data?.safeString("refresh_token") ?: "",
+                    expiresIn = data?.safeInt("expires_in", 604800) ?: 604800
                 )
                 AuthResult.Success(tokenPair)
             } else {
-                AuthResult.Error("Token RefreshFailed")
+                AuthResult.Error("Token refresh failed")
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Refresh token failed", e)
-            AuthResult.Error("Failed，")
+            AuthResult.Error(e.localizedMessage ?: "Token refresh failed")
         }
     }
 
@@ -443,9 +443,9 @@ class AuthApiClient(private val tokenManager: TokenManager) {
                 val tokens = data.getAsJsonObject("tokens")
                 val loginResponse = LoginResponse(
                     user = user,
-                    accessToken = tokens.get("access_token").asString,
-                    refreshToken = tokens.get("refresh_token").asString,
-                    expiresIn = tokens.get("expires_in").asInt
+                    accessToken = tokens?.safeString("access_token") ?: "",
+                    refreshToken = tokens?.safeString("refresh_token") ?: "",
+                    expiresIn = tokens?.safeInt("expires_in", 604800) ?: 604800
                 )
                 AuthResult.Success(loginResponse)
             } else {
@@ -453,7 +453,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Reset password failed", e)
-            AuthResult.Error("Failed，")
+            AuthResult.Error(e.localizedMessage ?: "Reset password failed")
         }
     }
 
@@ -530,9 +530,9 @@ class AuthApiClient(private val tokenManager: TokenManager) {
                 val tokens = data.getAsJsonObject("tokens")
                 val loginResponse = LoginResponse(
                     user = user,
-                    accessToken = tokens.get("access_token").asString,
-                    refreshToken = tokens.get("refresh_token").asString,
-                    expiresIn = tokens.get("expires_in").asInt
+                    accessToken = tokens?.safeString("access_token") ?: "",
+                    refreshToken = tokens?.safeString("refresh_token") ?: "",
+                    expiresIn = tokens?.safeInt("expires_in", 604800) ?: 604800
                 )
                 AuthResult.Success(loginResponse)
             } else {
@@ -541,7 +541,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             }
         } catch (e: Exception) {
             AppLogger.e(TAG, "Google login failed", e)
-            AuthResult.Error("Failed，")
+            AuthResult.Error(e.localizedMessage ?: "Google login failed")
         }
     }
 

@@ -24,6 +24,11 @@ build/
 .vscode/
 .claude/
 local.properties
+*.jks
+*.env
+.env
+server/.env
+
 gradle/config.properties
 AGENTS.md
 rule.md

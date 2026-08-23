@@ -734,69 +734,14 @@ fun AuthScreen(
                                         isError = regConfirmPassword.isNotEmpty() && regPassword != regConfirmPassword
                                     )
 
-                                    // verify
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        OutlinedTextField(
-                                            value = regVerificationCode,
-                                            onValueChange = { if (it.length <= 6) regVerificationCode = it.filter { c -> c.isDigit() } },
-                                            label = { Text(AppStringsProvider.current().authVerificationCode) },
-                                            leadingIcon = {
-                                                Icon(Icons.Outlined.MarkEmailRead, null, modifier = Modifier.size(20.dp))
-                                            },
-                                            placeholder = { Text(AppStringsProvider.current().authCodePlaceholder) },
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
-                                            keyboardOptions = KeyboardOptions(
-                                                keyboardType = KeyboardType.Number,
-                                                imeAction = ImeAction.Done
-                                            ),
-                                            keyboardActions = KeyboardActions(
-                                                onDone = {
-                                                    focusManager.clearFocus()
-                                                    authViewModel.register(regEmail, regUsername, regPassword, regConfirmPassword, regVerificationCode)
-                                                }
-                                            )
-                                        )
-
-                                        PremiumButton(
-                                            onClick = {
-                                                focusManager.clearFocus()
-                                                authViewModel.sendVerificationCode(regEmail)
-                                            },
-                                            modifier = Modifier
-                                                .height(56.dp),
-                                            shape = RoundedCornerShape(12.dp),
-                                            enabled = regEmail.isNotBlank()
-                                                    && codeCountdown == 0
-                                                    && sendCodeState !is FormState.Loading
-                                        ) {
-                                            if (sendCodeState is FormState.Loading) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(16.dp),
-                                                    strokeWidth = 2.dp,
-                                                    color = MaterialTheme.colorScheme.onPrimary
-                                                )
-                                            } else {
-                                                Text(
-                                                    text = if (codeCountdown > 0) "${codeCountdown}s" else AppStringsProvider.current().authSendCode,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    maxLines = 1
-                                                )
-                                            }
-                                        }
-                                    }
 
                                     Spacer(modifier = Modifier.height(8.dp))
+
 
                                     PremiumButton(
                                         onClick = {
                                             focusManager.clearFocus()
-                                            authViewModel.register(regEmail, regUsername, regPassword, regConfirmPassword, regVerificationCode)
+                                            authViewModel.register(regEmail, regUsername, regPassword, regConfirmPassword)
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()
