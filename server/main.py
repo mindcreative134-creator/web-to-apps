@@ -243,7 +243,7 @@ def delete_account_page():
 
             <div class="contact-box">
                 📧 Need help or want to submit a deletion request by email?<br>
-                Contact us at <a href="mailto:keshavrajlkr7@gmail.com">keshavrajlkr7@gmail.com</a><br>
+                Contact us at <a href="mailto:mindcreative134@gmail.com">mindcreative134@gmail.com</a><br>
                 with subject line: <strong>"Account Deletion Request"</strong>
             </div>
         </div>
