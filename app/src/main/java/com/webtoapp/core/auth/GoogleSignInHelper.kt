@@ -17,8 +17,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
@@ -304,24 +306,73 @@ object GoogleSignInHelper {
             val body = response.body?.string() ?: ""
 
             if (!response.isSuccessful) {
-                AppLogger.e(TAG, "Google token exchange failed: ${response.code} - $body")
-                return@withContext GoogleSignInResult.Error("Google LoginFailed: Failed")
+                AppLogger.w(TAG, "Direct Google token exchange returned ${response.code} ($body), trying server-side exchange...")
+                return@withContext exchangeViaServer(code, codeVerifier)
             }
 
             val json = JSONObject(body)
             val idToken = json.optString("id_token")
 
             if (idToken.isBlank()) {
-                AppLogger.e(TAG, "No id_token in Google response")
-                return@withContext GoogleSignInResult.Error("Google LoginFailed: ")
+                AppLogger.w(TAG, "No id_token in direct Google response, trying server-side exchange...")
+                return@withContext exchangeViaServer(code, codeVerifier)
             }
 
-            AppLogger.i(TAG, "Web OAuth token exchange successful")
+            AppLogger.i(TAG, "Web OAuth direct token exchange successful")
             GoogleSignInResult.Success(idToken)
 
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Google token exchange error", e)
-            GoogleSignInResult.Error("Google LoginFailed: ${e.message}")
+            AppLogger.w(TAG, "Direct token exchange error, trying server exchange: ${e.message}")
+            exchangeViaServer(code, codeVerifier)
+        }
+    }
+
+    /**
+     * Fallback: Exchange authorization code via backend server.
+     */
+    private suspend fun exchangeViaServer(
+        code: String,
+        codeVerifier: String
+    ): GoogleSignInResult = withContext(Dispatchers.IO) {
+        try {
+            val jsonBody = JSONObject().apply {
+                put("code", code)
+                put("code_verifier", codeVerifier)
+                put("redirect_uri", REDIRECT_URI)
+            }
+            val request = Request.Builder()
+                .url("${AuthApiClient.BASE_URL}/api/v1/auth/google/exchange-code")
+                .post(jsonBody.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+
+            val response = httpClient.newCall(request).execute()
+            val body = response.body?.string() ?: ""
+
+            if (!response.isSuccessful) {
+                AppLogger.e(TAG, "Server-side token exchange failed: ${response.code} - $body")
+                val errorDetail = try {
+                    JSONObject(body).optString("detail", "Token exchange failed")
+                } catch (_: Exception) {
+                    "Token exchange failed"
+                }
+                return@withContext GoogleSignInResult.Error("Google Login Failed: $errorDetail")
+            }
+
+            val json = JSONObject(body)
+            val data = json.optJSONObject("data")
+            val idToken = data?.optString("id_token") ?: ""
+
+            if (idToken.isBlank()) {
+                AppLogger.e(TAG, "No id_token returned from server exchange")
+                return@withContext GoogleSignInResult.Error("Google Login Failed: Invalid token response")
+            }
+
+            AppLogger.i(TAG, "Server-side OAuth token exchange successful")
+            GoogleSignInResult.Success(idToken)
+
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Server exchange error", e)
+            GoogleSignInResult.Error("Google Login Failed: ${e.message}")
         }
     }
 

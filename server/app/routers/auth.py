@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, EmailStr
 from typing import Optional, List
@@ -62,6 +63,16 @@ class LogoutRequest(BaseModel):
 
 class GoogleLoginRequest(BaseModel):
     id_token: str
+    device_id: Optional[str] = None
+    device_name: Optional[str] = None
+    device_os: Optional[str] = None
+    app_version: Optional[str] = None
+
+
+class GoogleExchangeRequest(BaseModel):
+    code: str
+    code_verifier: Optional[str] = None
+    redirect_uri: Optional[str] = None
     device_id: Optional[str] = None
     device_name: Optional[str] = None
     device_os: Optional[str] = None
@@ -366,26 +377,7 @@ def verify_email(email: str, code: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Invalid verification code")
 
 
-@router.post("/google", response_model=ApiResponse)
-def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)):
-    """
-    Google OAuth 2.0 Login / Register.
-    """
-    from google.oauth2 import id_token as google_id_token
-    from google.auth.transport import requests as google_requests
-
-    try:
-        token_info = google_id_token.verify_oauth2_token(
-            payload.id_token,
-            google_requests.Request(),
-            settings.GOOGLE_CLIENT_ID if settings.GOOGLE_CLIENT_ID else None
-        )
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Invalid Google ID Token: {str(e)}"
-        )
-
+def _process_google_user(token_info: dict, db: Session) -> User:
     email = token_info.get("email")
     if not email:
         raise HTTPException(status_code=400, detail="Google token does not contain an email address")
@@ -428,11 +420,238 @@ def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)):
             user.is_active = True
         db.commit()
         db.refresh(user)
+    return user
+
+
+@router.get("/google/callback", response_class=HTMLResponse)
+def google_oauth_callback(
+    request: Request,
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+    error_description: Optional[str] = None,
+):
+    """
+    Google OAuth 2.0 Web Callback endpoint.
+    Google redirects the user's browser here after authentication.
+    This page redirects the user back to the Android app via custom scheme deep links.
+    """
+    query_params = str(request.url.query)
+    deep_link = f"com.webtoapp://oauth2callback?{query_params}"
+    deep_link_alt = f"com.creativemind.webtoapp://oauth2callback?{query_params}"
+
+    html_content = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connecting to WebToApp...</title>
+    <style>
+        * {{
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }}
+        body {{
+            background-color: #0b0f19;
+            color: #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 24px;
+        }}
+        .card {{
+            background: #111827;
+            border: 1px solid #1f2937;
+            border-radius: 24px;
+            padding: 40px 28px;
+            max-width: 420px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }}
+        .spinner {{
+            width: 52px;
+            height: 52px;
+            border: 4px solid #1f2937;
+            border-top: 4px solid #3b82f6;
+            border-right: 4px solid #8b5cf6;
+            border-radius: 50%;
+            animation: spin 1s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+            margin: 0 auto 24px;
+        }}
+        @keyframes spin {{
+            0% {{ transform: rotate(0deg); }}
+            100% {{ transform: rotate(360deg); }}
+        }}
+        h1 {{
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: #ffffff;
+            letter-spacing: -0.02em;
+        }}
+        p {{
+            font-size: 14px;
+            color: #9ca3af;
+            line-height: 1.6;
+            margin-bottom: 28px;
+        }}
+        .btn {{
+            display: inline-block;
+            width: 100%;
+            background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+            color: #ffffff;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 15px;
+            padding: 14px 20px;
+            border-radius: 14px;
+            box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
+            transition: transform 0.15s ease, opacity 0.15s ease;
+        }}
+        .btn:active {{
+            transform: scale(0.98);
+            opacity: 0.9;
+        }}
+        .footer-note {{
+            margin-top: 20px;
+            font-size: 12px;
+            color: #6b7280;
+        }}
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="spinner"></div>
+        <h1>Completing Sign-In</h1>
+        <p>Connecting your Google account. You will be redirected back to the WebToApp app automatically...</p>
+        <a id="redirect-btn" class="btn" href="{deep_link}">Open WebToApp</a>
+        <div class="footer-note">If the app doesn't open automatically, tap the button above.</div>
+    </div>
+
+    <script>
+        (function() {{
+            var search = window.location.search || "";
+            var targetScheme1 = "{deep_link}";
+            var targetScheme2 = "{deep_link_alt}";
+            
+            var btn = document.getElementById("redirect-btn");
+            if (btn) {{
+                btn.href = targetScheme1;
+            }}
+
+            // Attempt redirect immediately
+            try {{
+                window.location.replace(targetScheme1);
+            }} catch(e) {{
+                window.location.href = targetScheme1;
+            }}
+
+            // Fallback timeout in case primary scheme is blocked
+            setTimeout(function() {{
+                try {{
+                    window.location.href = targetScheme1;
+                }} catch(e) {{}}
+            }}, 600);
+        }})();
+    </script>
+</body>
+</html>"""
+    return HTMLResponse(content=html_content)
+
+
+@router.post("/google", response_model=ApiResponse)
+def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)):
+    """
+    Google OAuth 2.0 Login / Register with ID Token.
+    """
+    from google.oauth2 import id_token as google_id_token
+    from google.auth.transport import requests as google_requests
+
+    try:
+        token_info = google_id_token.verify_oauth2_token(
+            payload.id_token,
+            google_requests.Request(),
+            settings.GOOGLE_CLIENT_ID if settings.GOOGLE_CLIENT_ID else None
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Invalid Google ID Token: {str(e)}"
+        )
+
+    user = _process_google_user(token_info, db)
 
     return ApiResponse(
         message="Google login successful",
         data={
             "user": user_to_dict(user),
-            "tokens": make_tokens_dict(user)
+            "tokens": make_tokens_dict(user),
+            "id_token": payload.id_token
         }
     )
+
+
+@router.post("/google/exchange-code", response_model=ApiResponse)
+async def exchange_google_code(payload: GoogleExchangeRequest, db: Session = Depends(get_db)):
+    """
+    Exchange Google OAuth authorization code for tokens and log user in.
+    Supports PKCE code_verifier and server client_secret.
+    """
+    import httpx
+    from google.oauth2 import id_token as google_id_token
+    from google.auth.transport import requests as google_requests
+
+    redirect_uri = payload.redirect_uri or "https://web-to-apps.onrender.com/api/v1/auth/google/callback"
+
+    token_data = {
+        "client_id": settings.GOOGLE_CLIENT_ID,
+        "code": payload.code,
+        "grant_type": "authorization_code",
+        "redirect_uri": redirect_uri,
+    }
+    if settings.GOOGLE_CLIENT_SECRET:
+        token_data["client_secret"] = settings.GOOGLE_CLIENT_SECRET
+    if payload.code_verifier:
+        token_data["code_verifier"] = payload.code_verifier
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.post("https://oauth2.googleapis.com/token", data=token_data)
+
+    if resp.status_code != 200:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Google token exchange failed: {resp.text}"
+        )
+
+    resp_json = resp.json()
+    raw_id_token = resp_json.get("id_token")
+    if not raw_id_token:
+        raise HTTPException(status_code=400, detail="No id_token received from Google")
+
+    try:
+        token_info = google_id_token.verify_oauth2_token(
+            raw_id_token,
+            google_requests.Request(),
+            settings.GOOGLE_CLIENT_ID if settings.GOOGLE_CLIENT_ID else None
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Invalid Google ID Token: {str(e)}"
+        )
+
+    user = _process_google_user(token_info, db)
+
+    return ApiResponse(
+        message="Google login successful",
+        data={
+            "user": user_to_dict(user),
+            "tokens": make_tokens_dict(user),
+            "id_token": raw_id_token
+        }
+    )
+
