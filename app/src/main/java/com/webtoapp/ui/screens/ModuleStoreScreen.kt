@@ -75,12 +75,12 @@ fun ModuleStoreScreen(
                 title = {
                     Column {
                         Text(
-                            "",
+                            AppStringsProvider.current().moduleStore,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleLarge
                         )
                         Text(
-                            "${total} ",
+                            "${total} ${AppStringsProvider.current().modules}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
@@ -101,7 +101,7 @@ fun ModuleStoreScreen(
                                 searchQuery = it
                                 cloudViewModel.loadStoreModules(selectedCategory, it.ifBlank { null }, selectedSort)
                             },
-                            placeholder = { Text("...", fontSize = 14.sp) },
+                            placeholder = { Text(AppStringsProvider.current().searchModules, fontSize = 14.sp) },
                             modifier = Modifier.width(200.dp).height(48.dp),
                             singleLine = true,
                             colors = TextFieldDefaults.colors(
@@ -117,7 +117,7 @@ fun ModuleStoreScreen(
                             cloudViewModel.loadStoreModules(selectedCategory, null, selectedSort)
                         }
                     }) {
-                        Icon(if (showSearch) Icons.Filled.Close else Icons.Outlined.Search, "")
+                        Icon(if (showSearch) Icons.Filled.Close else Icons.Outlined.Search, AppStringsProvider.current().search)
                     }
                 }
             )
@@ -143,7 +143,7 @@ fun ModuleStoreScreen(
                                 selectedCategory = null
                                 cloudViewModel.loadStoreModules(null, searchQuery.ifBlank { null }, selectedSort)
                             },
-                            label = { Text("", fontSize = 12.sp) }
+                            label = { Text(AppStringsProvider.current().all, fontSize = 12.sp) }
                         )
                     }
                     val categories = listOf(
