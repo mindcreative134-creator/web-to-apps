@@ -424,19 +424,70 @@ def _process_google_user(token_info: dict, db: Session) -> User:
 
 
 @router.get("/google/callback", response_class=HTMLResponse)
-def google_oauth_callback(
+async def google_oauth_callback(
     request: Request,
     code: Optional[str] = None,
     state: Optional[str] = None,
     error: Optional[str] = None,
     error_description: Optional[str] = None,
+    db: Session = Depends(get_db)
 ):
     """
     Google OAuth 2.0 Web Callback endpoint.
     Google redirects the user's browser here after authentication.
-    This page redirects the user back to the Android app via custom scheme deep links.
+    Exchanges code for id_token with Google using client_secret and redirects back to the Android app.
     """
-    query_params = str(request.url.query)
+    import httpx
+    from google.oauth2 import id_token as google_id_token
+    from google.auth.transport import requests as google_requests
+
+    deep_link_params = []
+
+    if error:
+        deep_link_params.append(f"error={error}")
+        if state:
+            deep_link_params.append(f"state={state}")
+    elif code:
+        # Server-side token exchange with Google using client_secret
+        try:
+            redirect_uri = "https://web-to-apps.onrender.com/api/v1/auth/google/callback"
+            token_data = {
+                "client_id": settings.GOOGLE_CLIENT_ID,
+                "client_secret": settings.GOOGLE_CLIENT_SECRET,
+                "code": code,
+                "grant_type": "authorization_code",
+                "redirect_uri": redirect_uri,
+            }
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.post("https://oauth2.googleapis.com/token", data=token_data)
+
+            if resp.status_code == 200:
+                resp_json = resp.json()
+                raw_id_token = resp_json.get("id_token")
+                if raw_id_token:
+                    try:
+                        token_info = google_id_token.verify_oauth2_token(
+                            raw_id_token,
+                            google_requests.Request(),
+                            settings.GOOGLE_CLIENT_ID if settings.GOOGLE_CLIENT_ID else None
+                        )
+                        user = _process_google_user(token_info, db)
+                        tokens = make_tokens_dict(user)
+                        deep_link_params.append(f"id_token={raw_id_token}")
+                        deep_link_params.append(f"access_token={tokens['access_token']}")
+                    except Exception as e:
+                        deep_link_params.append(f"id_token={raw_id_token}")
+                else:
+                    deep_link_params.append(f"code={code}")
+            else:
+                deep_link_params.append(f"code={code}")
+        except Exception as e:
+            deep_link_params.append(f"code={code}")
+
+        if state:
+            deep_link_params.append(f"state={state}")
+
+    query_params = "&".join(deep_link_params) if deep_link_params else str(request.url.query)
     deep_link = f"com.webtoapp://oauth2callback?{query_params}"
     deep_link_alt = f"com.creativemind.webtoapp://oauth2callback?{query_params}"
 

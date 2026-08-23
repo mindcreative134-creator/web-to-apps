@@ -227,54 +227,68 @@ object GoogleSignInHelper {
         val scheme = uri.scheme ?: return false
         val host = uri.host ?: return false
 
-        // OAuth
+        // OAuth scheme check
         if ((scheme != "com.webtoapp" && scheme != "com.creativemind.webtoapp") || host != "oauth2callback") {
             return false
         }
 
-        AppLogger.i(TAG, "Received OAuth callback")
+        AppLogger.i(TAG, "Received OAuth callback: $uri")
 
-        // Note.
+        // 1. Error check
         val error = uri.getQueryParameter("error")
         if (error != null) {
             AppLogger.w(TAG, "OAuth error: $error")
             val result = if (error == "access_denied") {
                 GoogleSignInResult.Cancelled
             } else {
-                GoogleSignInResult.Error("Google LoginFailed: $error")
+                GoogleSignInResult.Error("Google Login Failed: $error")
             }
             pendingOAuthCallback?.invoke(result)
             cleanup()
             return true
         }
 
-        // state （ CSRF ）
+        // 2. Direct id_token check (from server-side exchange)
+        val idToken = uri.getQueryParameter("id_token")
+        if (!idToken.isNullOrBlank()) {
+            AppLogger.i(TAG, "Received id_token directly from server redirect")
+            val callback = pendingOAuthCallback
+            cleanup()
+            if (callback != null) {
+                callback.invoke(GoogleSignInResult.Success(idToken))
+            } else {
+                AppLogger.w(TAG, "pendingOAuthCallback was null when id_token arrived")
+            }
+            return true
+        }
+
+        // 3. CSRF State validation
         val state = uri.getQueryParameter("state")
-        if (state != pendingOAuthState) {
-            AppLogger.e(TAG, "OAuth state mismatch!")
-            pendingOAuthCallback?.invoke(GoogleSignInResult.Error("Failed，"))
+        if (pendingOAuthState != null && state != null && state != pendingOAuthState) {
+            AppLogger.e(TAG, "OAuth state mismatch: expected $pendingOAuthState but got $state")
+            pendingOAuthCallback?.invoke(GoogleSignInResult.Error("Google Login Failed: Security state mismatch"))
             cleanup()
             return true
         }
 
-        // authorization code
+        // 4. Authorization code check
         val code = uri.getQueryParameter("code")
-        if (code == null) {
-            pendingOAuthCallback?.invoke(GoogleSignInResult.Error("Google LoginFailed: "))
+        if (code.isNullOrBlank()) {
+            pendingOAuthCallback?.invoke(GoogleSignInResult.Error("Google Login Failed: No token or code received"))
             cleanup()
             return true
         }
 
-        // authorization code id_token
-        val codeVerifier = pendingOAuthCodeVerifier
+        val codeVerifier = pendingOAuthCodeVerifier ?: ""
         val callback = pendingOAuthCallback
         cleanup()
 
-        if (codeVerifier == null || callback == null) {
+        if (callback == null) {
+            AppLogger.w(TAG, "No callback waiting for code exchange")
             return true
         }
 
-        val tokenResult = exchangeCodeForToken(code, codeVerifier)
+        val tokenResult = exchangeViaServer(code, codeVerifier)
         callback.invoke(tokenResult)
         return true
     }
