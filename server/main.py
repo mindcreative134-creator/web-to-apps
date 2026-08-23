@@ -127,6 +127,131 @@ def health_check():
         "time": datetime.utcnow().isoformat()
     }
 
+from fastapi.responses import HTMLResponse
+
+@app.get("/delete-account", response_class=HTMLResponse)
+def delete_account_page():
+    """
+    Google Play Data Safety - Account Deletion Info Page.
+    This page explains how users can request deletion of their account and data.
+    """
+    html = """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Delete Account – WebToApp</title>
+        <style>
+            * { box-sizing: border-box; margin: 0; padding: 0; }
+            body {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+                min-height: 100vh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 24px;
+                color: #fff;
+            }
+            .card {
+                background: rgba(255,255,255,0.07);
+                backdrop-filter: blur(20px);
+                border: 1px solid rgba(255,255,255,0.15);
+                border-radius: 20px;
+                padding: 40px;
+                max-width: 600px;
+                width: 100%;
+                box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            }
+            .logo { font-size: 28px; font-weight: 800; color: #a78bfa; margin-bottom: 8px; }
+            .subtitle { color: #94a3b8; font-size: 14px; margin-bottom: 32px; }
+            h1 { font-size: 22px; font-weight: 700; margin-bottom: 16px; color: #fff; }
+            .warning-box {
+                background: rgba(239,68,68,0.15);
+                border: 1px solid rgba(239,68,68,0.4);
+                border-radius: 12px;
+                padding: 16px;
+                margin-bottom: 28px;
+                font-size: 14px;
+                color: #fca5a5;
+            }
+            ol { padding-left: 20px; }
+            ol li {
+                margin-bottom: 12px;
+                line-height: 1.7;
+                color: #cbd5e1;
+                font-size: 15px;
+            }
+            ol li strong { color: #a78bfa; }
+            .data-list {
+                background: rgba(255,255,255,0.05);
+                border-radius: 12px;
+                padding: 16px 20px;
+                margin: 24px 0;
+            }
+            .data-list p { font-size: 13px; color: #94a3b8; margin-bottom: 10px; }
+            .data-list ul { padding-left: 18px; }
+            .data-list ul li { color: #cbd5e1; font-size: 14px; margin-bottom: 6px; }
+            .contact-box {
+                background: rgba(167,139,250,0.1);
+                border: 1px solid rgba(167,139,250,0.3);
+                border-radius: 12px;
+                padding: 16px;
+                margin-top: 24px;
+                font-size: 14px;
+                color: #c4b5fd;
+            }
+            .contact-box a { color: #a78bfa; }
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <div class="logo">WebToApp</div>
+            <div class="subtitle">Account & Data Management</div>
+
+            <h1>🗑️ Delete Your Account</h1>
+
+            <div class="warning-box">
+                ⚠️ <strong>Warning:</strong> Deleting your account is permanent and cannot be undone.
+                All your data will be removed within 30 days.
+            </div>
+
+            <p style="color:#94a3b8; margin-bottom:16px; font-size:14px;">
+                To delete your WebToApp account and all associated data, follow these steps:
+            </p>
+
+            <ol>
+                <li>Open the <strong>WebToApp</strong> app on your Android device.</li>
+                <li>Tap the <strong>Profile</strong> icon in the bottom navigation bar.</li>
+                <li>Scroll down and tap <strong>"Settings"</strong> or <strong>"Account Settings"</strong>.</li>
+                <li>Tap <strong>"Delete Account"</strong> at the bottom of the page.</li>
+                <li>Confirm your decision by entering your password and tapping <strong>"Delete My Account"</strong>.</li>
+            </ol>
+
+            <div class="data-list">
+                <p><strong>Data that will be permanently deleted:</strong></p>
+                <ul>
+                    <li>Your profile (name, email, username)</li>
+                    <li>All your app projects and configurations</li>
+                    <li>Login history and activity logs</li>
+                    <li>Pro subscription status</li>
+                    <li>All associated device records</li>
+                </ul>
+                <p style="margin-top:12px;"><strong>Data retention:</strong> All data is fully deleted within <strong>30 days</strong> of account deletion request.</p>
+            </div>
+
+            <div class="contact-box">
+                📧 Need help or want to submit a deletion request by email?<br>
+                Contact us at <a href="mailto:keshavrajlkr7@gmail.com">keshavrajlkr7@gmail.com</a><br>
+                with subject line: <strong>"Account Deletion Request"</strong>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    return HTMLResponse(content=html, status_code=200)
+
 @app.api_route("/api/v1", methods=["GET", "HEAD"])
 def api_v1_root():
     return {
