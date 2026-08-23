@@ -1,13 +1,17 @@
 import os
 import logging
+from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
+# Load environment variables
+load_dotenv()
+
 logger = logging.getLogger(__name__)
 
 # Use environment variable for production (e.g., Render Postgres), fallback to local SQLite
-SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./sql_app.db")
+SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./webtoapp.db")
 
 # Fix for Render/Heroku Postgres URLs that start with postgres://
 if SQLALCHEMY_DATABASE_URL.startswith("postgres://"):
@@ -34,8 +38,8 @@ def init_db():
     except Exception as e:
         print(f"ERROR connecting to database ({e}).")
         if not SQLALCHEMY_DATABASE_URL.startswith("sqlite"):
-            print("Falling back to local SQLite database (sqlite:///./sql_app.db)...")
-            fallback_url = "sqlite:///./sql_app.db"
+            print("Falling back to local SQLite database (sqlite:///./webtoapp.db)...")
+            fallback_url = "sqlite:///./webtoapp.db"
             engine = _create_db_engine(fallback_url)
             SessionLocal.configure(bind=engine)
             Base.metadata.create_all(bind=engine)
@@ -47,4 +51,3 @@ def get_db():
         yield db
     finally:
         db.close()
-

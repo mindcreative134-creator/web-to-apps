@@ -14,3 +14,4 @@ bcrypt
 google-auth
 requests
 httpx
+python-dotenv
