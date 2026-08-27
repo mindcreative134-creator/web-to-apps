@@ -203,6 +203,7 @@ fun createShellWebViewCallbacks(
             // if, alwaysintercept hidesystemdefault previewdialog
             val hitResult = webView.hitTestResult
             val hitType = hitResult.type
+            @Suppress("DEPRECATION")
             val isLink = hitType == WebView.HitTestResult.SRC_ANCHOR_TYPE ||
                          hitType == WebView.HitTestResult.ANCHOR_TYPE
             
@@ -238,6 +239,7 @@ fun createShellWebViewCallbacks(
                 WebView.HitTestResult.IMAGE_TYPE,
                 WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE,
                 WebView.HitTestResult.SRC_ANCHOR_TYPE,
+                @Suppress("DEPRECATION")
                 WebView.HitTestResult.ANCHOR_TYPE -> true
                 else -> false  // intercept, default select
             }

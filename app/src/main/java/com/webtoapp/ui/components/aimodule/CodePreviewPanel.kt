@@ -60,6 +60,7 @@ fun CodePreviewPanel(
 ) {
     var selectedTab by remember { mutableStateOf(CodeTab.JAVASCRIPT) }
     val colors = rememberCodeBlockColors()
+    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     
     val currentCode = when (selectedTab) {
@@ -710,6 +711,7 @@ fun SimpleCodePreview(
     modifier: Modifier = Modifier
 ) {
     val colors = rememberCodeBlockColors()
+    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val lines = code.lines()
     

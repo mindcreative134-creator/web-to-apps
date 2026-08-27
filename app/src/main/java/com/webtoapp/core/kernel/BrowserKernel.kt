@@ -60,7 +60,7 @@ object BrowserKernel {
             AppLogger.i(TAG, "Browser kernel engine loaded")
         } catch (e: UnsatisfiedLinkError) {
             AppLogger.w(TAG, "Browser kernel not available: ${e.message}")
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             AppLogger.e(TAG, "Browser kernel init failed", e)
         }
     }
@@ -145,7 +145,7 @@ object BrowserKernel {
         if (isAvailable) {
             try {
                 return nativeBuildChromeUserAgent(rawUa) ?: rawUa
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 AppLogger.w(TAG, "Native UA sanitize failed", e)
             }
         }
@@ -169,7 +169,7 @@ object BrowserKernel {
         return if (isAvailable) {
             try {
                 nativeGetKernelJs().also { cachedKernelJs = it }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 AppLogger.w(TAG, "Failed to get kernel JS", e)
                 getFallbackKernelJs()
             }

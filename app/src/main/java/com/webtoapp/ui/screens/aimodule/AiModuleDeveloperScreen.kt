@@ -72,6 +72,7 @@ fun AiModuleDeveloperScreen(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     
     // ViewModel

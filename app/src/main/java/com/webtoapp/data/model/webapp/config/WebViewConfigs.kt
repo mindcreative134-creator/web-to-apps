@@ -102,10 +102,10 @@ data class WebViewConfig(
     val fullscreenEnabled: Boolean = true,
     val downloadEnabled: Boolean = true,
     val openExternalLinks: Boolean = false,
-    val hideToolbar: Boolean = false,
-    val hideBrowserToolbar: Boolean = false,
-    val showStatusBarInFullscreen: Boolean = false,
-    val showNavigationBarInFullscreen: Boolean = false,
+    val hideToolbar: Boolean = true,
+    val hideBrowserToolbar: Boolean = true,
+    val showStatusBarInFullscreen: Boolean = true,
+    val showNavigationBarInFullscreen: Boolean = true,
     val showToolbarInFullscreen: Boolean = false,
     val landscapeMode: Boolean = false,
     val orientationMode: OrientationMode = if (landscapeMode) OrientationMode.LANDSCAPE else OrientationMode.PORTRAIT,
@@ -148,7 +148,7 @@ data class WebViewConfig(
     val performanceOptimization: Boolean = true,
     val pwaOfflineEnabled: Boolean = false,
     val pwaOfflineStrategy: String = "NETWORK_FIRST",
-    val showFloatingBackButton: Boolean = true,
+    val showFloatingBackButton: Boolean = false,
     val blockSystemNavigationGesture: Boolean = false,
     val floatingWindowConfig: FloatingWindowConfig = FloatingWindowConfig()
 )

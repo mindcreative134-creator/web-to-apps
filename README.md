@@ -294,7 +294,7 @@ git clone https://github.com/shiahonb777/web-to-app.git
 
 - **Hardening Engine**: One-click APK hardening protection
 - **Anti-Reverse**: Prevent decompilation and reverse engineering
-- **Dex Protection**: Dex file encryption protection
+- **Dex Protection**:78 Dex file encryption protection
 - **Code Obfuscation**: Code obfuscation processing
 - **Native Protection**: Native layer security protection
 - **Runtime Shield**: Anti-debugging, environment detection

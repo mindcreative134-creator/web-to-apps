@@ -341,7 +341,6 @@ private fun WebView.setupWebView(
         // JavaScript
         javaScriptCanOpenWindowsAutomatically = true
         // Support
-        databaseEnabled = true
     }
     
     webViewClient = object : WebViewClient() {
@@ -515,6 +514,7 @@ private fun DevToolsPanel(
     var scriptInput by remember { mutableStateOf("") }
     var selectedMessage by remember { mutableStateOf<ConsoleLogEntry?>(null) }
     val listState = rememberLazyListState()
+    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()) }
@@ -726,7 +726,7 @@ private fun DevToolsPanel(
                             contentColor = Color.Black
                         )
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = AppStringsProvider.current().run)
+                        Icon(Icons.Default.PlayArrow, contentDescription = AppStringsProvider.current().`run`)
                     }
                 }
             }
@@ -836,6 +836,7 @@ private fun MessageDetailDialog(
     timeFormat: SimpleDateFormat,
     onDismiss: () -> Unit
 ) {
+    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
     
@@ -962,6 +963,7 @@ private fun SourceCodeDialog(
     sourceCode: String,
     onDismiss: () -> Unit
 ) {
+    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
     

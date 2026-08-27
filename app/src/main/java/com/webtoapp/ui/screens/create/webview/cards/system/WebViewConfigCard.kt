@@ -1,5 +1,7 @@
 package com.webtoapp.ui.screens.create.webview.cards.system
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -103,12 +105,26 @@ fun WebViewConfigCard(
                 )
             }
 
-            SystemCardExpandContent(visible = expanded) {
-                Column(
-                    modifier = Modifier.padding(top = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
-                ) {
-                    AdvancedSettingsSection(
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(
+                    animationSpec = spring(
+                        dampingRatio = 0.9f,
+                        stiffness = 1200f
+                    ),
+                    clip = true
+                ) + fadeIn(animationSpec = tween(100)),
+                exit = shrinkVertically(
+                    animationSpec = tween(120),
+                    clip = true
+                ) + fadeOut(animationSpec = tween(80))
+            ) {
+                if (expanded) {
+                    Column(
+                        modifier = Modifier.padding(top = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
+                        AdvancedSettingsSection(
                         title = AppStringsProvider.current().sectionWebEngine,
                         icon = Icons.Outlined.Memory
                     ) {
@@ -296,6 +312,7 @@ fun WebViewConfigCard(
             }
         }
     }
+}
 }
 
 @Composable

@@ -107,6 +107,7 @@ fun ActivationCodeCard(
         dialogConfig.title.isNotBlank() || dialogConfig.subtitle.isNotBlank() ||
         dialogConfig.inputLabel.isNotBlank() || dialogConfig.buttonText.isNotBlank()
     ) }
+    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     var showCopiedSnackbar by remember { mutableStateOf(false) }
 
@@ -459,6 +460,7 @@ private fun EnhancedActivationCodeItem(
     code: ActivationCode,
     onDelete: () -> Unit
 ) {
+    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     var showCopiedToast by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }

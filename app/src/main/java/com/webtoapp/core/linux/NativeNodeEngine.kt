@@ -181,7 +181,7 @@ object NativeNodeEngine {
         // npm : package/bin/esbuild
         java.util.zip.GZIPInputStream(FileInputStream(tgzFile)).use { gzip ->
             org.apache.commons.compress.archivers.tar.TarArchiveInputStream(gzip).use { tar ->
-                var entry = tar.nextTarEntry
+                var entry = tar.nextEntry
                 while (entry != null) {
                     if (entry.name.endsWith("/esbuild") || entry.name == "package/bin/esbuild") {
                         FileOutputStream(outputFile).use { out ->
@@ -189,7 +189,7 @@ object NativeNodeEngine {
                         }
                         return
                     }
-                    entry = tar.nextTarEntry
+                    entry = tar.nextEntry
                 }
             }
         }

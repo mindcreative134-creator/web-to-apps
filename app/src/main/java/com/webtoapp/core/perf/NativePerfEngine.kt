@@ -63,7 +63,7 @@ object NativePerfEngine {
             AppLogger.w(TAG, "Performance engine not available: ${e.message}")
             isLoaded = true
             isAvailable = false
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             AppLogger.e(TAG, "Failed to initialize perf engine", e)
             isLoaded = true
             isAvailable = false
@@ -83,7 +83,7 @@ object NativePerfEngine {
         return if (isAvailable) {
             try {
                 nativeGetPerfJsStart().also { cachedPerfJsStart = it }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 AppLogger.w(TAG, "Failed to get perf JS start", e)
                 getFallbackPerfJsStart()
             }
@@ -101,7 +101,7 @@ object NativePerfEngine {
         return if (isAvailable) {
             try {
                 nativeGetPerfJsEnd().also { cachedPerfJsEnd = it }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 AppLogger.w(TAG, "Failed to get perf JS end", e)
                 getFallbackPerfJsEnd()
             }
@@ -118,7 +118,7 @@ object NativePerfEngine {
         return if (isAvailable) {
             try {
                 nativeGetPerfCss().also { cachedPerfCss = it }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 AppLogger.w(TAG, "Failed to get perf CSS", e)
                 ""
             }
@@ -156,7 +156,7 @@ object NativePerfEngine {
                     }
                 }
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             AppLogger.w(TAG, "Perf injection failed (phase=$phase)", e)
         }
     }
@@ -171,7 +171,7 @@ object NativePerfEngine {
         if (!isAvailable) return extractHostFallback(url)
         return try {
             nativeExtractHost(url)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             extractHostFallback(url)
         }
     }
@@ -183,7 +183,7 @@ object NativePerfEngine {
         if (!isAvailable) return getMimeTypeFallback(path)
         return try {
             nativeGetMimeType(path) ?: "application/octet-stream"
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             getMimeTypeFallback(path)
         }
     }
@@ -196,7 +196,7 @@ object NativePerfEngine {
         if (!isAvailable) return checkUrlSchemeFallback(url)
         return try {
             nativeCheckUrlScheme(url)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             checkUrlSchemeFallback(url)
         }
     }
@@ -209,7 +209,7 @@ object NativePerfEngine {
         if (!isAvailable) return -1
         return try {
             nativeMatchHostSuffix(url, suffixes)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             -1
         }
     }
@@ -224,7 +224,7 @@ object NativePerfEngine {
         if (!isAvailable) return null
         return try {
             nativeMmapRead(path)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             AppLogger.w(TAG, "mmap read failed: $path", e)
             null
         }
@@ -240,7 +240,7 @@ object NativePerfEngine {
         if (!isAvailable) return null
         return try {
             nativeGetMemoryInfo()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             null
         }
     }

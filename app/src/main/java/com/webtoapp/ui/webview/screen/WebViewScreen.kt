@@ -805,6 +805,7 @@ fun WebViewScreen(
                 // if, alwaysintercept hidesystemdefault previewdialog
                 val hitResult = webView.hitTestResult
                 val hitType = hitResult.type
+                @Suppress("DEPRECATION")
                 val isLink = hitType == WebView.HitTestResult.SRC_ANCHOR_TYPE ||
                              hitType == WebView.HitTestResult.ANCHOR_TYPE
                 
@@ -846,6 +847,7 @@ fun WebViewScreen(
                     WebView.HitTestResult.IMAGE_TYPE,
                     WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE,
                     WebView.HitTestResult.SRC_ANCHOR_TYPE,
+                    @Suppress("DEPRECATION")
                     WebView.HitTestResult.ANCHOR_TYPE -> true
                     else -> false  // intercept, default select
                 }
@@ -932,15 +934,14 @@ fun WebViewScreen(
         }
     }
     
-    // Yes hide( mode) - mode alwaysdisplay
-    val hideToolbar = !isTestMode && webApp?.webViewConfig?.hideToolbar == true
-    val hideBrowserToolbar = !isTestMode && webApp?.webViewConfig?.hideBrowserToolbar == true
-    // mode displaytop
+    // Hide toolbar by default for a clean, pure native app look
+    val hideToolbar = !isTestMode && (webApp?.webViewConfig?.hideToolbar != false)
+    val hideBrowserToolbar = !isTestMode && (webApp?.webViewConfig?.hideBrowserToolbar != false)
+    // Only display top toolbar in extension test mode or if explicitly requested in fullscreen settings
     val showToolbarInPreview = when {
         isTestMode -> true
-        hideBrowserToolbar -> false
-        hideToolbar -> webApp?.webViewConfig?.showToolbarInFullscreen == true
-        else -> true
+        hideBrowserToolbar || hideToolbar -> webApp?.webViewConfig?.showToolbarInFullscreen == true
+        else -> false
     }
     
     LaunchedEffect(hideToolbar) {
@@ -959,7 +960,7 @@ fun WebViewScreen(
                     title = {
                         Column {
                             Text(
-                                text = if (isTestMode) "" else pageTitle.ifEmpty { webApp?.name ?: "WebApp" },
+                                text = if (isTestMode) "" else webApp?.name?.ifEmpty { pageTitle }.takeIf { !it.isNullOrEmpty() } ?: pageTitle.ifEmpty { "WebApp" },
                                 style = MaterialTheme.typography.titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -971,36 +972,12 @@ fun WebViewScreen(
                                     color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1
                                 )
-                            } else if (currentUrl.isNotEmpty()) {
-                                Text(
-                                    text = currentUrl,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             }
                         }
                     },
                     navigationIcon = {
-                        if (canGoBack) {
-                            IconButton(onClick = {
-                                webViewRef?.let { wv ->
-                                    val list = wv.copyBackForwardList()
-                                    val prev = list.getItemAtIndex(list.currentIndex - 1)?.url
-                                    if (prev == "about:blank") {
-                                        (context as? AppCompatActivity)?.finish()
-                                    } else {
-                                        wv.goBack()
-                                    }
-                                }
-                            }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-                            }
-                        } else {
-                            IconButton(onClick = { (context as? AppCompatActivity)?.finish() }) {
-                                Icon(Icons.Default.Close, "Close")
-                            }
+                        IconButton(onClick = { (context as? AppCompatActivity)?.finish() }) {
+                            Icon(Icons.Default.Close, "Close")
                         }
                     },
                     actions = {
@@ -1035,36 +1012,6 @@ fun WebViewScreen(
                                 expanded = showToolbarMenu,
                                 onDismissRequest = { showToolbarMenu = false }
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text(AppStringsProvider.current().goBack) },
-                                    onClick = {
-                                        showToolbarMenu = false
-                                        webViewRef?.let { wv ->
-                                            val list = wv.copyBackForwardList()
-                                            val prev = list.getItemAtIndex(list.currentIndex - 1)?.url
-                                            if (prev == "about:blank") {
-                                                (context as? AppCompatActivity)?.finish()
-                                            } else {
-                                                wv.goBack()
-                                            }
-                                        }
-                                    },
-                                    enabled = canGoBack,
-                                    leadingIcon = {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null)
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(AppStringsProvider.current().goForward) },
-                                    onClick = {
-                                        showToolbarMenu = false
-                                        webViewRef?.goForward()
-                                    },
-                                    enabled = canGoForward,
-                                    leadingIcon = {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowForward, null)
-                                    }
-                                )
                                 DropdownMenuItem(
                                     text = { Text(AppStringsProvider.current().refresh) },
                                     onClick = {

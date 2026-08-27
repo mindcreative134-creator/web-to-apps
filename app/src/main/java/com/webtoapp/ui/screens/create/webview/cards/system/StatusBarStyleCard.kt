@@ -18,10 +18,11 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ import com.webtoapp.data.model.WebViewConfig
 import com.webtoapp.ui.components.EnhancedElevatedCard
 import com.webtoapp.ui.components.StatusBarConfigCard
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatusBarStyleCard(
     webViewConfig: WebViewConfig,
@@ -87,7 +89,7 @@ fun StatusBarStyleCard(
                 Column {
                     Spacer(modifier = Modifier.height(12.dp))
                     var selectedTab by remember { mutableIntStateOf(0) }
-                    TabRow(
+                    PrimaryTabRow(
                         selectedTabIndex = selectedTab,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)),
                         containerColor = MaterialTheme.colorScheme.surfaceVariant

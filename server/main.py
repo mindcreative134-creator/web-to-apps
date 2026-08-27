@@ -264,11 +264,13 @@ from app.routers.projects import router as projects_router
 from app.routers.sdk import router as sdk_router
 from app.routers.user import router as user_router
 from app.routers.client import router as client_router
+from app.routers.app_store import router as app_store_router
 
 # Include routers
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(user_router, prefix="/api/v1")
 app.include_router(client_router, prefix="/api/v1")
+app.include_router(app_store_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
 app.include_router(projects_router, prefix="/api/v1")
 app.include_router(sdk_router, prefix="/api/v1")

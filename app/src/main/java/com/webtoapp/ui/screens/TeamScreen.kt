@@ -168,7 +168,7 @@ fun TeamScreen(onBack: (() -> Unit)? = null) {
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // ── Tab Row: My Teams | Discover ──
-                TabRow(
+                PrimaryTabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.primary,

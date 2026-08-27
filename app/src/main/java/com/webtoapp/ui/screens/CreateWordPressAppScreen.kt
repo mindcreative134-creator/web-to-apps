@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -153,33 +152,31 @@ fun CreateWordPressAppScreen(
                             withContext(Dispatchers.IO) {
                                 try {
                                     val projectDir = WordPressManager.getProjectDir(context, newProjectId)
-                                    if (projectDir != null) {
-                                        // Detect themes
-                                        val themesDir = File(projectDir, "wp-content/themes")
-                                        if (themesDir.exists() && themesDir.isDirectory) {
-                                            detectedThemes = themesDir.listFiles()
-                                                ?.filter { it.isDirectory }
-                                                ?.map { it.name }
-                                                ?: emptyList()
-                                            activeTheme = detectedThemes.firstOrNull { it != "index.php" }
-                                        }
-                                        
-                                        // Detect plugins
-                                        val pluginsDir = File(projectDir, "wp-content/plugins")
-                                        if (pluginsDir.exists() && pluginsDir.isDirectory) {
-                                            detectedPlugins = pluginsDir.listFiles()
-                                                ?.filter { it.isDirectory && it.name != "index.php" }
-                                                ?.map { it.name }
-                                                ?: emptyList()
-                                        }
-                                        
-                                        // WP version
-                                        val versionFile = File(projectDir, "wp-includes/version.php")
-                                        if (versionFile.exists()) {
-                                            val content = versionFile.readText()
-                                            val versionMatch = Regex("""\${'$'}wp_version\s*=\s*'([^']+)'""").find(content)
-                                            wpVersion = versionMatch?.groupValues?.get(1)
-                                        }
+                                    // Detect themes
+                                    val themesDir = File(projectDir, "wp-content/themes")
+                                    if (themesDir.exists() && themesDir.isDirectory) {
+                                        detectedThemes = themesDir.listFiles()
+                                            ?.filter { it.isDirectory }
+                                            ?.map { it.name }
+                                            ?: emptyList()
+                                        activeTheme = detectedThemes.firstOrNull { it != "index.php" }
+                                    }
+                                    
+                                    // Detect plugins
+                                    val pluginsDir = File(projectDir, "wp-content/plugins")
+                                    if (pluginsDir.exists() && pluginsDir.isDirectory) {
+                                        detectedPlugins = pluginsDir.listFiles()
+                                            ?.filter { it.isDirectory && it.name != "index.php" }
+                                            ?.map { it.name }
+                                            ?: emptyList()
+                                    }
+                                    
+                                    // WP version
+                                    val versionFile = File(projectDir, "wp-includes/version.php")
+                                    if (versionFile.exists()) {
+                                        val content = versionFile.readText()
+                                        val versionMatch = Regex("""\${'$'}wp_version\s*=\s*'([^']+)'""").find(content)
+                                        wpVersion = versionMatch?.groupValues?.get(1)
                                     }
                                 } catch (e: Exception) {
                                     // Failed to detect project content

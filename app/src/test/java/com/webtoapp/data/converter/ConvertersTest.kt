@@ -30,7 +30,7 @@ class ConvertersTest {
         assertThat(config.javaScriptEnabled).isFalse()
         assertThat(config.userAgentMode).isEqualTo(UserAgentMode.CHROME_DESKTOP)
         assertThat(config.domStorageEnabled).isTrue()
-        assertThat(config.hideToolbar).isFalse()
+        assertThat(config.hideToolbar).isTrue()
         assertThat(config.zoomEnabled).isTrue()
     }
 

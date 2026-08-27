@@ -247,9 +247,9 @@ object PwaAnalyzer {
                 if (src.isNotBlank()) {
                     icons.add(PwaIcon(
                         src = resolveUrl(baseUrl, src),
-                        sizes = iconJson.optString("sizes", null),
-                        type = iconJson.optString("type", null),
-                        purpose = iconJson.optString("purpose", null)
+                        sizes = iconJson.optStringOrNull("sizes"),
+                        type = iconJson.optStringOrNull("type"),
+                        purpose = iconJson.optStringOrNull("purpose")
                     ))
                 }
             }

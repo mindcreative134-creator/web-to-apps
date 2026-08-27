@@ -424,7 +424,7 @@ private fun SampleProjectItem(
         ) {
             Icon(
                 Icons.Default.PlayArrow,
-                contentDescription = AppStringsProvider.current().run,
+                contentDescription = AppStringsProvider.current().`run`,
                 tint = frameworkColor,
                 modifier = Modifier.size(20.dp)
             )

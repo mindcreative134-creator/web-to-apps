@@ -79,7 +79,7 @@ fun StatsScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 // Tab switch
-                TabRow(selectedTabIndex = selectedTab) {
+                PrimaryTabRow(selectedTabIndex = selectedTab) {
                     tabs.forEachIndexed { index, title ->
                         Tab(
                             selected = selectedTab == index,

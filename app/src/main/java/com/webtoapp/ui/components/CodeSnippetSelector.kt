@@ -344,6 +344,7 @@ fun CodeSnippetPreviewDialog(
     onInsert: () -> Unit
 ) {
     var copied by remember { mutableStateOf(false) }
+    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     
     Dialog(

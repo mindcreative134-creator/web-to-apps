@@ -231,7 +231,7 @@ private fun TypedSampleProjectItem(
         ) {
             Icon(
                 Icons.Default.PlayArrow,
-                contentDescription = AppStringsProvider.current().run,
+                contentDescription = AppStringsProvider.current().`run`,
                 tint = sampleColor,
                 modifier = Modifier.size(20.dp)
             )

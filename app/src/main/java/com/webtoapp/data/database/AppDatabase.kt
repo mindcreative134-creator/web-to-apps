@@ -53,8 +53,9 @@ fun createAppDatabase(context: Context): AppDatabase {
             AppDatabaseMigrations.MIGRATION_31_32,
             AppDatabaseMigrations.MIGRATION_32_33,
             AppDatabaseMigrations.MIGRATION_33_34,
+            AppDatabaseMigrations.MIGRATION_34_35,
         )
-        .fallbackToDestructiveMigration()
+        .fallbackToDestructiveMigration(dropAllTables = true)
         .build()
 }
 

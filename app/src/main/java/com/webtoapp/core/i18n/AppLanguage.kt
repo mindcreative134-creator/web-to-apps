@@ -13,9 +13,9 @@ enum class AppLanguage(
     val isRtl: Boolean = false
 ) {
     ENGLISH("en", "English", "English", Locale.ENGLISH),
-    HINDI("hi", "Hindi", "हिन्दी", Locale("hi")),
+    HINDI("hi", "Hindi", "हिन्दी", Locale.forLanguageTag("hi")),
     CHINESE("zh", "Chinese", "", Locale.CHINESE),
-    ARABIC("ar", "Arabic", "العربية", Locale("ar"), isRtl = true);
+    ARABIC("ar", "Arabic", "العربية", Locale.forLanguageTag("ar"), isRtl = true);
 
     companion object {
         fun fromCode(code: String): AppLanguage {

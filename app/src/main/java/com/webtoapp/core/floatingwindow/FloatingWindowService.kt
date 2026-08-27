@@ -203,11 +203,14 @@ class FloatingWindowService : Service() {
             .setContentText(content)
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setOngoing(true)
-            .addAction(
-                android.R.drawable.ic_menu_close_clear_cancel,
-                AppStringsProvider.current().floatingWindowClose,
-                dismissPendingIntent
-            )
+            .apply {
+                @Suppress("DEPRECATION")
+                addAction(
+                    android.R.drawable.ic_menu_close_clear_cancel,
+                    AppStringsProvider.current().floatingWindowClose,
+                    dismissPendingIntent
+                )
+            }
             .build()
     }
 }

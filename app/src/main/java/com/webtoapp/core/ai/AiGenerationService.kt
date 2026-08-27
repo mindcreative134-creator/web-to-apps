@@ -12,7 +12,9 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import com.webtoapp.core.logging.AppLogger
+import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.webtoapp.R
 import com.webtoapp.core.ai.coding.HtmlAgentEvent
 import com.webtoapp.core.ai.coding.AiCodingAgent
@@ -22,6 +24,7 @@ import com.webtoapp.core.ai.coding.SessionConfig
 import com.webtoapp.ui.MainActivity
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 /**
  * AI generation foreground service
  *
@@ -86,7 +89,13 @@ class AiGenerationService : Service() {
     
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         AppLogger.w(TAG, "Service started")
-        startForeground(NOTIFICATION_ID, createNotification(AppStringsProvider.current().aiGenerationServiceRunning))
+        val notification = createNotification(AppStringsProvider.current().aiGenerationServiceRunning)
+        val foregroundType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, foregroundType)
         return START_STICKY
     }
     
@@ -112,6 +121,7 @@ class AiGenerationService : Service() {
     /**
      * Start an AI generation task
      */
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun startGeneration(
         requirement: String,
         currentHtml: String?,

@@ -484,15 +484,11 @@ object PerformanceOptimizer {
         }
     });
     
-    // 4.  + 
+    // 4. PerformanceObserver for long tasks (silent tracking)
     if ('PerformanceObserver' in window) {
         try {
             var longTaskObserver = new PerformanceObserver(function(list) {
-                list.getEntries().forEach(function(entry) {
-                    if (entry.duration > 100) {
-                        console.warn('[WTA Perf] Long task detected:', entry.duration.toFixed(0) + 'ms');
-                    }
-                });
+                // Silent observer
             });
             longTaskObserver.observe({ entryTypes: ['longtask'] });
         } catch(e) { /* PerformanceObserver not supported */ }

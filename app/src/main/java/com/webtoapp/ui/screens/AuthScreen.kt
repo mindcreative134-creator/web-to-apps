@@ -573,7 +573,7 @@ fun AuthScreen(
                                             .height(52.dp),
                                         shape = RoundedCornerShape(12.dp),
                                         enabled = !googleLoading && loginState !is FormState.Loading,
-                                        border = ButtonDefaults.outlinedButtonBorder
+                                        border = ButtonDefaults.outlinedButtonBorder(enabled = !googleLoading && loginState !is FormState.Loading)
                                     ) {
                                         if (googleLoading) {
                                             CircularProgressIndicator(

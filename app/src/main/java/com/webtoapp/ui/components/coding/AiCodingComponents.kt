@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
@@ -269,6 +270,7 @@ fun MessageBubble(
 
 
 // Code blocks tab container
+@Suppress("DEPRECATION")
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CodeBlocksTabContainer(
@@ -653,7 +655,7 @@ fun ChatInputArea(value: String, onValueChange: (String) -> Unit, images: List<S
                 Surface(shape = CircleShape, color = if (value.isNotBlank() && !isLoading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(44.dp).clickable(enabled = value.isNotBlank() && !isLoading) { onSend() }, shadowElevation = if (value.isNotBlank() && !isLoading) 4.dp else 0.dp) {
                     Box(contentAlignment = Alignment.Center) {
                         if (isLoading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
-                        else Icon(Icons.Default.Send, contentDescription = AppStringsProvider.current().btnSend, tint = if (value.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.outline, modifier = Modifier.size(22.dp))
+                        else Icon(Icons.AutoMirrored.Filled.Send, contentDescription = AppStringsProvider.current().btnSend, tint = if (value.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.outline, modifier = Modifier.size(22.dp))
                     }
                 }
             }

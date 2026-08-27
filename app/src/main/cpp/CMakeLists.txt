@@ -1,22 +1,20 @@
 # CMakeLists.txt for WebToApp Crypto Engine
 
-cmake_minimum_required(VERSION 3.22.1)
+cmake_minimum_required(VERSION 3.18.1)
 
 project("crypto_engine")
 
-#  C++ 
+# Set C++ standard
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 function(enable_16kb_page_support target_name)
-    #  16 KB ELF ， Android 15+ 。
-    target_link_options(${target_name} PRIVATE "-Wl,-z,max-page-size=16384")
+    if(ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64")
+        target_link_options(${target_name} PRIVATE "-Wl,-z,max-page-size=16384")
+    endif()
 endfunction()
 
-# （crypto_engine ）
-# ： add_compile_options， node_bridge  JNI 
-
-# 
+# crypto_engine module
 set(CRYPTO_SOURCES
     crypto_engine.cpp
     anti_debug.cpp
@@ -24,7 +22,6 @@ set(CRYPTO_SOURCES
     aes_gcm.cpp
 )
 
-# 
 add_library(
     crypto_engine
     SHARED
@@ -32,7 +29,7 @@ add_library(
 )
 enable_16kb_page_support(crypto_engine)
 
-# crypto_engine ：、
+# crypto_engine compilation options
 target_compile_options(crypto_engine PRIVATE
     -fvisibility=hidden
     -ffunction-sections
@@ -42,7 +39,7 @@ target_compile_options(crypto_engine PRIVATE
 )
 
 # ==================== Node.js Bridge ====================
-# JNI ： dlopen  libnode.so  node::Start()
+# JNI Bridge for Node.js interaction
 add_library(
     node_bridge
     SHARED
@@ -50,26 +47,25 @@ add_library(
 )
 enable_16kb_page_support(node_bridge)
 
-#  Android 
+# Find Android log library
 find_library(
     log-lib
     log
 )
 
-# 
+# Link log library to crypto_engine
 target_link_libraries(
     crypto_engine
     ${log-lib}
 )
 
-# crypto_engine  strip 
+# Strip symbols for crypto_engine
 set_target_properties(crypto_engine PROPERTIES
     LINK_FLAGS "-Wl,--gc-sections -Wl,--strip-all"
 )
 
-# ==================== Optimized Crypto () ====================
-# :  S-Box,  PBKDF2-HMAC-SHA256 (RFC 2898),
-#       HKDF (RFC 5869), HMAC-SHA256 (RFC 2104), 4x CTR 
+# ==================== Optimized Crypto ====================
+# Optimized crypto implementations: S-Box, PBKDF2-HMAC-SHA256, HKDF, HMAC-SHA256
 add_library(
     crypto_optimized
     SHARED
@@ -98,13 +94,12 @@ set_target_properties(crypto_optimized PROPERTIES
     LINK_FLAGS "-Wl,--gc-sections -Wl,--strip-all"
 )
 
-
 target_link_libraries(
     node_bridge
     ${log-lib}
 )
 
-# node_bridge ： JNI （ -fvisibility=hidden）
+# Compilation options for node_bridge
 target_compile_options(node_bridge PRIVATE
     -ffunction-sections
     -fdata-sections
@@ -112,13 +107,13 @@ target_compile_options(node_bridge PRIVATE
     -DNDEBUG
 )
 
-# node_bridge  gc-sections， strip（ JNI ）
+# GC sections for node_bridge
 set_target_properties(node_bridge PROPERTIES
     LINK_FLAGS "-Wl,--gc-sections"
 )
 
-# ==================== Hardware Control () ====================
-# JNI ： sysfs / ioctl / input  Android API
+# ==================== Hardware Control ====================
+# Hardware control via sysfs / ioctl / input
 add_library(
     hardware_control
     SHARED
@@ -126,10 +121,8 @@ add_library(
 )
 enable_16kb_page_support(hardware_control)
 
-#  C11 
 set_property(TARGET hardware_control PROPERTY C_STANDARD 11)
 
-# ： JNI ，
 target_compile_options(hardware_control PRIVATE
     -ffunction-sections
     -fdata-sections
@@ -139,20 +132,19 @@ target_compile_options(hardware_control PRIVATE
     -Wextra
 )
 
-#  log (Android ) + m (: sin/cos/sqrt)
+# Link log and math libraries
 target_link_libraries(
     hardware_control
     ${log-lib}
     m
 )
 
-#  gc-sections， JNI 
 set_target_properties(hardware_control PROPERTIES
     LINK_FLAGS "-Wl,--gc-sections"
 )
 
-# ==================== APK Optimizer (APK ) ====================
-# C  ZIP  + ， APK
+# ==================== APK Optimizer ====================
+# ZIP and APK structure optimization
 add_library(
     apk_optimizer
     SHARED
@@ -160,13 +152,11 @@ add_library(
 )
 enable_16kb_page_support(apk_optimizer)
 
-#  C11 
 set_property(TARGET apk_optimizer PROPERTY C_STANDARD 11)
 
-#  zlib (Android NDK )
+# Find zlib
 find_library(z-lib z)
 
-# ： (-Os) +  + LTO
 target_compile_options(apk_optimizer PRIVATE
     -fvisibility=hidden
     -ffunction-sections
@@ -178,20 +168,18 @@ target_compile_options(apk_optimizer PRIVATE
     -flto
 )
 
-#  zlib (DEFLATE ) + log (Android )
 target_link_libraries(
     apk_optimizer
     ${log-lib}
     ${z-lib}
 )
 
-# LTO + gc-sections + strip ()
 set_target_properties(apk_optimizer PROPERTIES
     LINK_FLAGS "-Wl,--gc-sections -Wl,--strip-all -flto"
 )
 
-# ==================== Performance Engine () ====================
-# C ：URL 、MIME 、mmap I/O、 JS 
+# ==================== Performance Engine ====================
+# URL/MIME processing, mmap I/O, JS optimization
 add_library(
     perf_engine
     SHARED
@@ -201,7 +189,6 @@ enable_16kb_page_support(perf_engine)
 
 set_property(TARGET perf_engine PROPERTY C_STANDARD 11)
 
-# -O3  ()
 target_compile_options(perf_engine PRIVATE
     -fvisibility=hidden
     -ffunction-sections
@@ -221,8 +208,8 @@ set_target_properties(perf_engine PROPERTIES
     LINK_FLAGS "-Wl,--gc-sections -Wl,--strip-all"
 )
 
-# ==================== System Optimizer () ====================
-# C ：CPU 、、OOM 、I/O 、
+# ==================== System Optimizer ====================
+# CPU, OOM, and I/O optimization
 add_library(
     sys_optimizer
     SHARED
@@ -232,7 +219,6 @@ enable_16kb_page_support(sys_optimizer)
 
 set_property(TARGET sys_optimizer PROPERTY C_STANDARD 11)
 
-# -O3 
 target_compile_options(sys_optimizer PRIVATE
     -fvisibility=hidden
     -ffunction-sections
@@ -252,8 +238,8 @@ set_target_properties(sys_optimizer PROPERTIES
     LINK_FLAGS "-Wl,--gc-sections -Wl,--strip-all"
 )
 
-# ==================== Browser Kernel () ====================
-#  WebView : navigator/chrome/WebGL/Permissions/Error stack 
+# ==================== Browser Kernel ====================
+# WebView patches: navigator, chrome, WebGL, Permissions, Error stack
 add_library(
     browser_kernel
     SHARED
@@ -263,7 +249,6 @@ enable_16kb_page_support(browser_kernel)
 
 set_property(TARGET browser_kernel PROPERTY C_STANDARD 11)
 
-# -Os  (,  -O3 )
 target_compile_options(browser_kernel PRIVATE
     -fvisibility=hidden
     -ffunction-sections

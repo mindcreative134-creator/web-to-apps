@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -318,6 +319,7 @@ internal fun SessionDrawerContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TemplatesSheetContent(
     templates: List<StyleTemplate>,
@@ -373,7 +375,7 @@ internal fun TemplatesSheetContent(
         Spacer(modifier = Modifier.height(16.dp))
         
         // label
-        TabRow(
+        PrimaryTabRow(
             selectedTabIndex = selectedTab,
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.primary
@@ -455,6 +457,7 @@ internal fun TemplatesSheetContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TutorialSheetContent(
     chapters: List<AiCodingTutorial.TutorialChapter>,
@@ -527,7 +530,7 @@ internal fun TutorialSheetContent(
                                     color = MaterialTheme.colorScheme.primaryContainer
                                 ) {
                                     Icon(
-                                        Icons.Outlined.MenuBook, 
+                                        Icons.AutoMirrored.Outlined.MenuBook, 
                                         null,
                                         modifier = Modifier.padding(8.dp),
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer
@@ -587,7 +590,7 @@ internal fun TutorialSheetContent(
                 Spacer(modifier = Modifier.height(12.dp))
                 
                 // label
-                ScrollableTabRow(
+                PrimaryScrollableTabRow(
                     selectedTabIndex = selectedSectionIndex,
                     edgePadding = 0.dp
                 ) {

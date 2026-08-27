@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -671,7 +672,7 @@ private fun AlignmentStep(
                         enabled = canUndo
                     ) {
                         Icon(
-                            Icons.Default.KeyboardArrowLeft,
+                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             com.webtoapp.core.i18n.AppStringsProvider.current().undo,
                             tint = if (canUndo) 
                                 MaterialTheme.colorScheme.primary 
@@ -750,7 +751,7 @@ private fun AlignmentStep(
                         enabled = canRedo
                     ) {
                         Icon(
-                            Icons.Default.KeyboardArrowRight,
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             com.webtoapp.core.i18n.AppStringsProvider.current().redo,
                             tint = if (canRedo) 
                                 MaterialTheme.colorScheme.primary 

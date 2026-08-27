@@ -1,22 +1,38 @@
 package com.webtoapp.ui.screens.create.webview.cards.system
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AdsClick
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.ViewCarousel
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.webtoapp.core.i18n.AppStringsProvider
 import com.webtoapp.data.model.webapp.config.AdConfig
+import com.webtoapp.ui.animation.CardCollapseTransition
+import com.webtoapp.ui.animation.CardExpandTransition
 import com.webtoapp.ui.components.EnhancedElevatedCard
 import com.webtoapp.ui.components.PremiumSwitch
 import com.webtoapp.ui.components.PremiumTextField
@@ -30,27 +46,40 @@ fun AdMobCard(
 ) {
     val adConfig = editState.adConfig
     val strings = AppStringsProvider.current()
+    val isDark = com.webtoapp.ui.theme.LocalIsDarkTheme.current
 
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
+            // Header Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     SystemCardFeatureIcon(
                         icon = Icons.Outlined.AdsClick,
                         enabled = editState.adsEnabled
                     )
                     Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = strings.admobSettings,
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Column {
+                        Text(
+                            text = strings.admobSettings,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = strings.admobHint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
+                    }
                 }
                 PremiumSwitch(
                     checked = editState.adsEnabled,
@@ -58,110 +87,174 @@ fun AdMobCard(
                 )
             }
 
-            SystemCardExpandContent(visible = editState.adsEnabled) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(
-                        text = strings.admobHint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
+            // Expandable content
+            AnimatedVisibility(
+                visible = editState.adsEnabled,
+                enter = CardExpandTransition,
+                exit = CardCollapseTransition
+            ) {
+                Column(
+                    modifier = Modifier.padding(top = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // AdMob App ID (always required)
                     PremiumTextField(
                         value = adConfig.appId,
                         onValueChange = { onConfigChange(adConfig.copy(appId = it.trim())) },
                         label = { Text(strings.admobAppId) },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        singleLine = true,
+                        placeholder = { Text("ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX") }
                     )
 
-                    // Banner
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    )
+
+                    // Banner Ad Section
+                    AdTypeSection(
+                        icon = Icons.Outlined.ViewCarousel,
+                        title = strings.enableBannerAds,
+                        enabled = adConfig.bannerEnabled,
+                        isDark = isDark,
+                        onToggle = { onConfigChange(adConfig.copy(bannerEnabled = it)) }
+                    ) {
+                        PremiumTextField(
+                            value = adConfig.bannerId,
+                            onValueChange = { onConfigChange(adConfig.copy(bannerId = it.trim())) },
+                            label = { Text(strings.admobBannerId) },
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = strings.enableBannerAds,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            PremiumSwitch(
-                                checked = adConfig.bannerEnabled,
-                                onCheckedChange = { onConfigChange(adConfig.copy(bannerEnabled = it)) }
-                            )
-                        }
-                        if (adConfig.bannerEnabled) {
-                            PremiumTextField(
-                                value = adConfig.bannerId,
-                                onValueChange = { onConfigChange(adConfig.copy(bannerId = it.trim())) },
-                                label = { Text(strings.admobBannerId) },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
-                            )
-                        }
+                            singleLine = true,
+                            placeholder = { Text("ca-app-pub-XXXXXXXX/XXXXXXXXXX") }
+                        )
                     }
 
-                    // Interstitial
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
+                    // Interstitial Ad Section
+                    AdTypeSection(
+                        icon = Icons.Outlined.OpenInFull,
+                        title = strings.enableInterstitialAds,
+                        enabled = adConfig.interstitialEnabled,
+                        isDark = isDark,
+                        onToggle = { onConfigChange(adConfig.copy(interstitialEnabled = it)) }
+                    ) {
+                        PremiumTextField(
+                            value = adConfig.interstitialId,
+                            onValueChange = { onConfigChange(adConfig.copy(interstitialId = it.trim())) },
+                            label = { Text(strings.admobInterstitialId) },
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = strings.enableInterstitialAds,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            PremiumSwitch(
-                                checked = adConfig.interstitialEnabled,
-                                onCheckedChange = { onConfigChange(adConfig.copy(interstitialEnabled = it)) }
-                            )
-                        }
-                        if (adConfig.interstitialEnabled) {
-                            PremiumTextField(
-                                value = adConfig.interstitialId,
-                                onValueChange = { onConfigChange(adConfig.copy(interstitialId = it.trim())) },
-                                label = { Text(strings.admobInterstitialId) },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
-                            )
-                        }
+                            singleLine = true,
+                            placeholder = { Text("ca-app-pub-XXXXXXXX/XXXXXXXXXX") }
+                        )
                     }
 
-                    // Splash (App Open)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
+                    // Splash (App Open) Ad Section
+                    AdTypeSection(
+                        icon = Icons.Outlined.Campaign,
+                        title = strings.enableSplashAds,
+                        enabled = adConfig.splashEnabled,
+                        isDark = isDark,
+                        onToggle = { onConfigChange(adConfig.copy(splashEnabled = it)) }
+                    ) {
+                        PremiumTextField(
+                            value = adConfig.splashId,
+                            onValueChange = { onConfigChange(adConfig.copy(splashId = it.trim())) },
+                            label = { Text(strings.admobSplashId) },
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = strings.enableSplashAds,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            PremiumSwitch(
-                                checked = adConfig.splashEnabled,
-                                onCheckedChange = { onConfigChange(adConfig.copy(splashEnabled = it)) }
-                            )
-                        }
-                        if (adConfig.splashEnabled) {
-                            PremiumTextField(
-                                value = adConfig.splashId,
-                                onValueChange = { onConfigChange(adConfig.copy(splashId = it.trim())) },
-                                label = { Text(strings.admobSplashId) },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
-                            )
-                            PremiumTextField(
-                                value = adConfig.splashDuration.toString(),
-                                onValueChange = { val dur = it.toIntOrNull() ?: 0; onConfigChange(adConfig.copy(splashDuration = dur)) },
-                                label = { Text(strings.admobSplashDuration) },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
-                            )
-                        }
+                            singleLine = true,
+                            placeholder = { Text("ca-app-pub-XXXXXXXX/XXXXXXXXXX") }
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        PremiumTextField(
+                            value = if (adConfig.splashDuration == 0) "" else adConfig.splashDuration.toString(),
+                            onValueChange = { input ->
+                                val dur = input.toIntOrNull() ?: 3
+                                onConfigChange(adConfig.copy(splashDuration = dur))
+                            },
+                            label = { Text(strings.admobSplashDuration) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            placeholder = { Text("3") }
+                        )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Individual ad type row with toggle + animated ID field.
+ */
+@Composable
+private fun AdTypeSection(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    enabled: Boolean,
+    isDark: Boolean,
+    onToggle: (Boolean) -> Unit,
+    content: @Composable () -> Unit
+) {
+    val sectionBg = if (isDark) {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(sectionBg)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.08f)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = if (enabled) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            PremiumSwitch(
+                checked = enabled,
+                onCheckedChange = onToggle
+            )
+        }
+
+        // Animated expand for ID input field
+        AnimatedVisibility(
+            visible = enabled,
+            enter = CardExpandTransition,
+            exit = CardCollapseTransition
+        ) {
+            Column(modifier = Modifier.padding(top = 4.dp)) {
+                content()
             }
         }
     }

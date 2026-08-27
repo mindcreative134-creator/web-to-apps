@@ -517,8 +517,7 @@ private fun formatResultValue(result: Any?): String {
         is String -> if (result.length > 500) "${result.take(500)}..." else result
         is Boolean -> if (result) "[PASS] " else "[FAIL] "
         is Map<*, *> -> {
-            val map = result as Map<String, Any?>
-            map.entries.joinToString("\n") { (k, v) -> "$k: $v" }
+            result.entries.joinToString("\n") { (k, v) -> "$k: $v" }
         }
         is List<*> -> result.joinToString("\n")
         else -> result.toString()

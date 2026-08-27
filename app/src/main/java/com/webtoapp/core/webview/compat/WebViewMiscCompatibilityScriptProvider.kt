@@ -37,7 +37,6 @@ internal class WebViewMiscCompatibilityScriptProvider {
                     this.elements = [];
                 };
             }
-            console.log('[WebToApp] Compatibility fixes loaded');
         })();
     """.trimIndent()
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -196,7 +197,7 @@ fun IsolationConfigCard(
                             IsolationOption(
                                 title = AppStringsProvider.current().audioProtection,
                                 description = AppStringsProvider.current().audioProtectionHint,
-                                icon = Icons.Outlined.VolumeUp,
+                                icon = Icons.AutoMirrored.Outlined.VolumeUp,
                                 checked = config.protectAudio,
                                 onCheckedChange = { onConfigChange(config.copy(protectAudio = it)) }
                             )

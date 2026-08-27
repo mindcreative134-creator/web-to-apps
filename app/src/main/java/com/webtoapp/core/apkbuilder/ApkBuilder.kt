@@ -692,7 +692,7 @@ class ApkBuilder(private val context: Context) {
                         }
                         
                         // Note: brief English comment.
-                        iconBitmap != null && (ApkEntryPolicy.isIconEntry(entry.name) || discoveredOldIconPaths.contains(entry.name)) -> {
+                        (ApkEntryPolicy.isIconEntry(entry.name) || discoveredOldIconPaths.contains(entry.name)) -> {
                             // Note: brief English comment.
                             // Note: brief English comment.
                             // Note: brief English comment.
@@ -815,18 +815,16 @@ class ApkBuilder(private val context: Context) {
                 }
                 
                 // If have icon but no PNG icon files in APK, add them
-                if (iconBitmap != null && replacedIconPaths.isEmpty()) {
+                if (replacedIconPaths.isEmpty()) {
                     iconAssetWriter.addIconsToApk(zipOut, iconBitmap)
                     logger.log("Added PNG mipmap icons (no existing PNG icons found in template)")
-                } else if (iconBitmap != null) {
+                } else {
                     logger.log("Replaced ${replacedIconPaths.size} existing PNG icon entries")
                 }
 
                 // Add foreground PNG icons for templates using adaptive icons
                 // Write unconditionally, because release APK's foreground may be compiled to different paths
-                if (iconBitmap != null) {
-                    iconAssetWriter.addAdaptiveIconPngs(zipOut, iconBitmap, entryNames)
-                }
+                iconAssetWriter.addAdaptiveIconPngs(zipOut, iconBitmap, entryNames)
                 
                 // No longer writing PNG replacements at mipmap-anydpi-v26 paths.
                 // The adaptive icon XMLs are kept intact and reference the foreground drawable,

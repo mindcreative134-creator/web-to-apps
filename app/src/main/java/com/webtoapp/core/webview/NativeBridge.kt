@@ -541,7 +541,12 @@ if (NativeBridge.isFullscreen()) {
             val json = org.json.JSONObject()
             json.put("packageName", context.packageName)
             json.put("versionName", packageInfo.versionName ?: "")
-            json.put("versionCode", if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) packageInfo.longVersionCode else packageInfo.versionCode.toLong())
+            json.put("versionCode", if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                packageInfo.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                packageInfo.versionCode.toLong()
+            })
             json.toString()
         } catch (e: Exception) {
             "{}"

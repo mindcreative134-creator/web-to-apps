@@ -31,6 +31,7 @@ object WindowHelper {
      *
      * @param colorMode "THEME", "TRANSPARENT", or "CUSTOM"
      */
+    @Suppress("DEPRECATION")
     fun applyStatusBarColor(
         activity: Activity,
         colorMode: String,
@@ -95,6 +96,7 @@ object WindowHelper {
      * @param keyboardAdjustMode   Keyboard adjust mode (RESIZE = push content up, NOTHING = overlay content)
      *                              If null, uses legacy behavior: NOTHING when enabled, RESIZE when disabled
      */
+    @Suppress("DEPRECATION")
     fun applyImmersiveFullscreen(
         activity: Activity,
         enabled: Boolean,
@@ -118,6 +120,7 @@ object WindowHelper {
 
             // Determine soft input mode based on keyboardAdjustMode preference
             // If keyboardAdjustMode is null (not specified), use legacy behavior for backward compatibility
+            @Suppress("DEPRECATION")
             val softInputMode = when (keyboardAdjustMode) {
                 KeyboardAdjustMode.RESIZE -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                 KeyboardAdjustMode.NOTHING -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING

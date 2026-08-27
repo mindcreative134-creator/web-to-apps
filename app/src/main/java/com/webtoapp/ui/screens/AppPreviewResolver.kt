@@ -87,7 +87,7 @@ private fun resolveNodePreviewSpec(context: Context, app: WebApp): AppPreviewSpe
     if (staticEntry != null) {
         return AppPreviewSpec(captureUrl = staticEntry.toFileUrl())
     }
-    val html = if (projectDir != null && config != null) {
+    val html = if (projectDir != null) {
         runtime.generatePreviewHtml(projectDir, config.framework, config.entryFile)
     } else {
         buildProjectInfoHtml(
@@ -163,7 +163,7 @@ private fun resolvePythonPreviewSpec(context: Context, app: WebApp): AppPreviewS
     if (staticEntry != null) {
         return AppPreviewSpec(captureUrl = staticEntry.toFileUrl())
     }
-    val html = if (projectDir != null && config != null) {
+    val html = if (projectDir != null) {
         runtime.generatePreviewHtml(projectDir, framework, entryFile)
     } else {
         buildProjectInfoHtml(
@@ -186,7 +186,7 @@ private fun resolveGoPreviewSpec(context: Context, app: WebApp): AppPreviewSpec 
     if (staticEntry != null) {
         return AppPreviewSpec(captureUrl = staticEntry.toFileUrl())
     }
-    val html = if (projectDir != null && config != null) {
+    val html = if (projectDir != null) {
         runtime.generatePreviewHtml(projectDir, config.framework, config.binaryName)
     } else {
         buildProjectInfoHtml(

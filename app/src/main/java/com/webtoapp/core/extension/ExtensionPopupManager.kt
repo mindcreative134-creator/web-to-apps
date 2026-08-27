@@ -41,7 +41,6 @@ class ExtensionPopupManager(
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                databaseEnabled = true
             }
 
             // Cookie.

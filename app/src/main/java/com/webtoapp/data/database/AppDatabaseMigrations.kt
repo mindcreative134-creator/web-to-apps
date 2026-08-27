@@ -94,4 +94,16 @@ object AppDatabaseMigrations {
             }
         }
     }
+
+    val MIGRATION_34_35 = object : Migration(34, 35) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            try {
+                // Ensure adConfig column has valid non-null string value
+                db.execSQL("UPDATE web_apps SET adConfig = '{}' WHERE adConfig IS NULL")
+                AppLogger.i("AppDatabase", "Migration 34->35 completed")
+            } catch (e: Exception) {
+                AppLogger.w("AppDatabase", "Migration 34->35 failed: ${e.message}")
+            }
+        }
+    }
 }

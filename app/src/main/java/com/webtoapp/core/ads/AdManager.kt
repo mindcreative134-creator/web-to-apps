@@ -88,7 +88,7 @@ class AdManager(private val context: Context) {
 
         try {
             Log.d(TAG, "Creating AdView for Banner ID: ${config.bannerId}")
-            val adView = AdView(context)
+            val adView = AdView(container.context)
             adView.adUnitId = config.bannerId
             adView.setAdSize(AdSize.BANNER)
             

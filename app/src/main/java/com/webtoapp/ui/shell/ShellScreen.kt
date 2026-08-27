@@ -455,31 +455,11 @@ fun ShellScreen(
                 } catch (e: Exception) { false }
             } else false
         }
-        // Use native WindowInsetsController API (bypasses compat layer issues)
+        // Use WindowInsetsControllerCompat for cross-version compatibility
         SideEffect {
             val activity = context as? android.app.Activity ?: return@SideEffect
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                val controller = activity.window.insetsController
-                if (isLightOverlayBackground) {
-                    controller?.setSystemBarsAppearance(
-                        android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                        android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                    )
-                } else {
-                    controller?.setSystemBarsAppearance(
-                        0,
-                        android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                    )
-                }
-            } else {
-                @Suppress("DEPRECATION")
-                val flags = activity.window.decorView.systemUiVisibility
-                activity.window.decorView.systemUiVisibility = if (isLightOverlayBackground) {
-                    flags or android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                } else {
-                    flags and android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-                }
-            }
+            val controller = androidx.core.view.WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+            controller.isAppearanceLightStatusBars = isLightOverlayBackground
         }
         com.webtoapp.ui.components.StatusBarOverlay(
             show = true,

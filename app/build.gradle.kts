@@ -236,12 +236,12 @@ android {
         }
     }
     namespace = "com.webtoapp"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.creativemind.webtoapp"
         minSdk = 23
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
 
@@ -251,29 +251,30 @@ android {
         
         // NDK setup
         ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
         }
         
+        /*
         // CMake setup
         externalNativeBuild {
             cmake {
                 cppFlags += "-std=c++17"
-                // Enable 16 KB page size support for NDK r27+
                 arguments += listOf(
-                    "-DANDROID_STL=c++_shared",
-                    "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+                    "-DANDROID_STL=c++_shared"
                 )
             }
         }
+        */
     }
     
+    /*
     // External native build setup
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
         }
     }
+    */
 
     buildTypes {
         getByName("release") {
@@ -355,8 +356,8 @@ tasks.named("preBuild") {
 
 dependencies {
     // Core Android
-    implementation("androidx.core:core-ktx:1.12.0")
-    implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.documentfile:documentfile:1.0.1")
@@ -369,7 +370,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.6.2")
 
     // Compose
-    implementation(platform("androidx.compose:compose-bom:2024.02.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.08.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -429,8 +430,8 @@ dependencies {
     // Vico charts
     implementation("com.patrykandpatrick.vico:compose-m3:2.0.0-beta.3")
     
-    // Note.
-    implementation("com.android.billingclient:billing-ktx:7.0.0")
+    // Google Play Billing Library (v8.0.0+ required by Google Play)
+    implementation("com.android.billingclient:billing-ktx:9.1.0")
     
     // Google Sign-In (Credential Manager + Web OAuth fallback)
     implementation("androidx.credentials:credentials:1.3.0")
@@ -446,7 +447,7 @@ dependencies {
     testImplementation("androidx.test:core:1.5.0")
     
     // AdMob Ads
-    implementation("com.google.android.gms:play-services-ads:23.0.0")
+    implementation("com.google.android.gms:play-services-ads:25.4.0")
 
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")

@@ -290,7 +290,7 @@
         
         <!-- HTML Preview Activity (AI-generated code preview) -->
         <activity
-            android:name="com.webtoapp.ui.htmlpreview.HtmlPreviewActivity"
+            android:name="com.webtoapp.ui.codepreview.HtmlPreviewActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false"
             android:hardwareAccelerated="true"

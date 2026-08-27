@@ -30,28 +30,29 @@ class SystemWebViewEngine(
         callback: BrowserEngineCallback
     ): View {
         val wv = WebView(context)
+        val engineCallback = callback
 
         //  BrowserEngineCallback → WebViewCallbacks
         val bridgeCallbacks = object : WebViewCallbacks {
-            override fun onPageStarted(url: String?) = callback.onPageStarted(url)
-            override fun onPageFinished(url: String?) = callback.onPageFinished(url)
-            override fun onProgressChanged(progress: Int) = callback.onProgressChanged(progress)
-            override fun onTitleChanged(title: String?) = callback.onTitleChanged(title)
-            override fun onIconReceived(icon: Bitmap?) = callback.onIconReceived(icon)
-            override fun onError(errorCode: Int, description: String) = callback.onError(errorCode, description)
-            override fun onSslError(error: String) = callback.onSslError(error)
-            override fun onExternalLink(url: String) = callback.onExternalLink(url)
+            override fun onPageStarted(url: String?) = engineCallback.onPageStarted(url)
+            override fun onPageFinished(url: String?) = engineCallback.onPageFinished(url)
+            override fun onProgressChanged(progress: Int) = engineCallback.onProgressChanged(progress)
+            override fun onTitleChanged(title: String?) = engineCallback.onTitleChanged(title)
+            override fun onIconReceived(icon: Bitmap?) = engineCallback.onIconReceived(icon)
+            override fun onError(errorCode: Int, description: String) = engineCallback.onError(errorCode, description)
+            override fun onSslError(error: String) = engineCallback.onSslError(error)
+            override fun onExternalLink(url: String) = engineCallback.onExternalLink(url)
 
-            override fun onShowCustomView(view: View?, cb: WebChromeClient.CustomViewCallback?) {
-                callback.onShowCustomView(view, cb)
+            override fun onShowCustomView(view: View?, callback: WebChromeClient.CustomViewCallback?) {
+                engineCallback.onShowCustomView(view, callback)
             }
 
-            override fun onHideCustomView() = callback.onHideCustomView()
+            override fun onHideCustomView() = engineCallback.onHideCustomView()
 
-            override fun onGeolocationPermission(origin: String?, cb: GeolocationPermissions.Callback?) {
+            override fun onGeolocationPermission(origin: String?, callback: GeolocationPermissions.Callback?) {
                 // GeckoView ， SystemWebView 
                 // （）
-                cb?.invoke(origin, true, false)
+                callback?.invoke(origin, true, false)
             }
 
             override fun onPermissionRequest(request: PermissionRequest?) {
@@ -68,17 +69,17 @@ class SystemWebViewEngine(
             }
 
             override fun onDownloadStart(url: String, userAgent: String, contentDisposition: String, mimeType: String, contentLength: Long) {
-                callback.onDownloadStart(url, userAgent, contentDisposition, mimeType, contentLength)
+                engineCallback.onDownloadStart(url, userAgent, contentDisposition, mimeType, contentLength)
             }
 
             override fun onLongPress(webView: WebView, x: Float, y: Float): Boolean = false
 
             override fun onConsoleMessage(level: Int, message: String, sourceId: String, lineNumber: Int) {
-                callback.onConsoleMessage(level, message, sourceId, lineNumber)
+                engineCallback.onConsoleMessage(level, message, sourceId, lineNumber)
             }
 
             override fun onNewWindow(resultMsg: android.os.Message?) {
-                callback.onNewWindow(resultMsg)
+                engineCallback.onNewWindow(resultMsg)
             }
         }
 

@@ -533,10 +533,10 @@ data class ApkConfig(
     val userAgent: String? = null,
     val userAgentMode: String = "DEFAULT", // User-Agent mode: DEFAULT, CHROME_MOBILE, CHROME_DESKTOP, SAFARI_MOBILE, SAFARI_DESKTOP, FIREFOX_MOBILE, FIREFOX_DESKTOP, EDGE_MOBILE, EDGE_DESKTOP, CUSTOM
     val customUserAgent: String? = null, // Custom User-Agent (only used in CUSTOM mode)
-    val hideToolbar: Boolean = false,
-    val hideBrowserToolbar: Boolean = false,
-    val showStatusBarInFullscreen: Boolean = false,  // Fullscreen
-    val showNavigationBarInFullscreen: Boolean = false,  // Fullscreen
+    val hideToolbar: Boolean = true,
+    val hideBrowserToolbar: Boolean = true,
+    val showStatusBarInFullscreen: Boolean = true,  // Fullscreen
+    val showNavigationBarInFullscreen: Boolean = true,  // Fullscreen
     val showToolbarInFullscreen: Boolean = false,  // Fullscreen
     val landscapeMode: Boolean = false, // [] 
     val orientationMode: String = "PORTRAIT", // Orientation mode: PORTRAIT, LANDSCAPE, REVERSE_PORTRAIT, REVERSE_LANDSCAPE, SENSOR_PORTRAIT, SENSOR_LANDSCAPE, AUTO

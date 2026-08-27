@@ -511,6 +511,7 @@ object AppLogger {
                     append("$separator\n")
             append("  :       ${dateFormat.get()!!.format(Date())}\n")
                     append("   ID:    $sessionId\n")
+                    @Suppress("DEPRECATION")
                     append("  :       ${thread.name} (id=${thread.id})\n")
                     append("  :   ${throwable.javaClass.name}\n")
                     append("  :   ${throwable.message}\n")

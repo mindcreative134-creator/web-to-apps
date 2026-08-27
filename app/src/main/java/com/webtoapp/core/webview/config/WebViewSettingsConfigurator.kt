@@ -21,7 +21,6 @@ internal class WebViewSettingsConfigurator {
             javaScriptEnabled = config.javaScriptEnabled
             javaScriptCanOpenWindowsAutomatically = true
             domStorageEnabled = config.domStorageEnabled
-            databaseEnabled = true
             allowFileAccess = config.allowFileAccess
             allowContentAccess = config.allowContentAccess
             cacheMode = if (config.cacheEnabled) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_NO_CACHE
@@ -73,8 +72,6 @@ internal class WebViewSettingsConfigurator {
             setGeolocationEnabled(true)
             @Suppress("DEPRECATION")
             setGeolocationDatabasePath(webView.context.filesDir.absolutePath)
-            allowFileAccessFromFileURLs = config.allowFileAccessFromFileURLs
-            allowUniversalAccessFromFileURLs = config.allowUniversalAccessFromFileURLs
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 safeBrowsingEnabled = true

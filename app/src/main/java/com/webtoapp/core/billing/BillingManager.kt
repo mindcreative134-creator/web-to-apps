@@ -72,7 +72,8 @@ class BillingManager(private val context: Context) : PurchasesUpdatedListener {
     }
 
     private var billingClient: BillingClient? = null
-    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var billingJob = SupervisorJob()
+    private var scope = CoroutineScope(Dispatchers.Main + billingJob)
 
     // Note: brief English comment.
 
@@ -99,6 +100,11 @@ class BillingManager(private val context: Context) : PurchasesUpdatedListener {
     private val maxReconnectAttempts = 5
 
     fun connect() {
+        if (!billingJob.isActive) {
+            billingJob = SupervisorJob()
+            scope = CoroutineScope(Dispatchers.Main + billingJob)
+        }
+
         if (billingClient?.isReady == true) {
             _isConnected.value = true
             reconnectAttempts = 0
@@ -112,6 +118,7 @@ class BillingManager(private val context: Context) : PurchasesUpdatedListener {
                     .enableOneTimeProducts()
                     .build()
             )
+            .enableAutoServiceReconnection()
             .build()
 
         billingClient?.startConnection(object : BillingClientStateListener {
@@ -153,7 +160,7 @@ class BillingManager(private val context: Context) : PurchasesUpdatedListener {
         billingClient?.endConnection()
         billingClient = null
         _isConnected.value = false
-        scope.cancel()
+        billingJob.cancel()
     }
 
     // ═══════════════════════════════════════════

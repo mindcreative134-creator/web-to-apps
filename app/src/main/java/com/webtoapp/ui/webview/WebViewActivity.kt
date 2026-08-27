@@ -641,6 +641,7 @@ class WebViewActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE) {
@@ -648,7 +649,6 @@ class WebViewActivity : AppCompatActivity() {
             com.webtoapp.core.logging.AppLogger.w("WebViewActivity", "Memory pressure (level=$level), cleared WebView cache")
         }
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
-            webView?.freeMemory()
             System.gc()
             com.webtoapp.core.logging.AppLogger.w("WebViewActivity", "Critical memory pressure, freed WebView memory")
         }
@@ -657,7 +657,6 @@ class WebViewActivity : AppCompatActivity() {
     override fun onLowMemory() {
         super.onLowMemory()
         webView?.clearCache(false)
-        webView?.freeMemory()
         System.gc()
         com.webtoapp.core.logging.AppLogger.w("WebViewActivity", "Low memory, cleared cache and freed WebView memory")
     }

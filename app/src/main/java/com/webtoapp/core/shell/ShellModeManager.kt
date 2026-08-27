@@ -855,15 +855,15 @@ data class WebViewShellConfig(
     val customUserAgent: String? = null,
 
     @SerializedName("hideToolbar")
-    val hideToolbar: Boolean = false,
+    val hideToolbar: Boolean = true,
 
     @SerializedName("hideBrowserToolbar")
-    val hideBrowserToolbar: Boolean = false,
+    val hideBrowserToolbar: Boolean = true,
     
     @SerializedName("showStatusBarInFullscreen")
-    val showStatusBarInFullscreen: Boolean = false,  // Whether to show status bar in Fullscreen mode    
+    val showStatusBarInFullscreen: Boolean = true,  // Whether to show status bar in Fullscreen mode    
     @SerializedName("showNavigationBarInFullscreen")
-    val showNavigationBarInFullscreen: Boolean = false,  // Whether to show navigation bar in Fullscreen mode    
+    val showNavigationBarInFullscreen: Boolean = true,  // Whether to show navigation bar in Fullscreen mode    
     @SerializedName("showToolbarInFullscreen")
     val showToolbarInFullscreen: Boolean = false,  // Whether to show top toolbar in Fullscreen mode    
     @SerializedName("landscapeMode")

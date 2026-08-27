@@ -108,6 +108,7 @@ class WebToAppApplication : Application() {
         startupManager.clearCaches()
     }
 
+    @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         val levelName = when (level) {

@@ -96,8 +96,6 @@ class WebsiteScreenshotService(private val context: Context) {
                         useWideViewPort = true
                         allowFileAccess = true
                         allowContentAccess = true
-                        allowFileAccessFromFileURLs = isFileUrl
-                        allowUniversalAccessFromFileURLs = isFileUrl
                         setSupportZoom(false)
                         cacheMode = WebSettings.LOAD_DEFAULT
                         blockNetworkImage = false

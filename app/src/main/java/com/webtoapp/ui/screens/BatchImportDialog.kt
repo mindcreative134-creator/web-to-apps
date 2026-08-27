@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 /**
  * importdialog
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BatchImportDialog(
     importService: BatchImportService,
@@ -63,7 +64,7 @@ fun BatchImportDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Tab switch
-                TabRow(selectedTabIndex = selectedTab) {
+                PrimaryTabRow(selectedTabIndex = selectedTab) {
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },

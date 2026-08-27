@@ -243,3 +243,11 @@
 # DAO Interfaces (Room generates implementation classes)
 -keep class * extends androidx.room.RoomDatabase { *; }
 -keep interface com.webtoapp.data.dao.** { *; }
+
+# UI Preview Activities
+-keep class com.webtoapp.ui.codepreview.** { *; }
+
+# Billing and Ads Managers
+-keep class com.webtoapp.core.billing.** { *; }
+-keep class com.webtoapp.core.ads.** { *; }
+-keep class com.webtoapp.core.auth.** { *; }

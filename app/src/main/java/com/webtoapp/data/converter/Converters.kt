@@ -166,14 +166,14 @@ class Converters {
 
     // AdConfig converter
     @TypeConverter
-    fun fromAdConfig(value: AdConfig?): String = toJson(value)
+    fun fromAdConfig(value: AdConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toAdConfig(value: String?): AdConfig = fromJsonOrDefault(value ?: "", AdConfig())
 
     // Announcement converter
     @TypeConverter
-    fun fromAnnouncement(value: Announcement?): String = toJson(value)
+    fun fromAnnouncement(value: Announcement?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toAnnouncement(value: String): Announcement? = fromJson(value)
@@ -187,7 +187,7 @@ class Converters {
 
     // SplashConfig converter
     @TypeConverter
-    fun fromSplashConfig(value: SplashConfig?): String = toJson(value)
+    fun fromSplashConfig(value: SplashConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toSplashConfig(value: String): SplashConfig? = fromJson(value)
@@ -205,42 +205,42 @@ class Converters {
     
     // MediaConfig converter
     @TypeConverter
-    fun fromMediaConfig(value: MediaConfig?): String = toJson(value)
+    fun fromMediaConfig(value: MediaConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toMediaConfig(value: String): MediaConfig? = fromJson(value)
     
     // GalleryConfig converter (media gallery)
     @TypeConverter
-    fun fromGalleryConfig(value: GalleryConfig?): String = toJson(value)
+    fun fromGalleryConfig(value: GalleryConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toGalleryConfig(value: String): GalleryConfig? = fromJson(value)
     
     // BgmConfig converter
     @TypeConverter
-    fun fromBgmConfig(value: BgmConfig?): String = toJson(value)
+    fun fromBgmConfig(value: BgmConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toBgmConfig(value: String): BgmConfig? = fromJson(value)
     
     // HtmlConfig converter
     @TypeConverter
-    fun fromHtmlConfig(value: HtmlConfig?): String = toJson(value)
+    fun fromHtmlConfig(value: HtmlConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toHtmlConfig(value: String): HtmlConfig? = fromJson(value)
     
     // ApkExportConfig converter
     @TypeConverter
-    fun fromApkExportConfig(value: ApkExportConfig?): String = toJson(value)
+    fun fromApkExportConfig(value: ApkExportConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toApkExportConfig(value: String): ApkExportConfig? = fromJson(value)
     
     // TranslateConfig converter
     @TypeConverter
-    fun fromTranslateConfig(value: TranslateConfig?): String = toJson(value)
+    fun fromTranslateConfig(value: TranslateConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toTranslateConfig(value: String): TranslateConfig? = fromJson(value)
@@ -262,14 +262,14 @@ class Converters {
     
     // ActivationDialogConfig converter
     @TypeConverter
-    fun fromActivationDialogConfig(value: ActivationDialogConfig?): String = toJson(value)
+    fun fromActivationDialogConfig(value: ActivationDialogConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toActivationDialogConfig(value: String): ActivationDialogConfig? = fromJson(value)
     
     // AutoStartConfig converter
     @TypeConverter
-    fun fromAutoStartConfig(value: AutoStartConfig?): String = toJson(value)
+    fun fromAutoStartConfig(value: AutoStartConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toAutoStartConfig(value: String): AutoStartConfig? = fromJson(value)
@@ -278,82 +278,83 @@ class Converters {
     
     // BlackTechConfig converter (isolated module)
     @TypeConverter
-    fun fromBlackTechConfig(value: com.webtoapp.core.blacktech.BlackTechConfig?): String = toJson(value)
+    fun fromBlackTechConfig(value: com.webtoapp.core.blacktech.BlackTechConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toBlackTechConfig(value: String): com.webtoapp.core.blacktech.BlackTechConfig? = fromJson(value)
     
     // DisguiseConfig converter (isolated module)
     @TypeConverter
-    fun fromDisguiseConfig(value: com.webtoapp.core.disguise.DisguiseConfig?): String = toJson(value)
+    fun fromDisguiseConfig(value: com.webtoapp.core.disguise.DisguiseConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toDisguiseConfig(value: String): com.webtoapp.core.disguise.DisguiseConfig? = fromJson(value)
     
     // BrowserDisguiseConfig converter (browser spoofing)
     @TypeConverter
-    fun fromBrowserDisguiseConfig(value: com.webtoapp.core.disguise.BrowserDisguiseConfig?): String = toJson(value)
+    fun fromBrowserDisguiseConfig(value: com.webtoapp.core.disguise.BrowserDisguiseConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toBrowserDisguiseConfig(value: String): com.webtoapp.core.disguise.BrowserDisguiseConfig? = fromJson(value)
     
     // DeviceDisguiseConfig converter (device spoofing)
     @TypeConverter
-    fun fromDeviceDisguiseConfig(value: com.webtoapp.core.disguise.DeviceDisguiseConfig?): String = toJson(value)
+    fun fromDeviceDisguiseConfig(value: com.webtoapp.core.disguise.DeviceDisguiseConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toDeviceDisguiseConfig(value: String): com.webtoapp.core.disguise.DeviceDisguiseConfig? = fromJson(value)
     
     // WordPressConfig converter
     @TypeConverter
-    fun fromWordPressConfig(value: WordPressConfig?): String = toJson(value)
+    fun fromWordPressConfig(value: WordPressConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toWordPressConfig(value: String): WordPressConfig? = fromJson(value)
     
     // NodeJsConfig converter
     @TypeConverter
-    fun fromNodeJsConfig(value: NodeJsConfig?): String = toJson(value)
+    fun fromNodeJsConfig(value: NodeJsConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toNodeJsConfig(value: String): NodeJsConfig? = fromJson(value)
     
     // PhpAppConfig converter
     @TypeConverter
-    fun fromPhpAppConfig(value: PhpAppConfig?): String = toJson(value)
+    fun fromPhpAppConfig(value: PhpAppConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toPhpAppConfig(value: String): PhpAppConfig? = fromJson(value)
     
     // PythonAppConfig converter
     @TypeConverter
-    fun fromPythonAppConfig(value: PythonAppConfig?): String = toJson(value)
+    fun fromPythonAppConfig(value: PythonAppConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toPythonAppConfig(value: String): PythonAppConfig? = fromJson(value)
     
     // GoAppConfig converter
     @TypeConverter
-    fun fromGoAppConfig(value: GoAppConfig?): String = toJson(value)
+    fun fromGoAppConfig(value: GoAppConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toGoAppConfig(value: String): GoAppConfig? = fromJson(value)
     
     // MultiWebConfig converter
     @TypeConverter
-    fun fromMultiWebConfig(value: MultiWebConfig?): String = toJson(value)
+    fun fromMultiWebConfig(value: MultiWebConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toMultiWebConfig(value: String): MultiWebConfig? = fromJson(value)
 
     // CloudAppConfig converter
     @TypeConverter
-    fun fromCloudAppConfig(value: com.webtoapp.data.model.CloudAppConfig?): String = toJson(value)
+    fun fromCloudAppConfig(value: com.webtoapp.data.model.CloudAppConfig?): String? = value?.let { toJson(it) }
 
     @TypeConverter
     fun toCloudAppConfig(value: String): com.webtoapp.data.model.CloudAppConfig? = fromJson(value)
 
 }
+
 
 
 

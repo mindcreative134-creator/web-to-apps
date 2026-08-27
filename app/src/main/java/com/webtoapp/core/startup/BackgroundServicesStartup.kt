@@ -29,10 +29,13 @@ class BackgroundServicesStartup(
                         !screenshotService.hasScreenshot(it.id)
                 }
                 if (webApps.isNotEmpty()) {
-                    AppLogger.i("WebToAppApplication", "Auto-screenshot: ${webApps.size} apps need screenshots")
+                    AppLogger.i("WebToAppApplication", "Auto-screenshot: ${webApps.size} apps need screenshots (deferred)")
+                    // Delay screenshot processing until app UI startup is fully settled
+                    kotlinx.coroutines.delay(3000L)
                     for (app in webApps.take(5)) {
                         try {
                             screenshotService.captureScreenshot(app.id, app.url)
+                            kotlinx.coroutines.delay(500L)
                         } catch (e: Exception) {
                             AppLogger.w("WebToAppApplication", "Screenshot failed for ${app.name}: ${e.message}")
                         }

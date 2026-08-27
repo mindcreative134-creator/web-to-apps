@@ -27,7 +27,7 @@ object NativeSysOptimizer {
             AppLogger.i(TAG, "Native system optimizer loaded")
         } catch (e: UnsatisfiedLinkError) {
             AppLogger.w(TAG, "System optimizer not available: ${e.message}")
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             AppLogger.e(TAG, "System optimizer init failed", e)
         }
     }
@@ -42,7 +42,7 @@ object NativeSysOptimizer {
         if (!available) return 0
         return try {
             nativeOptimizeSystem()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             AppLogger.e(TAG, "optimizeSystem failed", e)
             0
         }
@@ -55,7 +55,7 @@ object NativeSysOptimizer {
         if (!available) return false
         return try {
             nativeBindToBigCores()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             false
         }
     }
@@ -69,7 +69,7 @@ object NativeSysOptimizer {
         if (!available) return false
         return try {
             nativeBoostThread(tid, nice)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             false
         }
     }
@@ -81,7 +81,7 @@ object NativeSysOptimizer {
         if (!available) return
         try {
             nativeReadaheadFile(path)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             // ignore
         }
     }
@@ -93,7 +93,7 @@ object NativeSysOptimizer {
         if (!available) return 0
         return try {
             nativeGetMaxThermalTemp()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             0
         }
     }
@@ -117,7 +117,7 @@ object NativeSysOptimizer {
                 fdLimit = arr[7],
                 uptimeSec = arr[8]
             )
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             AppLogger.e(TAG, "getSystemProfile failed", e)
             null
         }
@@ -131,7 +131,7 @@ object NativeSysOptimizer {
         if (!available) return null
         return try {
             nativeGetCpuTopology()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             null
         }
     }
@@ -144,7 +144,7 @@ object NativeSysOptimizer {
         if (!available) return null
         return try {
             nativeGetThermalInfo()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             null
         }
     }

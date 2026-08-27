@@ -158,6 +158,7 @@ class LongPressHandler(
                     LongPressResult.Link(extra)
                 }
             }
+            @Suppress("DEPRECATION")
             WebView.HitTestResult.ANCHOR_TYPE -> {
                 LongPressResult.Link(extra)
             }
@@ -181,6 +182,7 @@ class LongPressHandler(
      */
     fun getLongPressDetails(webView: WebView, x: Float, y: Float, callback: (LongPressResult) -> Unit) {
         // Get WebView.
+        @Suppress("DEPRECATION")
         val scale = webView.scale
         
         // as.

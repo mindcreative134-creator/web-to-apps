@@ -60,6 +60,7 @@ fun ConsolePanel(
 ) {
     var scriptInput by remember { mutableStateOf("") }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
     val timeFormat = remember { java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.getDefault()) }
@@ -258,7 +259,7 @@ fun ConsolePanel(
                         },
                         enabled = scriptInput.isNotBlank()
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = AppStringsProvider.current().run)
+                        Icon(Icons.Default.PlayArrow, contentDescription = AppStringsProvider.current().`run`)
                     }
                 }
             }

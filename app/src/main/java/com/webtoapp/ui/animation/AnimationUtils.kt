@@ -216,18 +216,17 @@ fun tabExitTransition(direction: Int): ExitTransition {
  */
 val CardExpandTransition: EnterTransition = expandVertically(
     animationSpec = spring(
-        dampingRatio = 0.82f, // "Q"
-        stiffness = 350f      // (iOS)
+        dampingRatio = 0.85f,
+        stiffness = 700f  // Increased for instant response
     ),
     expandFrom = androidx.compose.ui.Alignment.Top,
     clip = true
 )
 
 val CardCollapseTransition: ExitTransition = shrinkVertically(
-    // Bezier easing mimics physical fall; force interpolate to 0 to avoid residual pixel snap at the base point.
     animationSpec = tween(
-        durationMillis = 280,
-        easing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f) // Comment
+        durationMillis = 180,  // Faster collapse for snappy feel
+        easing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
     ),
     shrinkTowards = androidx.compose.ui.Alignment.Top,
     clip = true
