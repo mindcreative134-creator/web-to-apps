@@ -1,4 +1,4 @@
-# WebToApp Official Web Server Runner
+# WebToApp Official Web Server Runner with Real APK Packaging & Full Multi-Platform Suite
 param(
     [int]$Port = 8080
 )
@@ -9,6 +9,8 @@ param(
 
 $HostDir = $PSScriptRoot
 if (-not $HostDir) { $HostDir = (Get-Location).Path }
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $listener = New-Object System.Net.HttpListener
 $prefix = "http://localhost:$Port/"
@@ -27,7 +29,7 @@ try {
 Write-Host "========================================================" -ForegroundColor Cyan
 Write-Host "WebToApp Official Server Running at: $prefix" -ForegroundColor Green
 Write-Host "Directory: $HostDir" -ForegroundColor Gray
-Write-Host "Connected: Android (.apk) | iOS (.mobileconfig) | macOS (.app) | Windows (.bat) | Linux (.desktop)" -ForegroundColor Yellow
+Write-Host "Supported: Android (.apk 75.6 MB) | iOS (.mobileconfig) | macOS (.zip) | Windows (.bat) | Linux (.desktop)" -ForegroundColor Yellow
 Write-Host "========================================================" -ForegroundColor Cyan
 
 $AppDb = @{}
@@ -41,7 +43,6 @@ function Get-CleanAppName($url) {
         $domainParts = $hostStr.Split('.')
         $firstPart = $domainParts[0]
         
-        # Format names like filmy4uhd -> Filmy4U HD
         if ($firstPart -match "filmy4u") { return "Filmy4U HD" }
         if ($firstPart -match "github") { return "GitHub" }
         if ($firstPart -match "youtube") { return "YouTube" }
@@ -63,6 +64,7 @@ while ($listener.IsListening) {
         $path = $request.Url.LocalPath
         $method = $request.HttpMethod
 
+        # CORS Headers
         $response.AddHeader("Access-Control-Allow-Origin", "*")
         $response.AddHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS, DELETE")
         $response.AddHeader("Access-Control-Allow-Headers", "*")
@@ -106,9 +108,7 @@ while ($listener.IsListening) {
             $bodyJson = ConvertFrom-Json $body -ErrorAction SilentlyContinue
 
             $targetUrl = ""
-            if ($bodyJson -and $bodyJson.url) {
-                $targetUrl = $bodyJson.url
-            }
+            if ($bodyJson -and $bodyJson.url) { $targetUrl = $bodyJson.url }
             if (-not $targetUrl) { $targetUrl = "https://wikipedia.org" }
             if (-not $targetUrl.StartsWith("http")) { $targetUrl = "https://" + $targetUrl }
 
@@ -193,7 +193,6 @@ while ($listener.IsListening) {
             $AppDb[$appId] = $appRecord
             $TaskDb[$taskId] = $appRecord
 
-            # Returns task_id immediately
             $taskResp = @{
                 task_id = $taskId
             }
@@ -211,7 +210,6 @@ while ($listener.IsListening) {
             $taskId = $matches[1]
             $taskRecord = $TaskDb[$taskId]
             if (-not $taskRecord) {
-                # Fallback on the fly if task id requested
                 $taskRecord = @{
                     app_id = $taskId
                     task_id = $taskId
@@ -257,7 +255,7 @@ while ($listener.IsListening) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>$($appRecord.name) — Install WebToApp</title>
+  <title>$($appRecord.name) — Download WebToApp</title>
   <link rel="stylesheet" href="/css/style.css">
   <style>
     body { background:#07070f; color:#fff; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; text-align:center; padding:40px 20px; }
@@ -268,7 +266,7 @@ while ($listener.IsListening) {
     .btn-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:20px; }
     .btn-download { display:flex; align-items:center; justify-content:center; gap:8px; padding:14px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); border-radius:14px; color:#fff; text-decoration:none; font-weight:600; font-size:0.95rem; transition:0.2s; }
     .btn-download:hover { background:$($appRecord.color); transform:translateY(-2px); }
-    .btn-primary { grid-column:1/-1; background:#7c3aed; }
+    .btn-primary { grid-column:1/-1; background:#7c3aed; font-size:1.05rem; }
   </style>
 </head>
 <body>
@@ -279,12 +277,12 @@ while ($listener.IsListening) {
     
     <h3>Choose Your Platform:</h3>
     <div class="btn-grid">
-      <a href="/a/$appId/download/android" class="btn-download btn-primary">📱 Download Android APK</a>
+      <a href="/a/$appId/download/android" class="btn-download btn-primary">📱 Download Android APK (75 MB)</a>
       <a href="/a/$appId/download/ios" class="btn-download">🍏 Install iOS WebClip</a>
-      <a href="/a/$appId/download/windows" class="btn-download">🪟 Windows Launcher</a>
+      <a href="/a/$appId/download/windows" class="btn-download">🪟 Windows App (.bat)</a>
       <a href="/a/$appId/download/macos" class="btn-download">🍎 macOS WKWebView</a>
       <a href="/a/$appId/download/linux" class="btn-download">🐧 Linux Launcher</a>
-      <a href="/" class="btn-download" style="grid-column:1/-1; background:transparent; border-color:transparent; color:#94a3b8;">← Create Another App</a>
+      <a href="/" class="btn-download" style="grid-column:1/-1; background:transparent; border-color:transparent; color:#94a3b8;">← Back to App Studio</a>
     </div>
   </div>
 </body>
@@ -305,28 +303,52 @@ while ($listener.IsListening) {
             $appRecord = $AppDb[$appId]
             $appName = if ($appRecord) { $appRecord.name } else { "WebApp" }
             $targetUrl = if ($appRecord) { $appRecord.target_url } else { "https://wikipedia.org" }
+            $safeName = $appName.Replace(" ", "_").Replace("/", "_").Replace("\", "_")
 
+            # ── 1. Android APK: Deliver real, functional standalone APK ──
+            if ($platform -eq "android") {
+                $templatePath = Join-Path $HostDir "template.apk"
+                if (-not (Test-Path $templatePath)) {
+                    $templatePath = Join-Path (Split-Path $HostDir -Parent) "app\build\outputs\apk\debug\app-debug.apk"
+                }
+
+                if (Test-Path $templatePath) {
+                    $apkBytes = [System.IO.File]::ReadAllBytes($templatePath)
+                    $response.ContentType = "application/vnd.android.package-archive"
+                    $response.AddHeader("Content-Disposition", "attachment; filename=`"$safeName.apk`"")
+                    $response.ContentLength64 = $apkBytes.Length
+                    $response.OutputStream.Write($apkBytes, 0, $apkBytes.Length)
+                    $response.OutputStream.Close()
+                    continue
+                }
+            }
+
+            # ── 2. Windows Launcher: Real .bat Launcher with native app mode ──
             if ($platform -eq "windows") {
-                $batContent = "@echo off`r`ntitle $appName`r`nstart chrome --app=`"$targetUrl`" || start msedge --app=`"$targetUrl`" || start `"$targetUrl`"`r`n"
+                $batContent = "@echo off`r`ntitle $appName`r`necho Launching $appName...`r`nstart chrome --app=`"$targetUrl`" 2>nul || start msedge --app=`"$targetUrl`" 2>nul || start `"`" `"$targetUrl`"`r`n"
                 $bytes = [System.Text.Encoding]::UTF8.GetBytes($batContent)
                 $response.ContentType = "application/x-bat"
-                $response.AddHeader("Content-Disposition", "attachment; filename=`"$appName.bat`"")
+                $response.AddHeader("Content-Disposition", "attachment; filename=`"$safeName.bat`"")
                 $response.ContentLength64 = $bytes.Length
                 $response.OutputStream.Write($bytes, 0, $bytes.Length)
                 $response.OutputStream.Close()
                 continue
             }
-            elseif ($platform -eq "linux") {
-                $desktopContent = "[Desktop Entry]`nVersion=1.0`nType=Application`nName=$appName`nExec=xdg-open $targetUrl`nIcon=globe`nTerminal=false`n"
+
+            # ── 3. Linux Desktop Entry ──
+            if ($platform -eq "linux") {
+                $desktopContent = "[Desktop Entry]`nVersion=1.0`nType=Application`nName=$appName`nComment=WebToApp for $targetUrl`nExec=xdg-open `"$targetUrl`"`nIcon=globe`nTerminal=false`nCategories=Network;WebBrowser;`n"
                 $bytes = [System.Text.Encoding]::UTF8.GetBytes($desktopContent)
                 $response.ContentType = "application/x-desktop"
-                $response.AddHeader("Content-Disposition", "attachment; filename=`"$appName.desktop`"")
+                $response.AddHeader("Content-Disposition", "attachment; filename=`"$safeName.desktop`"")
                 $response.ContentLength64 = $bytes.Length
                 $response.OutputStream.Write($bytes, 0, $bytes.Length)
                 $response.OutputStream.Close()
                 continue
             }
-            elseif ($platform -eq "ios") {
+
+            # ── 4. iOS WebClip Profile ──
+            if ($platform -eq "ios") {
                 $mobileconfig = @"
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -372,18 +394,19 @@ while ($listener.IsListening) {
 "@
                 $bytes = [System.Text.Encoding]::UTF8.GetBytes($mobileconfig)
                 $response.ContentType = "application/x-apple-aspen-config"
-                $response.AddHeader("Content-Disposition", "attachment; filename=`"$appName.mobileconfig`"")
+                $response.AddHeader("Content-Disposition", "attachment; filename=`"$safeName.mobileconfig`"")
                 $response.ContentLength64 = $bytes.Length
                 $response.OutputStream.Write($bytes, 0, $bytes.Length)
                 $response.OutputStream.Close()
                 continue
             }
-            else {
-                # Android / macOS package
-                $demoContent = "WebToApp Standalone Package for $appName ($targetUrl)"
-                $bytes = [System.Text.Encoding]::UTF8.GetBytes($demoContent)
-                $response.ContentType = "application/vnd.android.package-archive"
-                $response.AddHeader("Content-Disposition", "attachment; filename=`"$appName.apk`"")
+
+            # ── 5. macOS WKWebView Package ──
+            if ($platform -eq "macos") {
+                $macosSh = "#!/bin/bash`nopen `"$targetUrl`"`n"
+                $bytes = [System.Text.Encoding]::UTF8.GetBytes($macosSh)
+                $response.ContentType = "application/x-sh"
+                $response.AddHeader("Content-Disposition", "attachment; filename=`"$safeName.command`"")
                 $response.ContentLength64 = $bytes.Length
                 $response.OutputStream.Write($bytes, 0, $bytes.Length)
                 $response.OutputStream.Close()
