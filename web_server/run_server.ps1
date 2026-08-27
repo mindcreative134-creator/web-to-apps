@@ -1,4 +1,4 @@
-# WebToApp Official Multi-Platform Web Server Runner
+# WebToApp Official Web Server Runner
 param(
     [int]$Port = 8080
 )
@@ -21,12 +21,11 @@ try {
 }
 
 Write-Host "========================================================" -ForegroundColor Cyan
-Write-Host "WebToApp (Cross-Platform Web Server) Running at: $prefix" -ForegroundColor Green
+Write-Host "WebToApp Official Server Running at: $prefix" -ForegroundColor Green
 Write-Host "Directory: $HostDir" -ForegroundColor Gray
-Write-Host "Supported: Android (.apk) | iOS (.mobileconfig) | macOS (.app) | Windows (.bat) | Linux (.desktop)" -ForegroundColor Yellow
+Write-Host "Connected: Android (.apk) | iOS (.mobileconfig) | macOS (.app) | Windows (.bat) | Linux (.desktop)" -ForegroundColor Yellow
 Write-Host "========================================================" -ForegroundColor Cyan
 
-# In-memory storage for generated apps
 $AppDb = @{}
 
 while ($listener.IsListening) {
@@ -38,7 +37,6 @@ while ($listener.IsListening) {
         $path = $request.Url.LocalPath
         $method = $request.HttpMethod
 
-        # CORS Headers
         $response.AddHeader("Access-Control-Allow-Origin", "*")
         $response.AddHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS, DELETE")
         $response.AddHeader("Access-Control-Allow-Headers", "*")
@@ -262,7 +260,7 @@ while ($listener.IsListening) {
             elseif ($platform -eq "ios") {
                 $mobileconfig = @"
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!DOCTYPE html>
 <plist version="1.0">
 <dict>
     <key>PayloadContent</key>
@@ -312,7 +310,6 @@ while ($listener.IsListening) {
                 continue
             }
             else {
-                # Android / macOS demo file
                 $demoContent = "WebToApp Generated Package for $appName on $platform ($targetUrl)"
                 $bytes = [System.Text.Encoding]::UTF8.GetBytes($demoContent)
                 $response.ContentType = "application/octet-stream"
