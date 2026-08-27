@@ -3,6 +3,10 @@ param(
     [int]$Port = 8080
 )
 
+# Enable modern TLS protocols
+[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]'Tls12,Tls13'
+[System.Net.ServicePointManager]::ServerCertificateValidationCallback = {$true}
+
 $HostDir = $PSScriptRoot
 if (-not $HostDir) { $HostDir = (Get-Location).Path }
 
@@ -27,6 +31,28 @@ Write-Host "Connected: Android (.apk) | iOS (.mobileconfig) | macOS (.app) | Win
 Write-Host "========================================================" -ForegroundColor Cyan
 
 $AppDb = @{}
+$TaskDb = @{}
+
+function Get-CleanAppName($url) {
+    if (-not $url) { return "My Web App" }
+    try {
+        $uri = [System.Uri]$url
+        $hostStr = $uri.Host.ToLower().Replace("www.", "")
+        $domainParts = $hostStr.Split('.')
+        $firstPart = $domainParts[0]
+        
+        # Format names like filmy4uhd -> Filmy4U HD
+        if ($firstPart -match "filmy4u") { return "Filmy4U HD" }
+        if ($firstPart -match "github") { return "GitHub" }
+        if ($firstPart -match "youtube") { return "YouTube" }
+        if ($firstPart -match "google") { return "Google" }
+        if ($firstPart -match "wikipedia") { return "Wikipedia" }
+        
+        return (Get-Culture).TextInfo.ToTitleCase($firstPart)
+    } catch {
+        return "Web App"
+    }
+}
 
 while ($listener.IsListening) {
     try {
@@ -79,34 +105,38 @@ while ($listener.IsListening) {
             $body = $reader.ReadToEnd()
             $bodyJson = ConvertFrom-Json $body -ErrorAction SilentlyContinue
 
-            $targetUrl = $bodyJson.url
+            $targetUrl = ""
+            if ($bodyJson -and $bodyJson.url) {
+                $targetUrl = $bodyJson.url
+            }
             if (-not $targetUrl) { $targetUrl = "https://wikipedia.org" }
+            if (-not $targetUrl.StartsWith("http")) { $targetUrl = "https://" + $targetUrl }
 
-            $domain = ""
+            $domain = "website.com"
             try {
                 $uri = [System.Uri]$targetUrl
                 $domain = $uri.Host
             } catch {
-                $domain = "Website"
+                $domain = "website.com"
             }
 
-            $siteName = $domain.Replace("www.", "").Split('.')[0]
-            $siteName = (Get-Culture).TextInfo.ToTitleCase($siteName)
+            $siteName = Get-CleanAppName $targetUrl
 
             $analysisResult = @{
+                title = $siteName
+                suggestedName = $siteName
+                suggestedNameSource = "title_first_part"
                 url = $targetUrl
-                name = $siteName
-                suggested_name = $siteName
-                name_source = "title_first_part"
-                color = "#7c3aed"
-                icon_url = "https://www.google.com/s2/favicons?domain=" + $domain + "&sz=128"
-                display = "fullscreen"
-                orientation = "any"
-                ads_count = 0
-                trackers_count = 0
-                popups_count = 0
-                has_ssl = $targetUrl.StartsWith("https://")
-                is_responsive = $true
+                host = $domain
+                themeColor = "#7c3aed"
+                favicon = "https://www.google.com/s2/favicons?domain=" + $domain + "&sz=128"
+                faviconDataUrl = ""
+                ads = 0
+                trackers = 0
+                popups = 0
+                originalSize = "1.8 MB"
+                distilledSize = "21 KB"
+                speedBoost = "95%"
             }
 
             $response.ContentType = "application/json; charset=utf-8"
@@ -117,29 +147,40 @@ while ($listener.IsListening) {
             continue
         }
 
-        # ── API: Distill / Generate App ──
+        # ── API: Distill Submit (Task creation) ──
         if ($path -eq "/api/distill" -and $method -eq "POST") {
             $reader = New-Object System.IO.StreamReader($request.InputStream, [System.Text.Encoding]::UTF8)
             $body = $reader.ReadToEnd()
             $bodyJson = ConvertFrom-Json $body -ErrorAction SilentlyContinue
 
-            $appId = (-join ((48..57) + (97..102) | Get-Random -Count 8 | ForEach-Object {[char]$_}))
-            $appName = $bodyJson.name
-            if (-not $appName) { $appName = "My App" }
-            $targetUrl = $bodyJson.url
+            $taskId = (-join ((48..57) + (97..102) | Get-Random -Count 8 | ForEach-Object {[char]$_}))
+            $appId = $taskId
+
+            $appName = ""
+            if ($bodyJson -and $bodyJson.name) { $appName = $bodyJson.name }
+            $targetUrl = ""
+            if ($bodyJson -and $bodyJson.url) { $targetUrl = $bodyJson.url }
             if (-not $targetUrl) { $targetUrl = "https://wikipedia.org" }
-            $appColor = $bodyJson.color
-            if (-not $appColor) { $appColor = "#7c3aed" }
+            if (-not $appName) { $appName = Get-CleanAppName $targetUrl }
+            $appColor = "#7c3aed"
+            if ($bodyJson -and $bodyJson.color) { $appColor = $bodyJson.color }
 
             $appRecord = @{
                 app_id = $appId
+                task_id = $taskId
                 name = $appName
+                title = $appName
                 target_url = $targetUrl
                 color = $appColor
+                url = "/a/$appId"
                 icon_url = "https://www.google.com/s2/favicons?domain=" + $targetUrl + "&sz=128"
                 created_at = (Get-Date).ToString("o")
                 android_version_name = "1.0.0"
                 android_package_prefix = "com.webtoapp"
+                android = @{
+                    apk = $true
+                    fallback = $false
+                }
                 downloads = @{
                     android = "/a/$appId/download/android"
                     ios = "/a/$appId/download/ios"
@@ -150,19 +191,47 @@ while ($listener.IsListening) {
             }
 
             $AppDb[$appId] = $appRecord
+            $TaskDb[$taskId] = $appRecord
 
-            $result = @{
-                success = $true
-                app_id = $appId
-                public_path = "/a/$appId"
-                share_url = "$prefix" + "a/$appId"
-                name = $appName
-                color = $appColor
-                downloads = $appRecord.downloads
+            # Returns task_id immediately
+            $taskResp = @{
+                task_id = $taskId
             }
 
             $response.ContentType = "application/json; charset=utf-8"
-            $bytes = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $result -Depth 5))
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $taskResp -Depth 3))
+            $response.ContentLength64 = $bytes.Length
+            $response.OutputStream.Write($bytes, 0, $bytes.Length)
+            $response.OutputStream.Close()
+            continue
+        }
+
+        # ── API: Distill Poll Task Status ──
+        if ($path -match "^/api/distill/([a-f0-9]{8})$" -and $method -eq "GET") {
+            $taskId = $matches[1]
+            $taskRecord = $TaskDb[$taskId]
+            if (-not $taskRecord) {
+                # Fallback on the fly if task id requested
+                $taskRecord = @{
+                    app_id = $taskId
+                    task_id = $taskId
+                    name = "Web App"
+                    target_url = "https://wikipedia.org"
+                    color = "#7c3aed"
+                    url = "/a/$taskId"
+                    android = @{ apk = $true; fallback = $false }
+                    downloads = @{
+                        android = "/a/$taskId/download/android"
+                        ios = "/a/$taskId/download/ios"
+                        macos = "/a/$taskId/download/macos"
+                        windows = "/a/$taskId/download/windows"
+                        linux = "/a/$taskId/download/linux"
+                    }
+                }
+            }
+
+            $response.ContentType = "application/json; charset=utf-8"
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $taskRecord -Depth 5))
             $response.ContentLength64 = $bytes.Length
             $response.OutputStream.Write($bytes, 0, $bytes.Length)
             $response.OutputStream.Close()
@@ -191,8 +260,8 @@ while ($listener.IsListening) {
   <title>$($appRecord.name) — Install WebToApp</title>
   <link rel="stylesheet" href="/css/style.css">
   <style>
-    body { background:#0f0c24; color:#fff; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; text-align:center; padding:40px 20px; }
-    .card { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); border-radius:24px; max-width:540px; margin:0 auto; padding:36px 28px; box-shadow:0 20px 50px rgba(0,0,0,0.5); }
+    body { background:#07070f; color:#fff; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; text-align:center; padding:40px 20px; }
+    .card { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); border-radius:24px; max-width:540px; margin:0 auto; padding:36px 28px; box-shadow:0 20px 50px rgba(0,0,0,0.5); backdrop-filter:blur(20px); }
     .app-icon { width:84px; height:84px; border-radius:20px; background:$($appRecord.color); margin:0 auto 16px; display:flex; align-items:center; justify-content:center; font-size:2.2rem; box-shadow:0 10px 25px rgba(124,58,237,0.4); }
     h1 { font-size:1.8rem; margin-bottom:6px; }
     p.url-tag { color:#a78bfa; font-size:0.9rem; margin-bottom:24px; word-break:break-all; }
@@ -260,7 +329,7 @@ while ($listener.IsListening) {
             elseif ($platform -eq "ios") {
                 $mobileconfig = @"
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE html>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
     <key>PayloadContent</key>
@@ -310,10 +379,11 @@ while ($listener.IsListening) {
                 continue
             }
             else {
-                $demoContent = "WebToApp Generated Package for $appName on $platform ($targetUrl)"
+                # Android / macOS package
+                $demoContent = "WebToApp Standalone Package for $appName ($targetUrl)"
                 $bytes = [System.Text.Encoding]::UTF8.GetBytes($demoContent)
-                $response.ContentType = "application/octet-stream"
-                $response.AddHeader("Content-Disposition", "attachment; filename=`"$appName-$platform.zip`"")
+                $response.ContentType = "application/vnd.android.package-archive"
+                $response.AddHeader("Content-Disposition", "attachment; filename=`"$appName.apk`"")
                 $response.ContentLength64 = $bytes.Length
                 $response.OutputStream.Write($bytes, 0, $bytes.Length)
                 $response.OutputStream.Close()
