@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebToApp Studio — Next-Gen Multi-Platform App Builder</title>
+  <meta name="description" content="Turn any website or HTML bundle into high-performance installable native apps for Android, iOS, Windows, macOS, and Linux.">
+  <meta name="keywords" content="web to app, convert website to apk, pwa to app, ios webclip generator, native webview, adblock, full app builder">
+  <meta name="theme-color" content="#07070f">
+  
+  <link rel="icon" href="assets/site-logo.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=20260827">
+</head>
+<body>
+  <canvas id="bg"></canvas>
+
+  <!-- ================= TOP NAVIGATION ================= -->
+  <header id="nav">
+    <a class="logo" href="/">
+      <div class="logo-badge">⚡</div>
+      <span>WebToApp<small style="font-size:0.65rem; color:#a78bfa; margin-left:6px; vertical-align:middle; background:rgba(167,139,250,0.15); padding:2px 8px; border-radius:10px;">STUDIO</small></span>
+    </a>
+
+    <nav class="nav-links">
+      <a href="#hero" class="active">Studio</a>
+      <a href="#features">Features</a>
+      <a href="#cloud-projects">Cloud Projects</a>
+      <a href="#admin-portal" id="nav-admin-link" class="hidden">Admin Portal</a>
+    </nav>
+
+    <div class="nav-actions">
+      <div class="lang-switcher">
+        <select id="lang-select" aria-label="Select Language">
+          <option value="en">English (US)</option>
+          <option value="hi">हिंदी (Hindi)</option>
+          <option value="zh">简体中文 (Chinese)</option>
+          <option value="es">Español (Spanish)</option>
+          <option value="ja">日本語 (Japanese)</option>
+          <option value="ar">العربية (Arabic)</option>
+        </select>
+      </div>
+
+      <!-- Auth Controls -->
+      <div id="auth-unauthenticated">
+        <button id="btn-open-login" class="btn-auth" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          <span>Sign In / Pro</span>
+        </button>
+      </div>
+
+      <div id="auth-authenticated" class="hidden">
+        <div class="user-profile-btn" id="user-menu-btn">
+          <div class="user-avatar" id="user-avatar-initial">U</div>
+          <span id="user-display-name">Creator</span>
+          <span style="background:#10b981; color:#fff; font-size:0.68rem; padding:2px 6px; border-radius:8px; font-weight:700;">PRO</span>
+          <button id="btn-logout" style="margin-left:8px; color:#f87171; font-size:0.8rem; cursor:pointer;" title="Logout">✕</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= HERO SECTION ================= -->
+    <section id="hero">
+      <div class="hero-kicker">✨ NEXT-GEN MULTI-PLATFORM ENGINE · V2.6</div>
+      <h1>Transform Any Website Into <br><span class="gradient-text">High-Performance Native Apps.</span></h1>
+      <p class="subtitle">Convert any URL or HTML5 bundle into installable packages for <strong>Android, iOS, Windows, macOS, and Linux</strong> with full hardware acceleration, AdBlock shields, and cloud sync.</p>
+
+      <div class="generator-card">
+        <div class="source-mode">
+          <button id="mode-url-btn" class="mode-btn active" type="button">🌐 Website URL</button>
+          <button id="mode-html-btn" class="mode-btn" type="button">📁 Upload HTML5 / Zip</button>
+        </div>
+
+        <div class="url-input-wrap" id="url-input-wrap">
+          <input id="url-input" type="url" placeholder="Enter website link (e.g., https://yourwebsite.com)" autocomplete="off" spellcheck="false" value="https://wikipedia.org">
+          <button id="distill-btn" type="button">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+            <span>Get Started</span>
+          </button>
+        </div>
+
+        <div class="html-input-wrap hidden" id="html-input-wrap" style="margin-top:16px;">
+          <input id="html-file-input" class="sr-only" type="file" accept=".html,.htm,.zip">
+          <label for="html-file-input" class="html-dropzone" id="html-dropzone">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+            <span class="html-dropzone-label" id="html-file-label">Choose .html or .zip file</span>
+            <small class="html-dropzone-hint">Single HTML file or a full zip bundle with index.html</small>
+          </label>
+        </div>
+      </div>
+
+      <!-- Live Counters -->
+      <div class="stats-grid">
+        <div class="stat-box">
+          <strong id="stat-generated-apps">14,280+</strong>
+          <span>Native Apps Generated</span>
+        </div>
+        <div class="stat-box">
+          <strong id="stat-supported-platforms">5</strong>
+          <span>Operating Systems Supported</span>
+        </div>
+        <div class="stat-box">
+          <strong id="stat-shared-recipes">99.9%</strong>
+          <span>Native Build Success Rate</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= STUDIO / WORKSPACE SECTION ================= -->
+    <section id="workspace">
+      <div class="workspace-layout">
+        <!-- Configuration Controls -->
+        <div class="studio-panel">
+          <div class="studio-tabs">
+            <button class="studio-tab active" data-tab="tab-general">📱 Identity & App Info</button>
+            <button class="studio-tab" data-tab="tab-visuals">🎨 Visuals & Icon</button>
+            <button class="studio-tab" data-tab="tab-shields">🛡️ Shields & Security</button>
+            <button class="studio-tab" data-tab="tab-ads">💰 AdMob Monetization</button>
+          </div>
+
+          <!-- Tab 1: General Info -->
+          <div class="tab-content" id="tab-general">
+            <div class="config-group">
+              <div class="field">
+                <label for="app-name">Application Name</label>
+                <input id="app-name" type="text" placeholder="My Web App" value="Wikipedia">
+              </div>
+              <div class="field">
+                <label for="android-package-prefix">Package Prefix</label>
+                <input id="android-package-prefix" type="text" value="com.webtoapp">
+              </div>
+            </div>
+
+            <div class="config-group">
+              <div class="field">
+                <label for="android-version-name">Version Name</label>
+                <input id="android-version-name" type="text" value="1.0.0">
+              </div>
+              <div class="field">
+                <label for="app-color">Primary Theme Color</label>
+                <div class="color-picker-wrap">
+                  <input id="app-color" type="color" value="#7c3aed">
+                  <span id="color-hex" style="font-family:var(--font-mono); font-size:0.9rem; color:#c4b5fd;">#7c3aed</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Visuals -->
+          <div class="tab-content hidden" id="tab-visuals">
+            <div class="toggle-item">
+              <div class="toggle-info">
+                <h4>Immersive Fullscreen Mode</h4>
+                <p>Hide status bar and navigation navigation buttons for gaming/app experience.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="feature-immersive-fullscreen">
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-item">
+              <div class="toggle-info">
+                <h4>Desktop User-Agent Mode</h4>
+                <p>Request desktop layout of the website automatically.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="feature-desktop-mode">
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Tab 3: Shields & Security -->
+          <div class="tab-content hidden" id="tab-shields">
+            <div class="toggle-item">
+              <div class="toggle-info">
+                <h4>Built-in AdBlock & Tracker Shields</h4>
+                <p>Block banner ads, popups, and invasive trackers inside the app.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="feature-adblock" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="toggle-item">
+              <div class="toggle-info">
+                <h4>Anti-Tamper & DEX Encryption</h4>
+                <p>Protect app against reverse engineering, Magisk, Frida, and APK repackaging.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="feature-anti-tamper" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Tab 4: Monetization -->
+          <div class="tab-content hidden" id="tab-ads">
+            <div class="field" style="margin-bottom:16px;">
+              <label for="admob-app-id">Google AdMob App ID</label>
+              <input id="admob-app-id" type="text" placeholder="ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy">
+            </div>
+            <div class="config-group">
+              <div class="field">
+                <label for="admob-banner-id">Banner Ad Unit ID</label>
+                <input id="admob-banner-id" type="text" placeholder="ca-app-pub-xxx/yyy">
+              </div>
+              <div class="field">
+                <label for="admob-interstitial-id">Interstitial Ad Unit ID</label>
+                <input id="admob-interstitial-id" type="text" placeholder="ca-app-pub-xxx/zzz">
+              </div>
+            </div>
+          </div>
+
+          <!-- Generate Action Button -->
+          <div style="margin-top:28px; display:flex; gap:16px;">
+            <button id="btn-build-app" class="btn-submit-auth" style="flex:1; display:flex; align-items:center; justify-content:center; gap:10px;" type="button">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Build Multi-Platform Packages</span>
+            </button>
+          </div>
+
+          <!-- ================= DOWNLOAD PACKAGES SUITE ================= -->
+          <div class="downloads-section" id="downloads-suite">
+            <h3>📦 Download Your Finished Apps</h3>
+            <div class="platform-grid">
+              <!-- Android -->
+              <div class="platform-card">
+                <div class="platform-card-header">
+                  <div class="platform-icon" style="background:rgba(16,185,129,0.15); color:#10b981;">📱</div>
+                  <div>
+                    <div class="platform-title">Android APK</div>
+                    <div style="font-size:0.75rem; color:#10b981; font-weight:700;">v1+v2+v3 Signed</div>
+                  </div>
+                </div>
+                <p class="platform-desc">Installable standalone APK with hardware accelerated WebView.</p>
+                <a id="dl-android" href="/a/sample/download/android" class="btn-download-platform">Download APK (~21 KB)</a>
+              </div>
+
+              <!-- iOS -->
+              <div class="platform-card">
+                <div class="platform-card-header">
+                  <div class="platform-icon" style="background:rgba(167,139,250,0.15); color:#a78bfa;">🍏</div>
+                  <div>
+                    <div class="platform-title">iOS WebClip</div>
+                    <div style="font-size:0.75rem; color:#a78bfa; font-weight:700;">Dynamic URL Swap</div>
+                  </div>
+                </div>
+                <p class="platform-desc">Apple Configuration Profile for iPhone & iPad home screen.</p>
+                <a id="dl-ios" href="/a/sample/download/ios" class="btn-download-platform">Install Profile (~4 KB)</a>
+              </div>
+
+              <!-- Windows -->
+              <div class="platform-card">
+                <div class="platform-card-header">
+                  <div class="platform-icon" style="background:rgba(56,189,248,0.15); color:#38bdf8;">🪟</div>
+                  <div>
+                    <div class="platform-title">Windows App</div>
+                    <div style="font-size:0.75rem; color:#38bdf8; font-weight:700;">Native App Mode</div>
+                  </div>
+                </div>
+                <p class="platform-desc">Clean standalone desktop window launcher with app icon.</p>
+                <a id="dl-windows" href="/a/sample/download/windows" class="btn-download-platform">Download Launcher</a>
+              </div>
+
+              <!-- macOS -->
+              <div class="platform-card">
+                <div class="platform-card-header">
+                  <div class="platform-icon" style="background:rgba(236,72,153,0.15); color:#ec4899;">🍎</div>
+                  <div>
+                    <div class="platform-title">macOS App</div>
+                    <div style="font-size:0.75rem; color:#ec4899; font-weight:700;">WKWebView Standalone</div>
+                  </div>
+                </div>
+                <p class="platform-desc">Native Mac application bundle with zero browser chrome.</p>
+                <a id="dl-macos" href="/a/sample/download/macos" class="btn-download-platform">Download macOS App</a>
+              </div>
+
+              <!-- Linux -->
+              <div class="platform-card">
+                <div class="platform-card-header">
+                  <div class="platform-icon" style="background:rgba(245,158,11,0.15); color:#f59e0b;">🐧</div>
+                  <div>
+                    <div class="platform-title">Linux Desktop</div>
+                    <div style="font-size:0.75rem; color:#f59e0b; font-weight:700;">XDG Desktop Entry</div>
+                  </div>
+                </div>
+                <p class="platform-desc">Instant desktop integration for Ubuntu, Debian, Fedora, Arch.</p>
+                <a id="dl-linux" href="/a/sample/download/linux" class="btn-download-platform">Download .desktop</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Device Preview Column -->
+        <div class="preview-column">
+          <div class="device-frame">
+            <div class="device-notch"></div>
+            <div class="device-status-bar" id="mock-status-bar">
+              <span>9:41</span>
+              <span>📶 5G 🔋 100%</span>
+            </div>
+            <div class="device-screen">
+              <iframe id="device-iframe" src="https://wikipedia.org" title="Live Preview"></iframe>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CLOUD PROJECTS / HISTORY SECTION ================= -->
+    <section id="cloud-projects" style="max-width:1280px; margin:80px auto; padding:0 clamp(20px, 4vw, 60px);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:28px;">
+        <div>
+          <h2 style="font-family:var(--font-heading); font-size:1.8rem; font-weight:700;">☁️ Cloud Projects & Device History</h2>
+          <p style="color:var(--text-muted); font-size:0.95rem;">All apps generated on this device and synced with your account database.</p>
+        </div>
+        <button id="btn-refresh-history" class="btn-download-platform" style="padding:8px 16px;">🔄 Sync Now</button>
+      </div>
+
+      <div id="history-grid" class="platform-grid">
+        <!-- Dynamically rendered history items -->
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= AUTH MODAL ================= -->
+  <div class="modal-backdrop" id="auth-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="auth-modal-title">Sign In to WebToApp</h2>
+        <button class="modal-close" id="btn-close-auth-modal" type="button">✕</button>
+      </div>
+
+      <form class="auth-form" id="auth-form">
+        <div class="field">
+          <label for="auth-email">Email Address</label>
+          <input id="auth-email" type="email" placeholder="name@example.com" required>
+        </div>
+
+        <div class="field">
+          <label for="auth-password">Password</label>
+          <input id="auth-password" type="password" placeholder="••••••••" required>
+        </div>
+
+        <button type="submit" class="btn-submit-auth" id="btn-auth-submit">Sign In</button>
+
+        <div style="text-align:center; margin-top:12px; font-size:0.88rem; color:var(--text-muted);">
+          <span id="auth-toggle-msg">Don't have an account?</span>
+          <button type="button" id="btn-toggle-auth-mode" style="color:var(--primary); font-weight:600; margin-left:6px; cursor:pointer;">Register here</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/app.v5.js?v=20260827"></script>
+</body>
+</html>
