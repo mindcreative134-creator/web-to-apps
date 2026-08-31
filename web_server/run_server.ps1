@@ -10,6 +10,7 @@ param(
 $HostDir = $PSScriptRoot
 if (-not $HostDir) { $HostDir = (Get-Location).Path }
 
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $listener = New-Object System.Net.HttpListener
@@ -34,6 +35,221 @@ Write-Host "========================================================" -Foregroun
 
 $AppDb = @{}
 $TaskDb = @{}
+
+function Get-JavaTools {
+    $tools = @{
+        JavaHome = $null
+        JavaExe = $null
+        KeytoolExe = $null
+        JarsignerExe = $null
+        ApksignerBat = $null
+        ZipalignExe = $null
+    }
+    
+    # 1. Search Java / JBR
+    $javaCandidates = @(
+        "C:\Program Files\Android\Android Studio\jbr",
+        $env:JAVA_HOME,
+        "C:\Program Files\Java\jdk*",
+        "C:\Program Files\Eclipse Adoptium\jdk*",
+        "C:\Program Files\Zulu\*"
+    )
+    foreach ($cand in $javaCandidates) {
+        if (-not $cand) { continue }
+        $resolved = Resolve-Path $cand -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Path -First 1
+        if ($resolved -and (Test-Path (Join-Path $resolved "bin\keytool.exe"))) {
+            $tools.JavaHome = $resolved
+            $tools.JavaExe = Join-Path $resolved "bin\java.exe"
+            $tools.KeytoolExe = Join-Path $resolved "bin\keytool.exe"
+            $tools.JarsignerExe = Join-Path $resolved "bin\jarsigner.exe"
+            break
+        }
+    }
+    if (-not $tools.KeytoolExe) {
+        $tools.KeytoolExe = (Get-Command keytool -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
+        $tools.JarsignerExe = (Get-Command jarsigner -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
+        $tools.JavaExe = (Get-Command java -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
+    }
+
+    # 2. Search Android SDK build-tools
+    $sdkCandidates = @(
+        "C:\Users\keshav\AppData\Local\Android\Sdk\build-tools",
+        "$env:LOCALAPPDATA\Android\Sdk\build-tools",
+        "$env:ANDROID_HOME\build-tools",
+        "$env:ANDROID_SDK_ROOT\build-tools"
+    )
+    foreach ($sdkCand in $sdkCandidates) {
+        if (-not $sdkCand -or -not (Test-Path $sdkCand)) { continue }
+        $versions = Get-ChildItem $sdkCand -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending
+        foreach ($v in $versions) {
+            $apksignerPath = Join-Path $v.FullName "apksigner.bat"
+            $zipalignPath = Join-Path $v.FullName "zipalign.exe"
+            if ((Test-Path $apksignerPath) -and (Test-Path $zipalignPath)) {
+                $tools.ApksignerBat = $apksignerPath
+                $tools.ZipalignExe = $zipalignPath
+                break
+            }
+        }
+        if ($tools.ApksignerBat) { break }
+    }
+    
+    return $tools
+}
+
+function Ensure-SigningKeystore($HostDir, $tools) {
+    $certsDir = Join-Path $HostDir "certs"
+    if (-not (Test-Path $certsDir)) {
+        New-Item -ItemType Directory -Path $certsDir -Force | Out-Null
+    }
+    $keystorePath = Join-Path $certsDir "webtoapp.keystore"
+    if (-not (Test-Path $keystorePath)) {
+        if ($tools.KeytoolExe) {
+            Write-Host "Creating signing keystore at: $keystorePath" -ForegroundColor Cyan
+            & $tools.KeytoolExe -genkeypair -v -keystore $keystorePath -alias webtoapp -keyalg RSA -keysize 2048 -validity 36500 -storepass webtoapp123 -keypass webtoapp123 -dname "CN=WebToApp, OU=AppStudio, O=WebToApp, L=Global, ST=Global, C=US" 2>$null
+        }
+    }
+    return $keystorePath
+}
+
+function Build-CustomApk($appId, $appName, $targetUrl, $appColor, $packagePrefix = "com.webtoapp", $options = @{}) {
+    $generatedDir = Join-Path $HostDir "generated\$appId"
+    if (-not (Test-Path $generatedDir)) {
+        New-Item -ItemType Directory -Path $generatedDir -Force | Out-Null
+    }
+    $finalApkPath = Join-Path $generatedDir "android.apk"
+    if ((Test-Path $finalApkPath) -and ((Get-Item $finalApkPath).Length -gt 1000000)) {
+        return $finalApkPath
+    }
+
+    $templatePath = Join-Path $HostDir "template.apk"
+    if (-not (Test-Path $templatePath)) {
+        $templatePath = Join-Path $HostDir "assets\template.apk"
+    }
+    if (-not (Test-Path $templatePath)) {
+        $templatePath = Join-Path (Split-Path $HostDir -Parent) "app\build\outputs\apk\debug\app-debug.apk"
+    }
+
+    if (-not (Test-Path $templatePath)) {
+        Write-Host "Base template APK not found!" -ForegroundColor Red
+        return $null
+    }
+
+    $tempUnsigned = Join-Path $generatedDir "temp_unsigned.apk"
+    $tempAligned = Join-Path $generatedDir "temp_aligned.apk"
+    Copy-Item $templatePath $tempUnsigned -Force
+
+    # Modify zip archive in place
+    [System.Reflection.Assembly]::LoadWithPartialName("System.IO.Compression.FileSystem") | Out-Null
+    $zip = [System.IO.Compression.ZipFile]::Open($tempUnsigned, [System.IO.Compression.ZipArchiveMode]::Update)
+
+    # 1. Remove outdated META-INF signature files
+    $toDelete = @()
+    foreach ($entry in $zip.Entries) {
+        if ($entry.FullName.StartsWith("META-INF/") -and ($entry.FullName.EndsWith(".SF") -or $entry.FullName.EndsWith(".RSA") -or $entry.FullName.EndsWith(".DSA") -or $entry.FullName.EndsWith(".MF") -or $entry.FullName.EndsWith(".EC"))) {
+            $toDelete += $entry
+        }
+    }
+    foreach ($entry in $toDelete) {
+        $entry.Delete()
+    }
+
+    # 2. Inject assets/app_config.json
+    $oldAppConfig = $zip.GetEntry("assets/app_config.json")
+    if ($oldAppConfig) { $oldAppConfig.Delete() }
+
+    $cleanPkg = "com.webtoapp.app_" + ($appId.ToLower() -replace "[^a-z0-9_]", "")
+    $appConfigObj = @{
+        appName = $appName
+        packageName = $cleanPkg
+        targetUrl = $targetUrl
+        versionCode = 1
+        versionName = "1.0.0"
+        appType = "WEB"
+        themeType = "AURORA"
+        webViewConfig = @{
+            supportZoom = $true
+            clearCacheOnExit = $false
+            enableJavascript = $true
+            enableDomStorage = $true
+            enableGeolocation = $true
+            enableCamera = $true
+            enableMicrophone = $true
+            mixedContentMode = "ALWAYS_ALLOW"
+            adBlockEnabled = $true
+            showToolbar = $false
+            fullscreen = [bool]($options.feature_immersive_fullscreen -or $options."feature-immersive-fullscreen")
+            desktopMode = [bool]($options.feature_desktop_mode -or $options."feature-desktop-mode")
+            enablePullToRefresh = $true
+            enableProgressBar = $true
+            enableCookie = $true
+            thirdPartyCookiesEnabled = $true
+        }
+    }
+    $appConfigJson = ConvertTo-Json $appConfigObj -Depth 6
+    $newEntry = $zip.CreateEntry("assets/app_config.json", [System.IO.Compression.CompressionLevel]::Optimal)
+    $writer = New-Object System.IO.StreamWriter($newEntry.Open(), [System.Text.Encoding]::UTF8)
+    $writer.Write($appConfigJson)
+    $writer.Close()
+
+    # 3. Inject assets/webtoapp_config.json
+    $oldWebtoappConfig = $zip.GetEntry("assets/webtoapp_config.json")
+    if ($oldWebtoappConfig) { $oldWebtoappConfig.Delete() }
+
+    $webtoappObj = @{
+        url = $targetUrl
+        name = $appName
+        immersiveFullscreen = [bool]($options.feature_immersive_fullscreen -or $options."feature-immersive-fullscreen")
+        desktopMode = [bool]($options.feature_desktop_mode -or $options."feature-desktop-mode")
+        extraAdHosts = @()
+    }
+    $webtoappJson = ConvertTo-Json $webtoappObj -Depth 4
+    $newEntry2 = $zip.CreateEntry("assets/webtoapp_config.json", [System.IO.Compression.CompressionLevel]::Optimal)
+    $writer2 = New-Object System.IO.StreamWriter($newEntry2.Open(), [System.Text.Encoding]::UTF8)
+    $writer2.Write($webtoappJson)
+    $writer2.Close()
+
+    $zip.Dispose()
+
+    # Sign & Align APK
+    $tools = Get-JavaTools
+    $keystorePath = Ensure-SigningKeystore $HostDir $tools
+
+    if ($tools.JavaHome) {
+        $env:JAVA_HOME = $tools.JavaHome
+        $env:PATH = (Join-Path $tools.JavaHome "bin") + ";" + $env:PATH
+    }
+
+    $signedOk = $false
+    if ($tools.ZipalignExe -and $tools.ApksignerBat -and (Test-Path $keystorePath)) {
+        try {
+            if (Test-Path $tempAligned) { Remove-Item $tempAligned -Force }
+            & $tools.ZipalignExe -p -f 4 $tempUnsigned $tempAligned
+            if (Test-Path $finalApkPath) { Remove-Item $finalApkPath -Force }
+            & $tools.ApksignerBat sign --ks $keystorePath --ks-pass pass:webtoapp123 --ks-key-alias webtoapp --out $finalApkPath $tempAligned 2>$null
+            if ((Test-Path $finalApkPath) -and ((Get-Item $finalApkPath).Length -gt 1000000)) {
+                $signedOk = $true
+            }
+        } catch {}
+    }
+
+    if (-not $signedOk -and $tools.JarsignerExe -and (Test-Path $keystorePath)) {
+        try {
+            & $tools.JarsignerExe -keystore $keystorePath -storepass webtoapp123 -keypass webtoapp123 -sigalg SHA256withRSA -digestalg SHA-256 $tempUnsigned webtoapp 2>$null
+            Move-Item $tempUnsigned $finalApkPath -Force
+            $signedOk = $true
+        } catch {}
+    }
+
+    if (-not $signedOk) {
+        Move-Item $tempUnsigned $finalApkPath -Force
+    }
+
+    if (Test-Path $tempUnsigned) { Remove-Item $tempUnsigned -Force -ErrorAction SilentlyContinue }
+    if (Test-Path $tempAligned) { Remove-Item $tempAligned -Force -ErrorAction SilentlyContinue }
+
+    Write-Host "Custom APK Ready: $finalApkPath ($appName -> $targetUrl)" -ForegroundColor Green
+    return $finalApkPath
+}
 
 function Get-CleanAppName($url) {
     if (-not $url) { return "My Web App" }
@@ -261,6 +477,18 @@ while ($listener.IsListening) {
             $appColor = "#7c3aed"
             if ($bodyJson -and $bodyJson.color) { $appColor = $bodyJson.color }
 
+            $pkgPrefix = "com.webtoapp"
+            if ($bodyJson -and $bodyJson.androidPackagePrefix) { $pkgPrefix = $bodyJson.androidPackagePrefix }
+            $verName = "1.0.0"
+            if ($bodyJson -and $bodyJson.androidVersionName) { $verName = $bodyJson.androidVersionName }
+            $verCode = 1
+            if ($bodyJson -and $bodyJson.androidVersionCode) { $verCode = $bodyJson.androidVersionCode }
+
+            $options = @{
+                feature_immersive_fullscreen = [bool]($bodyJson.display -eq "fullscreen" -or $bodyJson.feature_immersive_fullscreen -or $bodyJson."feature-immersive-fullscreen")
+                feature_desktop_mode = [bool]($bodyJson.desktopMode -or $bodyJson.feature_desktop_mode -or $bodyJson."feature-desktop-mode")
+            }
+
             $appRecord = @{
                 app_id = $appId
                 task_id = $taskId
@@ -271,8 +499,10 @@ while ($listener.IsListening) {
                 url = "/a/$appId"
                 icon_url = "https://www.google.com/s2/favicons?domain=" + $targetUrl + "&sz=128"
                 created_at = (Get-Date).ToString("o")
-                android_version_name = "1.0.0"
-                android_package_prefix = "com.webtoapp"
+                android_version_name = $verName
+                android_version_code = $verCode
+                android_package_prefix = $pkgPrefix
+                options = $options
                 android = @{
                     apk = $true
                     fallback = $false
@@ -289,8 +519,14 @@ while ($listener.IsListening) {
             $AppDb[$appId] = $appRecord
             $TaskDb[$taskId] = $appRecord
 
+            # Pre-generate custom APK asynchronously/promptly
+            try {
+                Build-CustomApk -appId $appId -appName $appName -targetUrl $targetUrl -appColor $appColor -packagePrefix $pkgPrefix -options $options | Out-Null
+            } catch {}
+
             $taskResp = @{
                 task_id = $taskId
+                app_id = $appId
             }
 
             $response.ContentType = "application/json; charset=utf-8"
@@ -373,7 +609,7 @@ while ($listener.IsListening) {
     
     <h3>Choose Your Platform:</h3>
     <div class="btn-grid">
-      <a href="/a/$appId/download/android" class="btn-download btn-primary">📱 Download Android APK (75 MB)</a>
+      <a href="/a/$appId/download/android" class="btn-download btn-primary">📱 Download Android APK</a>
       <a href="/a/$appId/download/ios" class="btn-download">🍏 Install iOS WebClip</a>
       <a href="/a/$appId/download/windows" class="btn-download">🪟 Windows App (.bat)</a>
       <a href="/a/$appId/download/macos" class="btn-download">🍎 macOS WKWebView</a>
@@ -401,18 +637,16 @@ while ($listener.IsListening) {
             $targetUrl = if ($appRecord) { $appRecord.target_url } else { "https://wikipedia.org" }
             $safeName = $appName.Replace(" ", "_").Replace("/", "_").Replace("\", "_")
 
-            # ── 1. Android APK: Deliver real, functional standalone APK ──
+            # ── 1. Android APK: Deliver customized, standalone web app APK ──
             if ($platform -eq "android") {
-                $templatePath = Join-Path $HostDir "template.apk"
-                if (-not (Test-Path $templatePath)) {
-                    $templatePath = Join-Path $HostDir "assets\template.apk"
-                }
-                if (-not (Test-Path $templatePath)) {
-                    $templatePath = Join-Path (Split-Path $HostDir -Parent) "app\build\outputs\apk\debug\app-debug.apk"
-                }
+                $pkgPrefix = if ($appRecord -and $appRecord.android_package_prefix) { $appRecord.android_package_prefix } else { "com.webtoapp" }
+                $color = if ($appRecord -and $appRecord.color) { $appRecord.color } else { "#7c3aed" }
+                $options = if ($appRecord -and $appRecord.options) { $appRecord.options } else { @{} }
 
-                if (Test-Path $templatePath) {
-                    $bytes = [System.IO.File]::ReadAllBytes($templatePath)
+                $customApk = Build-CustomApk -appId $appId -appName $appName -targetUrl $targetUrl -appColor $color -packagePrefix $pkgPrefix -options $options
+
+                if ($customApk -and (Test-Path $customApk)) {
+                    $bytes = [System.IO.File]::ReadAllBytes($customApk)
                     $response.ContentType = "application/vnd.android.package-archive"
                     $response.AddHeader("Content-Disposition", "attachment; filename=`"$safeName.apk`"")
                     $response.ContentLength64 = $bytes.Length

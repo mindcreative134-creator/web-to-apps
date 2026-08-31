@@ -395,28 +395,114 @@ async def download_platform_app(app_id: str, platform: str):
             headers={"Content-Disposition": f'attachment; filename="{safe_name}.command"'}
         )
     else:
-        # Android APK: Deliver real 72.14 MB / 75.6 MB standalone native APK
+        # Android APK: Deliver customized standalone native Web App APK
         import os
+        import json
+        import zipfile
+        import shutil
         from fastapi.responses import FileResponse, RedirectResponse
-        
-        # On Vercel or cloud serverless, redirect to static CDN asset or GitHub release for full 72MB download
-        if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
-            return RedirectResponse(url="/assets/template.apk", status_code=302)
 
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        generated_dir = os.path.join(base_dir, "generated", app_id)
+        custom_apk_path = os.path.join(generated_dir, "android.apk")
+
+        if os.path.exists(custom_apk_path) and os.path.getsize(custom_apk_path) > 1000000:
+            return FileResponse(
+                path=custom_apk_path,
+                media_type="application/vnd.android.package-archive",
+                filename=f"{safe_name}.apk"
+            )
+
         apk_candidates = [
             os.path.join(base_dir, "template.apk"),
             os.path.join(base_dir, "assets", "template.apk"),
             os.path.join(os.path.dirname(base_dir), "app", "build", "outputs", "apk", "debug", "app-debug.apk")
         ]
+        
+        base_template = None
         for candidate in apk_candidates:
             if os.path.exists(candidate) and os.path.getsize(candidate) > 1000000:
-                return FileResponse(
-                    path=candidate,
-                    media_type="application/vnd.android.package-archive",
-                    filename=f"{safe_name}.apk"
-                )
-        # Cloud direct redirect fallback
+                base_template = candidate
+                break
+
+        if base_template:
+            try:
+                os.makedirs(generated_dir, exist_ok=True)
+                temp_apk = os.path.join(generated_dir, "temp_app.apk")
+                shutil.copy2(base_template, temp_apk)
+
+                app_config = {
+                    "appName": app_name,
+                    "packageName": f"com.webtoapp.app_{app_id.lower()}",
+                    "targetUrl": target_url,
+                    "versionCode": 1,
+                    "versionName": "1.0.0",
+                    "appType": "WEB",
+                    "themeType": "AURORA",
+                    "webViewConfig": {
+                        "supportZoom": True,
+                        "clearCacheOnExit": False,
+                        "enableJavascript": True,
+                        "enableDomStorage": True,
+                        "enableGeolocation": True,
+                        "enableCamera": True,
+                        "enableMicrophone": True,
+                        "mixedContentMode": "ALWAYS_ALLOW",
+                        "adBlockEnabled": True,
+                        "showToolbar": False,
+                        "fullscreen": False,
+                        "enablePullToRefresh": True,
+                        "enableProgressBar": True,
+                        "enableCookie": True,
+                        "thirdPartyCookiesEnabled": True,
+                    }
+                }
+
+                webtoapp_config = {
+                    "url": target_url,
+                    "name": app_name,
+                    "immersiveFullscreen": False,
+                    "desktopMode": False,
+                    "extraAdHosts": []
+                }
+
+                # Update entries in APK zip
+                zin = zipfile.ZipFile(temp_apk, 'r')
+                zout = zipfile.ZipFile(custom_apk_path, 'w')
+                for item in zin.infolist():
+                    if item.filename.startswith('META-INF/') and any(item.filename.endswith(ext) for ext in ['.SF', '.RSA', '.DSA', '.MF', '.EC']):
+                        continue
+                    if item.filename in ['assets/app_config.json', 'assets/webtoapp_config.json']:
+                        continue
+                    buffer = zin.read(item.filename)
+                    zout.writestr(item, buffer)
+                
+                zout.writestr('assets/app_config.json', json.dumps(app_config, ensure_ascii=False, indent=2))
+                zout.writestr('assets/webtoapp_config.json', json.dumps(webtoapp_config, ensure_ascii=False, indent=2))
+                zout.close()
+                zin.close()
+                if os.path.exists(temp_apk):
+                    os.remove(temp_apk)
+
+                if os.path.exists(custom_apk_path) and os.path.getsize(custom_apk_path) > 1000000:
+                    return FileResponse(
+                        path=custom_apk_path,
+                        media_type="application/vnd.android.package-archive",
+                        filename=f"{safe_name}.apk"
+                    )
+            except Exception:
+                pass
+
+            return FileResponse(
+                path=base_template,
+                media_type="application/vnd.android.package-archive",
+                filename=f"{safe_name}.apk"
+            )
+
+        # On Vercel or cloud serverless fallback
+        if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+            return RedirectResponse(url="/assets/template.apk", status_code=302)
+
         return RedirectResponse(
             url="https://github.com/shiaho777/WebToApp/releases/download/v1.0.0/app-release.apk",
             status_code=302

@@ -923,6 +923,7 @@ class ApkBuilder:
             with zipfile.ZipFile(apk_unsigned, "a") as z:
                 z.write(dex_out / "classes.dex", "classes.dex")
                 z.writestr("assets/webtoapp_config.json", self._config_json("https://example.com", {}))
+                z.writestr("assets/app_config.json", self._app_config_json("https://example.com", self.TEMPLATE_APP_NAME, self.TEMPLATE_PACKAGE, {}))
 
             aligned = tmp / "app-aligned.apk"
             self._align_apk(apk_unsigned, aligned)
@@ -1138,6 +1139,10 @@ class ApkBuilder:
             config_asset.parent.mkdir(parents=True, exist_ok=True)
             config_asset.write_text(self._config_json(url, feature_options))
 
+            app_config_asset = decoded / "assets" / "app_config.json"
+            app_config_asset.parent.mkdir(parents=True, exist_ok=True)
+            app_config_asset.write_text(self._app_config_json(url, name, pkg, feature_options))
+
             if icon_png:
                 mipmap = decoded / "res" / "mipmap" / "ic_launcher.png"
                 mipmap.parent.mkdir(parents=True, exist_ok=True)
@@ -1302,6 +1307,37 @@ class ApkBuilder:
             # AppConfig so site-specific domains can be blocked without a
             # template rebuild.
             "extra_ad_hosts": list(raw.get("extra_ad_hosts") or []),
+        }
+        return json.dumps(payload, ensure_ascii=False, indent=2)
+
+    def _app_config_json(self, url: str, name: str, pkg: str, feature_options: dict) -> str:
+        raw = feature_options or {}
+        payload = {
+            "appName": name,
+            "packageName": pkg,
+            "targetUrl": str(url or "").strip() or "about:blank",
+            "versionCode": 1,
+            "versionName": "1.0.0",
+            "appType": "WEB",
+            "themeType": "AURORA",
+            "webViewConfig": {
+                "supportZoom": True,
+                "clearCacheOnExit": False,
+                "enableJavascript": True,
+                "enableDomStorage": True,
+                "enableGeolocation": True,
+                "enableCamera": True,
+                "enableMicrophone": True,
+                "mixedContentMode": "ALWAYS_ALLOW",
+                "adBlockEnabled": True,
+                "showToolbar": False,
+                "fullscreen": bool(raw.get("feature-immersive-fullscreen") or raw.get("feature_immersive_fullscreen")),
+                "desktopMode": bool(raw.get("feature-desktop-mode") or raw.get("feature_desktop_mode")),
+                "enablePullToRefresh": True,
+                "enableProgressBar": True,
+                "enableCookie": True,
+                "thirdPartyCookiesEnabled": True,
+            }
         }
         return json.dumps(payload, ensure_ascii=False, indent=2)
 
