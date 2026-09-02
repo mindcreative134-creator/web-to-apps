@@ -1,5 +1,7 @@
 # Built application files
 *.apk
+!web_server/template.apk
+!server/template.apk
 *.aar
 *.ap_
 *.aab

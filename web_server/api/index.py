@@ -518,7 +518,8 @@ async def download_platform_app(
         apk_candidates = [
             os.path.join(base_dir, "template.apk"),
             os.path.join(base_dir, "assets", "template.apk"),
-            os.path.join(os.path.dirname(base_dir), "app", "build", "outputs", "apk", "debug", "app-debug.apk")
+            os.path.join(os.path.dirname(base_dir), "server", "template.apk"),
+            os.path.join(tempfile.gettempdir(), "webtoapp_template.apk")
         ]
         
         base_template = None
@@ -527,10 +528,23 @@ async def download_platform_app(
                 base_template = candidate
                 break
 
+        if not base_template:
+            tmp_cached = os.path.join(tempfile.gettempdir(), "webtoapp_template.apk")
+            try:
+                dl_url = "https://github.com/shiahonb777/web-to-app/releases/download/v1.0.0/app-release.apk"
+                async with httpx.AsyncClient(timeout=45.0, follow_redirects=True) as client:
+                    resp = await client.get(dl_url)
+                    if resp.status_code == 200 and len(resp.content) > 1000000:
+                        with open(tmp_cached, "wb") as f:
+                            f.write(resp.content)
+                        base_template = tmp_cached
+            except Exception:
+                pass
+
         if base_template:
             try:
                 os.makedirs(generated_dir, exist_ok=True)
-                temp_apk = os.path.join(generated_dir, "temp_app.apk")
+                temp_apk = os.path.join(generated_dir, f"temp_{app_id}.apk")
                 shutil.copy2(base_template, temp_apk)
 
                 app_config = {
@@ -572,6 +586,8 @@ async def download_platform_app(
                 zin = zipfile.ZipFile(temp_apk, 'r')
                 zout = zipfile.ZipFile(custom_apk_path, 'w')
                 for item in zin.infolist():
+                    if item.filename.startswith('META-INF/') and any(item.filename.endswith(ext) for ext in ['.SF', '.RSA', '.DSA', '.MF', '.EC']):
+                        continue
                     if item.filename in ['assets/app_config.json', 'assets/webtoapp_config.json']:
                         continue
                     buffer = zin.read(item.filename)
@@ -593,14 +609,8 @@ async def download_platform_app(
             except Exception:
                 pass
 
-            return FileResponse(
-                path=base_template,
-                media_type="application/vnd.android.package-archive",
-                filename=f"{safe_name}.apk"
-            )
-
-        # Direct mobile package response
-        return RedirectResponse(
-            url=f"https://github.com/shiahonb777/web-to-app/releases/download/v1.0.0/app-release.apk",
-            status_code=302
+        return FileResponse(
+            path=base_template if base_template else os.path.join(base_dir, "template.apk"),
+            media_type="application/vnd.android.package-archive",
+            filename=f"{safe_name}.apk"
         )
