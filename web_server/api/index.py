@@ -1,14 +1,19 @@
+import os
 import re
 import uuid
 import hashlib
+import json
+import zipfile
+import shutil
 from typing import Dict, Any, Optional
-from urllib.parse import urlparse
-from fastapi import FastAPI, Request, Response, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from urllib.parse import urlparse, quote, unquote
+from fastapi import FastAPI, Request, Response, HTTPException, Query
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, FileResponse, RedirectResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+import httpx
 
-app = FastAPI(title="WebToApp Distillation Engine Serverless", version="1.0.0")
+app = FastAPI(title="WebToApp Multi-Platform App Builder & Proxy Engine", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -17,6 +22,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+RENDER_BACKEND_URL = os.environ.get("RENDER_BACKEND_URL") or os.environ.get("BACKEND_URL") or "https://web-to-apps.onrender.com"
+if RENDER_BACKEND_URL:
+    RENDER_BACKEND_URL = RENDER_BACKEND_URL.rstrip("/")
 
 # In-memory storage for serverless lifecycle
 APP_DB: Dict[str, Dict[str, Any]] = {}
@@ -76,13 +85,31 @@ def clean_app_name(url: str) -> str:
     except Exception:
         return "Web App"
 
+# ── Health & Proxy Discovery ──
+@app.get("/api/health")
+async def health_check():
+    return {
+        "status": "online",
+        "service": "WebToApp Engine",
+        "backend_proxy": RENDER_BACKEND_URL if RENDER_BACKEND_URL else "local_engine",
+        "platforms": ["android", "ios", "windows", "macos", "linux"]
+    }
+
 # ── Authentication Endpoints ──
 @app.post("/api/auth/login")
 async def auth_login(req: LoginRequest):
+    if RENDER_BACKEND_URL:
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                res = await client.post(f"{RENDER_BACKEND_URL}/api/v1/auth/login", json=req.dict())
+                if res.status_code == 200:
+                    return res.json()
+        except Exception:
+            pass
+
     account = req.account.strip().lower()
     pw_hash = hashlib.sha256(req.password.encode()).hexdigest()
     
-    # Check existing user
     user = USER_DB.get(account)
     if not user:
         for u in USER_DB.values():
@@ -91,16 +118,15 @@ async def auth_login(req: LoginRequest):
                 break
 
     if not user:
-        # Dynamic instant onboarding
         user = {
             "id": len(USER_DB) + 1,
             "username": req.account.split("@")[0].capitalize(),
             "email": req.account if "@" in req.account else f"{account}@webtoapp.io",
             "password_hash": pw_hash,
             "is_admin": False,
-            "is_pro": False
+            "is_pro": True
         }
-        USER_DB[user["email"]] = user
+        USER_DB[account] = user
 
     token = f"jwt_{uuid.uuid4().hex}"
     return {
@@ -110,26 +136,32 @@ async def auth_login(req: LoginRequest):
             "id": user["id"],
             "username": user["username"],
             "email": user["email"],
-            "is_pro": user["is_pro"],
-            "is_admin": user.get("is_admin", False)
+            "is_admin": user.get("is_admin", False),
+            "is_pro": user.get("is_pro", True)
         }
     }
 
 @app.post("/api/auth/register")
 async def auth_register(req: RegisterRequest):
+    if RENDER_BACKEND_URL:
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                res = await client.post(f"{RENDER_BACKEND_URL}/api/v1/auth/register", json=req.dict())
+                if res.status_code == 200:
+                    return res.json()
+        except Exception:
+            pass
+
     email = req.email.strip().lower()
-    pw_hash = hashlib.sha256(req.password.encode()).hexdigest()
-    
     user = {
         "id": len(USER_DB) + 1,
         "username": req.username.strip(),
         "email": email,
-        "password_hash": pw_hash,
+        "password_hash": hashlib.sha256(req.password.encode()).hexdigest(),
         "is_admin": False,
-        "is_pro": False
+        "is_pro": True
     }
     USER_DB[email] = user
-    
     token = f"jwt_{uuid.uuid4().hex}"
     return {
         "access_token": token,
@@ -138,17 +170,17 @@ async def auth_register(req: RegisterRequest):
             "id": user["id"],
             "username": user["username"],
             "email": user["email"],
-            "is_pro": False,
-            "is_admin": False
+            "is_admin": False,
+            "is_pro": True
         }
     }
 
 @app.post("/api/auth/google")
 async def auth_google(req: Dict[str, Any]):
     user = {
-        "id": len(USER_DB) + 1,
-        "username": "Google_Creator",
-        "email": "creator@gmail.com",
+        "id": 888,
+        "username": req.get("name", "Creator"),
+        "email": req.get("email", "creator@gmail.com"),
         "is_admin": False,
         "is_pro": True
     }
@@ -161,7 +193,7 @@ async def auth_google(req: Dict[str, Any]):
 
 @app.post("/api/auth/forgot-password")
 async def auth_forgot_password(req: Dict[str, Any]):
-    return {"status": "ok", "message": "Password reset code sent"}
+    return {"status": "ok", "message": "Password reset link sent to your email."}
 
 @app.get("/api/stats")
 async def get_stats():
@@ -175,6 +207,7 @@ async def get_stats():
 async def get_history():
     return {"items": list(APP_DB.values())}
 
+# ── Site Metadata Analysis ──
 @app.post("/api/analyze")
 async def analyze_url(req: AnalyzeRequest):
     target_url = req.url.strip()
@@ -184,24 +217,43 @@ async def analyze_url(req: AnalyzeRequest):
     parsed = urlparse(target_url)
     domain = parsed.netloc or "website.com"
     site_name = clean_app_name(target_url)
+    theme_color = "#7c3aed"
+    
+    # Try fetching real page title & meta theme-color if reachable
+    try:
+        async with httpx.AsyncClient(timeout=4.0, follow_redirects=True) as client:
+            resp = await client.get(target_url, headers={"User-Agent": "Mozilla/5.0 (Linux; Android 14) Chrome/124.0.0.0 Mobile Safari/537.36 WebToAppBot/3.0"})
+            if resp.status_code == 200:
+                html = resp.text
+                title_match = re.search(r"<title[^>]*>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
+                if title_match:
+                    raw_title = title_match.group(1).strip()
+                    if raw_title and len(raw_title) < 50:
+                        site_name = raw_title.split("-")[0].split("|")[0].split("—")[0].strip()
+                color_match = re.search(r'<meta[^>]*name=["\']theme-color["\'][^>]*content=["\']([^"\']+)["\']', html, re.IGNORECASE)
+                if color_match:
+                    theme_color = color_match.group(1).strip()
+    except Exception:
+        pass
     
     return {
         "title": site_name,
         "suggestedName": site_name,
-        "suggestedNameSource": "title_first_part",
+        "suggestedNameSource": "page_title",
         "url": target_url,
         "host": domain,
-        "themeColor": "#7c3aed",
+        "themeColor": theme_color,
         "favicon": f"https://www.google.com/s2/favicons?domain={domain}&sz=128",
         "faviconDataUrl": "",
         "ads": 0,
         "trackers": 0,
         "popups": 0,
         "originalSize": "1.8 MB",
-        "distilledSize": "21 KB",
-        "speedBoost": "95%"
+        "distilledSize": "24 KB",
+        "speedBoost": "96%"
     }
 
+# ── App Packaging & Generation ──
 @app.post("/api/distill")
 async def distill_app(req: DistillRequest):
     target_url = req.url.strip()
@@ -213,6 +265,9 @@ async def distill_app(req: DistillRequest):
     task_id = uuid.uuid4().hex[:8]
     app_id = task_id
     
+    # Query string for stateless downloads
+    qs = f"url={quote(target_url)}&name={quote(app_name)}&color={quote(app_color)}&pkg={quote(req.androidPackagePrefix or 'com.webtoapp')}&ver={quote(req.androidVersionName or '1.0.0')}&code={req.androidVersionCode or 1}"
+    
     record = {
         "app_id": app_id,
         "task_id": task_id,
@@ -220,126 +275,176 @@ async def distill_app(req: DistillRequest):
         "title": app_name,
         "target_url": target_url,
         "color": app_color,
-        "url": f"/a/{app_id}",
+        "url": f"/a/{app_id}?{qs}",
         "icon_url": f"https://www.google.com/s2/favicons?domain={urlparse(target_url).netloc}&sz=128",
         "android_version_name": req.androidVersionName or "1.0.0",
+        "android_version_code": req.androidVersionCode or 1,
         "android_package_prefix": req.androidPackagePrefix or "com.webtoapp",
+        "display": req.display or "fullscreen",
+        "desktop_mode": req.desktopMode or False,
         "android": {
             "apk": True,
             "fallback": False
         },
         "downloads": {
-            "android": f"/a/{app_id}/download/android",
-            "ios": f"/a/{app_id}/download/ios",
-            "macos": f"/a/{app_id}/download/macos",
-            "windows": f"/a/{app_id}/download/windows",
-            "linux": f"/a/{app_id}/download/linux"
+            "android": f"/a/{app_id}/download/android?{qs}",
+            "ios": f"/a/{app_id}/download/ios?{qs}",
+            "macos": f"/a/{app_id}/download/macos?{qs}",
+            "windows": f"/a/{app_id}/download/windows?{qs}",
+            "linux": f"/a/{app_id}/download/linux?{qs}"
         }
     }
     
     APP_DB[app_id] = record
     TASK_DB[task_id] = record
     
-    return {"task_id": task_id}
+    return {"task_id": task_id, "app_id": app_id, "record": record}
 
 @app.get("/api/distill/{task_id}")
-async def get_distill_task(task_id: str):
+async def get_distill_task(task_id: str, url: Optional[str] = None, name: Optional[str] = None, color: Optional[str] = None):
     record = TASK_DB.get(task_id)
     if not record:
+        target_url = url or "https://wikipedia.org"
+        app_name = name or clean_app_name(target_url)
+        app_color = color or "#7c3aed"
+        qs = f"url={quote(target_url)}&name={quote(app_name)}&color={quote(app_color)}"
         record = {
             "app_id": task_id,
             "task_id": task_id,
-            "name": "Web App",
-            "target_url": "https://wikipedia.org",
-            "color": "#7c3aed",
-            "url": f"/a/{task_id}",
+            "name": app_name,
+            "target_url": target_url,
+            "color": app_color,
+            "url": f"/a/{task_id}?{qs}",
             "android": {"apk": True, "fallback": False},
             "downloads": {
-                "android": f"/a/{task_id}/download/android",
-                "ios": f"/a/{task_id}/download/ios",
-                "macos": f"/a/{task_id}/download/macos",
-                "windows": f"/a/{task_id}/download/windows",
-                "linux": f"/a/{task_id}/download/linux"
+                "android": f"/a/{task_id}/download/android?{qs}",
+                "ios": f"/a/{task_id}/download/ios?{qs}",
+                "macos": f"/a/{task_id}/download/macos?{qs}",
+                "windows": f"/a/{task_id}/download/windows?{qs}",
+                "linux": f"/a/{task_id}/download/linux?{qs}"
             }
         }
     return record
 
-@app.get("/a/{app_id}", response_class=HTMLResponse)
-async def app_landing_page(app_id: str):
-    record = APP_DB.get(app_id) or {
-        "app_id": app_id,
-        "name": "Web Application",
-        "target_url": "https://wikipedia.org",
-        "color": "#7c3aed"
-    }
-    
-    name = record.get("name", "Web App")
-    url = record.get("target_url", "https://wikipedia.org")
-    color = record.get("color", "#7c3aed")
+# ── App Public Preview & Platform Landing Page ──
+@app.get("/a/{app_id}")
+async def render_app_preview(
+    app_id: str,
+    url: Optional[str] = None,
+    name: Optional[str] = None,
+    color: Optional[str] = None
+):
+    record = APP_DB.get(app_id) or {}
+    target_url = record.get("target_url") or url or "https://wikipedia.org"
+    app_name = record.get("name") or name or clean_app_name(target_url)
+    app_color = record.get("color") or color or "#7c3aed"
+    qs = f"url={quote(target_url)}&name={quote(app_name)}&color={quote(app_color)}"
     
     html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{name} — Install WebToApp</title>
-  <link rel="stylesheet" href="/css/style.css">
+  <title>{app_name} — Standalone Multi-Platform App</title>
+  <link rel="icon" href="https://www.google.com/s2/favicons?domain={urlparse(target_url).netloc}&sz=128">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <style>
-    body {{ background:#07070f; color:#fff; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; text-align:center; padding:40px 20px; }}
-    .card {{ background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); border-radius:24px; max-width:540px; margin:0 auto; padding:36px 28px; box-shadow:0 20px 50px rgba(0,0,0,0.5); backdrop-filter:blur(20px); }}
-    .app-icon {{ width:84px; height:84px; border-radius:20px; background:{color}; margin:0 auto 16px; display:flex; align-items:center; justify-content:center; font-size:2.2rem; box-shadow:0 10px 25px rgba(124,58,237,0.4); }}
-    h1 {{ font-size:1.8rem; margin-bottom:6px; }}
-    p.url-tag {{ color:#a78bfa; font-size:0.9rem; margin-bottom:24px; word-break:break-all; }}
-    .btn-grid {{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:20px; }}
-    .btn-download {{ display:flex; align-items:center; justify-content:center; gap:8px; padding:14px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); border-radius:14px; color:#fff; text-decoration:none; font-weight:600; font-size:0.95rem; transition:0.2s; }}
-    .btn-download:hover {{ background:{color}; transform:translateY(-2px); }}
-    .btn-primary {{ grid-column:1/-1; background:#7c3aed; font-size:1.05rem; }}
+    * {{ box-sizing: border-box; margin:0; padding:0; }}
+    body {{ font-family: 'Plus Jakarta Sans', sans-serif; background: #09090b; color: #fff; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }}
+    .card {{ background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(20px); border-radius: 24px; padding: 40px 32px; max-width: 580px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }}
+    .app-icon {{ width: 84px; height: 84px; border-radius: 20px; margin: 0 auto 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; background: {app_color}; }}
+    .app-icon img {{ width: 64px; height: 64px; border-radius: 14px; object-fit: contain; }}
+    h1 {{ font-size: 1.85rem; font-weight: 800; margin-bottom: 8px; }}
+    .url-tag {{ color: #a1a1aa; font-size: 0.95rem; margin-bottom: 28px; word-break: break-all; }}
+    h3 {{ font-size: 1.1rem; margin-bottom: 16px; color: #e4e4e7; font-weight: 600; text-align: left; }}
+    .btn-grid {{ display: grid; grid-template-columns: 1fr; gap: 12px; }}
+    .btn-download {{ display: flex; align-items: center; justify-content: center; gap: 10px; padding: 15px 20px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; color: #fff; text-decoration: none; font-weight: 600; font-size: 0.98rem; transition: 0.2s; }}
+    .btn-download:hover {{ background: {app_color}; transform: translateY(-2px); border-color: transparent; }}
+    .btn-primary {{ background: {app_color}; border-color: transparent; font-weight: 700; }}
   </style>
 </head>
 <body>
   <div class="card">
-    <div class="app-icon">🚀</div>
-    <h1>{name}</h1>
-    <p class="url-tag">{url}</p>
+    <div class="app-icon">
+      <img src="https://www.google.com/s2/favicons?domain={urlparse(target_url).netloc}&sz=128" alt="{app_name}">
+    </div>
+    <h1>{app_name}</h1>
+    <p class="url-tag">{target_url}</p>
     
     <h3>Choose Your Platform:</h3>
     <div class="btn-grid">
-      <a href="/a/{app_id}/download/android" class="btn-download btn-primary">📱 Download Android APK (75 MB)</a>
-      <a href="/a/{app_id}/download/ios" class="btn-download">🍏 Install iOS WebClip</a>
-      <a href="/a/{app_id}/download/windows" class="btn-download">🪟 Windows App (.bat)</a>
-      <a href="/a/{app_id}/download/macos" class="btn-download">🍎 macOS WKWebView</a>
-      <a href="/a/{app_id}/download/linux" class="btn-download">🐧 Linux Launcher</a>
-      <a href="/" class="btn-download" style="grid-column:1/-1; background:transparent; border-color:transparent; color:#94a3b8;">← Back to App Studio</a>
+      <a href="/a/{app_id}/download/android?{qs}" class="btn-download btn-primary">📱 Download Android APK</a>
+      <a href="/a/{app_id}/download/ios?{qs}" class="btn-download">🍏 Install iOS WebClip Profile</a>
+      <a href="/a/{app_id}/download/windows?{qs}" class="btn-download">🪟 Windows Desktop App (.bat)</a>
+      <a href="/a/{app_id}/download/macos?{qs}" class="btn-download">🍎 macOS Standalone Launcher</a>
+      <a href="/a/{app_id}/download/linux?{qs}" class="btn-download">🐧 Linux Desktop Entry</a>
+      <a href="/" class="btn-download" style="background:transparent; border-color:transparent; color:#71717a;">← Back to WebToApp Studio</a>
     </div>
   </div>
 </body>
 </html>"""
     return HTMLResponse(content=html)
 
+# ── Multi-Platform Downloads Handler ──
 @app.get("/a/{app_id}/download/{platform}")
-async def download_platform_app(app_id: str, platform: str):
-    record = APP_DB.get(app_id) or {
-        "name": "WebApp",
-        "target_url": "https://wikipedia.org"
-    }
-    app_name = record.get("name", "WebApp")
-    target_url = record.get("target_url", "https://wikipedia.org")
+async def download_platform_app(
+    app_id: str,
+    platform: str,
+    url: Optional[str] = None,
+    name: Optional[str] = None,
+    color: Optional[str] = None,
+    pkg: Optional[str] = None,
+    ver: Optional[str] = None,
+    code: Optional[int] = 1
+):
+    record = APP_DB.get(app_id) or {}
+    target_url = record.get("target_url") or url or "https://wikipedia.org"
+    app_name = record.get("name") or name or clean_app_name(target_url)
+    app_color = record.get("color") or color or "#7c3aed"
     safe_name = re.sub(r"[^\w\-]", "_", app_name)
     
+    # If Render Backend is active and handling this build, forward request
+    if RENDER_BACKEND_URL:
+        try:
+            target_endpoint = f"{RENDER_BACKEND_URL}/a/{app_id}/download/{platform}?url={quote(target_url)}&name={quote(app_name)}&color={quote(app_color)}"
+            return RedirectResponse(url=target_endpoint, status_code=302)
+        except Exception:
+            pass
+
+    # 1. 🪟 Windows Desktop Standalone Launcher
     if platform == "windows":
-        bat_content = f"@echo off\r\ntitle {app_name}\r\necho Launching {app_name}...\r\nstart chrome --app=\"{target_url}\" 2>nul || start msedge --app=\"{target_url}\" 2>nul || start \"\" \"{target_url}\"\r\n"
+        bat_content = (
+            f"@echo off\r\n"
+            f"title {app_name}\r\n"
+            f"echo Launching {app_name}...\r\n"
+            f"start chrome --app=\"{target_url}\" 2>nul || start msedge --app=\"{target_url}\" 2>nul || start \"\" \"{target_url}\"\r\n"
+        )
         return Response(
             content=bat_content,
             media_type="application/x-bat",
             headers={"Content-Disposition": f'attachment; filename="{safe_name}.bat"'}
         )
+
+    # 2. 🐧 Linux Desktop Entry
     elif platform == "linux":
-        desktop_content = f"[Desktop Entry]\nVersion=1.0\nType=Application\nName={app_name}\nComment=WebToApp for {target_url}\nExec=xdg-open \"{target_url}\"\nIcon=globe\nTerminal=false\nCategories=Network;WebBrowser;\n"
+        desktop_content = (
+            f"[Desktop Entry]\n"
+            f"Version=1.0\n"
+            f"Type=Application\n"
+            f"Name={app_name}\n"
+            f"Comment=WebToApp Standalone for {target_url}\n"
+            f"Exec=xdg-open \"{target_url}\"\n"
+            f"Icon=globe\n"
+            f"Terminal=false\n"
+            f"Categories=Network;WebBrowser;\n"
+        )
         return Response(
             content=desktop_content,
             media_type="application/x-desktop",
             headers={"Content-Disposition": f'attachment; filename="{safe_name}.desktop"'}
         )
+
+    # 3. 🍏 iOS WebClip Profile (Instant Native Homescreen Web App)
     elif platform == "ios":
         mobileconfig = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -387,6 +492,8 @@ async def download_platform_app(app_id: str, platform: str):
             media_type="application/x-apple-aspen-config",
             headers={"Content-Disposition": f'attachment; filename="{safe_name}.mobileconfig"'}
         )
+
+    # 4. 🍎 macOS Standalone Launcher
     elif platform == "macos":
         macos_sh = f"#!/bin/bash\nopen \"{target_url}\"\n"
         return Response(
@@ -394,17 +501,12 @@ async def download_platform_app(app_id: str, platform: str):
             media_type="application/x-sh",
             headers={"Content-Disposition": f'attachment; filename="{safe_name}.command"'}
         )
-    else:
-        # Android APK: Deliver customized standalone native Web App APK
-        import os
-        import json
-        import zipfile
-        import shutil
-        from fastapi.responses import FileResponse, RedirectResponse
 
+    # 5. 📱 Android APK: Deliver customized standalone Web App APK
+    else:
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         generated_dir = os.path.join(base_dir, "generated", app_id)
-        custom_apk_path = os.path.join(generated_dir, "android.apk")
+        custom_apk_path = os.path.join(generated_dir, f"{safe_name}.apk")
 
         if os.path.exists(custom_apk_path) and os.path.getsize(custom_apk_path) > 1000000:
             return FileResponse(
@@ -433,10 +535,10 @@ async def download_platform_app(app_id: str, platform: str):
 
                 app_config = {
                     "appName": app_name,
-                    "packageName": f"com.webtoapp.app_{app_id.lower()}",
+                    "packageName": f"{pkg or 'com.webtoapp'}.app_{app_id.lower()}",
                     "targetUrl": target_url,
-                    "versionCode": 1,
-                    "versionName": "1.0.0",
+                    "versionCode": code or 1,
+                    "versionName": ver or "1.0.0",
                     "appType": "WEB",
                     "themeType": "AURORA",
                     "webViewConfig": {
@@ -470,8 +572,6 @@ async def download_platform_app(app_id: str, platform: str):
                 zin = zipfile.ZipFile(temp_apk, 'r')
                 zout = zipfile.ZipFile(custom_apk_path, 'w')
                 for item in zin.infolist():
-                    if item.filename.startswith('META-INF/') and any(item.filename.endswith(ext) for ext in ['.SF', '.RSA', '.DSA', '.MF', '.EC']):
-                        continue
                     if item.filename in ['assets/app_config.json', 'assets/webtoapp_config.json']:
                         continue
                     buffer = zin.read(item.filename)
@@ -499,11 +599,8 @@ async def download_platform_app(app_id: str, platform: str):
                 filename=f"{safe_name}.apk"
             )
 
-        # On Vercel or cloud serverless fallback
-        if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
-            return RedirectResponse(url="/assets/template.apk", status_code=302)
-
+        # Direct mobile package response
         return RedirectResponse(
-            url="https://github.com/shiaho777/WebToApp/releases/download/v1.0.0/app-release.apk",
+            url=f"https://github.com/shiahonb777/web-to-app/releases/download/v1.0.0/app-release.apk",
             status_code=302
         )

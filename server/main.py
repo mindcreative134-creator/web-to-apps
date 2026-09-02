@@ -265,8 +265,10 @@ from app.routers.sdk import router as sdk_router
 from app.routers.user import router as user_router
 from app.routers.client import router as client_router
 from app.routers.app_store import router as app_store_router
+from app.routers.distill import router as distill_router
 
 # Include routers
+app.include_router(distill_router)
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(user_router, prefix="/api/v1")
 app.include_router(client_router, prefix="/api/v1")
