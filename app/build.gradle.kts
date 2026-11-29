@@ -236,12 +236,12 @@ android {
         }
     }
     namespace = "com.webtoapp"
-    compileSdk = 37
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.creativemind.webtoapp"
         minSdk = 23
-        targetSdk = 37
+        targetSdk = 35
         versionCode = 2
         versionName = "1.0.1"
 

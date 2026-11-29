@@ -107,138 +107,122 @@ object AppThemes {
     val KimiNoNawa = AppTheme(
         type = AppThemeType.KIMI_NO_NAWA,
         lightColors = lightColorScheme(
-            // Primary palette: pure black/white base
-            primary = Color(0xFF1A1A1A),            // #212121
+            primary = Color(0xFF6366F1),            // Electric Indigo
             onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFFF0F0F0),   // Comment
-            onPrimaryContainer = Color(0xFF1A1A1A),
-            inversePrimary = Color(0xFFD0D0D0),
+            primaryContainer = Color(0xFFEEF2FF),   // Soft Indigo Tint
+            onPrimaryContainer = Color(0xFF312E81),
+            inversePrimary = Color(0xFFC7D2FE),
 
-            // Secondary palette
-            secondary = Color(0xFF505050),           // Comment
+            secondary = Color(0xFF8B5CF6),          // Vibrant Violet
             onSecondary = Color(0xFFFFFFFF),
-            secondaryContainer = Color(0xFFF5F5F5),
-            onSecondaryContainer = Color(0xFF1A1A1A),
+            secondaryContainer = Color(0xFFF3E8FF),
+            onSecondaryContainer = Color(0xFF581C87),
 
-            // Tertiary palette
-            tertiary = Color(0xFF8A8A8A),            // Comment
+            tertiary = Color(0xFF06B6D4),           // Cyber Cyan
             onTertiary = Color(0xFFFFFFFF),
-            tertiaryContainer = Color(0xFFF5F5F5),
-            onTertiaryContainer = Color(0xFF1A1A1A),
+            tertiaryContainer = Color(0xFFCFFAFE),
+            onTertiaryContainer = Color(0xFF164E63),
 
-            // Error palette
-            error = Color(0xFFBA1A1A),
+            error = Color(0xFFEF4444),
             onError = Color(0xFFFFFFFF),
-            errorContainer = Color(0xFFFCE4EC),
-            onErrorContainer = Color(0xFF410002),
+            errorContainer = Color(0xFFFEE2E2),
+            onErrorContainer = Color(0xFF7F1D1D),
 
-            // Background & surface (white base + fine gray levels)
-            background = Color(0xFFFFFFFF),
-            onBackground = Color(0xFF1A1A1A),
+            background = Color(0xFFF8FAFC),
+            onBackground = Color(0xFF0F172A),
             surface = Color(0xFFFFFFFF),
-            onSurface = Color(0xFF1A1A1A),
-            surfaceVariant = Color(0xFFF5F5F5),      // Comment
-            onSurfaceVariant = Color(0xFF5C5C5C),    // Comment
+            onSurface = Color(0xFF0F172A),
+            surfaceVariant = Color(0xFFF1F5F9),
+            onSurfaceVariant = Color(0xFF64748B),
 
-            // Surface container levels (clear visual boundaries)
-            surfaceTint = Color(0xFF1A1A1A),
+            surfaceTint = Color(0xFF6366F1),
             surfaceBright = Color(0xFFFFFFFF),
-            surfaceDim = Color(0xFFF0F0F0),
-            surfaceContainer = Color(0xFFF7F7F7),        // Comment
-            surfaceContainerLow = Color(0xFFFAFAFA),     // Comment
-            surfaceContainerHigh = Color(0xFFF0F0F0),    // Comment
-            surfaceContainerHighest = Color(0xFFEAEAEA), // Comment
-            surfaceContainerLowest = Color(0xFFFFFFFF),   // Comment
+            surfaceDim = Color(0xFFE2E8F0),
+            surfaceContainer = Color(0xFFF8FAFC),
+            surfaceContainerLow = Color(0xFFFFFFFF),
+            surfaceContainerHigh = Color(0xFFEDF2F7),
+            surfaceContainerHighest = Color(0xFFE2E8F0),
+            surfaceContainerLowest = Color(0xFFFFFFFF),
 
-            // Divider & outline
-            outline = Color(0xFFD5D5D5),             // Comment
-            outlineVariant = Color(0xFFE8E8E8),      // Comment
+            outline = Color(0xFFCBD5E1),
+            outlineVariant = Color(0xFFE2E8F0),
 
-            // Inverse colors & scrim
-            inverseSurface = Color(0xFF2F2F2F),
-            inverseOnSurface = Color(0xFFF0F0F0),
+            inverseSurface = Color(0xFF1E293B),
+            inverseOnSurface = Color(0xFFF8FAFC),
             scrim = Color(0xFF000000)
         ),
         darkColors = darkColorScheme(
-            // Primary palette: white primary on black background
-            primary = Color(0xFFEEEEEE),             // Comment
-            onPrimary = Color(0xFF1A1A1A),
-            primaryContainer = Color(0xFF303030),    // Comment
-            onPrimaryContainer = Color(0xFFE0E0E0),
-            inversePrimary = Color(0xFF505050),
+            primary = Color(0xFF818CF8),             // Vibrant Indigo
+            onPrimary = Color(0xFF0F172A),
+            primaryContainer = Color(0xFF312E81),
+            onPrimaryContainer = Color(0xFFE0E7FF),
+            inversePrimary = Color(0xFF4338CA),
 
-            // Secondary palette
-            secondary = Color(0xFFB0B0B0),           // Comment
-            onSecondary = Color(0xFF1A1A1A),
-            secondaryContainer = Color(0xFF2A2A2A),
-            onSecondaryContainer = Color(0xFFD8D8D8),
+            secondary = Color(0xFFA78BFA),           // Soft Violet
+            onSecondary = Color(0xFF0F172A),
+            secondaryContainer = Color(0xFF4C1D95),
+            onSecondaryContainer = Color(0xFFEDE9FE),
 
-            // Tertiary palette
-            tertiary = Color(0xFF808080),
-            onTertiary = Color(0xFF1A1A1A),
-            tertiaryContainer = Color(0xFF2A2A2A),
-            onTertiaryContainer = Color(0xFFD0D0D0),
+            tertiary = Color(0xFF22D3EE),
+            onTertiary = Color(0xFF0F172A),
+            tertiaryContainer = Color(0xFF155E75),
+            onTertiaryContainer = Color(0xFFCFFAFE),
 
-            // Error palette
-            error = Color(0xFFFFB4AB),
-            onError = Color(0xFF690005),
-            errorContainer = Color(0xFF93000A),
-            onErrorContainer = Color(0xFFFFDAD6),
+            error = Color(0xFFF87171),
+            onError = Color(0xFF450A0A),
+            errorContainer = Color(0xFF991B1B),
+            onErrorContainer = Color(0xFFFEE2E2),
 
-            // Background & surface (black base + fine gray levels)
-            background = Color(0xFF000000),           // Comment
-            onBackground = Color(0xFFE3E3E3),
-            surface = Color(0xFF0A0A0A),              // Comment
-            onSurface = Color(0xFFE3E3E3),
-            surfaceVariant = Color(0xFF1E1E1E),
-            onSurfaceVariant = Color(0xFFA8A8A8),
+            background = Color(0xFF0B0F19),          // Deep OLED Slate
+            onBackground = Color(0xFFF8FAFC),
+            surface = Color(0xFF111827),              // Elevated Dark Surface
+            onSurface = Color(0xFFF8FAFC),
+            surfaceVariant = Color(0xFF1F2937),
+            onSurfaceVariant = Color(0xFF94A3B8),
 
-            // Surface container levels (clear dark-level transitions)
-            surfaceTint = Color(0xFFEEEEEE),
-            surfaceBright = Color(0xFF3A3A3A),
-            surfaceDim = Color(0xFF000000),
-            surfaceContainer = Color(0xFF141414),         // Comment
-            surfaceContainerLow = Color(0xFF0E0E0E),     // Comment
-            surfaceContainerHigh = Color(0xFF1C1C1C),    // Comment
-            surfaceContainerHighest = Color(0xFF262626),  // Comment
-            surfaceContainerLowest = Color(0xFF050505),   // Comment
+            surfaceTint = Color(0xFF818CF8),
+            surfaceBright = Color(0xFF374151),
+            surfaceDim = Color(0xFF0B0F19),
+            surfaceContainer = Color(0xFF161F30),
+            surfaceContainerLow = Color(0xFF0F172A),
+            surfaceContainerHigh = Color(0xFF1E293B),
+            surfaceContainerHighest = Color(0xFF334155),
+            surfaceContainerLowest = Color(0xFF070B12),
 
-            // Divider & outline
-            outline = Color(0xFF3A3A3A),              // Comment
-            outlineVariant = Color(0xFF2A2A2A),       // Comment
+            outline = Color(0xFF334155),
+            outlineVariant = Color(0xFF1E293B),
 
-            // Inverse colors & scrim
-            inverseSurface = Color(0xFFE3E3E3),
-            inverseOnSurface = Color(0xFF1A1A1A),
+            inverseSurface = Color(0xFFF1F5F9),
+            inverseOnSurface = Color(0xFF0F172A),
             scrim = Color(0xFF000000)
         ),
-        animationStyle = AnimationStyle.SNAPPY,
-        interactionStyle = InteractionStyle.SCALE,
+        animationStyle = AnimationStyle.SMOOTH,
+        interactionStyle = InteractionStyle.GLOW,
         gradients = ThemeGradients(
-            primary = listOf(Color(0xFF1A1A1A), Color(0xFF3A3A3A)),
-            secondary = listOf(Color(0xFF505050), Color(0xFF8A8A8A)),
-            background = listOf(Color(0xFF000000), Color(0xFF0A0A0A)),
-            accent = listOf(Color(0xFFEEEEEE), Color(0xFFD0D0D0)),
-            shimmer = listOf(Color(0x10FFFFFF), Color(0x30FFFFFF), Color(0x10FFFFFF))
+            primary = listOf(Color(0xFF6366F1), Color(0xFF8B5CF6)),
+            secondary = listOf(Color(0xFF8B5CF6), Color(0xFFEC4899)),
+            background = listOf(Color(0xFF0B0F19), Color(0xFF111827)),
+            accent = listOf(Color(0xFF06B6D4), Color(0xFF6366F1)),
+            shimmer = listOf(Color(0x156366F1), Color(0x358B5CF6), Color(0x156366F1))
         ),
         effects = ThemeEffects(
-            glowColor = Color.Transparent,
-            glowRadius = 0.dp,
-            shadowColor = Color(0x10000000),
-            shadowElevation = 4.dp,
-            blurRadius = 0.dp,
-            particleColor = Color.Transparent,
-            enableParticles = false,
-            enableGlow = false,
-            enableGlassmorphism = false
+            glowColor = Color(0x406366F1),
+            glowRadius = 12.dp,
+            shadowColor = Color(0x25000000),
+            shadowElevation = 8.dp,
+            blurRadius = 16.dp,
+            particleColor = Color(0x408B5CF6),
+            enableParticles = true,
+            enableGlow = true,
+            enableGlassmorphism = true
         ),
         shapes = ThemeShapes(
-            cornerRadius = 8.dp,
-            buttonRadius = 4.dp,
-            cardRadius = 8.dp,
-            dialogRadius = 12.dp,
-            useRoundedButtons = false,
-            useSoftShadows = false
+            cornerRadius = 16.dp,
+            buttonRadius = 12.dp,
+            cardRadius = 16.dp,
+            dialogRadius = 24.dp,
+            useRoundedButtons = true,
+            useSoftShadows = true
         )
     )
     
