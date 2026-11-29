@@ -40,7 +40,7 @@ def check_update(
             "changelog": "New features and stability improvements.",
             "is_force_update": False,
             "download_urls": {
-                "r2": f"https://cdn.shiaho.sbs/apks/{project.project_key}/latest.apk",
+                "r2": f"/api/v1/distill/download/android?key={project.project_key}",
                 "github": "",
                 "gitee": ""
             }

@@ -7,8 +7,8 @@
 ### 🚀 Transform Websites into Android Apps in Seconds
 
 <p>
-  <a href="https://github.com/shiahonb777/web-to-app/stargazers"><img src="https://img.shields.io/github/stars/shiahonb777/web-to-app?style=for-the-badge&logo=github&color=f4c542" alt="Stars"></a>
-  <a href="https://github.com/shiahonb777/web-to-app/network/members"><img src="https://img.shields.io/github/forks/shiahonb777/web-to-app?style=for-the-badge&logo=github&color=6cc644" alt="Forks"></a>
+  <a href="https://github.com/mindcreative134-creator/web-to-apps/stargazers"><img src="https://img.shields.io/github/stars/mindcreative134-creator/web-to-apps?style=for-the-badge&logo=github&color=f4c542" alt="Stars"></a>
+  <a href="https://github.com/mindcreative134-creator/web-to-apps/network/members"><img src="https://img.shields.io/github/forks/mindcreative134-creator/web-to-apps?style=for-the-badge&logo=github&color=6cc644" alt="Forks"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-The%20Unlicense-blue?style=for-the-badge" alt="License"></a>
 </p>
 
@@ -596,38 +596,16 @@ Extension modules can call Android native functions via `window.NativeBridge`:
 
 The Unlicense
 
-## 📬 Contact
+## 📬 Contact & Support
 
-Developed independently by shiaho. Feel free to reach out!
-
-### 📱 Social Media
-
-| Platform | Account | Link |
-|----------|---------|------|
-| **X (Twitter)** | @shiaho777 | [x.com/@shiaho777](https://x.com/@shiaho777) |
-| **Telegram** | webtoapp777 | [t.me/webtoapp777](https://t.me/webtoapp777) |
-| **GitHub** | shiahonb777 | [github.com/shiahonb777/web-to-app](https://github.com/shiahonb777/web-to-app) |
-| **Bilibili** | Video Tutorials | [b23.tv/8mGDo2N](https://b23.tv/8mGDo2N) |
-
-### 💬 Community Groups
-
-| Platform | Group ID/Link | Description |
-|----------|---------------|-------------|
-| **QQ Group** | 1041130206 | Daily interaction, updates & latest releases |
-| **Telegram Group** | [t.me/webtoapp777](https://t.me/webtoapp777) | International user community |
-
-### 📧 Contact Info
-
-| Method | Account |
-|--------|---------|
-| **Author QQ** | 2711674184 |
-| **QQ Email** | 2711674184@qq.com |
-| **Gmail** | weuwo479@gmail.com |
+For queries, feature requests, or enterprise support, reach out via:
+- **GitHub Repository**: [mindcreative134-creator/web-to-apps](https://github.com/mindcreative134-creator/web-to-apps)
+- **Support Email**: mindcreative134@gmail.com
 
 ---
 
 <div align="center">
 
-**Open Source · Free Forever · Star ⭐ to Support**
+**CreativeMind WebToApp · Built for Modern Android**
 
 </div>

@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import Header, HTTPException, Depends, status
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -39,3 +40,23 @@ async def get_current_admin(current_user: User = Depends(get_current_user)):
     if not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Forbidden: Admin access required")
     return current_user
+
+async def get_optional_current_user(
+    db: Session = Depends(get_db),
+    authorization: str = Header(None)
+) -> Optional[User]:
+    if not authorization:
+        return None
+    try:
+        token = authorization.split(" ")[-1]
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        email: str = payload.get("sub")
+        if not email:
+            return None
+        user = db.query(User).filter(User.email == email).first()
+        if user and user.is_active:
+            return user
+    except Exception:
+        pass
+    return None
+

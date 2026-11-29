@@ -1,4 +1,4 @@
-##############################################################
+﻿##############################################################
 #  WebToApp - Complete Auto Setup Script
 #  Instructions: 
 #    1. Get Client ID from Google Console (Web Application type)
@@ -10,7 +10,7 @@ param(
     [string]$GoogleClientId = ""
 )
 
-$projectRoot  = "C:\Users\91700\Downloads\web to app"
+$projectRoot  = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $appSrcPath   = "$projectRoot\app\src\main\java\com\webtoapp\core\auth\GoogleSignInHelper.kt"
 $serverConfig = "$projectRoot\server\app\config.py"
 $serverEnvFile = "$projectRoot\server\.env"

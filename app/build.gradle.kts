@@ -225,7 +225,7 @@ android {
     }
 
     signingConfigs {
-        create("shiaho") {
+        create("releaseSigning") {
             val storeFilePath = localProperties.getProperty("signing.storeFile")
             if (!storeFilePath.isNullOrBlank()) {
                 storeFile = file(storeFilePath)
@@ -286,7 +286,7 @@ android {
             }
             val storeFilePath = localProperties.getProperty("signing.storeFile")
             if (!storeFilePath.isNullOrBlank() && file(storeFilePath).exists()) {
-                signingConfig = signingConfigs.getByName("shiaho")
+                signingConfig = signingConfigs.getByName("releaseSigning")
             } else {
                 signingConfig = signingConfigs.getByName("debug")
             }
