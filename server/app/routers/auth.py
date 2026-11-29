@@ -450,7 +450,7 @@ async def google_oauth_callback(
     elif code:
         # Server-side token exchange with Google using client_secret
         try:
-            redirect_uri = "https://web-to-apps.onrender.com/api/v1/auth/google/callback"
+            redirect_uri = "https://api-server-production-61044307.up.railway.app/api/v1/auth/google/callback"
             token_data = {
                 "client_id": settings.GOOGLE_CLIENT_ID,
                 "client_secret": settings.GOOGLE_CLIENT_SECRET,
@@ -656,7 +656,7 @@ async def exchange_google_code(payload: GoogleExchangeRequest, db: Session = Dep
     from google.oauth2 import id_token as google_id_token
     from google.auth.transport import requests as google_requests
 
-    redirect_uri = payload.redirect_uri or "https://web-to-apps.onrender.com/api/v1/auth/google/callback"
+    redirect_uri = payload.redirect_uri or "https://api-server-production-61044307.up.railway.app/api/v1/auth/google/callback"
 
     token_data = {
         "client_id": settings.GOOGLE_CLIENT_ID,

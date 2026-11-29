@@ -31,7 +31,7 @@ object AppUpdateChecker {
     private const val TAG = "AppUpdateChecker"
     
     // API（， JSON，）
-    private const val API_BASE_URL = "https://web-to-apps.onrender.com"
+    private const val API_BASE_URL = "https://api-server-production-61044307.up.railway.app"
     private const val CHECK_UPDATE_URL = "$API_BASE_URL/api/v1/app-version/check"
     
     // APK （ gh-proxy ，，）

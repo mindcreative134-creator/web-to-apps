@@ -223,7 +223,7 @@ enum class AiProvider(
         category = ProviderCategory.SELF_HOSTED
     ),
     VLLM(
-        baseUrl = "https://web-to-apps.onrender.com/api/v1",
+        baseUrl = "https://api-server-production-61044307.up.railway.app/api/v1",
         modelsEndpoint = "/v1/models",
         apiKeyUrl = "https://docs.vllm.ai/",
         category = ProviderCategory.SELF_HOSTED

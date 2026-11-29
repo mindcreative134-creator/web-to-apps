@@ -23,7 +23,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-RENDER_BACKEND_URL = os.environ.get("RENDER_BACKEND_URL") or os.environ.get("BACKEND_URL") or "https://web-to-apps.onrender.com"
+RENDER_BACKEND_URL = os.environ.get("RENDER_BACKEND_URL") or os.environ.get("BACKEND_URL") or "https://api-server-production-61044307.up.railway.app"
 if RENDER_BACKEND_URL:
     RENDER_BACKEND_URL = RENDER_BACKEND_URL.rstrip("/")
 

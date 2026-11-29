@@ -140,7 +140,7 @@ data class CloudSdkConfig(
     val autoInstallAfterDownload: Boolean = true
 ) {
     companion object {
-        const val DEFAULT_API_BASE_URL = "https://web-to-apps.onrender.com"
+        const val DEFAULT_API_BASE_URL = "https://api-server-production-61044307.up.railway.app"
 
         /** DisableDefault */
         val DISABLED = CloudSdkConfig(enabled = false)
