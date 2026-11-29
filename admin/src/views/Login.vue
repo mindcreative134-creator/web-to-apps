@@ -36,28 +36,26 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { authApi } from '../api'
+import { useAuthStore } from '../stores/auth'
 import LanguageSwitcher from '../components/LanguageSwitcher.vue'
 
 const { t } = useI18n()
 const router = useRouter()
+const auth = useAuthStore()
 const email = ref(''), password = ref(''), error = ref(''), loading = ref(false)
 
 async function handleLogin() {
   loading.value = true; error.value = ''
   try {
-    const res = await authApi.login({ account: email.value, password: password.value })
-    const { user, tokens } = res.data
+    await auth.login(email.value, password.value)
 
     // Verify admin permissions
-    if (!user.is_admin) {
+    if (!auth.isAdmin) {
+      auth.logout()
       error.value = t('login.no_permission')
       return
     }
 
-    localStorage.setItem('access_token', tokens.access_token)
-    localStorage.setItem('refresh_token', tokens.refresh_token)
-    localStorage.setItem('user', JSON.stringify(user))
     router.push('/')
   } catch (e) {
     error.value = e?.detail || t('login.failed')

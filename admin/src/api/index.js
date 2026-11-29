@@ -1,10 +1,15 @@
 import axios from 'axios'
 
-const envApiUrl = import.meta.env.VITE_API_URL || ''
+const rawEnvUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '')
+let resolvedBaseUrl = (!rawEnvUrl || rawEnvUrl.includes('onrender.com'))
+    ? 'https://api-server-production-61044307.up.railway.app/api/v1'
+    : rawEnvUrl
+if (!resolvedBaseUrl.endsWith('/api/v1')) {
+    resolvedBaseUrl = `${resolvedBaseUrl}/api/v1`
+}
+
 const api = axios.create({
-    baseURL: (!envApiUrl || envApiUrl.includes('onrender.com'))
-        ? 'https://api-server-production-61044307.up.railway.app/api/v1'
-        : envApiUrl,
+    baseURL: resolvedBaseUrl,
     timeout: 15000,
     headers: { 'Content-Type': 'application/json' },
 })
