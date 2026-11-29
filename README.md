@@ -184,14 +184,14 @@
 
 1️⃣ Clone the repository
 ```bash
-git clone https://github.com/shiahonb777/web-to-app.git
+git clone https://github.com/mindcreative134-creator/web-to-apps.git
 ```
 
 2️⃣ Open in Android Studio
 3️⃣ Build and run on your device
 4️⃣ Start converting websites to apps!
 
-> 💡 **Or download the APK directly from [Releases](https://github.com/shiahonb777/web-to-app/releases)**
+> 💡 **Or download the APK directly from [Releases](https://github.com/mindcreative134-creator/web-to-apps/releases)**
 
 ---
 
@@ -376,7 +376,7 @@ All SDK endpoints are cached by Cloudflare CDN (5-min TTL) for global performanc
 
 Every cloud project gets a public download page at:
 ```
-https://api.shiaho.sbs/s/{project_key}
+https://api-server-production-61044307.up.railway.app/s/{project_key}
 ```
 Shows app info, changelog, and dual download buttons (GitHub international + Gitee China).
 
@@ -486,7 +486,7 @@ Shows app info, changelog, and dual download buttons (GitHub international + Git
 ### Build Steps
 ```bash
 # Clone the repository
-git clone https://github.com/shiahonb777/web-to-app.git
+git clone https://github.com/mindcreative134-creator/web-to-apps.git
 
 # Enter project directory
 cd web-to-app

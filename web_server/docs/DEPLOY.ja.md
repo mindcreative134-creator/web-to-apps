@@ -41,7 +41,7 @@ WebToApp を本番環境で動かすためのステップバイステップガ�
 ## 2. コードを取得
 
 ```bash
-git clone https://github.com/shiahonb777/WebToApp.git
+git clone https://github.com/mindcreative134-creator/web-to-apps.git
 cd WebToApp
 ```
 

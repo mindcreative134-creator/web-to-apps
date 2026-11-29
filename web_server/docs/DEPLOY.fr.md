@@ -41,7 +41,7 @@ La seule dépendance obligatoire est Python. Tout le reste est optionnel et se d
 ## 2. Récupérer le code
 
 ```bash
-git clone https://github.com/shiahonb777/WebToApp.git
+git clone https://github.com/mindcreative134-creator/web-to-apps.git
 cd WebToApp
 ```
 

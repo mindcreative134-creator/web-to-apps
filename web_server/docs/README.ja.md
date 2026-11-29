@@ -8,7 +8,7 @@
 
 リンクを 1 つ入力すると、**iPhone / iPad · Android · Windows · macOS · Linux** 向けの完成品が手に入ります。
 
-[![ライブデモ](https://img.shields.io/badge/Live_Demo-shiaho.sbs-c97953?style=for-the-badge)](https://shiaho.sbs)
+[![ライブデモ](https://img.shields.io/badge/Live_Demo-web-to-apps.vercel.app-c97953?style=for-the-badge)](https://web-to-apps.vercel.app)
 [![ライセンス: MIT](https://img.shields.io/badge/License-MIT-1e1914?style=for-the-badge)](../LICENSE)
 [![プラットフォーム](https://img.shields.io/badge/Platforms-5-736357?style=for-the-badge)](#features)
 
@@ -31,7 +31,7 @@
 URL を入力すると、数秒後にインストール・共有でき、アプリのように使える完成品が手に入ります。
 1 回の生成結果で **iPhone / iPad、Android、Windows、macOS、Linux** をまとめてカバーします。各成果物はわずか数 KB なので、ダウンロードもインストールもほぼ一瞬です。
 
-オープンソース · 無料 · 登録不要。ライブデモ：**[shiaho.sbs](https://shiaho.sbs)**。
+オープンソース · 無料 · 登録不要。ライブデモ：**[web-to-apps.vercel.app](https://web-to-apps.vercel.app)**。
 
 ---
 

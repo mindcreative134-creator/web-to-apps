@@ -58,7 +58,7 @@ The admin dashboard is located in the `admin/` directory.
 
 ### Configuration
 The admin panel connects to the API via `admin/src/api/index.js`. 
-- Default API URL: `https://api.shiaho.sbs/api/v1`
+- Default API URL: `https://api-server-production-61044307.up.railway.app/api/v1`
 - To use your local server, set the environment variable `VITE_API_URL=http://localhost:8000/api/v1`.
 
 ---

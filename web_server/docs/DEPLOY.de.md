@@ -41,7 +41,7 @@ Die einzige zwingende Abhängigkeit ist Python. Alles andere ist optional und de
 ## 2. Code beziehen
 
 ```bash
-git clone https://github.com/shiahonb777/WebToApp.git
+git clone https://github.com/mindcreative134-creator/web-to-apps.git
 cd WebToApp
 ```
 

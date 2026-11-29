@@ -8,7 +8,7 @@
 
 Одна ссылка на входе — готовые продукты для **iPhone / iPad · Android · Windows · macOS · Linux**.
 
-[![Демо](https://img.shields.io/badge/Live_Demo-shiaho.sbs-c97953?style=for-the-badge)](https://shiaho.sbs)
+[![Демо](https://img.shields.io/badge/Live_Demo-web-to-apps.vercel.app-c97953?style=for-the-badge)](https://web-to-apps.vercel.app)
 [![Лицензия: MIT](https://img.shields.io/badge/License-MIT-1e1914?style=for-the-badge)](../LICENSE)
 [![Платформы](https://img.shields.io/badge/Platforms-5-736357?style=for-the-badge)](#features)
 
@@ -31,7 +31,7 @@
 Введите URL и через несколько секунд получите готовый продукт, который можно установить, отправить и использовать как приложение.
 Один результат генерации сразу охватывает **iPhone / iPad, Android, Windows, macOS и Linux**, и каждый из них занимает всего несколько КБ — поэтому скачивается и устанавливается почти мгновенно.
 
-Открытый код · Бесплатно · Без регистрации. Демо: **[shiaho.sbs](https://shiaho.sbs)**.
+Открытый код · Бесплатно · Без регистрации. Демо: **[web-to-apps.vercel.app](https://web-to-apps.vercel.app)**.
 
 ---
 

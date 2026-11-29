@@ -10,7 +10,7 @@ Every intentional change — feature, fix, or docs — follows the same loop:
 Issue → PR into main → CI green → merge → Issue auto-closes
 ```
 
-1. **Start from an Issue.** If none exists for your change, [open one](https://github.com/shiaho777/WebToApp/issues/new) describing the problem and the intended scope.
+1. **Start from an Issue.** If none exists for your change, [open one](https://github.com/mindcreative134-creator/web-to-apps/issues/new) describing the problem and the intended scope.
 2. **Branch from `main`.** Use a descriptive name (`fix/...`, `feat/...`, `docs/...`).
 3. **Make your changes.** Keep commits focused. Don't commit secrets, `generated/`, `certs/*.keystore` / `*.pem`, or IDE/OS files — they're git-ignored for a reason.
 4. **Run the tests locally:**

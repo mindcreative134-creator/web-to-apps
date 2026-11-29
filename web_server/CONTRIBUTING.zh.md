@@ -12,7 +12,7 @@
 Issue → 向 main 提 PR → CI 通过 → 合并 → Issue 自动关闭
 ```
 
-1. **从 Issue 开始。** 如果还没有对应 Issue,[新建一个](https://github.com/shiaho777/WebToApp/issues/new),描述问题和改动范围。
+1. **从 Issue 开始。** 如果还没有对应 Issue,[新建一个](https://github.com/mindcreative134-creator/web-to-apps/issues/new),描述问题和改动范围。
 2. **从 `main` 切分支。** 用清晰的命名(`fix/...`、`feat/...`、`docs/...`)。
 3. **实施改动。** 保持提交聚焦。不要提交密钥、`generated/`、`certs/*.keystore` / `*.pem` 或 IDE/系统垃圾文件 —— 它们已被 git 忽略。
 4. **本地跑测试:**

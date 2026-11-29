@@ -8,7 +8,7 @@
 
 Ein Link rein, fertige Produkte für **iPhone / iPad · Android · Windows · macOS · Linux**.
 
-[![Demo](https://img.shields.io/badge/Live_Demo-shiaho.sbs-c97953?style=for-the-badge)](https://shiaho.sbs)
+[![Demo](https://img.shields.io/badge/Live_Demo-web-to-apps.vercel.app-c97953?style=for-the-badge)](https://web-to-apps.vercel.app)
 [![Lizenz: MIT](https://img.shields.io/badge/License-MIT-1e1914?style=for-the-badge)](../LICENSE)
 [![Plattformen](https://img.shields.io/badge/Plattformen-5-736357?style=for-the-badge)](#features)
 
@@ -31,7 +31,7 @@ Ein Link rein, fertige Produkte für **iPhone / iPad · Android · Windows · ma
 Gib eine URL ein und erhalte Sekunden später ein fertiges Produkt, das du installieren, teilen und wie eine App nutzen kannst.
 Ein einziges generiertes Ergebnis deckt **iPhone / iPad, Android, Windows, macOS und Linux** ab, und jedes ist nur wenige KB groß — heruntergeladen und installiert ist es daher fast augenblicklich.
 
-Open Source · Kostenlos · Ohne Anmeldung. Live ausprobieren unter **[shiaho.sbs](https://shiaho.sbs)**.
+Open Source · Kostenlos · Ohne Anmeldung. Live ausprobieren unter **[web-to-apps.vercel.app](https://web-to-apps.vercel.app)**.
 
 ---
 

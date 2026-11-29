@@ -8,7 +8,7 @@
 
 رابط واحد، ومنتجات نهائية لـ **iPhone / iPad · Android · Windows · macOS · Linux**.
 
-[![عرض مباشر](https://img.shields.io/badge/Live_Demo-shiaho.sbs-c97953?style=for-the-badge)](https://shiaho.sbs)
+[![عرض مباشر](https://img.shields.io/badge/Live_Demo-web-to-apps.vercel.app-c97953?style=for-the-badge)](https://web-to-apps.vercel.app)
 [![الرخصة: MIT](https://img.shields.io/badge/License-MIT-1e1914?style=for-the-badge)](../LICENSE)
 [![المنصات](https://img.shields.io/badge/Platforms-5-736357?style=for-the-badge)](#الميزات)
 
@@ -29,7 +29,7 @@
 أدخل رابطًا، وخلال ثوانٍ تحصل على منتج نهائي يمكنك تثبيته ومشاركته واستخدامه كتطبيق.
 نتيجة واحدة مُولّدة تغطي **iPhone / iPad وAndroid وWindows وmacOS وLinux**، وكلٌّ منها بحجم بضعة كيلوبايت فقط — لذا يُنزَّل ويُثبَّت في لحظة تقريبًا.
 
-مفتوح المصدر · مجاني · بدون تسجيل. جرّبه مباشرة على **[shiaho.sbs](https://shiaho.sbs)**.
+مفتوح المصدر · مجاني · بدون تسجيل. جرّبه مباشرة على **[web-to-apps.vercel.app](https://web-to-apps.vercel.app)**.
 
 ---
 

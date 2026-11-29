@@ -41,7 +41,7 @@
 ## 2. 获取代码
 
 ```bash
-git clone https://github.com/shiahonb777/WebToApp.git
+git clone https://github.com/mindcreative134-creator/web-to-apps.git
 cd WebToApp
 ```
 

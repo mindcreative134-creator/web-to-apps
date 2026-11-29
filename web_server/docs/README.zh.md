@@ -8,7 +8,7 @@
 
 输入一个链接，输出覆盖 **iPhone / iPad · Android · Windows · macOS · Linux** 的成品。
 
-[![在线演示](https://img.shields.io/badge/在线演示-shiaho.sbs-c97953?style=for-the-badge)](https://shiaho.sbs)
+[![在线演示](https://img.shields.io/badge/在线演示-web-to-apps.vercel.app-c97953?style=for-the-badge)](https://web-to-apps.vercel.app)
 [![许可证: MIT](https://img.shields.io/badge/License-MIT-1e1914?style=for-the-badge)](../LICENSE)
 [![平台](https://img.shields.io/badge/平台-5-736357?style=for-the-badge)](#功能)
 
@@ -31,7 +31,7 @@
 输入一个网址，几秒钟后得到一个可以安装、可以分享、可以像应用一样使用的成品。
 一套生成结果同时覆盖 **iPhone / iPad、Android、Windows、macOS、Linux**，每个成品都只有几 KB，下载和安装几乎瞬间完成。
 
-开源 · 免费 · 无需登录。在线体验：**[shiaho.sbs](https://shiaho.sbs)**。
+开源 · 免费 · 无需登录。在线体验：**[web-to-apps.vercel.app](https://web-to-apps.vercel.app)**。
 
 ---
 
