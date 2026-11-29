@@ -91,7 +91,7 @@ app = FastAPI(title="WebToApp API", version="1.0.0", lifespan=lifespan)
 # CORS Configuration for Admin Panel / Web / Mobile communication
 allowed_origins_env = os.getenv("ALLOWED_ORIGINS", "*")
 if allowed_origins_env == "*":
-    origins = ["*"]
+    origins = []
     origin_regex = r"^https?://.*"
 else:
     origins = [o.strip() for o in allowed_origins_env.split(",") if o.strip()]
