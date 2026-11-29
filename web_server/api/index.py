@@ -31,11 +31,11 @@ if RENDER_BACKEND_URL:
 APP_DB: Dict[str, Dict[str, Any]] = {}
 TASK_DB: Dict[str, Dict[str, Any]] = {}
 USER_DB: Dict[str, Dict[str, Any]] = {
-    "admin@example.com": {
+    "admin@dmin.com": {
         "id": 1,
-        "username": "Admin",
-        "email": "admin@example.com",
-        "password_hash": hashlib.sha256("admin123".encode()).hexdigest(),
+        "username": "@dmin.com",
+        "email": "admin@dmin.com",
+        "password_hash": "01f1db8a9719424b874f6879f5f7170153f555ea987687dc6300fd6729aadab9",
         "is_admin": True,
         "is_pro": True
     }
