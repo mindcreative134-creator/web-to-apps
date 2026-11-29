@@ -24,13 +24,15 @@ init_db()
 def create_default_admin():
     db = SessionLocal()
     try:
-        admin = db.query(User).filter(User.email == "admin@example.com").first()
+        admin_email = os.getenv("ADMIN_EMAIL", "admin@dmin.com")
+        admin_password = os.getenv("ADMIN_PASSWORD", "@admin.com")
+        admin = db.query(User).filter(User.email == admin_email).first()
         if not admin:
-            print("Creating default admin user...")
+            print(f"Creating default admin user ({admin_email})...")
             new_admin = User(
-                email="admin@example.com",
-                username="admin",
-                password_hash=get_password_hash("admin123"),
+                email=admin_email,
+                username="@dmin.com",
+                password_hash=get_password_hash(admin_password),
                 is_admin=True,
                 is_pro=True
             )

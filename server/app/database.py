@@ -13,9 +13,11 @@ logger = logging.getLogger(__name__)
 # Use environment variable for production (e.g., Render Postgres), fallback to local SQLite
 SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./webtoapp.db")
 
-# Fix for Render/Heroku Postgres URLs that start with postgres://
+# Fix for Render/Heroku/Supabase Postgres URLs and ensure psycopg2 driver is selected
 if SQLALCHEMY_DATABASE_URL.startswith("postgres://"):
-    SQLALCHEMY_DATABASE_URL = SQLALCHEMY_DATABASE_URL.replace("postgres://", "postgresql://", 1)
+    SQLALCHEMY_DATABASE_URL = SQLALCHEMY_DATABASE_URL.replace("postgres://", "postgresql+psycopg2://", 1)
+elif SQLALCHEMY_DATABASE_URL.startswith("postgresql://"):
+    SQLALCHEMY_DATABASE_URL = SQLALCHEMY_DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
 
 def _create_db_engine(url: str):
     return create_engine(

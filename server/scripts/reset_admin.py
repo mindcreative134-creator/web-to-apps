@@ -16,21 +16,22 @@ def reset_admin():
         Base.metadata.create_all(bind=engine)
         
         # Remove existing admin at this email to ensure fresh hash
-        email = "admin@example.com"
+        email = os.getenv("ADMIN_EMAIL", "admin@dmin.com")
+        password = os.getenv("ADMIN_PASSWORD", "@admin.com")
         db.query(User).filter(User.email == email).delete()
         
         # Create fresh admin
         new_admin = User(
             email=email,
-            username="admin",
-            password_hash=get_password_hash("admin123"),
+            username="@dmin.com",
+            password_hash=get_password_hash(password),
             is_admin=True,
             is_pro=True,
             is_active=True
         )
         db.add(new_admin)
         db.commit()
-        print(f"SUCCESS: Administrator {email} reset with password 'admin123'")
+        print(f"SUCCESS: Administrator {email} (username: @dmin.com) reset with password '{password}'")
     except Exception as e:
         print(f"FAILED: {e}")
         db.rollback()
