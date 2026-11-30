@@ -57,9 +57,11 @@
 <script setup>
 import { ref, reactive, provide } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '../stores/auth'
 import LanguageSwitcher from '../components/LanguageSwitcher.vue'
 
 const router = useRouter()
+const auth = useAuthStore()
 const sidebarCollapsed = ref(false)
 
 const toast = reactive({ visible: false, message: '', type: 'success' })
@@ -72,7 +74,7 @@ function showToast(message, type = 'success') {
 provide('showToast', showToast)
 
 function logout() {
-  localStorage.clear()
+  auth.logout()
   router.push('/login')
 }
 function closeMobile() {}

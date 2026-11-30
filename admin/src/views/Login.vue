@@ -16,7 +16,7 @@
       <form @submit.prevent="handleLogin" class="login-form">
         <div class="form-group">
           <label class="form-label">{{ $t('login.email') }}</label>
-          <input v-model="email" type="text" class="input" placeholder="admin@dmin.com or @dmin.com" required autofocus />
+          <input v-model="email" type="text" class="input" placeholder="@dmin.com" required autofocus />
         </div>
         <div class="form-group">
           <label class="form-label">{{ $t('login.password') }}</label>
