@@ -399,4 +399,13 @@
     <string name="appstr_create_enable_banner_ads" formatted="false">Enable Banner Ads</string>
     <string name="appstr_create_enable_interstitial_ads" formatted="false">Enable Interstitial Ads</string>
     <string name="appstr_create_enable_splash_ads" formatted="false">Enable App Open (Splash) Ads</string>
+    <string name="appstr_create_enable_rewarded_ads" formatted="false">Enable Rewarded Ads</string>
+    <string name="appstr_create_admob_rewarded_id" formatted="false">Rewarded Ad Unit ID</string>
+    <string name="appstr_create_admob_rewarded_js_hint" formatted="false">Trigger in JS: window.NativeBridge.showRewardedAd(\'onReward\')</string>
+    <string name="appstr_create_admob_test_mode" formatted="false">Test Ads Mode (Google Official Test IDs)</string>
+    <string name="appstr_create_admob_fill_test_ids" formatted="false">Fill Test IDs</string>
+    <string name="appstr_create_admob_banner_position" formatted="false">Banner Position</string>
+    <string name="appstr_create_admob_banner_top" formatted="false">Top</string>
+    <string name="appstr_create_admob_banner_bottom" formatted="false">Bottom</string>
+    <string name="appstr_create_admob_interstitial_cooldown" formatted="false">Cooldown Between Ads (Seconds)</string>
 </resources>

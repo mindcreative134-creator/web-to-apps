@@ -17,18 +17,28 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AdsClick
 import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.CardGiftcard
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.ViewCarousel
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.webtoapp.core.ads.AdConstants
 import com.webtoapp.core.i18n.AppStringsProvider
 import com.webtoapp.data.model.webapp.config.AdConfig
 import com.webtoapp.ui.animation.CardCollapseTransition
@@ -47,6 +57,7 @@ fun AdMobCard(
     val adConfig = editState.adConfig
     val strings = AppStringsProvider.current()
     val isDark = com.webtoapp.ui.theme.LocalIsDarkTheme.current
+    val clipboard = LocalClipboardManager.current
 
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -95,9 +106,59 @@ fun AdMobCard(
             ) {
                 Column(
                     modifier = Modifier.padding(top = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // AdMob App ID (always required)
+                    // Safe Test Mode Toggle + 1-Tap Official Test IDs Fill
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Science,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = strings.admobTestMode,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        PremiumSwitch(
+                            checked = adConfig.testMode,
+                            onCheckedChange = { onConfigChange(adConfig.copy(testMode = it)) }
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            onConfigChange(
+                                adConfig.copy(
+                                    appId = AdConstants.APP_ID,
+                                    bannerId = AdConstants.BANNER_ID,
+                                    interstitialId = AdConstants.INTERSTITIAL_ID,
+                                    splashId = AdConstants.SPLASH_ID,
+                                    rewardedId = AdConstants.REWARDED_ID
+                                )
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(text = strings.admobFillTestIds)
+                    }
+
+                    // AdMob App ID (always required for real ads)
                     PremiumTextField(
                         value = adConfig.appId,
                         onValueChange = { onConfigChange(adConfig.copy(appId = it.trim())) },
@@ -127,6 +188,24 @@ fun AdMobCard(
                             singleLine = true,
                             placeholder = { Text("ca-app-pub-XXXXXXXX/XXXXXXXXXX") }
                         )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = strings.admobBannerPosition,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(top = 4.dp)
+                        ) {
+                            listOf("BOTTOM" to strings.admobBannerBottom, "TOP" to strings.admobBannerTop).forEach { (pos, label) ->
+                                FilterChip(
+                                    selected = adConfig.bannerPosition.equals(pos, ignoreCase = true),
+                                    onClick = { onConfigChange(adConfig.copy(bannerPosition = pos)) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
                     }
 
                     // Interstitial Ad Section
@@ -145,6 +224,65 @@ fun AdMobCard(
                             singleLine = true,
                             placeholder = { Text("ca-app-pub-XXXXXXXX/XXXXXXXXXX") }
                         )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        PremiumTextField(
+                            value = if (adConfig.interstitialCooldownSeconds == 0) "" else adConfig.interstitialCooldownSeconds.toString(),
+                            onValueChange = { input ->
+                                val sec = if (input.isEmpty()) 0 else input.toIntOrNull()?.coerceIn(0, 3600) ?: adConfig.interstitialCooldownSeconds
+                                onConfigChange(adConfig.copy(interstitialCooldownSeconds = sec))
+                            },
+                            label = { Text(strings.admobInterstitialCooldown) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            placeholder = { Text("0") }
+                        )
+                    }
+
+                    // Rewarded Ad Section (NEW)
+                    AdTypeSection(
+                        icon = Icons.Outlined.CardGiftcard,
+                        title = strings.enableRewardedAds,
+                        enabled = adConfig.rewardedEnabled,
+                        isDark = isDark,
+                        onToggle = { onConfigChange(adConfig.copy(rewardedEnabled = it)) }
+                    ) {
+                        PremiumTextField(
+                            value = adConfig.rewardedId,
+                            onValueChange = { onConfigChange(adConfig.copy(rewardedId = it.trim())) },
+                            label = { Text(strings.admobRewardedId) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text("ca-app-pub-XXXXXXXX/XXXXXXXXXX") }
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        val jsSnippet = "window.NativeBridge.showRewardedAd('onReward')"
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = strings.admobRewardedJsHint,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { clipboard.setText(AnnotatedString(jsSnippet)) },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentCopy,
+                                    contentDescription = "Copy JS trigger",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                     }
 
                     // Splash (App Open) Ad Section

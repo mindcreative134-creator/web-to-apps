@@ -339,11 +339,16 @@ class ApkTemplate(private val context: Context) {
         adConfig["appId"] = config.adMobAppId
         adConfig["bannerEnabled"] = config.adMobBannerEnabled
         adConfig["bannerId"] = config.adMobBannerId
+        adConfig["bannerPosition"] = config.adMobBannerPosition
         adConfig["interstitialEnabled"] = config.adMobInterstitialEnabled
         adConfig["interstitialId"] = config.adMobInterstitialId
+        adConfig["interstitialCooldownSeconds"] = config.adMobInterstitialCooldownSeconds
         adConfig["splashEnabled"] = config.adMobSplashEnabled
         adConfig["splashId"] = config.adMobSplashId
         adConfig["splashDuration"] = config.adMobSplashDuration
+        adConfig["rewardedEnabled"] = config.adMobRewardedEnabled
+        adConfig["rewardedId"] = config.adMobRewardedId
+        adConfig["testMode"] = config.adMobTestMode
         root["adConfig"] = adConfig
         
         root["cloudSdkConfig"] = config.cloudSdkConfig
@@ -757,11 +762,16 @@ data class ApkConfig(
     val adMobAppId: String = "",
     val adMobBannerEnabled: Boolean = false,
     val adMobBannerId: String = "",
+    val adMobBannerPosition: String = "BOTTOM",
     val adMobInterstitialEnabled: Boolean = false,
     val adMobInterstitialId: String = "",
+    val adMobInterstitialCooldownSeconds: Int = 60,
     val adMobSplashEnabled: Boolean = false,
     val adMobSplashId: String = "",
-    val adMobSplashDuration: Int = 3
+    val adMobSplashDuration: Int = 3,
+    val adMobRewardedEnabled: Boolean = false,
+    val adMobRewardedId: String = "",
+    val adMobTestMode: Boolean = false
 )
 
 /**

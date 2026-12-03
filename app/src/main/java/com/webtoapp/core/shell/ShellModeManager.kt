@@ -1353,28 +1353,43 @@ data class BackgroundRunShellConfig(
  */
 data class AdShellConfig(
     @SerializedName("bannerEnabled")
-    val bannerEnabled: Boolean = true,
+    val bannerEnabled: Boolean = false,
     
     @SerializedName("bannerId")
-    val bannerId: String = "ca-app-pub-8615789090438802/9922241254",
+    val bannerId: String = "",
+
+    @SerializedName("bannerPosition")
+    val bannerPosition: String = "BOTTOM",
     
     @SerializedName("interstitialEnabled")
-    val interstitialEnabled: Boolean = true,
+    val interstitialEnabled: Boolean = false,
     
     @SerializedName("interstitialId")
-    val interstitialId: String = "ca-app-pub-8615789090438802/5467302565",
+    val interstitialId: String = "",
+
+    @SerializedName("interstitialCooldownSeconds")
+    val interstitialCooldownSeconds: Int = 60,
     
     @SerializedName("splashEnabled")
-    val splashEnabled: Boolean = true,
+    val splashEnabled: Boolean = false,
     
     @SerializedName("splashId")
-    val splashId: String = "ca-app-pub-8615789090438802/5735584239",
+    val splashId: String = "",
     
     @SerializedName("splashDuration")
     val splashDuration: Int = 3,
+
+    @SerializedName("rewardedEnabled")
+    val rewardedEnabled: Boolean = false,
+
+    @SerializedName("rewardedId")
+    val rewardedId: String = "",
+
+    @SerializedName("testMode")
+    val testMode: Boolean = false,
     
     @SerializedName("appId")
-    val appId: String = "ca-app-pub-8615789090438802~6996006652"
+    val appId: String = ""
 ) {
     /**
      * Convert to AdConfig
@@ -1383,11 +1398,16 @@ data class AdShellConfig(
         return com.webtoapp.data.model.webapp.config.AdConfig(
             bannerEnabled = bannerEnabled,
             bannerId = bannerId,
+            bannerPosition = bannerPosition,
             interstitialEnabled = interstitialEnabled,
             interstitialId = interstitialId,
+            interstitialCooldownSeconds = interstitialCooldownSeconds,
             splashEnabled = splashEnabled,
             splashId = splashId,
             splashDuration = splashDuration,
+            rewardedEnabled = rewardedEnabled,
+            rewardedId = rewardedId,
+            testMode = testMode,
             appId = appId
         )
     }

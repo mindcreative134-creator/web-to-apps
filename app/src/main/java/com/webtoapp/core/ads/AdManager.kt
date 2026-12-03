@@ -10,19 +10,32 @@ import com.google.android.gms.ads.*
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.webtoapp.data.model.webapp.config.AdConfig
 
 /**
- * Ad manager for Google AdMob integration.
+ * Ad manager for Google AdMob integration (Banner, Interstitial, Splash, and Rewarded Ads).
  */
 class AdManager(private val context: Context) {
 
     private var isInitialized = false
     private var adConfig: AdConfig? = null
     
+    @Volatile
     private var interstitialAd: InterstitialAd? = null
+    @Volatile
+    private var rewardedAd: RewardedAd? = null
+    private var isRewardedAdLoading = false
+    @Volatile
     private var appOpenAd: AppOpenAd? = null
     private var isAppOpenAdLoading = false
+    private var lastInterstitialShownAtMs: Long = 0L
+
+    private fun resolveAdUnitId(configuredId: String, testId: String): String {
+        val config = adConfig ?: return configuredId
+        return if (config.testMode) testId else configuredId.trim()
+    }
 
     /**
      * Update ad configuration
@@ -34,6 +47,9 @@ class AdManager(private val context: Context) {
             Log.d(TAG, "AdConfig updated, re-initializing if necessary...")
             if (config.interstitialEnabled) {
                 loadInterstitialAd({}, {})
+            }
+            if (config.rewardedEnabled) {
+                loadRewardedAd({}, {})
             }
         }
     }
@@ -52,6 +68,9 @@ class AdManager(private val context: Context) {
             adConfig?.let { config ->
                 if (config.interstitialEnabled) {
                     loadInterstitialAd({}, {})
+                }
+                if (config.rewardedEnabled) {
+                    loadRewardedAd({}, {})
                 }
             }
         }
@@ -81,15 +100,16 @@ class AdManager(private val context: Context) {
             return
         }
         
-        if (config.bannerId.isBlank()) {
+        val unitId = resolveAdUnitId(config.bannerId, AdConstants.BANNER_ID)
+        if (unitId.isBlank()) {
             Log.e(TAG, "Cannot show banner: Banner Ad Unit ID is blank")
             return
         }
 
         try {
-            Log.d(TAG, "Creating AdView for Banner ID: ${config.bannerId}")
+            Log.d(TAG, "Creating AdView for Banner ID: $unitId (testMode=${config.testMode})")
             val adView = AdView(container.context)
-            adView.adUnitId = config.bannerId
+            adView.adUnitId = unitId
             adView.setAdSize(AdSize.BANNER)
             
             adView.adListener = object : AdListener() {
@@ -138,15 +158,16 @@ class AdManager(private val context: Context) {
             return
         }
         
-        if (!config.interstitialEnabled || config.interstitialId.isBlank()) {
+        val unitId = resolveAdUnitId(config.interstitialId, AdConstants.INTERSTITIAL_ID)
+        if (!config.interstitialEnabled || unitId.isBlank()) {
             Log.d(TAG, "Interstitial ads disabled or ID blank")
             onError()
             return
         }
 
-        Log.d(TAG, "Loading Interstitial ad for ID: ${config.interstitialId}")
+        Log.d(TAG, "Loading Interstitial ad for ID: $unitId (testMode=${config.testMode})")
         val adRequest = AdRequest.Builder().build()
-        InterstitialAd.load(context, config.interstitialId, adRequest, object : InterstitialAdLoadCallback() {
+        InterstitialAd.load(context, unitId, adRequest, object : InterstitialAdLoadCallback() {
             override fun onAdLoaded(ad: InterstitialAd) {
                 Log.i(TAG, "Interstitial ad loaded successfully")
                 interstitialAd = ad
@@ -163,12 +184,28 @@ class AdManager(private val context: Context) {
     }
 
     /**
-     * Show interstitial ad
+     * Show interstitial ad with optional cooldown check
      */
-    fun showInterstitialAd(activity: Activity, onFinished: () -> Unit = {}) {
+    fun showInterstitialAd(
+        activity: Activity,
+        force: Boolean = false,
+        onFinished: () -> Unit = {}
+    ) {
+        val config = adConfig
+        if (!force && config != null && config.interstitialCooldownSeconds > 0) {
+            val elapsedMs = System.currentTimeMillis() - lastInterstitialShownAtMs
+            val cooldownMs = config.interstitialCooldownSeconds * 1000L
+            if (lastInterstitialShownAtMs > 0L && elapsedMs < cooldownMs) {
+                Log.d(TAG, "Interstitial skipped due to cooldown (${elapsedMs}ms < ${cooldownMs}ms)")
+                onFinished()
+                return
+            }
+        }
+
         val ad = interstitialAd
         if (ad != null) {
             Log.d(TAG, "Showing Interstitial ad")
+            lastInterstitialShownAtMs = System.currentTimeMillis()
             ad.fullScreenContentCallback = object : FullScreenContentCallback() {
                 override fun onAdDismissedFullScreenContent() {
                     Log.d(TAG, "Interstitial ad dismissed")
@@ -196,6 +233,101 @@ class AdManager(private val context: Context) {
         }
     }
 
+    /**
+     * Load rewarded ad
+     */
+    fun loadRewardedAd(onLoaded: () -> Unit = {}, onError: () -> Unit = {}) {
+        val config = adConfig ?: run {
+            Log.e(TAG, "Cannot load rewarded ad: AdConfig is null")
+            onError()
+            return
+        }
+
+        val unitId = resolveAdUnitId(config.rewardedId, AdConstants.REWARDED_ID)
+        if (!config.rewardedEnabled || unitId.isBlank()) {
+            Log.d(TAG, "Rewarded ads disabled or ID blank")
+            onError()
+            return
+        }
+
+        if (isRewardedAdLoading) {
+            return
+        }
+        isRewardedAdLoading = true
+        Log.d(TAG, "Loading Rewarded ad for ID: $unitId (testMode=${config.testMode})")
+
+        val adRequest = AdRequest.Builder().build()
+        RewardedAd.load(context, unitId, adRequest, object : RewardedAdLoadCallback() {
+            override fun onAdLoaded(ad: RewardedAd) {
+                Log.i(TAG, "Rewarded ad loaded successfully")
+                isRewardedAdLoading = false
+                rewardedAd = ad
+                onLoaded()
+            }
+
+            override fun onAdFailedToLoad(error: LoadAdError) {
+                val errorMessage = getErrorMessage(error.code)
+                Log.e(TAG, "Rewarded ad failed to load: Code ${error.code} ($errorMessage). Message: ${error.message}")
+                isRewardedAdLoading = false
+                rewardedAd = null
+                onError()
+            }
+        })
+    }
+
+    /**
+     * Show rewarded ad and notify callbacks when user earns a reward or closes the ad.
+     */
+    fun showRewardedAd(
+        activity: Activity,
+        onRewarded: (amount: Int, type: String) -> Unit = { _, _ -> },
+        onDismissed: (rewardEarned: Boolean) -> Unit = {},
+        onUnavailable: (reason: String) -> Unit = {}
+    ) {
+        val config = adConfig ?: run {
+            onUnavailable("AdConfig not initialized")
+            return
+        }
+        val unitId = resolveAdUnitId(config.rewardedId, AdConstants.REWARDED_ID)
+        if (!config.rewardedEnabled || unitId.isBlank()) {
+            onUnavailable("Rewarded ads are disabled or ID is missing")
+            return
+        }
+
+        val ad = rewardedAd
+        if (ad != null) {
+            var rewardEarned = false
+            ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                override fun onAdDismissedFullScreenContent() {
+                    Log.d(TAG, "Rewarded ad dismissed (rewardEarned=$rewardEarned)")
+                    rewardedAd = null
+                    onDismissed(rewardEarned)
+                    loadRewardedAd()
+                }
+
+                override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                    Log.e(TAG, "Rewarded ad failed to show: ${error.message}")
+                    rewardedAd = null
+                    onUnavailable(error.message)
+                    loadRewardedAd()
+                }
+
+                override fun onAdShowedFullScreenContent() {
+                    Log.d(TAG, "Rewarded ad showed full screen content")
+                }
+            }
+            ad.show(activity) { rewardItem ->
+                rewardEarned = true
+                Log.i(TAG, "User earned reward: ${rewardItem.amount} ${rewardItem.type}")
+                onRewarded(rewardItem.amount, rewardItem.type)
+            }
+        } else {
+            Log.w(TAG, "Rewarded ad not ready yet, preloading now")
+            loadRewardedAd()
+            onUnavailable("Rewarded ad is loading, please try again in a moment")
+        }
+    }
+
     private fun getErrorMessage(code: Int): String {
         return when (code) {
             AdRequest.ERROR_CODE_INTERNAL_ERROR -> "Internal Error"
@@ -218,15 +350,16 @@ class AdManager(private val context: Context) {
             return
         }
 
-        if (!config.splashEnabled || config.splashId.isBlank()) {
+        val unitId = resolveAdUnitId(config.splashId, AdConstants.SPLASH_ID)
+        if (!config.splashEnabled || unitId.isBlank()) {
             onFinished()
             return
         }
 
-        Log.d(TAG, "Loading App Open Ad (Splash): ${config.splashId}")
+        Log.d(TAG, "Loading App Open Ad (Splash): $unitId (testMode=${config.testMode})")
         
         val adRequest = AdRequest.Builder().build()
-        AppOpenAd.load(context, config.splashId, adRequest,
+        AppOpenAd.load(context, unitId, adRequest,
             object : AppOpenAd.AppOpenAdLoadCallback() {
                 override fun onAdLoaded(ad: AppOpenAd) {
                     appOpenAd = ad
@@ -277,9 +410,12 @@ class AdManager(private val context: Context) {
     fun destroy() {
         Log.d(TAG, "AdManager destroyed")
         interstitialAd = null
+        rewardedAd = null
+        isRewardedAdLoading = false
         appOpenAd = null
         adConfig = null
         isInitialized = false
+        lastInterstitialShownAtMs = 0L
     }
 
     companion object {
@@ -292,9 +428,10 @@ class AdManager(private val context: Context) {
     fun isAdReady(adType: AdType): Boolean {
         val config = adConfig ?: return false
         return when (adType) {
-            AdType.BANNER -> config.bannerEnabled && config.bannerId.isNotBlank()
-            AdType.INTERSTITIAL -> config.interstitialEnabled && config.interstitialId.isNotBlank() && interstitialAd != null
-            AdType.SPLASH -> config.splashEnabled && config.splashId.isNotBlank()
+            AdType.BANNER -> config.bannerEnabled && resolveAdUnitId(config.bannerId, AdConstants.BANNER_ID).isNotBlank()
+            AdType.INTERSTITIAL -> config.interstitialEnabled && resolveAdUnitId(config.interstitialId, AdConstants.INTERSTITIAL_ID).isNotBlank() && interstitialAd != null
+            AdType.SPLASH -> config.splashEnabled && resolveAdUnitId(config.splashId, AdConstants.SPLASH_ID).isNotBlank()
+            AdType.REWARDED -> config.rewardedEnabled && resolveAdUnitId(config.rewardedId, AdConstants.REWARDED_ID).isNotBlank() && rewardedAd != null
         }
     }
 }
@@ -305,7 +442,8 @@ class AdManager(private val context: Context) {
 enum class AdType {
     BANNER,
     INTERSTITIAL,
-    SPLASH
+    SPLASH,
+    REWARDED
 }
 
 /**

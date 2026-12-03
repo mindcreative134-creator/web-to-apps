@@ -121,13 +121,11 @@ fun BoxScope.ShellFloatingBackButton(
                 .padding(start = 12.dp, top = actualStatusBarPadding + 8.dp)
                 .graphicsLayer { alpha = fabAlpha },
             elevation = FloatingActionButtonDefaults.elevation(
-                defaultElevation = 0.dp,
-                pressedElevation = 0.dp,
-                focusedElevation = 0.dp,
-                hoveredElevation = 0.dp
+                defaultElevation = 2.dp,
+                pressedElevation = 4.dp
             ),
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-            contentColor = MaterialTheme.colorScheme.onSurface
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         ) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = AppStringsProvider.current().cdBack)
         }

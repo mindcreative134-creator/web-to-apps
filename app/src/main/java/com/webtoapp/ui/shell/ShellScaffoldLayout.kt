@@ -332,7 +332,22 @@ private fun ShellContentArea(
             }
         }
     } else {
+        val showBanner = config.adsEnabled && config.adConfig.bannerEnabled
+        val bannerTop = showBanner && config.adConfig.bannerPosition.equals("TOP", ignoreCase = true)
+        val bannerBottom = showBanner && !bannerTop
+
         Column(modifier = Modifier.fillMaxSize()) {
+            if (bannerTop) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { ctx ->
+                        android.widget.FrameLayout(ctx).apply {
+                            ShellRuntimeServices.ads.showBannerAd(this)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().wrapContentHeight()
+                )
+            }
+
             // content( ShellContentRouter. kt)
             Box(modifier = Modifier.weight(1f)) {
                 ShellContentRouter(
@@ -351,13 +366,12 @@ private fun ShellContentArea(
                 )
             }
 
-            // Ad Banner
-            if (config.adsEnabled && config.adConfig.bannerEnabled) {
+            if (bannerBottom) {
                 androidx.compose.ui.viewinterop.AndroidView(
                     factory = { ctx ->
-                        val frameLayout = android.widget.FrameLayout(ctx)
-                        ShellRuntimeServices.ads.showBannerAd(frameLayout)
-                        frameLayout
+                        android.widget.FrameLayout(ctx).apply {
+                            ShellRuntimeServices.ads.showBannerAd(this)
+                        }
                     },
                     modifier = Modifier.fillMaxWidth().wrapContentHeight()
                 )

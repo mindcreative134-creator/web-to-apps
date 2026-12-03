@@ -442,7 +442,12 @@ class ShellActivity : AppCompatActivity() {
                             val downloadBridge = com.webtoapp.core.webview.DownloadBridge(this@ShellActivity, lifecycleScope)
                             wv.addJavascriptInterface(downloadBridge, com.webtoapp.core.webview.DownloadBridge.JS_INTERFACE_NAME)
                             // ( modulecall)
-                            val nativeBridge = com.webtoapp.core.webview.NativeBridge(this@ShellActivity, lifecycleScope)
+                            val nativeBridge = com.webtoapp.core.webview.NativeBridge(
+                                context = this@ShellActivity,
+                                scope = lifecycleScope,
+                                adManager = com.webtoapp.core.shell.ShellRuntimeServices.ads,
+                                webViewProvider = { webView }
+                            )
                             wv.addJavascriptInterface(nativeBridge, com.webtoapp.core.webview.NativeBridge.JS_INTERFACE_NAME)
                             com.webtoapp.core.shell.ShellLogger.d("ShellActivity", "JS bridge interfaces registration complete")
                         } catch (e: Exception) {

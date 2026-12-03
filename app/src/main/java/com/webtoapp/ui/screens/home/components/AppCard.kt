@@ -79,14 +79,16 @@ fun AppCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    EnhancedElevatedCard(
+    com.webtoapp.ui.components.GlassmorphicCard(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        elevation = 4.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AppCardIcon(

@@ -655,7 +655,7 @@ class ApkBuilder(private val context: Context) {
                                 aliasCount,
                                 config.appName,
                                 config.deepLinkHosts,
-                                config.adMobAppId
+                                if (config.adMobTestMode) com.webtoapp.core.ads.AdConstants.APP_ID else config.adMobAppId
                             )
                             writeEntryDeflated(zipOut, entry.name, modifiedData)
                             if (aliasCount > 0) {
@@ -2337,11 +2337,16 @@ fun WebApp.toApkConfig(packageName: String): ApkConfig {
         adMobAppId = adConfig?.appId ?: "",
         adMobBannerEnabled = adConfig?.bannerEnabled ?: false,
         adMobBannerId = adConfig?.bannerId ?: "",
+        adMobBannerPosition = adConfig?.bannerPosition ?: "BOTTOM",
         adMobInterstitialEnabled = adConfig?.interstitialEnabled ?: false,
         adMobInterstitialId = adConfig?.interstitialId ?: "",
+        adMobInterstitialCooldownSeconds = adConfig?.interstitialCooldownSeconds ?: 60,
         adMobSplashEnabled = adConfig?.splashEnabled ?: false,
         adMobSplashId = adConfig?.splashId ?: "",
-        adMobSplashDuration = adConfig?.splashDuration ?: 3
+        adMobSplashDuration = adConfig?.splashDuration ?: 3,
+        adMobRewardedEnabled = adConfig?.rewardedEnabled ?: false,
+        adMobRewardedId = adConfig?.rewardedId ?: "",
+        adMobTestMode = adConfig?.testMode ?: false
     )
 }
 

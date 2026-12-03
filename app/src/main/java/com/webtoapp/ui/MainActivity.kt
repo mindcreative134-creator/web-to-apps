@@ -184,20 +184,15 @@ class MainActivity : ComponentActivity() {
 
             AppLogger.i("MainActivity", "Normal mode, showing main UI")
             
-            // Initialize AdMob for builder app
+            // Keep builder launch fast without displaying forced test splash ads on the maker UI.
             val adManager: com.webtoapp.core.ads.AdManager by inject()
             adManager.initialize(com.webtoapp.data.model.webapp.config.AdConfig(
                 appId = com.webtoapp.core.ads.AdConstants.APP_ID,
-                bannerId = com.webtoapp.core.ads.AdConstants.BANNER_ID,
-                interstitialId = com.webtoapp.core.ads.AdConstants.INTERSTITIAL_ID,
-                splashId = com.webtoapp.core.ads.AdConstants.SPLASH_ID,
-                bannerEnabled = true,
-                interstitialEnabled = true,
-                splashEnabled = true
+                bannerEnabled = false,
+                interstitialEnabled = false,
+                splashEnabled = false,
+                rewardedEnabled = false
             ))
-            
-            // Show splash ad for builder app
-            adManager.showSplashAd(this@MainActivity)
             
             requestNecessaryPermissions()
             checkShortcutPermission()

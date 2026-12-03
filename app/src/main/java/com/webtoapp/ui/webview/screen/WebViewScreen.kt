@@ -1120,7 +1120,22 @@ fun WebViewScreen(
                 var isConsoleExpanded by remember { mutableStateOf(false) }
                 val swipeRefreshEnabled = webApp?.webViewConfig?.swipeRefreshEnabled != false
                 
+                val showBanner = webApp?.adsEnabled == true && webApp?.adConfig?.bannerEnabled == true
+                val bannerTop = showBanner && webApp?.adConfig?.bannerPosition.equals("TOP", ignoreCase = true)
+                val bannerBottom = showBanner && !bannerTop
+
                 Column(modifier = Modifier.fillMaxSize()) {
+                    if (bannerTop) {
+                        AndroidView(
+                            factory = { ctx ->
+                                android.widget.FrameLayout(ctx).apply {
+                                    dependencies.adManager.showBannerAd(this)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().wrapContentHeight()
+                        )
+                    }
+
                     // WebView
                     AndroidView(
                         factory = { ctx ->
@@ -1257,12 +1272,12 @@ fun WebViewScreen(
                     }
                     
                     // Ad Banner
-                    if (webApp?.adsEnabled == true && webApp?.adConfig?.bannerEnabled == true) {
+                    if (bannerBottom) {
                         AndroidView(
                             factory = { ctx ->
-                                val frameLayout = android.widget.FrameLayout(ctx)
-                                dependencies.adManager.showBannerAd(frameLayout)
-                                frameLayout
+                                android.widget.FrameLayout(ctx).apply {
+                                    dependencies.adManager.showBannerAd(this)
+                                }
                             },
                             modifier = Modifier.fillMaxWidth().wrapContentHeight()
                         )

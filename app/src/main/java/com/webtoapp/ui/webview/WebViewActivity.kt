@@ -502,8 +502,16 @@ class WebViewActivity : AppCompatActivity() {
                         // Download bridge (supports Blob/Data URL downloads)
                         val downloadBridge = com.webtoapp.core.webview.DownloadBridge(this@WebViewActivity, lifecycleScope)
                         wv.addJavascriptInterface(downloadBridge, com.webtoapp.core.webview.DownloadBridge.JS_INTERFACE_NAME)
-                        // Native bridge (for extension module calls)
-                        val nativeBridge = com.webtoapp.core.webview.NativeBridge(this@WebViewActivity, lifecycleScope)
+                        // Native bridge (for extension module calls & ads JS bridge)
+                        val adManagerInstance = runCatching {
+                            org.koin.java.KoinJavaComponent.get<com.webtoapp.core.ads.AdManager>(com.webtoapp.core.ads.AdManager::class.java)
+                        }.getOrNull()
+                        val nativeBridge = com.webtoapp.core.webview.NativeBridge(
+                            context = this@WebViewActivity,
+                            scope = lifecycleScope,
+                            adManager = adManagerInstance,
+                            webViewProvider = { webView }
+                        )
                         wv.addJavascriptInterface(nativeBridge, com.webtoapp.core.webview.NativeBridge.JS_INTERFACE_NAME)
                     },
                     onFileChooser = { callback, params ->

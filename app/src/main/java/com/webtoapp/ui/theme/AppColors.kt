@@ -90,5 +90,37 @@ object AppColors {
     
     /** Telegram blue */
     val TelegramBlue = Color(0xFF12B7F5)
+
+    // ==================== Glassmorphism & Modern Design System ====================
+
+    /** Glass light surface tint */
+    val GlassSurfaceLight = Color(0xCCFFFFFF)
+
+    /** Glass dark surface tint */
+    val GlassSurfaceDark = Color(0xD91E1E2E)
+
+    /** Glass light border stroke */
+    val GlassBorderLight = Color(0x40FFFFFF)
+
+    /** Glass dark border stroke */
+    val GlassBorderDark = Color(0x29FFFFFF)
+
+    /** Modern Gradient Electric Indigo start */
+    val GradientPrimaryStart = Color(0xFF6366F1)
+
+    /** Modern Gradient Electric Indigo end */
+    val GradientPrimaryEnd = Color(0xFF8B5CF6)
+
+    /** Modern Gradient Accent Pink start */
+    val GradientAccentStart = Color(0xFFEC4899)
+
+    /** Modern Gradient Accent Pink end */
+    val GradientAccentEnd = Color(0xFF8B5CF6)
+
+    /** Modern Hero Banner dark gradient top */
+    val HeroGradientDarkStart = Color(0xFF0F172A)
+
+    /** Modern Hero Banner dark gradient bottom */
+    val HeroGradientDarkEnd = Color(0xFF1E1B4B)
 }
 

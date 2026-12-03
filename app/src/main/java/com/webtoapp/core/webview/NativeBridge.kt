@@ -13,7 +13,10 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebView
 import android.widget.Toast
+import com.webtoapp.core.ads.AdManager
+import com.webtoapp.core.ads.AdType
 import com.webtoapp.core.i18n.AppStringsProvider
 import com.webtoapp.util.MediaSaver
 import com.webtoapp.util.getUrlScheme
@@ -32,7 +35,9 @@ import kotlinx.coroutines.withContext
  */
 class NativeBridge(
     private val context: Context,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val adManager: AdManager? = null,
+    private val webViewProvider: () -> WebView? = { null }
 ) {
     companion object {
         const val JS_INTERFACE_NAME = "NativeBridge"
@@ -901,6 +906,99 @@ if (NativeBridge.isFullscreen()) {
             }
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /**
+     * Check if a Google AdMob Rewarded Ad is loaded and ready to show.
+     */
+    @JavascriptInterface
+    fun isRewardedAdReady(): Boolean {
+        return adManager?.isAdReady(AdType.REWARDED) == true
+    }
+
+    /**
+     * Show a Google AdMob Rewarded Ad and notify JS via `webtoapp:reward` CustomEvent and optional callback.
+     */
+    @JvmOverloads
+    @JavascriptInterface
+    fun showRewardedAd(callbackName: String? = null) {
+        val manager = adManager ?: run {
+            dispatchAdRewardToJs(callbackName, earned = false, amount = 0, type = "", error = "AdManager unavailable")
+            return
+        }
+        val activity = context as? Activity ?: run {
+            dispatchAdRewardToJs(callbackName, earned = false, amount = 0, type = "", error = "Activity unavailable")
+            return
+        }
+        scope.launch(Dispatchers.Main) {
+            var earnedAmount = 0
+            var earnedType = ""
+            manager.showRewardedAd(
+                activity = activity,
+                onRewarded = { amount, type ->
+                    earnedAmount = amount
+                    earnedType = type
+                },
+                onDismissed = { rewardEarned ->
+                    dispatchAdRewardToJs(
+                        callbackName = callbackName,
+                        earned = rewardEarned,
+                        amount = earnedAmount,
+                        type = earnedType,
+                        error = ""
+                    )
+                },
+                onUnavailable = { reason ->
+                    dispatchAdRewardToJs(callbackName, earned = false, amount = 0, type = "", error = reason)
+                }
+            )
+        }
+    }
+
+    /**
+     * Check if a Google AdMob Interstitial Ad is loaded and ready to show.
+     */
+    @JavascriptInterface
+    fun isInterstitialAdReady(): Boolean {
+        return adManager?.isAdReady(AdType.INTERSTITIAL) == true
+    }
+
+    /**
+     * Show a Google AdMob Interstitial Ad immediately from JavaScript.
+     */
+    @JavascriptInterface
+    fun showInterstitialAd() {
+        val manager = adManager ?: return
+        val activity = context as? Activity ?: return
+        scope.launch(Dispatchers.Main) {
+            manager.showInterstitialAd(activity = activity, force = true) {}
+        }
+    }
+
+    private fun dispatchAdRewardToJs(
+        callbackName: String?,
+        earned: Boolean,
+        amount: Int,
+        type: String,
+        error: String
+    ) {
+        val webView = webViewProvider() ?: return
+        val safeType = org.json.JSONObject.quote(type)
+        val safeError = org.json.JSONObject.quote(error)
+        val safeCallback = callbackName?.trim()?.takeIf { Regex("^[A-Za-z_][A-Za-z0-9_]*$").matches(it) }
+        val payloadJs = "{ earned: $earned, amount: $amount, type: $safeType, error: $safeError }"
+        val script = buildString {
+            append("(function(){")
+            append("var d=$payloadJs;")
+            append("window.dispatchEvent(new CustomEvent('webtoapp:reward',{detail:d}));")
+            if (safeCallback != null) {
+                append("if(typeof window['$safeCallback']==='function'){window['$safeCallback'](d);}")
+            }
+            append("})();")
+        }
+        scope.launch(Dispatchers.Main) {
+            webView.evaluateJavascript(script, null)
         }
     }
 }
