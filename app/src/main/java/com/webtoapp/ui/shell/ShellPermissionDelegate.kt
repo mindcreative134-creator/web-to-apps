@@ -319,12 +319,8 @@ class ShellPermissionDelegate(private val activity: AppCompatActivity) {
     }
 
     fun handleGeolocationPermission(origin: String?, callback: GeolocationPermissions.Callback?) {
-        pendingGeolocationOrigin = origin
-        pendingGeolocationCallback = callback
-        locationPermissionLauncher.launch(arrayOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        ))
+        // Location permissions removed for Google Play compliance; deny WebView geolocation requests.
+        callback?.invoke(origin, false, false)
     }
 
     fun handleDownloadWithPermission(

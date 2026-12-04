@@ -384,12 +384,8 @@ class WebViewActivity : AppCompatActivity() {
      * Handle Geolocation permission request.
      */
     fun handleGeolocationPermission(origin: String?, callback: GeolocationPermissions.Callback?) {
-        pendingGeolocationOrigin = origin
-        pendingGeolocationCallback = callback
-        locationPermissionLauncher.launch(arrayOf(
-            android.Manifest.permission.ACCESS_FINE_LOCATION,
-            android.Manifest.permission.ACCESS_COARSE_LOCATION
-        ))
+        // Location permissions removed for Google Play compliance; deny WebView geolocation requests.
+        callback?.invoke(origin, false, false)
     }
 
     // Member variables
