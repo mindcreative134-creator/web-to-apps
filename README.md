@@ -1,12 +1,13 @@
 <div align="center">
 
-<img src="png/app-icon.png" width="88" alt="WebToApp Logo"/>
+<img src="png/app-icon.png" width="96" alt="WebToApp Logo"/>
 
 # WebToApp
 
 ### 🚀 Transform Websites into Android Apps in Seconds
 
 <p>
+  <a href="https://play.google.com/store/apps/details?id=com.creativemind.webtoapp"><img src="https://img.shields.io/badge/Google_Play-Published-34A853?style=for-the-badge&logo=google-play&logoColor=white" alt="Google Play"></a>
   <a href="https://github.com/mindcreative134-creator/web-to-apps/stargazers"><img src="https://img.shields.io/github/stars/mindcreative134-creator/web-to-apps?style=for-the-badge&logo=github&color=f4c542" alt="Stars"></a>
   <a href="https://github.com/mindcreative134-creator/web-to-apps/network/members"><img src="https://img.shields.io/github/forks/mindcreative134-creator/web-to-apps?style=for-the-badge&logo=github&color=6cc644" alt="Forks"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="License: MIT"></a>
@@ -22,7 +23,13 @@
 
 <br/>
 
-> 📱 **No coding required** · Build APKs directly on your phone · **No Android Studio needed**
+> 📱 **No coding required** · Build APKs & Play Store AABs directly on your phone · **Package ID: `com.creativemind.webtoapp`**
+
+<p>
+  <a href="https://play.google.com/store/apps/details?id=com.creativemind.webtoapp">
+    <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" width="190" alt="Get it on Google Play">
+  </a>
+</p>
 
 <br/>
 
@@ -133,6 +140,11 @@
 ## 📸 Screenshots
 
 <div align="center">
+<p>
+  <a href="https://play.google.com/store/apps/details?id=com.creativemind.webtoapp">
+    <img src="png/feature-graphic.png" width="820" alt="WebToApp Google Play Feature Graphic — Website to Android App in Minutes">
+  </a>
+</p>
 <p>
   <img src="png/showcase-obsidian-studio.jpg" width="820" alt="WebToApp Pro — Obsidian Glass Studio (Home, Create Wizard, AI & Store, Pro & Tools Hub)">
 </p>
