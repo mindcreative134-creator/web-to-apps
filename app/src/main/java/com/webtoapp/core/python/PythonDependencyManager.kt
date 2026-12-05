@@ -5,99 +5,108 @@ import android.os.Build
 import com.webtoapp.core.download.DependencyDownloadEngine
 import com.webtoapp.core.download.DependencyDownloadNotification
 import com.webtoapp.core.logging.AppLogger
+import com.webtoapp.core.network.DownloadMirrorPreference
+import com.webtoapp.core.network.GitHubMirror
+import com.webtoapp.util.destroyForciblyCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Python 
- * 
- *  Python （python-build-standalone  Android Build）。
- *  ProcessBuilder  Python ， PHP 。
- * 
- * ：
- * - App： (python_deps/{abi}/) 
- * - Export APK (Shell )：Build lib/{abi}/libpython*.so， nativeLibraryDir
- * 
- * 。
- */
 object PythonDependencyManager {
-    
+
+    private val dependencyInstallMutex = Mutex()
+
     private const val TAG = "PythonDependencyManager"
-    
-    /**
-     * Python Version
-     * : github.com/astral-sh/python-build-standalone
-     * : tar.gz (install_only_stripped)  Python  + 
-     *  musl LinkBuild， musl Link Android 
-     * 
-     * musl Link: Alpine Linux  (dl-cdn.alpinelinux.org)
-     * : ld-musl-{arch}.so.1 --library-path <lib_dir> python3.12 script.py
-     */
-    const val PYTHON_VERSION = "3.12"
-    const val PYTHON_FULL_VERSION = "3.12.12"
-    private const val PYTHON_BUILD_TAG = "20260211"
-    
-    // musl LinkVersion（ Alpine Linux）
-    private const val MUSL_VERSION = "1.2.5-r9"
-    private const val MUSL_ALPINE_BRANCH = "v3.21"
-    
-    // ====================  ====================
-    
-    enum class MirrorRegion { CN, GLOBAL }
-    
-    /**  GitHub  */
-    private val GITHUB_CN_PROXIES = listOf(
-        "https://ghfast.top/",
-        "https://gh-proxy.com/",
-        "https://ghproxy.cc/"
+    private val ANDROID_UNSUPPORTED_REQUIREMENTS = setOf(
+        "uvloop",
+        "httptools",
+        "watchfiles"
+    )
+    private val UVICORN_EXTRAS_REGEX = Regex(
+        """^(\s*)uvicorn\s*\[[^]]+](\s*.*)$""",
+        RegexOption.IGNORE_CASE
     )
 
-    /**
-     * （ABI -> GitHub Release URL）
-     * astral-sh/python-build-standalone  musl Link CPython Build
-     * musl BuildNone glibc ， Android  Linux 
-     * 
-     *  URL (HTTP 200):
-     * - aarch64-unknown-linux-musl (arm64-v8a)
-     * - x86_64-unknown-linux-musl  (x86_64)
-     * armv7  gnueabihf Build（Link），
-     */
-    private fun getPythonUrl(abi: String): String {
-        // ABI -> (arch-triple, variant)
-        //  musl Link；armv7  gnueabihf
-        val tripleMap = mapOf(
-            "arm64-v8a"   to "aarch64-unknown-linux-musl",
-            "x86_64"      to "x86_64-unknown-linux-musl",
-            "armeabi-v7a" to "armv7-unknown-linux-gnueabihf",
-            "x86"         to "x86_64-unknown-linux-musl"  // x86 ， x86_64
-        )
-        val triple = tripleMap[abi] ?: "aarch64-unknown-linux-musl"
-        // URL  + ，GitHub 
-        return "https://github.com/astral-sh/python-build-standalone/releases/download/$PYTHON_BUILD_TAG/cpython-${PYTHON_FULL_VERSION}+${PYTHON_BUILD_TAG}-${triple}-install_only_stripped.tar.gz"
+    private val NO_DISTRIBUTION_RE = Regex(
+        """(?:No matching distribution found for|Could not find a version that satisfies the requirement)\s+(\S+)"""
+    )
+
+    private val INDEX_PROOF_RE = Regex("""Collecting \S+|Downloading \S+""")
+
+    private val FAILED_BUILD_WHEEL_RE = Regex("""Failed building wheel for (\S+)""")
+
+    private val COMPILER_MISSING_RE = Regex("""error: command '[^']*' failed""")
+
+    const val PYTHON_VERSION = "3.14"
+    const val PYTHON_FULL_VERSION = "3.14.6"
+    private const val PYTHON_BUILD_TAG = "20260623"
+
+    private const val SITE_CUSTOMIZE_FILE_NAME = "sitecustomize.py"
+
+    internal const val SITE_CUSTOMIZE_VERSION = 2
+
+    private const val HEAL_MARKER_FILE_NAME = ".w2a-musl-heal"
+
+    private const val MAX_PIP_OUTPUT_CHARS = 512 * 1024
+
+    private const val MUSL_VERSION = "1.2.5-r11"
+    private const val MUSL_ALPINE_BRANCH = "v3.21"
+
+    private val PY_TRIPLE_BY_ABI = mapOf(
+        "arm64-v8a"   to "aarch64-unknown-linux-musl",
+        "x86_64"      to "x86_64-unknown-linux-musl",
+        "armeabi-v7a" to "armv7-unknown-linux-gnueabihf",
+        "x86"         to "x86_64-unknown-linux-musl"
+    )
+
+    private val CPYTHON_SHA256_BY_TRIPLE = mapOf(
+        "aarch64-unknown-linux-musl"      to "11d463be3e2d34ea67722acfd8f3f2d6d6e5b6b4d4ab27240f220628134a0141",
+        "x86_64-unknown-linux-musl"       to "f25064ecb3b07cfe2440b178e72001cf1e0d69a5e53625ca3a32b7ae4e2fdcc6",
+        "armv7-unknown-linux-gnueabihf"   to "a5bb63bdd6694477ce8335d57e4c6d032a011fea64396196fe3aca178e2495e5"
+    )
+
+    private val MUSL_SHA256_BY_ABI = mapOf(
+        "arm64-v8a" to "721010e6bff908878d9c527428598661be59dde0d9f013f8431d01fd4dd16652",
+        "x86_64"    to "61e84757a8bfbc0d7fa8f4ce6de9cd4d791714369d78f6a08e5b03510fb2a623",
+        "x86"       to "61e84757a8bfbc0d7fa8f4ce6de9cd4d791714369d78f6a08e5b03510fb2a623"
+    )
+
+    private const val PYTHON_RELEASE_PATH = "astral-sh/python-build-standalone"
+    private const val ALPINE_CDN = "https://dl-cdn.alpinelinux.org/alpine"
+    private const val ALPINE_ARCHIVE_MIRROR = "https://repo.huaweicloud.com/alpine"
+
+    internal fun pythonArchiveUrls(abi: String, preferChinaMirror: Boolean): List<String> {
+        val triple = PY_TRIPLE_BY_ABI[abi] ?: PY_TRIPLE_BY_ABI.getValue("arm64-v8a")
+        val asset = "$PYTHON_BUILD_TAG/cpython-${PYTHON_FULL_VERSION}+${PYTHON_BUILD_TAG}-$triple-install_only_stripped.tar.gz"
+        val upstream = "https://github.com/$PYTHON_RELEASE_PATH/releases/download/$asset"
+        if (!preferChinaMirror) return listOf(upstream)
+        return listOf(
+            "https://mirrors.aliyun.com/github/releases/$PYTHON_RELEASE_PATH/$asset",
+            "https://mirror.nju.edu.cn/github-release/$PYTHON_RELEASE_PATH/$asset"
+        ) + GitHubMirror.dependencyReleaseUrls(upstream)
     }
-    
-    /**
-     * musl Link（ Alpine Linux ）
-     *  aarch64  x86_64 （armv7 Python  gnueabihf Build， musl）
-     */
-    private fun getMuslLinkerUrl(abi: String): String? {
-        val archMap = mapOf(
-            "arm64-v8a"   to "aarch64",
-            "x86_64"      to "x86_64",
-            "x86"         to "x86_64"
-        )
-        val arch = archMap[abi] ?: return null
-        return "https://dl-cdn.alpinelinux.org/alpine/$MUSL_ALPINE_BRANCH/main/$arch/musl-$MUSL_VERSION.apk"
+
+    internal fun muslLinkerUrls(abi: String, preferChinaMirror: Boolean): List<String> {
+        val arch = when (abi) {
+            "arm64-v8a" -> "aarch64"
+            "x86_64", "x86" -> "x86_64"
+            else -> return emptyList()
+        }
+        val asset = "$MUSL_ALPINE_BRANCH/main/$arch/musl-$MUSL_VERSION.apk"
+        val upstream = "$ALPINE_CDN/$asset"
+        val archive = "$ALPINE_ARCHIVE_MIRROR/$asset"
+        return if (preferChinaMirror) listOf(archive, upstream) else listOf(upstream, archive)
     }
-    
-    /**
-     *  musl Link
-     */
+
     fun getMuslLinkerName(abi: String): String {
         val archMap = mapOf(
             "arm64-v8a"   to "aarch64",
@@ -108,33 +117,19 @@ object PythonDependencyManager {
         val arch = archMap[abi] ?: "aarch64"
         return "ld-musl-$arch.so.1"
     }
-    
-    data class MirrorConfig(
+
+    private data class MirrorConfig(
         val pythonUrls: List<String>,
-        val muslLinkerUrl: String? = null
+        val muslLinkerUrls: List<String>
     )
-    
-    private fun getCnMirror(abi: String): MirrorConfig {
-        val baseUrl = getPythonUrl(abi)
-        return MirrorConfig(
-            pythonUrls = GITHUB_CN_PROXIES.map { proxy -> "${proxy}${baseUrl}" } + baseUrl,
-            muslLinkerUrl = getMuslLinkerUrl(abi)
-        )
-    }
-    
-    private fun getGlobalMirror(abi: String): MirrorConfig {
-        return MirrorConfig(
-            pythonUrls = listOf(getPythonUrl(abi)),
-            muslLinkerUrl = getMuslLinkerUrl(abi)
-        )
-    }
-    
-    /**  URL  */
+
     private const val MAX_RETRY_PER_URL = 2
     private const val RETRY_DELAY_MS = 2000L
-    
-    // ====================  ====================
-    
+
+    fun getVersionedPythonBinaryName(): String = "python$PYTHON_VERSION"
+
+    fun getVersionedPythonLibraryName(): String = "libpython$PYTHON_VERSION.so.1.0"
+
     sealed class DownloadState {
         object Idle : DownloadState()
         data class Downloading(val progress: Float, val currentFile: String, val bytesDownloaded: Long, val totalBytes: Long) : DownloadState()
@@ -143,220 +138,524 @@ object PythonDependencyManager {
         data class Error(val message: String, val retryable: Boolean = true) : DownloadState()
         data class Paused(val progress: Float, val currentFile: String, val bytesDownloaded: Long, val totalBytes: Long) : DownloadState()
     }
-    
+
     private val _downloadState = MutableStateFlow<DownloadState>(DownloadState.Idle)
     val downloadState: StateFlow<DownloadState> = _downloadState
-    
-    private var _userMirrorRegion: MirrorRegion? = null
-    
-    // ====================  API ====================
-    
-    fun setMirrorRegion(region: MirrorRegion?) {
-        _userMirrorRegion = region
+
+    private val downloadCancelled = AtomicBoolean(false)
+
+    fun cancelDownload() {
+        downloadCancelled.set(true)
+        DependencyDownloadEngine.cancel()
+        _downloadState.value = DownloadState.Idle
     }
-    
-    fun getMirrorRegion(): MirrorRegion {
-        _userMirrorRegion?.let { return it }
-        val lang = Locale.getDefault().language
-        return if (lang == "zh") MirrorRegion.CN else MirrorRegion.GLOBAL
-    }
-    
+
     fun getDepsDir(context: Context): File {
         return File(context.filesDir, "python_deps").also { it.mkdirs() }
     }
-    
+
     fun getPythonDir(context: Context): File {
         return File(getDepsDir(context), "python").also { it.mkdirs() }
     }
-    
+
     fun getProjectsDir(context: Context): File {
         return File(context.filesDir, "python_projects").also { it.mkdirs() }
     }
-    
+
     fun getDeviceAbi(): String {
-        return Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+        return Build.SUPPORTED_ABIS?.firstOrNull() ?: "arm64-v8a"
     }
-    
-    /**
-     *  Python 
-     *  python3.12（） python3（Link）
-     *  > 1MB Link
-     */
-    fun isPythonReady(context: Context): Boolean {
-        val pythonBin312 = File(getPythonDir(context), "bin/python3.12")
-        if (pythonBin312.exists() && pythonBin312.length() > 1024 * 1024) return true
-        val pythonBin = File(getPythonDir(context), "bin/python3")
-        if (pythonBin.exists() && pythonBin.length() > 1024 * 1024) return true
-        //  nativeLibraryDir（Export APK ）
-        val nativePython = File(context.applicationInfo.nativeLibraryDir, "libpython3.so")
-        return nativePython.exists() && nativePython.length() > 1024 * 1024
-    }
-    
-    /**
-     *  Python 
-     *  python3.12（） python3（Link）
-     */
-    fun getPythonExecutablePath(context: Context): String {
-        //  nativeLibraryDir（SELinux ，Export APK ）
+
+    private fun resolvePythonBinary(context: Context): File? {
         val nativePython = File(context.applicationInfo.nativeLibraryDir, "libpython3.so")
         if (nativePython.exists() && nativePython.length() > 1024 * 1024) {
-            AppLogger.d(TAG, " nativeLibraryDir Python: ${nativePython.absolutePath} (${nativePython.length() / 1024} KB)")
-            return nativePython.absolutePath
+            return nativePython
         }
-        //  -  python3.12（）， python3（Link）
-        val downloaded312 = File(getPythonDir(context), "bin/python3.12")
-        if (downloaded312.exists() && downloaded312.length() > 1024 * 1024) {
-            AppLogger.d(TAG, " Python: ${downloaded312.absolutePath} (${downloaded312.length() / 1024} KB)")
-            return downloaded312.absolutePath
+
+        val versionedBinaryName = getVersionedPythonBinaryName()
+        val downloadedVersioned = File(getPythonDir(context), "bin/$versionedBinaryName")
+        if (downloadedVersioned.exists() && downloadedVersioned.length() > 1024 * 1024) {
+            return downloadedVersioned
         }
+
         val downloaded = File(getPythonDir(context), "bin/python3")
-        AppLogger.d(TAG, " Python (fallback): ${downloaded.absolutePath}")
-        return downloaded.absolutePath
-    }
-    
-    /**
-     *  Python （PYTHONHOME）
-     */
-    fun getPythonHome(context: Context): String {
-        return getPythonDir(context).absolutePath
-    }
-    
-    /**
-     *  musl Link
-     *  Android  musl Link Python  musl linker :
-     *   ld-musl-aarch64.so.1 --library-path <lib_dir> python3.12 script.py
-     * @return linker ，Back null
-     */
-    fun getMuslLinkerPath(context: Context): String? {
-        //  nativeLibraryDir（Export APK ，SELinux ）
-        val nativeLinker = File(context.applicationInfo.nativeLibraryDir, "libmusl-linker.so")
-        if (nativeLinker.exists()) {
-            return nativeLinker.absolutePath
+        if (downloaded.exists() && downloaded.length() > 1024 * 1024) {
+            return downloaded
         }
-        // Note
+
+        return null
+    }
+
+    private fun resolveMuslLinker(context: Context): File? {
+        val nativeLinker = File(context.applicationInfo.nativeLibraryDir, "libmusl-linker.so")
+        if (nativeLinker.exists() && nativeLinker.length() > 1024) {
+            return nativeLinker
+        }
+
         val abi = getDeviceAbi()
         val linkerName = getMuslLinkerName(abi)
         val downloadedLinker = File(getPythonDir(context), "lib/$linkerName")
-        if (downloadedLinker.exists()) {
-            return downloadedLinker.absolutePath
+        if (downloadedLinker.exists() && downloadedLinker.length() > 1024) {
+            return downloadedLinker
+        }
+
+        return null
+    }
+
+    private fun resolveBuilderMuslLinker(context: Context): File? {
+
+        val nativeLinker = File(context.applicationInfo.nativeLibraryDir, "libmusl-linker.so")
+        if (nativeLinker.exists() && nativeLinker.length() > 1024 && nativeLinker.canExecute()) {
+            return nativeLinker
+        }
+
+        val abi = getDeviceAbi()
+        val linkerName = getMuslLinkerName(abi)
+        val downloadedLinker = File(getPythonDir(context), "lib/$linkerName")
+        if (downloadedLinker.exists() && downloadedLinker.length() > 1024 && downloadedLinker.canExecute()) {
+            return downloadedLinker
         }
         return null
     }
-    
-    /**
-     *  pip 
-     */
+
+    fun isPythonReady(context: Context): Boolean {
+        return resolvePythonBinary(context) != null && resolveMuslLinker(context) != null
+    }
+
+    fun getPythonExecutablePath(context: Context): String {
+        resolvePythonBinary(context)?.let { pythonBinary ->
+            AppLogger.d(TAG, "Using Python: ${pythonBinary.absolutePath} (${pythonBinary.length() / 1024} KB)")
+            return pythonBinary.absolutePath
+        }
+
+        val fallback = File(getPythonDir(context), "bin/python3")
+        AppLogger.d(TAG, "Using downloaded Python (fallback): ${fallback.absolutePath}")
+        return fallback.absolutePath
+    }
+
+    fun getPythonHome(context: Context): String {
+        return getPythonDir(context).absolutePath
+    }
+
+    fun getMuslLinkerPath(context: Context): String? {
+        return resolveMuslLinker(context)?.absolutePath
+    }
+
+    fun getBuilderMuslLinkerPath(context: Context): String? {
+        return resolveBuilderMuslLinker(context)?.absolutePath
+    }
+
     fun getPipPath(context: Context): String {
         return File(getPythonDir(context), "bin/pip3").absolutePath
     }
-    
-    /**
-     *  Python 
-     */
+
+    fun hasInstalledPackages(sitePackagesDir: File): Boolean = PythonDependencyCache.hasPackages(sitePackagesDir)
+
+    internal fun requirementsFingerprint(requirementsFile: File): String? =
+        PythonDependencyCache.fingerprint(requirementsFile, PYTHON_FULL_VERSION, getDeviceAbi())
+
+    internal fun depsMarkerMatches(sitePackagesDir: File, fingerprint: String?): Boolean =
+        PythonDependencyCache.matches(sitePackagesDir, fingerprint)
+
+    internal fun hasCurrentDependencies(projectDir: File): Boolean {
+        val packages = File(projectDir, ".pypackages")
+        return hasInstalledPackages(packages) && depsMarkerMatches(
+            packages, requirementsFingerprint(File(projectDir, "requirements.txt"))
+        )
+    }
+
+    internal fun markBundledDependencies(projectDir: File) {
+        val packages = File(projectDir, ".pypackages")
+        if (!hasInstalledPackages(packages)) return
+        val fingerprint = requirementsFingerprint(File(projectDir, "requirements.txt")) ?: return
+        PythonDependencyCache.mark(packages, fingerprint)
+    }
+
+    fun hasInstallableRequirements(requirementsFile: File): Boolean {
+        if (!requirementsFile.isFile || !requirementsFile.canRead()) return false
+        return hasInstallableRequirements(requirementsFile.readText())
+    }
+
+    internal fun hasInstallableRequirements(requirementsText: String): Boolean {
+        return requirementsText.lineSequence()
+            .map { stripRequirementComment(it) }
+            .any { isInstallableRequirement(it) }
+    }
+
+    private fun stripRequirementComment(line: String): String {
+        val trimmed = line.trim()
+        if (trimmed.startsWith("#")) return ""
+        val comment = trimmed.indexOf(" #")
+        return if (comment >= 0) trimmed.substring(0, comment).trim() else trimmed
+    }
+
+    private fun isInstallableRequirement(line: String): Boolean {
+        if (line.isEmpty()) return false
+        val token = line.substringBefore('=').substringBefore(' ').trim()
+        return token == "-r" || token == "--requirement" ||
+            token == "-e" || token == "--editable" ||
+            !token.startsWith("-")
+    }
+
     suspend fun downloadPythonRuntime(context: Context): Boolean = withContext(Dispatchers.IO) {
-        try {
-            _downloadState.value = DownloadState.Idle
-            DependencyDownloadNotification.getInstance(context)
-            DependencyDownloadEngine.reset()
-            
-            if (isPythonReady(context)) {
-                _downloadState.value = DownloadState.Complete
-                return@withContext true
+        coroutineScope {
+            val syncJob = launch {
+                DependencyDownloadEngine.state.collect { syncEngineState() }
             }
-            
-            val abi = getDeviceAbi()
-            val mirror = when (getMirrorRegion()) {
-                MirrorRegion.CN -> getCnMirror(abi)
-                MirrorRegion.GLOBAL -> getGlobalMirror(abi)
+            try {
+                downloadCancelled.set(false)
+                _downloadState.value = DownloadState.Idle
+                DependencyDownloadNotification.getInstance(context)
+                DependencyDownloadEngine.reset()
+
+                val pythonReady = resolvePythonBinary(context) != null
+                val muslReady = resolveMuslLinker(context) != null
+                if (pythonReady && muslReady) {
+                    ensureRuntimePatched(context)
+                    markComplete()
+                    return@coroutineScope true
+                }
+
+                val abi = getDeviceAbi()
+                val preferChinaMirror = DownloadMirrorPreference.prefersChina(context)
+                val mirror = MirrorConfig(
+                    pythonArchiveUrls(abi, preferChinaMirror),
+                    muslLinkerUrls(abi, preferChinaMirror)
+                )
+
+                val success = when {
+                    !pythonReady -> downloadPython(context, mirror, abi)
+                    !muslReady -> {
+                        val muslUrls = mirror.muslLinkerUrls
+                        if (muslUrls.isEmpty()) {
+                            markError(String.format(com.webtoapp.core.i18n.Strings.pyRuntimeNoMuslForAbi, abi))
+                            false
+                        } else {
+                            _downloadState.value = DownloadState.Extracting("musl linker")
+                            downloadMuslLinker(context, muslUrls, abi)
+                        }
+                    }
+                    else -> true
+                }
+                if (!success) return@coroutineScope false
+
+                if (!isPythonReady(context)) {
+                    markError(com.webtoapp.core.i18n.Strings.pyRuntimeDownloadIncomplete)
+                    return@coroutineScope false
+                }
+
+                markComplete()
+                AppLogger.i(TAG, "Python runtime download complete")
+                true
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Downloading Python runtimefailed", e)
+                markError(e.message ?: com.webtoapp.core.i18n.Strings.unknownError)
+                false
+            } finally {
+                syncJob.cancel()
             }
-            
-            val success = downloadPython(context, mirror, abi)
-            if (!success) return@withContext false
-            
-            _downloadState.value = DownloadState.Complete
-            AppLogger.i(TAG, "Python Download complete")
-            true
-        } catch (e: Exception) {
-            AppLogger.e(TAG, " Python Failed", e)
-            _downloadState.value = DownloadState.Error(e.message ?: "UnknownError")
-            false
         }
     }
-    
-    /**
-     *  pip 
-     */
+
     suspend fun installRequirements(
         context: Context,
         projectDir: File,
+        extraEnv: Map<String, String> = emptyMap(),
         onOutput: ((String) -> Unit)? = null
     ): Boolean = withContext(Dispatchers.IO) {
+        dependencyInstallMutex.withLock {
+            installProjectRequirements(context, projectDir, extraEnv, onOutput)
+        }
+    }
+
+    private fun installProjectRequirements(
+        context: Context,
+        projectDir: File,
+        extraEnv: Map<String, String>,
+        onOutput: ((String) -> Unit)?
+    ): Boolean {
         val reqFile = File(projectDir, "requirements.txt")
-        if (!reqFile.exists()) {
-            AppLogger.i(TAG, "None requirements.txt，")
-            return@withContext true
+        if (!hasInstallableRequirements(reqFile)) {
+            AppLogger.i(TAG, "No installable Python requirements, skipping pip")
+            return true
         }
-        
-        //  .pypackages ，（Build APK）
+
         val sitePackages = File(projectDir, ".pypackages")
-        val existingPackages = sitePackages.listFiles()
-        if (sitePackages.exists() && existingPackages != null && existingPackages.isNotEmpty()) {
-            AppLogger.i(TAG, ".pypackages  (${existingPackages.size} items)， pip install")
-            onOutput?.invoke("，")
-            return@withContext true
+        val depsFingerprint = requirementsFingerprint(reqFile) ?: return false
+        if (hasInstalledPackages(sitePackages) && depsMarkerMatches(sitePackages, depsFingerprint)) {
+            val existingPackages = sitePackages.listFiles()?.size ?: 0
+            AppLogger.i(TAG, ".pypackages already matches requirements (${existingPackages} items), skipping pip install")
+            onOutput?.invoke(com.webtoapp.core.i18n.Strings.pyDepsAlreadyReady)
+            return true
         }
-        
+
+        if (!com.webtoapp.core.linux.RuntimeExecPolicy.canExecAppDataBinaries(context) &&
+            !com.webtoapp.core.linux.RuntimeExecPolicy.hasMuslExecBridge(context)
+        ) {
+            val msg = com.webtoapp.core.linux.RuntimeExecPolicy.hostPreviewBlockedMessage("Python")
+            AppLogger.w(TAG, msg)
+            onOutput?.invoke(msg)
+            return false
+        }
+
         val pythonBin = getPythonExecutablePath(context)
         val pythonHome = getPythonHome(context)
-        val muslLinker = getMuslLinkerPath(context)
-        
-        try {
-            sitePackages.mkdirs()
-            onOutput?.invoke(" Python ...")
-            
-            // ★ ：Create shell wrapper + Python bootstrap 
-            //  Android ，pip  subprocess  sys.executable Failed，
-            //  Python  ELF  /lib/ld-musl-aarch64.so.1 。
-            // 
-            // : Create shell wrapper ，:
-            //   #!/system/bin/sh
-            //   exec /path/to/musl-linker --library-path /path/to/lib /path/to/python "$@"
-            // 
-            // Settings sys.executable = wrapper_path， pip 
-            //  wrapper → musl linker → python 。
-            
-            val result = if (muslLinker != null) {
-                runPipWithWrapper(context, projectDir, pythonBin, pythonHome, muslLinker,
-                    sitePackages, reqFile, onOutput)
-            } else {
-                // None musl linker， pip（）
-                runPipDirect(context, projectDir, pythonBin, pythonHome,
-                    sitePackages, reqFile, onOutput)
+        val muslLinker = getBuilderMuslLinkerPath(context)
+        val installReqFile = prepareRequirementsFileForInstall(projectDir, reqFile, onOutput)
+
+        return try {
+            onOutput?.invoke(com.webtoapp.core.i18n.Strings.pyDepsInstalling)
+
+            if (muslLinker == null) {
+                AppLogger.w(
+                    TAG,
+                    "musl linker missing at build time, can't pre-install Python dependencies: nativeLibraryDir=${context.applicationInfo.nativeLibraryDir}"
+                )
+                onOutput?.invoke(com.webtoapp.core.i18n.Strings.pyDepsBuilderMissingMusl)
+                return false
             }
-            
+
+            ensureRuntimePatched(context)
+
+            val result = PythonDependencyCache.replace(sitePackages, depsFingerprint, context.cacheDir) { staging ->
+                runPipWithWrapper(context, projectDir, pythonBin, pythonHome, muslLinker,
+                    staging, installReqFile, extraEnv, onOutput) && requirementsFingerprint(reqFile) == depsFingerprint
+            }
+
             if (result) {
-                AppLogger.i(TAG, "Python Success")
-                onOutput?.invoke("")
+                AppLogger.i(TAG, "Python dependency install succeeded")
+                onOutput?.invoke(com.webtoapp.core.i18n.Strings.pyDepsInstallComplete)
             } else {
-                AppLogger.e(TAG, "Python Failed")
-                onOutput?.invoke("Failed")
+                AppLogger.e(TAG, "Python dependency install failed")
+                onOutput?.invoke(com.webtoapp.core.i18n.Strings.pyDepsInstallFailed)
             }
             result
         } catch (e: Exception) {
-            AppLogger.e(TAG, " Python ", e)
-            onOutput?.invoke(": ${e.message}")
+            AppLogger.e(TAG, "Python dependency install exception", e)
+            onOutput?.invoke(String.format(com.webtoapp.core.i18n.Strings.pyDepsInstallException, e.message ?: ""))
+            false
+        } finally {
+            if (installReqFile != reqFile) {
+                installReqFile.delete()
+            }
+        }
+    }
+
+    fun resolvedMuslInterpPath(context: Context): String? {
+        val linkerName = getMuslLinkerName(getDeviceAbi())
+        val coLocated = File(getPythonDir(context), "lib/$linkerName")
+        if (coLocated.isFile && coLocated.length() > 1024) return coLocated.absolutePath
+        return null
+    }
+
+    internal fun healRuntimeInPlace(pythonHome: File, resolvedInterp: String): Boolean {
+        val binDir = File(pythonHome, "bin")
+        if (!binDir.isDirectory) return false
+
+        val marker = File(pythonHome, HEAL_MARKER_FILE_NAME)
+        val markerValue = "$resolvedInterp|v$SITE_CUSTOMIZE_VERSION"
+        if (marker.isFile && marker.readText() == markerValue) {
+            AppLogger.d(TAG, "Python runtime already healed: ${marker.absolutePath}")
+            return true
+        }
+
+        val patchedCount = ElfInterpPatcher.patchPythonBinaries(pythonHome, resolvedInterp)
+        if (patchedCount > 0) {
+            AppLogger.i(TAG, "Patched $patchedCount Python ELF interpreter(s) to $resolvedInterp")
+        }
+
+        val siteCustomize = File(pythonHome, "lib/python$PYTHON_VERSION/$SITE_CUSTOMIZE_FILE_NAME")
+        siteCustomize.parentFile?.mkdirs()
+        siteCustomize.writeText(buildSitecustomizeScript())
+        AppLogger.i(TAG, "Installed/refreshed $SITE_CUSTOMIZE_FILE_NAME for subprocess loader bridging: ${siteCustomize.absolutePath}")
+
+        marker.writeText(markerValue)
+        return true
+    }
+
+    fun ensureRuntimePatched(context: Context): Boolean {
+        return try {
+            val pythonHome = getPythonDir(context)
+            if (!File(pythonHome, "bin").isDirectory) return false
+            val resolvedInterp = resolvedMuslInterpPath(context) ?: run {
+                AppLogger.w(TAG, "musl loader not present yet; skipping runtime heal")
+                return false
+            }
+            healRuntimeInPlace(pythonHome, resolvedInterp)
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "Runtime heal failed: ${e.message}")
             false
         }
     }
-    
-    /**
-     *  shell wrapper + Python bootstrap  pip install
-     * 
-     *  Android  pip install ：
-     * 1. Create shell wrapper  →  musl-linker + python 
-     * 2. Settings sys.executable = wrapper → pip  wrapper 
-     * 3.  pip._internal.cli.main  →  -m pip 
-     */
+
+    private fun prepareRequirementsFileForInstall(
+        projectDir: File,
+        reqFile: File,
+        onOutput: ((String) -> Unit)?
+    ): File {
+        val original = reqFile.readText()
+        val sanitized = sanitizeRequirementsForAndroid(original)
+        if (sanitized == original) {
+            return reqFile
+        }
+
+        val tempFile = File.createTempFile(".w2a_requirements_android_", ".txt", projectDir)
+        tempFile.writeText(sanitized)
+        AppLogger.w(
+            TAG,
+            "Detected Android-incompatible Python dependencies; using sanitised requirements: ${tempFile.absolutePath} (project=${projectDir.absolutePath})"
+        )
+        onOutput?.invoke(com.webtoapp.core.i18n.Strings.pyDepsAdjustedIncompatible)
+        return tempFile
+    }
+
+    internal fun sanitizeRequirementsForAndroid(requirementsText: String): String {
+        val sanitized = requirementsText
+            .lineSequence()
+            .mapNotNull { line ->
+                val trimmed = line.trim()
+                if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("-")) {
+                    return@mapNotNull line
+                }
+
+                val packageName = trimmed.takeWhile { char ->
+                    char.isLetterOrDigit() || char == '-' || char == '_' || char == '.'
+                }
+                if (packageName.lowercase(Locale.US) in ANDROID_UNSUPPORTED_REQUIREMENTS) {
+                    return@mapNotNull null
+                }
+                if (packageName.equals("uvicorn", ignoreCase = true) && trimmed.getOrNull(packageName.length) == '[') {
+                    return@mapNotNull line.replaceFirst(UVICORN_EXTRAS_REGEX, "$1uvicorn$2")
+                }
+                line
+            }
+            .joinToString("\n")
+
+        return if (requirementsText.endsWith("\n") && !sanitized.endsWith("\n")) {
+            "$sanitized\n"
+        } else {
+            sanitized
+        }
+    }
+
+    internal fun findNoWheelPackage(output: String): String? {
+        NO_DISTRIBUTION_RE.find(output)?.let { return it.groupValues[1] }
+        FAILED_BUILD_WHEEL_RE.find(output)?.let { return it.groupValues[1] }
+        return null
+    }
+
+    internal fun shouldSkipSourceBuildRetry(output: String): Boolean {
+        if (!NO_DISTRIBUTION_RE.containsMatchIn(output)) return false
+        return INDEX_PROOF_RE.containsMatchIn(output)
+    }
+
+    internal fun buildSitecustomizeScript(): String = """
+import os
+import sys
+
+
+_MUSL = os.environ.get('_WTA_MUSL_LINKER', '')
+_LIB = os.environ.get('_WTA_MUSL_LIB_PATH', '')
+_PYBIN = os.environ.get('_WTA_PYTHON_BIN', '')
+_PYNAMES = ('python', 'python3', 'python${PYTHON_VERSION}', 'libpython3.so')
+
+
+def _is_py(p):
+    return bool(p) and (p == _PYBIN or os.path.basename(str(p)) in _PYNAMES)
+
+
+def _is_loader(p):
+    b = os.path.basename(str(p))
+    return b.startswith('ld-musl-') and '.so.' in b
+
+
+if _MUSL and _LIB:
+    import subprocess
+
+    _OrigPopen = subprocess.Popen
+
+    class _MPopen(_OrigPopen):
+        def __init__(self, args, *a, **kw):
+            if isinstance(args, (list, tuple)) and len(args) > 0:
+                head = str(args[0])
+                if _is_py(head):
+                    args = [_MUSL, '--library-path', _LIB] + list(args)
+                elif head != _MUSL and _is_loader(head):
+                    args = [_MUSL] + list(args)[1:]
+            super().__init__(args, *a, **kw)
+
+    subprocess.Popen = _MPopen
+
+    _oexecv = os.execv
+
+    def _mexecv(p, a):
+        if _is_py(p):
+            a = [_MUSL, '--library-path', _LIB] + list(a)
+            p = _MUSL
+        elif p != _MUSL and _is_loader(p):
+            a = list(a)
+            p = _MUSL
+        return _oexecv(p, a)
+
+    os.execv = _mexecv
+
+    if hasattr(os, 'execve'):
+        _oexecve = os.execve
+
+        def _mexecve(p, a, e):
+            if _is_py(p):
+                a = [_MUSL, '--library-path', _LIB] + list(a)
+                p = _MUSL
+            elif p != _MUSL and _is_loader(p):
+                a = list(a)
+                p = _MUSL
+            return _oexecve(p, a, e)
+
+        os.execve = _mexecve
+
+    if hasattr(os, 'posix_spawn'):
+        _opspawn = os.posix_spawn
+
+        def _mpspawn(p, a, e, **kw):
+            if _is_py(p):
+                a = [_MUSL, '--library-path', _LIB] + list(a)
+                p = _MUSL
+            elif p != _MUSL and _is_loader(p):
+                a = list(a)
+                p = _MUSL
+            return _opspawn(p, a, e, **kw)
+
+        os.posix_spawn = _mpspawn
+
+    if hasattr(os, 'spawnv'):
+        _ospawnv = os.spawnv
+
+        def _mspawnv(m, p, a):
+            if _is_py(p):
+                a = [_MUSL, '--library-path', _LIB] + list(a)
+                p = _MUSL
+            elif p != _MUSL and _is_loader(p):
+                a = list(a)
+                p = _MUSL
+            return _ospawnv(m, p, a)
+
+        os.spawnv = _mspawnv
+
+    if hasattr(os, 'spawnve'):
+        _ospawnve = os.spawnve
+
+        def _mspawnve(m, p, a, e):
+            if _is_py(p):
+                a = [_MUSL, '--library-path', _LIB] + list(a)
+                p = _MUSL
+            elif p != _MUSL and _is_loader(p):
+                a = list(a)
+                p = _MUSL
+            return _ospawnve(m, p, a, e)
+
+        os.spawnve = _mspawnve
+""".trimIndent()
+
     private fun runPipWithWrapper(
         context: Context,
         projectDir: File,
@@ -365,82 +664,72 @@ object PythonDependencyManager {
         muslLinker: String,
         sitePackages: File,
         reqFile: File,
+        extraEnv: Map<String, String>,
         onOutput: ((String) -> Unit)?
     ): Boolean {
         val cacheDir = context.cacheDir
-        
-        // 1. Create shell wrapper 
-        val wrapperScript = File(cacheDir, "python_wrapper.sh")
-        wrapperScript.writeText("""#!/system/bin/sh
-exec "$muslLinker" --library-path "$pythonHome/lib" "$pythonBin" "${'$'}@"
-""")
-        wrapperScript.setExecutable(true, false)
-        AppLogger.d(TAG, "Create Python wrapper: ${wrapperScript.absolutePath}")
-        
-        // 2. Create Python bootstrap 
-        // :  import pip  sys.executable，
-        //  pip  subprocess.Popen([sys.executable, ...]) 
-        //  wrapper ， musl linker  Python。
+
         val bootstrapScript = File(cacheDir, "pip_bootstrap.py")
         bootstrapScript.writeText("""
 import sys
 import os
 
-# ★ :  sys.executable  shell wrapper
-# pip  sys.executable，
-#  libpython3.so (musl ELF)， exec Failed
-# wrapper  musl-linker ，
-wrapper_path = os.environ.get('_PYTHON_WRAPPER')
-if wrapper_path and os.path.exists(wrapper_path):
-    sys.executable = wrapper_path
-    #  _base_executable  venv/pip  wrapper
-    if hasattr(sys, '_base_executable'):
-        sys._base_executable = wrapper_path
 
-# : monkey-patch subprocess.Popen  os.execv
-#  pip  sys.executable 
 import subprocess
 _OrigPopen = subprocess.Popen
 _MUSL = os.environ.get('_WTA_MUSL_LINKER', '')
 _LIB = os.environ.get('_WTA_MUSL_LIB_PATH', '')
 _PYBIN = os.environ.get('_WTA_PYTHON_BIN', '')
-_PYNAMES = ('python3', 'python3.12', 'libpython3.so')
+_PYNAMES = ('python', 'python3', '${getVersionedPythonBinaryName()}', 'libpython3.so')
 
 def _is_py(p):
     return p == _PYBIN or os.path.basename(str(p)) in _PYNAMES
 
+def _is_loader(p):
+    b = os.path.basename(str(p))
+    return b.startswith('ld-musl-') and '.so.' in b
+
 class _MPopen(_OrigPopen):
     def __init__(self, args, *a, **kw):
         if isinstance(args, (list, tuple)) and len(args) > 0 and _MUSL and _LIB:
-            if _is_py(str(args[0])):
+            head = str(args[0])
+            if _is_py(head):
                 args = [_MUSL, '--library-path', _LIB] + list(args)
+            elif head != _MUSL and _is_loader(head):
+                args = [_MUSL] + list(args)[1:]
         super().__init__(args, *a, **kw)
 
 subprocess.Popen = _MPopen
 
 _oexecv = os.execv
 def _mexecv(p, a):
-    if _MUSL and _LIB and _is_py(p):
-        a = [_MUSL, '--library-path', _LIB] + list(a)
-        p = _MUSL
+    if _MUSL and _LIB:
+        if _is_py(p):
+            a = [_MUSL, '--library-path', _LIB] + list(a)
+            p = _MUSL
+        elif p != _MUSL and _is_loader(p):
+            a = list(a)
+            p = _MUSL
     return _oexecv(p, a)
 os.execv = _mexecv
 
 if hasattr(os, 'execve'):
     _oexecve = os.execve
     def _mexecve(p, a, e):
-        if _MUSL and _LIB and _is_py(p):
-            a = [_MUSL, '--library-path', _LIB] + list(a)
-            p = _MUSL
+        if _MUSL and _LIB:
+            if _is_py(p):
+                a = [_MUSL, '--library-path', _LIB] + list(a)
+                p = _MUSL
+            elif p != _MUSL and _is_loader(p):
+                a = list(a)
+                p = _MUSL
         return _oexecve(p, a, e)
     os.execve = _mexecve
 
-#  pip
 from pip._internal.cli.main import main
 sys.exit(main())
 """.trimIndent())
 
-        // 3. Build pip  (--timeout 30 , --retries 2 Failed)
         val pipArgs = listOf(
             "install",
             "--target", sitePackages.absolutePath,
@@ -452,26 +741,46 @@ sys.exit(main())
             "--only-binary", ":all:",
             "-r", reqFile.absolutePath
         )
-        
-        // 4.  musl linker  bootstrap 
+
         val command = listOf(
             muslLinker, "--library-path", "$pythonHome/lib",
             pythonBin, bootstrapScript.absolutePath
         ) + pipArgs
-        
-        AppLogger.i(TAG, " Python  (wrapper): ${command.joinToString(" ")}")
-        
-        val exitCode = executeCommand(command, projectDir, pythonBin, pythonHome, muslLinker,
-            wrapperScript.absolutePath, context, onOutput)
-        
-        if (exitCode == 0) return true
-        
-        // Failed (--only-binary)，
-        AppLogger.w(TAG, "pip --only-binary Failed (exitCode=$exitCode)，...")
-        onOutput?.invoke("...")
+
+        AppLogger.i(TAG, "Installing Python dependencies (wrapper mode): ${command.joinToString(" ")}")
+
+        val firstResult = executeCommand(command, projectDir, pythonBin, pythonHome, muslLinker,
+            context, extraEnv, onOutput)
+
+        if (firstResult.exitCode == 0) return true
+
+        if (PythonProcessDiagnostics.isDeterministicEnvironmentFailure(firstResult.exitCode)) {
+            AppLogger.w(
+                TAG,
+                "pip install killed by the OS (exitCode=${firstResult.exitCode}); skipping retry — environment incompatibility"
+            )
+            sitePackages.deleteRecursively()
+            return false
+        }
+
+        val noWheelPackage = findNoWheelPackage(firstResult.output)
+        if (noWheelPackage != null && shouldSkipSourceBuildRetry(firstResult.output)) {
+            AppLogger.w(
+                TAG,
+                "pip --only-binary found no usable wheel for '$noWheelPackage' on Python $PYTHON_VERSION; skipping source-build retry"
+            )
+            sitePackages.deleteRecursively()
+            onOutput?.invoke(
+                String.format(com.webtoapp.core.i18n.Strings.pyDepsNoWheelHint, noWheelPackage, PYTHON_VERSION)
+            )
+            return false
+        }
+
+        AppLogger.w(TAG, "pip --only-binary failed (exitCode=${firstResult.exitCode}), retrying without restrictions...")
+        onOutput?.invoke(com.webtoapp.core.i18n.Strings.pyDepsRetrying)
         sitePackages.deleteRecursively()
         sitePackages.mkdirs()
-        
+
         val retryArgs = listOf(
             "install",
             "--target", sitePackages.absolutePath,
@@ -482,21 +791,29 @@ sys.exit(main())
             "--retries", "2",
             "-r", reqFile.absolutePath
         )
-        
+
         val retryCommand = listOf(
             muslLinker, "--library-path", "$pythonHome/lib",
             pythonBin, bootstrapScript.absolutePath
         ) + retryArgs
-        
-        AppLogger.i(TAG, " Python  (wrapper-): ${retryCommand.joinToString(" ")}")
-        
-        return executeCommand(retryCommand, projectDir, pythonBin, pythonHome, muslLinker,
-            wrapperScript.absolutePath, context, onOutput) == 0
+
+        AppLogger.i(TAG, "Installing Python dependencies (wrapper-mode retry): ${retryCommand.joinToString(" ")}")
+
+        val retryResult = executeCommand(retryCommand, projectDir, pythonBin, pythonHome, muslLinker,
+            context, extraEnv, onOutput)
+        if (retryResult.exitCode == 0) return true
+
+        val retryPackage = findNoWheelPackage(retryResult.output)
+        if (retryPackage != null) {
+            onOutput?.invoke(
+                String.format(com.webtoapp.core.i18n.Strings.pyDepsNoWheelHint, retryPackage, PYTHON_VERSION)
+            )
+        } else if (COMPILER_MISSING_RE.containsMatchIn(retryResult.output)) {
+            onOutput?.invoke(String.format(com.webtoapp.core.i18n.Strings.pyDepsSourceBuildHint, PYTHON_VERSION))
+        }
+        return false
     }
-    
-    /**
-     *  pip install（None musl linker ）
-     */
+
     private fun runPipDirect(
         context: Context,
         projectDir: File,
@@ -514,28 +831,27 @@ sys.exit(main())
             "--no-compile",
             "-r", reqFile.absolutePath
         )
-        AppLogger.i(TAG, " Python  (): ${command.joinToString(" ")}")
-        return executeCommand(command, projectDir, pythonBin, pythonHome, null, null,
-            context, onOutput) == 0
+        AppLogger.i(TAG, "Installing Python dependencies (direct mode): ${command.joinToString(" ")}")
+        return executeCommand(command, projectDir, pythonBin, pythonHome, null,
+            context, emptyMap(), onOutput).exitCode == 0
     }
-    
-    /**
-     * 
-     */
+
+    data class CommandResult(val exitCode: Int, val output: String)
+
     private fun executeCommand(
         command: List<String>,
         workDir: File,
         pythonBin: String,
         pythonHome: String,
         muslLinker: String?,
-        wrapperPath: String?,
         context: Context,
+        extraEnv: Map<String, String>,
         onOutput: ((String) -> Unit)?
-    ): Int {
+    ): CommandResult {
         val processBuilder = ProcessBuilder(command)
         processBuilder.directory(workDir)
         processBuilder.redirectErrorStream(true)
-        
+
         val env = processBuilder.environment()
         env["PYTHONHOME"] = pythonHome
         env["PYTHONPATH"] = "$pythonHome/lib/python$PYTHON_VERSION"
@@ -549,207 +865,215 @@ sys.exit(main())
             env["_WTA_MUSL_LIB_PATH"] = "$pythonHome/lib"
         }
         env["_WTA_PYTHON_BIN"] = pythonBin
-        if (wrapperPath != null) {
-            env["_PYTHON_WRAPPER"] = wrapperPath
+
+        extraEnv.forEach { (k, v) -> env[k] = v }
+
+        val proxyPort = com.webtoapp.core.linux.LocalDnsBridgeProxy.start()
+        if (proxyPort > 0) {
+            com.webtoapp.core.linux.LocalDnsBridgeProxy.proxyEnvFor(proxyPort).forEach { (k, v) -> env[k] = v }
         }
-        
-        AppLogger.i(TAG, "executeCommand: ...")
-        val process = processBuilder.start()
-        
-        // （）
-        val outputLines = mutableListOf<String>()
+
+        AppLogger.i(TAG, "executeCommand: starting process...")
+        try {
+            val process = processBuilder.start()
+            return executeCommandAwait(process, onOutput)
+        } finally {
+            if (proxyPort > 0) {
+                com.webtoapp.core.linux.LocalDnsBridgeProxy.stop()
+            }
+        }
+    }
+
+    private fun executeCommandAwait(
+        process: Process,
+        onOutput: ((String) -> Unit)?
+    ): CommandResult {
+
+        val output = StringBuilder()
+        val outputLock = Any()
         val readerThread = Thread {
             try {
                 process.inputStream.bufferedReader().forEachLine { line ->
                     AppLogger.d(TAG, "[pip] $line")
                     onOutput?.invoke(line)
-                    synchronized(outputLines) {
-                        if (outputLines.size < 50) outputLines.add(line)
+                    synchronized(outputLock) {
+                        if (output.length < MAX_PIP_OUTPUT_CHARS) {
+                            output.append(line).append('\n')
+                        }
                     }
                 }
             } catch (e: Exception) {
-                AppLogger.d(TAG, "pip : ${e.message}")
+                AppLogger.d(TAG, "pip output stream closed: ${e.message}")
             }
         }.apply { isDaemon = true; start() }
-        
-        // ， 120 
+
         val PIP_TIMEOUT_SECONDS = 120L
-        val completed = process.waitFor(PIP_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
-        
+        val deadline = System.currentTimeMillis() + PIP_TIMEOUT_SECONDS * 1000L
+        var completed = false
+        while (System.currentTimeMillis() < deadline && !completed) {
+            completed = try {
+                process.exitValue()
+                true
+            } catch (_: IllegalThreadStateException) {
+                Thread.sleep(200)
+                false
+            }
+        }
+
         if (!completed) {
-            // ：
-            AppLogger.e(TAG, "pip install  (${PIP_TIMEOUT_SECONDS})，")
-            onOutput?.invoke(" (${PIP_TIMEOUT_SECONDS})")
-            process.destroyForcibly()
+
+            AppLogger.e(TAG, "pip install timed out (${PIP_TIMEOUT_SECONDS}s), force-killing process")
+            onOutput?.invoke(String.format(com.webtoapp.core.i18n.Strings.pyDepsInstallTimeout, PIP_TIMEOUT_SECONDS))
+            process.destroyForciblyCompat()
             readerThread.interrupt()
-            return -1
+            return CommandResult(-1, synchronized(outputLock) { output.toString() })
         }
-        
-        // Note
+
         readerThread.join(3000)
-        
+
         val exitCode = process.exitValue()
+        val capturedOutput = synchronized(outputLock) { output.toString() }
         if (exitCode != 0) {
-            val lastOutput = synchronized(outputLines) { outputLines.takeLast(5).joinToString("\n") }
-            AppLogger.e(TAG, "pip install Failed, exitCode=$exitCode, output=$lastOutput")
-            onOutput?.invoke("Failed (exitCode=$exitCode)")
+            val lastOutput = capturedOutput.lines().takeLast(5).joinToString("\n")
+            AppLogger.e(TAG, "pip install failed, exitCode=$exitCode, output=$lastOutput")
+            onOutput?.invoke(String.format(com.webtoapp.core.i18n.Strings.pyDepsInstallFailedCode, exitCode))
+
+            val signal = PythonProcessDiagnostics.signalForExitCode(exitCode)
+            if (signal != null) {
+                onOutput?.invoke(
+                    String.format(
+                        com.webtoapp.core.i18n.Strings.pyDepsKilledBySignal,
+                        signal,
+                        PythonProcessDiagnostics.signalName(signal)
+                    )
+                )
+                if (signal == PythonProcessDiagnostics.SIGSYS) {
+                    AppLogger.e(TAG, "pip install died from SIGSYS (seccomp); Python $PYTHON_VERSION is incompatible with this OS level")
+                    onOutput?.invoke(String.format(com.webtoapp.core.i18n.Strings.pyDepsSeccompHint, PYTHON_VERSION))
+                }
+            }
         }
-        return exitCode
+        return CommandResult(exitCode, capturedOutput)
     }
-    
+
     fun clearCache(context: Context) {
         getDepsDir(context).deleteRecursively()
-        AppLogger.i(TAG, "Python ")
+        AppLogger.i(TAG, "Python dependency cache cleared")
     }
-    
+
     fun getCacheSize(context: Context): Long {
         return getDepsDir(context).walkTopDown().filter { it.isFile }.sumOf { it.length() }
     }
-    
-    // ====================  ====================
-    
+
     private suspend fun downloadWithRetry(
         urls: List<String>,
         destFile: File,
         displayName: String,
-        context: Context?
-    ): Boolean {
-        for ((urlIndex, url) in urls.withIndex()) {
-            val sourceName = if (urls.size > 1) "$displayName [${urlIndex + 1}/${urls.size}]" else displayName
-            AppLogger.i(TAG, " $sourceName: $url")
-            
-            for (attempt in 1..MAX_RETRY_PER_URL) {
-                val success = DependencyDownloadEngine.downloadFile(url, destFile, sourceName, context)
-                if (success) return true
-                
-                if (attempt < MAX_RETRY_PER_URL) {
-                    AppLogger.i(TAG, "$sourceName Download failed, ${RETRY_DELAY_MS / 1000}s  ($attempt/$MAX_RETRY_PER_URL)")
-                    kotlinx.coroutines.delay(RETRY_DELAY_MS)
-                    DependencyDownloadEngine._state.value = DependencyDownloadEngine.State.Idle
-                }
-            }
-            
-            if (urlIndex < urls.lastIndex) {
-                val tmpFile = File(destFile.parentFile, "${destFile.name}.tmp")
-                tmpFile.delete()
-                AppLogger.i(TAG, "$sourceName Failed，...")
-                DependencyDownloadEngine._state.value = DependencyDownloadEngine.State.Idle
-            }
-        }
-        return false
-    }
-    
+        context: Context?,
+        expectedSha256: String? = null
+    ): Boolean = DependencyDownloadEngine.downloadFileWithFallback(
+        urls, destFile, displayName, context, MAX_RETRY_PER_URL, RETRY_DELAY_MS,
+        expectedSha256For = expectedSha256?.let { hash -> { _: String -> hash } }
+    )
+
     private suspend fun downloadPython(context: Context, mirror: MirrorConfig, abi: String): Boolean {
         val pythonUrls = mirror.pythonUrls
         val fileName = pythonUrls.first().substringAfterLast("/")
         val destDir = getPythonDir(context)
         val archiveFile = File(getDepsDir(context), fileName)
-        
-        AppLogger.i(TAG, " Python  ( ${pythonUrls.size} )")
-        
-        val downloaded = downloadWithRetry(pythonUrls, archiveFile, "Python $PYTHON_FULL_VERSION ($abi)", context)
+
+        AppLogger.i(TAG, "Downloading Python runtime (${pythonUrls.size} sources)")
+
+        val downloaded = downloadWithRetry(
+            pythonUrls, archiveFile, "Python $PYTHON_FULL_VERSION ($abi)", context,
+            expectedSha256 = PY_TRIPLE_BY_ABI[abi]?.let { CPYTHON_SHA256_BY_TRIPLE[it] }
+        )
         syncEngineState()
         if (!downloaded) return false
-        
-        //  tar.gz
+
         _downloadState.value = DownloadState.Extracting("Python")
-        DependencyDownloadEngine._state.value = DependencyDownloadEngine.State.Extracting("Python")
+        DependencyDownloadEngine.publishState(DependencyDownloadEngine.State.Extracting("Python"))
         try {
-            // python-build-standalone  install_only tar.gz  python/ 
-            //  python/bin/python3.12, python/lib/python3.12/ 
-            // : python3  python3.12 Link， python3.12
+
             extractTarGz(archiveFile, destDir, stripPrefix = "python/")
-            
-            //  python3.12（ python3 Link）
-            val pythonBin312 = File(destDir, "bin/python3.12")
+
+            val versionedBinaryName = getVersionedPythonBinaryName()
+            val pythonBinVersioned = File(destDir, "bin/$versionedBinaryName")
             val pythonBin = File(destDir, "bin/python3")
-            if (pythonBin312.exists() && pythonBin312.length() > 1024 * 1024) {
-                pythonBin312.setExecutable(true, false)
-                pythonBin312.setReadable(true, true)
-                AppLogger.i(TAG, "Python : ${pythonBin312.absolutePath} (${pythonBin312.length() / 1024} KB)")
-                //  python3 /Link，
+            if (pythonBinVersioned.exists() && pythonBinVersioned.length() > 1024 * 1024) {
+                pythonBinVersioned.setExecutable(true, false)
+                pythonBinVersioned.setReadable(true, true)
+                AppLogger.i(TAG, "Python runtime ready: ${pythonBinVersioned.absolutePath} (${pythonBinVersioned.length() / 1024} KB)")
+
                 if (!pythonBin.exists() || pythonBin.length() < 1024 * 1024) {
-                    pythonBin312.copyTo(pythonBin, overwrite = true)
+                    pythonBinVersioned.copyTo(pythonBin, overwrite = true)
                     pythonBin.setExecutable(true, false)
-                    AppLogger.i(TAG, "Copy python3.12 -> python3 (Link)")
+                    AppLogger.i(TAG, "Copying $versionedBinaryName -> python3 (replacing broken symlink)")
                 }
             } else if (pythonBin.exists() && pythonBin.length() > 1024 * 1024) {
                 pythonBin.setExecutable(true, false)
                 pythonBin.setReadable(true, true)
-                AppLogger.i(TAG, "Python : ${pythonBin.absolutePath}")
+                AppLogger.i(TAG, "Python runtime ready: ${pythonBin.absolutePath}")
             } else {
-                // ： 1MB  Python 
-                AppLogger.w(TAG, " python3.12  python3，")
+
+                AppLogger.w(TAG, "No valid $versionedBinaryName or python3 found; searching for other binaries")
                 val found = destDir.walkTopDown()
                     .filter { it.name.startsWith("python3") && it.isFile && it.length() > 1024 * 1024 }
                     .firstOrNull()
-                
+
                 if (found != null) {
                     val binDir = File(destDir, "bin")
                     binDir.mkdirs()
-                    val target = File(binDir, "python3.12")
+                    val target = File(binDir, versionedBinaryName)
                     found.copyTo(target, overwrite = true)
                     target.setExecutable(true, false)
                     target.copyTo(File(binDir, "python3"), overwrite = true)
                     File(binDir, "python3").setExecutable(true, false)
-                    AppLogger.i(TAG, "Python : ${target.absolutePath}")
+                    AppLogger.i(TAG, "Python binary moved to: ${target.absolutePath}")
                 } else {
-                    AppLogger.e(TAG, " Python  (>1MB)")
-                    _downloadState.value = DownloadState.Error(" Python ")
+                    AppLogger.e(TAG, "No valid Python binary (>1MB) found after extraction")
+                    markError(com.webtoapp.core.i18n.Strings.pyExtractNoBinary)
                     return false
                 }
             }
-            
-            // Settings bin 
+
             File(destDir, "bin").listFiles()?.forEach { it.setExecutable(true, false) }
-            
-            // Settings lib  .so 
+
             File(destDir, "lib").listFiles()?.filter { it.name.endsWith(".so") || it.name.contains(".so.") }?.forEach {
                 it.setExecutable(true, false)
             }
-            
-            // Note
+
             archiveFile.delete()
         } catch (e: Exception) {
-            AppLogger.e(TAG, " Python Failed", e)
-            _downloadState.value = DownloadState.Error(" Python Failed: ${e.message}")
+            AppLogger.e(TAG, "Python extraction failed", e)
+            markError(String.format(com.webtoapp.core.i18n.Strings.pyExtractFailed, e.message ?: ""))
             return false
         }
-        
-        //  musl Link（Android  musl Link Python ）
-        if (mirror.muslLinkerUrl != null) {
-            val muslSuccess = downloadMuslLinker(context, mirror.muslLinkerUrl, abi)
-            if (!muslSuccess) {
-                AppLogger.w(TAG, "musl LinkDownload failed，Python None Android ")
-            }
-        } else {
-            AppLogger.w(TAG, "Current ABI ($abi) None musl linker")
+
+        if (mirror.muslLinkerUrls.isNotEmpty() && !downloadMuslLinker(context, mirror.muslLinkerUrls, abi)) {
+            return false
         }
-        
+
+        ensureRuntimePatched(context)
+
         return true
     }
-    
-    /**
-     *  musl Link（ Alpine Linux ）
-     * Alpine APK  tar.gz ， lib/ld-musl-{arch}.so.1
-     */
-    private suspend fun downloadMuslLinker(context: Context, url: String, abi: String): Boolean {
+
+    private suspend fun downloadMuslLinker(context: Context, urls: List<String>, abi: String): Boolean {
         val linkerName = getMuslLinkerName(abi)
         val destDir = getPythonDir(context)
         val linkerFile = File(destDir, "lib/$linkerName")
-        
+
         if (linkerFile.exists() && linkerFile.length() > 100 * 1024) {
-            AppLogger.i(TAG, "musl linker : ${linkerFile.absolutePath} (${linkerFile.length() / 1024} KB)")
+            AppLogger.i(TAG, "musl linker Already exists: ${linkerFile.absolutePath} (${linkerFile.length() / 1024} KB)")
             return true
         }
-        
+
         try {
-            AppLogger.i(TAG, " musl linker: $url")
             val apkFile = File(getDepsDir(context), "musl-${abi}.apk")
-            val downloaded = downloadWithRetry(listOf(url), apkFile, "musl linker ($abi)", context)
+            val downloaded = downloadWithRetry(urls, apkFile, "musl linker ($abi)", context, MUSL_SHA256_BY_ABI[abi])
             if (!downloaded) return false
-            
-            // Alpine APK  tar.gz， lib/ld-musl-*.so.1
+
             val gzipStream = java.util.zip.GZIPInputStream(apkFile.inputStream().buffered())
             val tarStream = org.apache.commons.compress.archivers.tar.TarArchiveInputStream(gzipStream)
             var found = false
@@ -763,48 +1087,41 @@ sys.exit(main())
                         }
                         linkerFile.setExecutable(true, false)
                         found = true
-                        AppLogger.i(TAG, "musl linker : ${linkerFile.absolutePath} (${linkerFile.length() / 1024} KB)")
+                        AppLogger.i(TAG, "musl linker extracted: ${linkerFile.absolutePath} (${linkerFile.length() / 1024} KB)")
                         break
                     }
                     entry = tar.nextEntry
                 }
             }
             apkFile.delete()
-            
+
             if (!found) {
-                AppLogger.e(TAG, "Alpine APK  $linkerName")
+                AppLogger.e(TAG, "Alpine APK does not contain $linkerName")
+                markError(String.format(com.webtoapp.core.i18n.Strings.pyMuslNotInAlpineApk, linkerName))
             }
             return found
         } catch (e: Exception) {
-            AppLogger.e(TAG, " musl linker Failed", e)
+            AppLogger.e(TAG, "Downloading musl linker failed", e)
+            markError(String.format(com.webtoapp.core.i18n.Strings.pyMuslDownloadFailed, e.message ?: ""))
             return false
         }
     }
-    
-    /**
-     *  tar.gz 
-     * @param stripPrefix ，
-     *                     stripPrefix="python/"  "python/bin/python3"  "bin/python3"
-     * Link: tar Link，，
-     *                  Copy""Link
-     */
+
     private fun extractTarGz(archiveFile: File, destDir: File, stripPrefix: String? = null) {
-        AppLogger.i(TAG, " ${archiveFile.name}  ${destDir.absolutePath}" +
-            (if (stripPrefix != null) " (: $stripPrefix)" else ""))
-        
+        AppLogger.i(TAG, "Extracting ${archiveFile.name} to ${destDir.absolutePath}" +
+            (if (stripPrefix != null) " (strip prefix: $stripPrefix)" else ""))
+
         val gzipStream = java.util.zip.GZIPInputStream(archiveFile.inputStream().buffered())
         val tarStream = org.apache.commons.compress.archivers.tar.TarArchiveInputStream(gzipStream)
-        
-        // Link，
-        val deferredSymlinks = mutableListOf<Pair<String, String>>() // (entryName, linkTarget)
+
+        val deferredSymlinks = mutableListOf<Pair<String, String>>()
         var fileCount = 0
-        
+
         tarStream.use { tar ->
             var entry = tar.nextEntry
             while (entry != null) {
                 var entryName = entry.name
-                
-                // Note
+
                 if (stripPrefix != null && entryName.startsWith(stripPrefix)) {
                     entryName = entryName.removePrefix(stripPrefix)
                     if (entryName.isEmpty()) {
@@ -812,18 +1129,17 @@ sys.exit(main())
                         continue
                     }
                 }
-                
+
                 val outFile = File(destDir, entryName)
-                
-                // ：
+
                 if (!outFile.canonicalPath.startsWith(destDir.canonicalPath)) {
-                    AppLogger.w(TAG, ": ${entry.name}")
+                    AppLogger.w(TAG, "Skipping suspicious path: ${entry.name}")
                     entry = tar.nextEntry
                     continue
                 }
-                
+
                 if (entry.isSymbolicLink) {
-                    // Link
+
                     var linkTarget = entry.linkName
                     if (stripPrefix != null && linkTarget.startsWith(stripPrefix)) {
                         linkTarget = linkTarget.removePrefix(stripPrefix)
@@ -836,7 +1152,7 @@ sys.exit(main())
                     FileOutputStream(outFile).use { fos ->
                         tar.copyTo(fos)
                     }
-                    // Note
+
                     if (entry.mode and 0b001_000_000 != 0) {
                         outFile.setExecutable(true, false)
                     }
@@ -845,14 +1161,13 @@ sys.exit(main())
                 entry = tar.nextEntry
             }
         }
-        
-        // Link：Copy""Link
+
         var resolvedLinks = 0
         for ((linkName, targetName) in deferredSymlinks) {
             val linkFile = File(destDir, linkName)
             val linkParent = linkFile.parentFile ?: destDir
             val targetFile = File(linkParent, targetName)
-            
+
             if (targetFile.exists() && targetFile.isFile) {
                 try {
                     linkFile.parentFile?.mkdirs()
@@ -862,16 +1177,16 @@ sys.exit(main())
                     }
                     resolvedLinks++
                 } catch (e: Exception) {
-                    AppLogger.w(TAG, "LinkFailed: $linkName -> $targetName: ${e.message}")
+                    AppLogger.w(TAG, "Failed to resolve symlink: $linkName -> $targetName: ${e.message}")
                 }
             } else {
-                AppLogger.d(TAG, "Link（）: $linkName -> $targetName")
+                AppLogger.d(TAG, "Skipping symlink (target missing): $linkName -> $targetName")
             }
         }
-        
-        AppLogger.i(TAG, ": $fileCount , $resolvedLinks/${deferredSymlinks.size} Link")
+
+        AppLogger.i(TAG, "Unpack complete: $fileCount files, $resolvedLinks/${deferredSymlinks.size} symlinks resolved")
     }
-    
+
     private fun syncEngineState() {
         when (val es = DependencyDownloadEngine.state.value) {
             is DependencyDownloadEngine.State.Downloading -> {
@@ -891,11 +1206,25 @@ sys.exit(main())
                 )
             }
             is DependencyDownloadEngine.State.Error -> {
-                _downloadState.value = DownloadState.Error(es.message)
+                if (!downloadCancelled.get()) {
+                    _downloadState.value = DownloadState.Error(es.message)
+                }
             }
             else -> {}
         }
     }
+
+    private fun markComplete() {
+        _downloadState.value = DownloadState.Complete
+        DependencyDownloadEngine.publishState(DependencyDownloadEngine.State.Complete)
+    }
+
+    private fun markError(message: String) {
+        if (downloadCancelled.get()) {
+            _downloadState.value = DownloadState.Idle
+            return
+        }
+        _downloadState.value = DownloadState.Error(message)
+        DependencyDownloadEngine.publishState(DependencyDownloadEngine.State.Error(message))
+    }
 }
-
-

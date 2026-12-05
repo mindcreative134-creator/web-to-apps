@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,46 +21,40 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
 
-/**
- * Base color
- */
 data class PresetColor(
     val hex: String,
     val name: String
 )
 
 val baseColors = listOf(
-    PresetColor("#F44336", AppStringsProvider.current().colorRed),
-    PresetColor("#E91E63", AppStringsProvider.current().colorPink),
-    PresetColor("#9C27B0", AppStringsProvider.current().colorPurple),
-    PresetColor("#673AB7", AppStringsProvider.current().colorDeepPurple),
-    PresetColor("#3F51B5", AppStringsProvider.current().colorIndigo),
-    PresetColor("#2196F3", AppStringsProvider.current().colorBlue),
-    PresetColor("#03A9F4", AppStringsProvider.current().colorLightBlue),
-    PresetColor("#00BCD4", AppStringsProvider.current().colorCyan),
-    PresetColor("#009688", AppStringsProvider.current().colorTeal),
-    PresetColor("#4CAF50", AppStringsProvider.current().colorGreen),
-    PresetColor("#8BC34A", AppStringsProvider.current().colorLightGreen),
-    PresetColor("#CDDC39", AppStringsProvider.current().colorLime),
-    PresetColor("#FFEB3B", AppStringsProvider.current().colorYellow),
-    PresetColor("#FFC107", AppStringsProvider.current().colorAmber),
-    PresetColor("#FF9800", AppStringsProvider.current().colorOrange),
-    PresetColor("#FF5722", AppStringsProvider.current().colorDeepOrange),
-    PresetColor("#795548", AppStringsProvider.current().colorBrown),
-    PresetColor("#9E9E9E", AppStringsProvider.current().colorGrey),
-    PresetColor("#607D8B", AppStringsProvider.current().colorBlueGrey),
-    PresetColor("#000000", AppStringsProvider.current().colorBlack),
-    PresetColor("#FFFFFF", AppStringsProvider.current().colorWhite),
-    PresetColor("#1C1B1F", AppStringsProvider.current().colorDarkTheme),
-    PresetColor("#FFFBFE", AppStringsProvider.current().colorLightTheme),
-    PresetColor("#00000000", AppStringsProvider.current().colorTransparent)
+    PresetColor("#F44336", Strings.colorRed),
+    PresetColor("#E91E63", Strings.colorPink),
+    PresetColor("#9C27B0", Strings.colorPurple),
+    PresetColor("#673AB7", Strings.colorDeepPurple),
+    PresetColor("#3F51B5", Strings.colorIndigo),
+    PresetColor("#2196F3", Strings.colorBlue),
+    PresetColor("#03A9F4", Strings.colorLightBlue),
+    PresetColor("#00BCD4", Strings.colorCyan),
+    PresetColor("#009688", Strings.colorTeal),
+    PresetColor("#4CAF50", Strings.colorGreen),
+    PresetColor("#8BC34A", Strings.colorLightGreen),
+    PresetColor("#CDDC39", Strings.colorLime),
+    PresetColor("#FFEB3B", Strings.colorYellow),
+    PresetColor("#FFC107", Strings.colorAmber),
+    PresetColor("#FF9800", Strings.colorOrange),
+    PresetColor("#FF5722", Strings.colorDeepOrange),
+    PresetColor("#795548", Strings.colorBrown),
+    PresetColor("#9E9E9E", Strings.colorGrey),
+    PresetColor("#607D8B", Strings.colorBlueGrey),
+    PresetColor("#000000", Strings.colorBlack),
+    PresetColor("#FFFFFF", Strings.colorWhite),
+    PresetColor("#1C1B1F", Strings.colorDarkTheme),
+    PresetColor("#FFFBFE", Strings.colorLightTheme),
+    PresetColor("#00000000", Strings.colorTransparent)
 )
 
-/**
- * Color picker dialog
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ColorPickerDialog(
@@ -69,15 +64,16 @@ fun ColorPickerDialog(
 ) {
     var customColorInput by remember { mutableStateOf(currentColor?.removePrefix("#") ?: "") }
     var selectedColor by remember { mutableStateOf(currentColor ?: "#2196F3") }
-    
-    AlertDialog(
+
+    com.webtoapp.ui.design.WtaAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(AppStringsProvider.current().selectColor) },
-        text = {
+        icon = Icons.Outlined.Palette,
+        title = Strings.selectColor,
+        content = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // current colorpreview
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -92,7 +88,7 @@ fun ColorPickerDialog(
                     )
                     Column {
                         Text(
-                            text = AppStringsProvider.current().currentSelection,
+                            text = Strings.currentSelection,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -102,16 +98,15 @@ fun ColorPickerDialog(
                         )
                     }
                 }
-                
+
                 HorizontalDivider()
-                
-                // color
+
                 Text(
-                    text = AppStringsProvider.current().presetColors,
+                    text = Strings.presetColors,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                
+
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(6),
                     modifier = Modifier.height(200.dp),
@@ -129,29 +124,28 @@ fun ColorPickerDialog(
                         )
                     }
                 }
-                
+
                 HorizontalDivider()
-                
-                // Customcolorinput
+
                 Text(
-                    text = AppStringsProvider.current().customColor,
+                    text = Strings.customColor,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                
+
                 OutlinedTextField(
                     value = customColorInput,
                     onValueChange = { input ->
-                        // input
+
                         val filtered = input.filter { it in "0123456789ABCDEFabcdef" }.take(8)
                         customColorInput = filtered
-                        // If it is color, update color
+
                         if (filtered.length == 6 || filtered.length == 8) {
                             selectedColor = "#$filtered"
                         }
                     },
-                    label = { Text(AppStringsProvider.current().hexColor) },
-                    placeholder = { Text(AppStringsProvider.current().hexColorHint) },
+                    label = { Text(Strings.hexColor) },
+                    placeholder = { Text(Strings.hexColorHint) },
                     prefix = { Text("#") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -159,7 +153,7 @@ fun ColorPickerDialog(
                         capitalization = KeyboardCapitalization.Characters
                     ),
                     supportingText = {
-                        Text(AppStringsProvider.current().hexColorFormat)
+                        Text(Strings.hexColorFormat)
                     }
                 )
             }
@@ -171,20 +165,17 @@ fun ColorPickerDialog(
                     onDismiss()
                 }
             ) {
-                Text(AppStringsProvider.current().btnOk)
+                Text(Strings.btnOk)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(AppStringsProvider.current().btnCancel)
+                Text(Strings.btnCancel)
             }
         }
     )
 }
 
-/**
- * color
- */
 @Composable
 private fun ColorItem(
     color: String,
@@ -193,7 +184,7 @@ private fun ColorItem(
 ) {
     val parsedColor = parseColor(color)
     val isTransparent = color.equals("#00000000", ignoreCase = true)
-    
+
     Box(
         modifier = Modifier
             .size(40.dp)
@@ -220,7 +211,7 @@ private fun ColorItem(
         if (isSelected) {
             Icon(
                 Icons.Default.Check,
-                contentDescription = AppStringsProvider.current().colorSelected,
+                contentDescription = Strings.colorSelected,
                 modifier = Modifier.size(20.dp),
                 tint = if (isColorLight(parsedColor)) Color.Black else Color.White
             )
@@ -228,9 +219,6 @@ private fun ColorItem(
     }
 }
 
-/**
- * color Color
- */
 fun parseColor(colorString: String): Color {
     return try {
         val hex = colorString.removePrefix("#")
@@ -244,12 +232,7 @@ fun parseColor(colorString: String): Color {
     }
 }
 
-/**
- * color
- */
 fun isColorLight(color: Color): Boolean {
     val luminance = 0.299 * color.red + 0.587 * color.green + 0.114 * color.blue
     return luminance > 0.5
 }
-
-

@@ -1,44 +1,19 @@
 package com.webtoapp.ui.shell
 
-/**
- * Multi-engine web auto-translate script.
- *
- * Uses a native bridge to call multiple translation APIs and avoid CORS limits.
- * Engines fall back automatically by availability.
- *
- * Key features:
- * - Multi-engine fallback (Google -> MyMemory -> LibreTranslate -> Lingva)
- * - MutationObserver for dynamic DOM translation
- * - Translation cache to avoid repeated requests
- * - Translate/restore toggle (double-tap floating button to restore)
- * - High-performance node collection with skip rules
- * - Smart language detection to skip already-target-language text
- */
-internal fun injectTranslateScript(webView: android.webkit.WebView, targetLanguage: String, showButton: Boolean) {
-    val translateScript = """
+internal fun translatePageScript(targetLanguage: String, showButton: Boolean): String = """
         (function() {
             if (window._translateInjected) return;
             window._translateInjected = true;
-            
+
             var targetLang = '$targetLanguage';
             var showBtn = $showButton;
             var pendingCallbacks = {};
             var callbackIdCounter = 0;
-            
-            // ═════════════════════════════════════════
-            // Comment
-            // ═════════════════════════════════════════
             var translateCache = {};
-            
-            // Comment
             var isTranslated = false;
             var originalTexts = new WeakMap();
             var translatedNodes = [];
             var isTranslating = false;
-            
-            // ═════════════════════════════════════════
-            // Native
-            // ═════════════════════════════════════════
             window._translateCallback = function(callbackId, resultsJson, error) {
                 var cb = pendingCallbacks[callbackId];
                 if (cb) {
@@ -47,46 +22,36 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                         cb.reject(error);
                     } else {
                         try {
-                            cb.resolve(JSON.parse(resultsJson));
+                            var parsed = (typeof resultsJson === 'string') ? JSON.parse(resultsJson) : resultsJson;
+                            if (!Array.isArray(parsed)) throw new Error('bad translation payload');
+                            cb.resolve(parsed);
                         } catch(e) {
                             cb.reject(e.message);
                         }
                     }
                 }
             };
-            
-            // ═════════════════════════════════════════
-            // Native
-            // ═════════════════════════════════════════
+
             function nativeTranslate(texts) {
                 return new Promise(function(resolve, reject) {
                     var callbackId = 'cb_' + (++callbackIdCounter);
                     pendingCallbacks[callbackId] = { resolve: resolve, reject: reject };
-                    
-                    // 30
                     setTimeout(function() {
                         if (pendingCallbacks[callbackId]) {
                             delete pendingCallbacks[callbackId];
                             reject('Translation timeout');
                         }
-                    }, 30000);
-                    
+                    }, 120000);
+
                     if (window._nativeTranslate && window._nativeTranslate.translate) {
                         window._nativeTranslate.translate(JSON.stringify(texts), targetLang, callbackId);
                     } else {
-                        // fetch CORS
                         fallbackTranslate(texts, callbackId);
                     }
                 });
             }
-            
-            // ═════════════════════════════════════════
-            // Comment
-            // ═════════════════════════════════════════
             function fallbackTranslate(texts, callbackId) {
                 var combined = texts.join('\n');
-                
-                // Comment
                 var engines = [
                     function() {
                         var url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + targetLang + '&dt=t&q=' + encodeURIComponent(combined);
@@ -129,8 +94,7 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                         });
                     }
                 ];
-                
-                // Comment
+
                 function tryEngine(index) {
                     if (index >= engines.length) {
                         window._translateCallback(callbackId, null, 'All engines failed');
@@ -146,23 +110,20 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                 }
                 tryEngine(0);
             }
-            
-            // ═════════════════════════════════════════
-            // Comment
-            // ═════════════════════════════════════════
+
             var SKIP_TAGS = { SCRIPT:1, STYLE:1, NOSCRIPT:1, IFRAME:1, TEXTAREA:1, INPUT:1, SELECT:1, CODE:1, PRE:1, SVG:1, MATH:1, CANVAS:1 };
-            
+
             function isVisible(el) {
                 if (!el || !el.offsetParent && el.style && el.style.position !== 'fixed' && el.style.position !== 'sticky') return false;
                 var style = window.getComputedStyle(el);
                 return style.display !== 'none' && style.visibility !== 'hidden' && parseFloat(style.opacity) > 0;
             }
-            
+
             function collectTextNodes() {
                 var texts = [];
                 var elements = [];
                 var seen = new Set();
-                
+
                 var walker = document.createTreeWalker(
                     document.body,
                     NodeFilter.SHOW_TEXT,
@@ -171,35 +132,27 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                         if (!parent) return NodeFilter.FILTER_REJECT;
                         var tag = parent.tagName;
                         if (SKIP_TAGS[tag]) return NodeFilter.FILTER_REJECT;
-                        // contenteditable
                         if (parent.isContentEditable) return NodeFilter.FILTER_REJECT;
-                        // Comment
                         if (!isVisible(parent)) return NodeFilter.FILTER_REJECT;
                         var text = node.textContent.trim();
                         if (text.length < 2) return NodeFilter.FILTER_REJECT;
-                        // /
                         if (/^[\s\d\p{P}\p{S}]+$/u.test(text)) return NodeFilter.FILTER_REJECT;
-                        // Comment
                         if (parent.id === '_wta_translate_fab' || parent.closest('#_wta_translate_fab')) return NodeFilter.FILTER_REJECT;
                         return NodeFilter.FILTER_ACCEPT;
                     }}
                 );
-                
+
                 while (walker.nextNode()) {
                     var text = walker.currentNode.textContent.trim();
-                    if (text && !seen.has(text)) {
-                        seen.add(text);
+                    if (text) {
                         texts.push(text);
                         elements.push(walker.currentNode);
                     }
                 }
-                
+
                 return { texts: texts, elements: elements };
             }
-            
-            // ═════════════════════════════════════════
-            // (FAB)
-            // ═════════════════════════════════════════
+
             if (showBtn) {
                 var fab = document.createElement('div');
                 fab.id = '_wta_translate_fab';
@@ -227,8 +180,7 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                     'touch-action:manipulation',
                     'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif'
                 ].join(';');
-                
-                // Hover / Active
+
                 fab.addEventListener('mouseenter', function() {
                     this.style.transform = 'scale(1.08)';
                     this.style.boxShadow = '0 12px 40px rgba(99,102,241,0.5),0 4px 12px rgba(0,0,0,0.2)';
@@ -237,8 +189,7 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                     this.style.transform = 'scale(1)';
                     this.style.boxShadow = '0 8px 32px rgba(99,102,241,0.4),0 2px 8px rgba(0,0,0,0.15)';
                 });
-                
-                // /
+
                 fab.onclick = function(e) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -249,8 +200,7 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                         translatePage();
                     }
                 };
-                
-                // Comment
+
                 var isDragging = false, dragStartX = 0, dragStartY = 0, fabStartX = 0, fabStartY = 0, moved = false;
                 fab.addEventListener('touchstart', function(e) {
                     if (e.touches.length !== 1) return;
@@ -270,7 +220,6 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                         e.preventDefault();
                         var newX = fabStartX + dx;
                         var newY = fabStartY + dy;
-                        // Comment
                         newX = Math.max(0, Math.min(window.innerWidth - 52, newX));
                         newY = Math.max(0, Math.min(window.innerHeight - 52, newY));
                         fab.style.left = newX + 'px';
@@ -282,7 +231,6 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                 fab.addEventListener('touchend', function(e) {
                     if (moved) {
                         e.preventDefault();
-                        // Comment
                         var rect = fab.getBoundingClientRect();
                         var centerX = rect.left + 26;
                         if (centerX < window.innerWidth / 2) {
@@ -293,13 +241,10 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                     }
                     isDragging = false;
                 });
-                
+
                 document.body.appendChild(fab);
             }
-            
-            // ═════════════════════════════════════════
-            // UI
-            // ═════════════════════════════════════════
+
             function setFabState(state) {
                 var fab = document.getElementById('_wta_translate_fab');
                 if (!fab) return;
@@ -311,7 +256,6 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                     case 'translating':
                         fab.style.background = 'linear-gradient(135deg,#f59e0b 0%,#f97316 100%)';
                         fab.innerHTML = '<div style="width:24px;height:24px;border:3px solid rgba(255,255,255,0.3);border-top:3px solid #fff;border-radius:50%;animation:_wta_spin 0.8s linear infinite"></div>';
-                        // spinner
                         if (!document.getElementById('_wta_spin_style')) {
                             var style = document.createElement('style');
                             style.id = '_wta_spin_style';
@@ -330,10 +274,7 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                         break;
                 }
             }
-            
-            // ═════════════════════════════════════════
-            // Comment
-            // ═════════════════════════════════════════
+
             function restoreOriginal() {
                 translatedNodes.forEach(function(node) {
                     if (originalTexts.has(node)) {
@@ -344,46 +285,43 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                 isTranslated = false;
                 setFabState('idle');
             }
-            
-            // ═════════════════════════════════════════
-            // Comment
-            // ═════════════════════════════════════════
+
             async function translatePage() {
                 if (isTranslating) return;
                 isTranslating = true;
                 setFabState('translating');
-                
+
                 var collected = collectTextNodes();
                 var texts = collected.texts;
                 var elements = collected.elements;
-                
+
                 if (texts.length === 0) {
                     isTranslating = false;
                     setFabState('idle');
                     return;
                 }
-                
-                // Comment
+
                 var uncachedTexts = [];
                 var uncachedIndices = [];
                 var cachedResults = new Array(texts.length);
-                
+                var uniqueUncached = new Set();
+
                 for (var i = 0; i < texts.length; i++) {
                     var cacheKey = texts[i] + '|' + targetLang;
                     if (translateCache[cacheKey]) {
                         cachedResults[i] = translateCache[cacheKey];
-                    } else {
+                    } else if (!uniqueUncached.has(texts[i])) {
+                        uniqueUncached.add(texts[i]);
                         uncachedTexts.push(texts[i]);
                         uncachedIndices.push(i);
                     }
                 }
-                
-                // Comment
+
                 if (uncachedTexts.length > 0) {
                     var batchSize = 20;
                     var batchResults = [];
                     var hasError = false;
-                    
+
                     for (var b = 0; b < uncachedTexts.length; b += batchSize) {
                         var batch = uncachedTexts.slice(b, b + batchSize);
                         try {
@@ -391,13 +329,11 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                             batchResults = batchResults.concat(results);
                         } catch(e) {
                             console.warn('[WTA Translate] Batch error:', e);
-                            // Comment
                             for (var f = 0; f < batch.length; f++) batchResults.push('');
                             hasError = true;
                         }
                     }
-                    
-                    // cachedResults
+
                     for (var r = 0; r < uncachedIndices.length && r < batchResults.length; r++) {
                         var origIdx = uncachedIndices[r];
                         cachedResults[origIdx] = batchResults[r];
@@ -406,15 +342,21 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                             translateCache[ck] = batchResults[r];
                         }
                     }
-                    
+
+                    for (var d = 0; d < texts.length; d++) {
+                        if (!cachedResults[d]) {
+                            var dk = texts[d] + '|' + targetLang;
+                            if (translateCache[dk]) cachedResults[d] = translateCache[dk];
+                        }
+                    }
+
                     if (hasError && batchResults.every(function(r) { return !r || !r.trim(); })) {
                         isTranslating = false;
                         setFabState('error');
                         return;
                     }
                 }
-                
-                // DOM
+
                 for (var k = 0; k < elements.length && k < cachedResults.length; k++) {
                     var translated = cachedResults[k];
                     if (translated && translated.trim()) {
@@ -423,24 +365,21 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                         translatedNodes.push(elements[k]);
                     }
                 }
-                
+
                 isTranslated = true;
                 isTranslating = false;
                 setFabState('translated');
             }
-            
-            // ═════════════════════════════════════════
-            // MutationObserver
-            // ═════════════════════════════════════════
+
             var dynamicObserver = null;
             var dynamicTranslateTimer = null;
-            
+
             function startDynamicObserver() {
                 if (dynamicObserver || !isTranslated) return;
-                
+
                 dynamicObserver = new MutationObserver(function(mutations) {
                     if (!isTranslated || isTranslating) return;
-                    
+
                     var hasNewText = false;
                     for (var m = 0; m < mutations.length; m++) {
                         var nodes = mutations[m].addedNodes;
@@ -453,7 +392,7 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                         }
                         if (hasNewText) break;
                     }
-                    
+
                     if (hasNewText) {
                         clearTimeout(dynamicTranslateTimer);
                         dynamicTranslateTimer = setTimeout(function() {
@@ -461,29 +400,21 @@ internal fun injectTranslateScript(webView: android.webkit.WebView, targetLangua
                         }, 800);
                     }
                 });
-                
-                dynamicObserver.observe(document.body, { childList: true, subtree: true });
-                
-                // 30
-                setTimeout(function() {
-                    if (dynamicObserver) {
-                        dynamicObserver.disconnect();
-                        dynamicObserver = null;
-                    }
-                }, 30000);
+
+                var dynamicObserverTarget = document.body || document.documentElement;
+                if (dynamicObserverTarget instanceof Node) {
+                    dynamicObserver.observe(dynamicObserverTarget, { childList: true, subtree: true });
+                }
             }
-            
-            // ═════════════════════════════════════════
-            // &
-            // ═════════════════════════════════════════
+
             setTimeout(function() {
                 translatePage().then(function() {
                     startDynamicObserver();
                 });
             }, 1500);
         })();
-    """.trimIndent()
-    
-    webView.evaluateJavascript(translateScript, null)
-}
+""".trimIndent()
 
+internal fun injectTranslateScript(webView: android.webkit.WebView, targetLanguage: String, showButton: Boolean) {
+    webView.evaluateJavascript(translatePageScript(targetLanguage, showButton), null)
+}

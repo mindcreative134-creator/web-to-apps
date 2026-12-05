@@ -1,57 +1,25 @@
 package com.webtoapp.core.extension
 
-/**
- * Chrome Extension Mobile Compatibility Layer
- *
- * in Chrome extension .
- *
- * .
- * - extension extension as in Chrome in.
- * - in.
- * - not extension .
- * - use not extension.
- *
- * .
- * 1.
- * 2. CSS.
- * 3.
- * 4. single.
- * 5. Hover manage.
- * 6. Tooltip.
- * 7.
- * 8. /.
- * 9. SPA pushState/replaceState intercept.
- * 10. Viewport.
- * 11. API Shim.
- * 12. / fixscroll lockoverscroll-webkit-overflow-scrolling.
- * 13.
- * 14.
- *
- * when DOCUMENT_START extension.
- */
 object ChromeExtensionMobileCompat {
 
-    /**
-     * CSS + JS.
-     * in DOCUMENT_START when extension.
-     */
     fun generateCompatScript(): String = """
 (function() {
     'use strict';
-    
-    // ===== =====.
+
+    // ===== 防止重复注入 =====
     if (window.__WTA_MOBILE_COMPAT__) return;
     window.__WTA_MOBILE_COMPAT__ = true;
-    
-    // not UA use.
+
+    // ==================== 0. 设备检测 ====================
+    // 不依赖 UA（因为可能已设置桌面 UA），改用触摸能力检测
     var isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
     var isSmallScreen = (screen.width <= 1024) || (screen.height <= 1024);
     var isMobileDevice = isTouchDevice && isSmallScreen;
-    
-    // not is not.
+
+    // 如果不是移动设备，不需要兼容层
     if (!isTouchDevice) return;
-    
-    // use.
+
+    // 导出设备信息供其他脚本使用
     window.__WTA_DEVICE__ = {
         isTouchDevice: isTouchDevice,
         isSmallScreen: isSmallScreen,
@@ -62,17 +30,18 @@ object ChromeExtensionMobileCompat {
         safeAreaTop: 0,
         safeAreaBottom: 0
     };
-    
+
+    // ==================== 1. CSS 桌面模拟层 ====================
     (function injectCompatCSS() {
         var css = [
-            // --- ---.
-            // extension.
+            // --- 视口约束 ---
+            // 防止扩展注入的元素导致水平滚动
             'html, body { overflow-x: hidden !important; max-width: 100vw !important; }',
-            
-            // extension to.
+
+            // 扩展注入的元素：约束到视口
             '[data-wta-ext] { max-width: 100vw !important; box-sizing: border-box !important; }',
-            
-            // extension fixed .
+
+            // 扩展注入的 fixed 定位弹出层：移动端自适应
             '[data-wta-ext] [style*="position: fixed"], [data-wta-ext] [style*="position:fixed"] {',
             '  max-width: 100vw !important;',
             '  max-height: 100vh !important;',
@@ -80,26 +49,26 @@ object ChromeExtensionMobileCompat {
             '  overflow: auto !important;',
             '  -webkit-overflow-scrolling: touch !important;',
             '}',
-            
-            // --- ---.
-            // can small WCAG 2.5.5.
+
+            // --- 触摸目标 ---
+            // 确保可交互元素的最小触摸目标（WCAG 2.5.5）
             '[data-wta-ext] button, [data-wta-ext] a, [data-wta-ext] [role="button"],',
             '[data-wta-ext] input[type="checkbox"], [data-wta-ext] input[type="radio"],',
             '[data-wta-ext] select, [data-wta-ext] [tabindex] {',
             '  min-width: 36px; min-height: 36px;',
             '}',
-            
-            // --- ---.
-            // extension can in can.
+
+            // --- 滚动条 ---
+            // 桌面扩展可能自定义滚动条样式，确保在移动端可见
             '[data-wta-ext] ::-webkit-scrollbar { width: 4px !important; height: 4px !important; }',
             '[data-wta-ext] ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.3) !important; border-radius: 2px !important; }',
             '[data-wta-ext] ::-webkit-scrollbar-track { background: transparent !important; }',
-            
-            // --- ---.
-            // extension UI.
+
+            // --- 双击缩放抑制 ---
+            // 防止扩展 UI 上的快速操作触发浏览器双击缩放
             '[data-wta-ext] { touch-action: manipulation; }',
-            
-            // --- Tooltip ---.
+
+            // --- Tooltip 容器 ---
             '#__wta_tooltip__ {',
             '  position: fixed; z-index: 2147483645; pointer-events: none;',
             '  background: rgba(30,30,30,0.92); color: #fff; border-radius: 6px;',
@@ -108,9 +77,9 @@ object ChromeExtensionMobileCompat {
             '  transition: opacity 0.15s; box-shadow: 0 2px 8px rgba(0,0,0,0.25);',
             '}',
             '#__wta_tooltip__.visible { opacity: 1; }',
-            
+
             // --- Safe Area ---
-            // Supports /.
+            // 支持刘海屏/圆角屏
             '[data-wta-ext] [style*="position: fixed"][style*="bottom: 0"],',
             '[data-wta-ext] [style*="position:fixed"][style*="bottom:0"] {',
             '  padding-bottom: env(safe-area-inset-bottom, 0px) !important;',
@@ -119,41 +88,45 @@ object ChromeExtensionMobileCompat {
             '[data-wta-ext] [style*="position:fixed"][style*="top:0"] {',
             '  padding-top: env(safe-area-inset-top, 0px) !important;',
             '}',
-            
-            // --- ---.
-            // extension UI in.
+
+            // --- 文本选择 ---
+            // 防止扩展 UI 中误触发文本选择
             '[data-wta-ext] button, [data-wta-ext] [role="button"] {',
             '  -webkit-user-select: none; user-select: none;',
             '}'
         ].join('\n');
-        
+
         var style = document.createElement('style');
         style.id = '__wta_mobile_compat_css__';
         style.textContent = css;
-        
+
         function ensureStyle() {
             if (!document.getElementById('__wta_mobile_compat_css__')) {
                 (document.head || document.documentElement).appendChild(style);
             }
         }
-        
+
         if (document.head) {
             ensureStyle();
         } else {
             var obs = new MutationObserver(function() {
                 if (document.head) { ensureStyle(); obs.disconnect(); }
             });
-            obs.observe(document.documentElement || document, { childList: true, subtree: true });
+            var obsTarget = document.documentElement || document.body;
+            if (obsTarget instanceof Node) {
+                obs.observe(obsTarget, { childList: true, subtree: true });
+            }
         }
     })();
-    
-    // extension mouse/pointer touch .
-    // touchmouse+pointer .
+
+    // ==================== 2. 完整指针事件桥 ====================
+    // 桌面扩展依赖 mouse/pointer 事件，移动端只有 touch 事件。
+    // 此桥完整映射 touch→mouse+pointer 事件链。
     (function patchPointerEvents() {
         var lastTouchTarget = null;
         var activeTouchId = null;
-        
-        // .
+
+        // 创建合成鼠标事件，携带正确的坐标
         function syntheticMouse(type, touch, target, bubbles) {
             try {
                 return new MouseEvent(type, {
@@ -169,7 +142,8 @@ object ChromeExtensionMobileCompat {
                 });
             } catch(e) { return null; }
         }
-        
+
+        // 创建合成指针事件
         function syntheticPointer(type, touch, target, isPrimary) {
             try {
                 return new PointerEvent(type, {
@@ -189,30 +163,31 @@ object ChromeExtensionMobileCompat {
                 });
             } catch(e) { return null; }
         }
-        
+
         function dispatch(target, event) {
             if (target && event) {
                 try { target.dispatchEvent(event); } catch(e) { /* dispatch failed */ }
             }
         }
-        
+
         document.addEventListener('touchstart', function(e) {
-            if (activeTouchId !== null) return; // Note.
+            if (activeTouchId !== null) return; // 只跟踪第一个触点
             var touch = e.changedTouches[0];
             if (!touch) return;
             activeTouchId = touch.identifier;
             var target = e.target;
-            
+
+            // 离开上一个元素
             if (lastTouchTarget && lastTouchTarget !== target) {
                 dispatch(lastTouchTarget, syntheticPointer('pointerout', touch, lastTouchTarget));
                 dispatch(lastTouchTarget, syntheticPointer('pointerleave', touch, lastTouchTarget));
                 dispatch(lastTouchTarget, syntheticMouse('mouseout', touch, lastTouchTarget, true));
                 dispatch(lastTouchTarget, syntheticMouse('mouseleave', touch, lastTouchTarget, false));
             }
-            
+
             lastTouchTarget = target;
-            
-            // + by.
+
+            // 进入+按下
             dispatch(target, syntheticPointer('pointerover', touch, target));
             dispatch(target, syntheticPointer('pointerenter', touch, target));
             dispatch(target, syntheticPointer('pointerdown', touch, target));
@@ -220,7 +195,7 @@ object ChromeExtensionMobileCompat {
             dispatch(target, syntheticMouse('mouseenter', touch, target, false));
             dispatch(target, syntheticMouse('mousedown', touch, target));
         }, { passive: true, capture: true });
-        
+
         document.addEventListener('touchmove', function(e) {
             var touch = null;
             for (var i = 0; i < e.changedTouches.length; i++) {
@@ -230,11 +205,11 @@ object ChromeExtensionMobileCompat {
             }
             if (!touch) return;
             var target = document.elementFromPoint(touch.clientX, touch.clientY) || lastTouchTarget;
-            
+
             dispatch(target, syntheticPointer('pointermove', touch, target));
             dispatch(target, syntheticMouse('mousemove', touch, target));
-            
-            // to.
+
+            // 如果移动到了新元素
             if (target !== lastTouchTarget) {
                 if (lastTouchTarget) {
                     dispatch(lastTouchTarget, syntheticMouse('mouseout', touch, lastTouchTarget, true));
@@ -245,7 +220,7 @@ object ChromeExtensionMobileCompat {
                 lastTouchTarget = target;
             }
         }, { passive: true, capture: true });
-        
+
         document.addEventListener('touchend', function(e) {
             var touch = null;
             for (var i = 0; i < e.changedTouches.length; i++) {
@@ -256,12 +231,12 @@ object ChromeExtensionMobileCompat {
             if (!touch) return;
             activeTouchId = null;
             var target = lastTouchTarget || e.target;
-            
-            // Release.
+
+            // 释放
             dispatch(target, syntheticPointer('pointerup', touch, target));
             dispatch(target, syntheticMouse('mouseup', touch, target));
-            
-            // hover.
+
+            // 延迟清除 hover 状态
             var hoverTarget = target;
             setTimeout(function() {
                 dispatch(hoverTarget, syntheticPointer('pointerout', touch, hoverTarget));
@@ -271,7 +246,7 @@ object ChromeExtensionMobileCompat {
                 if (lastTouchTarget === hoverTarget) lastTouchTarget = null;
             }, 300);
         }, { passive: true, capture: true });
-        
+
         document.addEventListener('touchcancel', function(e) {
             activeTouchId = null;
             if (lastTouchTarget) {
@@ -282,22 +257,23 @@ object ChromeExtensionMobileCompat {
             }
         }, { passive: true, capture: true });
     })();
-    
-    // contextmenu by 500ms.
+
+    // ==================== 3. 右键菜单桥 ====================
+    // 桌面：右键触发 contextmenu → 移动端：长按 500ms 触发
     (function patchContextMenu() {
         var longPressTimer = null;
         var longPressTarget = null;
         var LONG_PRESS_MS = 500;
         var startX = 0, startY = 0;
         var MOVE_THRESHOLD = 10;
-        
+
         document.addEventListener('touchstart', function(e) {
             var touch = e.touches[0];
             if (!touch) return;
             startX = touch.clientX;
             startY = touch.clientY;
             longPressTarget = e.target;
-            
+
             longPressTimer = setTimeout(function() {
                 if (longPressTarget) {
                     try {
@@ -313,7 +289,7 @@ object ChromeExtensionMobileCompat {
                 longPressTimer = null;
             }, LONG_PRESS_MS);
         }, { passive: true, capture: false });
-        
+
         document.addEventListener('touchmove', function(e) {
             if (longPressTimer) {
                 var touch = e.touches[0];
@@ -324,21 +300,22 @@ object ChromeExtensionMobileCompat {
                 }
             }
         }, { passive: true, capture: false });
-        
+
         document.addEventListener('touchend', function() {
             if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
         }, { passive: true, capture: false });
-        
+
         document.addEventListener('touchcancel', function() {
             if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
         }, { passive: true, capture: false });
     })();
-    
-    // hover title by tooltip.
+
+    // ==================== 4. Tooltip 桥 ====================
+    // 桌面：hover 显示 title 属性 → 移动端：长按显示 tooltip
     (function patchTooltips() {
         var tooltipEl = null;
         var tooltipTimer = null;
-        
+
         function getTooltip() {
             if (!tooltipEl) {
                 tooltipEl = document.createElement('div');
@@ -346,12 +323,12 @@ object ChromeExtensionMobileCompat {
             }
             return tooltipEl;
         }
-        
+
         function showTooltip(text, x, y) {
             var tip = getTooltip();
             tip.textContent = text;
             if (!tip.parentNode) document.body.appendChild(tip);
-            // in.
+            // 定位：显示在触摸点上方
             var tipWidth = 260;
             var left = Math.max(8, Math.min(x - tipWidth / 2, window.innerWidth - tipWidth - 8));
             var top = Math.max(8, y - 50);
@@ -359,20 +336,20 @@ object ChromeExtensionMobileCompat {
             tip.style.top = top + 'px';
             tip.classList.add('visible');
         }
-        
+
         function hideTooltip() {
             if (tooltipEl) {
                 tooltipEl.classList.remove('visible');
             }
         }
-        
+
         document.addEventListener('touchstart', function(e) {
             hideTooltip();
             var target = e.target;
             var touch = e.touches[0];
             if (!touch) return;
-            
-            // title.
+
+            // 查找带 title 的最近祖先
             var el = target;
             var title = '';
             while (el && el !== document.body) {
@@ -381,34 +358,35 @@ object ChromeExtensionMobileCompat {
                 el = el.parentElement;
             }
             if (!title) return;
-            
+
             var tx = touch.clientX, ty = touch.clientY;
             tooltipTimer = setTimeout(function() {
                 showTooltip(title, tx, ty);
             }, 600);
         }, { passive: true, capture: true });
-        
+
         document.addEventListener('touchmove', function() {
             if (tooltipTimer) { clearTimeout(tooltipTimer); tooltipTimer = null; }
         }, { passive: true, capture: true });
-        
+
         document.addEventListener('touchend', function() {
             if (tooltipTimer) { clearTimeout(tooltipTimer); tooltipTimer = null; }
             setTimeout(hideTooltip, 1500);
         }, { passive: true, capture: true });
     })();
-    
-    // .
+
+    // ==================== 5. 拖放桥 ====================
+    // 桌面拖放 → 移动端触摸拖动
     (function patchDragDrop() {
         var dragSource = null;
         var dragData = {};
         var isDragging = false;
         var DRAG_THRESHOLD = 10;
         var startX = 0, startY = 0;
-        
+
         document.addEventListener('touchstart', function(e) {
             var target = e.target;
-            // draggable use.
+            // 只对 draggable 元素启用
             var draggable = target.closest('[draggable="true"]');
             if (!draggable) return;
             var touch = e.touches[0];
@@ -419,15 +397,16 @@ object ChromeExtensionMobileCompat {
             isDragging = false;
             dragData = {};
         }, { passive: true, capture: false });
-        
+
         document.addEventListener('touchmove', function(e) {
             if (!dragSource) return;
             var touch = e.touches[0];
             if (!touch) return;
             var dx = touch.clientX - startX, dy = touch.clientY - startY;
-            
+
             if (!isDragging && (Math.abs(dx) > DRAG_THRESHOLD || Math.abs(dy) > DRAG_THRESHOLD)) {
                 isDragging = true;
+                // 开始拖动
                 try {
                     var dtStub = {
                         setData: function(t,v) { dragData[t] = v; },
@@ -446,7 +425,7 @@ object ChromeExtensionMobileCompat {
                     dragSource.dispatchEvent(ce);
                 }
             }
-            
+
             if (isDragging) {
                 var dropTarget = document.elementFromPoint(touch.clientX, touch.clientY);
                 if (dropTarget) {
@@ -459,7 +438,7 @@ object ChromeExtensionMobileCompat {
                 }
             }
         }, { passive: false, capture: false });
-        
+
         document.addEventListener('touchend', function(e) {
             if (isDragging && dragSource) {
                 var touch = e.changedTouches[0];
@@ -481,13 +460,14 @@ object ChromeExtensionMobileCompat {
             dragData = {};
         }, { passive: true, capture: false });
     })();
-    
-    // window resize.
+
+    // ==================== 6. 窗口/方向变化桥 ====================
+    // 移动端方向变化 → 桌面的 window resize 事件
     (function patchResizeEvents() {
         var lastWidth = window.innerWidth;
         var lastHeight = window.innerHeight;
-        
-        // observe orientationchange and resize.
+
+        // 监听 orientationchange 并派发 resize
         window.addEventListener('orientationchange', function() {
             setTimeout(function() {
                 if (window.innerWidth !== lastWidth || window.innerHeight !== lastHeight) {
@@ -497,10 +477,10 @@ object ChromeExtensionMobileCompat {
                         window.dispatchEvent(new Event('resize'));
                     } catch(e) { /* resize dispatch failed */ }
                 }
-            }, 200); // Note.
+            }, 200); // 延迟等待方向变化完成
         });
-        
-        // resize.
+
+        // 视觉视口 resize 也通知（处理虚拟键盘弹出）
         if (window.visualViewport) {
             window.visualViewport.addEventListener('resize', function() {
                 try {
@@ -516,11 +496,12 @@ object ChromeExtensionMobileCompat {
             });
         }
     })();
-    
+
+    // ==================== 7. SPA 导航事件 ====================
     (function patchSPANavigation() {
         var _pushState = history.pushState;
         var _replaceState = history.replaceState;
-        
+
         function dispatchUrlChange(method, url) {
             try {
                 window.dispatchEvent(new CustomEvent('wta:urlchange', {
@@ -531,20 +512,21 @@ object ChromeExtensionMobileCompat {
                 }, 0);
             } catch(e) { /* URL change dispatch failed */ }
         }
-        
+
         history.pushState = function(state, title, url) {
             var result = _pushState.apply(this, arguments);
             dispatchUrlChange('pushState', url ? new URL(url, location.href).href : location.href);
             return result;
         };
-        
+
         history.replaceState = function(state, title, url) {
             var result = _replaceState.apply(this, arguments);
             dispatchUrlChange('replaceState', url ? new URL(url, location.href).href : location.href);
             return result;
         };
     })();
-    
+
+    // ==================== 8. Viewport 保护 ====================
     (function protectViewport() {
         var locked = false;
         var obs = new MutationObserver(function(mutations) {
@@ -560,47 +542,51 @@ object ChromeExtensionMobileCompat {
                 }
             }
         });
-        
+
         function lock() {
             if (document.querySelector('meta[name="viewport"]')) {
                 locked = true;
-                obs.observe(document.head || document.documentElement, { childList: true, subtree: true });
+                var obsTarget = document.head || document.documentElement || document.body;
+                if (obsTarget instanceof Node) {
+                    obs.observe(obsTarget, { childList: true, subtree: true });
+                }
             }
         }
-        
+
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', lock);
         } else { lock(); }
     })();
-    
+
+    // ==================== 9. 桌面 API Shim ====================
     (function shimDesktopAPIs() {
-        // --- matchMedia: as ---.
-        // extension use hover/pointer is hover UI.
-        // as hover UI can use .
+        // --- matchMedia: 假装为桌面设备 ---
+        // 扩展用 hover/pointer 媒体查询检测桌面端，决定是否显示 hover UI。
+        // 我们假装为桌面，配合触摸事件桥让 hover UI 实际可用。
         var _matchMedia = window.matchMedia;
         if (_matchMedia) {
             window.matchMedia = function(query) {
                 var result = _matchMedia.call(window, query);
-                
-                // hover: hover true.
+
+                // hover: hover → true（我们的触摸桥让 hover 可用）
                 if (/\(hover:\s*hover\)/.test(query) && !result.matches) {
                     return Object.create(result, {
                         matches: { get: function() { return true; } }
                     });
                 }
-                // hover: none false
+                // hover: none → false
                 if (/\(hover:\s*none\)/.test(query) && result.matches) {
                     return Object.create(result, {
                         matches: { get: function() { return false; } }
                     });
                 }
-                // pointer: fine true
+                // pointer: fine → true
                 if (/\(pointer:\s*fine\)/.test(query) && !result.matches) {
                     return Object.create(result, {
                         matches: { get: function() { return true; } }
                     });
                 }
-                // pointer: coarse false
+                // pointer: coarse → false
                 if (/\(pointer:\s*coarse\)/.test(query) && result.matches) {
                     return Object.create(result, {
                         matches: { get: function() { return false; } }
@@ -609,7 +595,7 @@ object ChromeExtensionMobileCompat {
                 return result;
             };
         }
-        
+
         // --- requestIdleCallback polyfill ---
         if (typeof window.requestIdleCallback !== 'function') {
             window.requestIdleCallback = function(cb, opts) {
@@ -623,9 +609,9 @@ object ChromeExtensionMobileCompat {
             };
             window.cancelIdleCallback = function(id) { clearTimeout(id); };
         }
-        
+
         // --- navigator.userAgentData shim ---
-        // extension use navigator.userAgentData.
+        // 部分扩展使用 navigator.userAgentData 检测平台
         if (!navigator.userAgentData) {
             try {
                 Object.defineProperty(navigator, 'userAgentData', {
@@ -635,7 +621,7 @@ object ChromeExtensionMobileCompat {
                             { brand: 'Google Chrome', version: '120' },
                             { brand: 'Not_A Brand', version: '8' }
                         ],
-                        mobile: false, // Note.
+                        mobile: false, // 假装桌面
                         platform: 'Windows',
                         getHighEntropyValues: function(hints) {
                             return Promise.resolve({
@@ -654,8 +640,8 @@ object ChromeExtensionMobileCompat {
                 });
             } catch(e) { /* userAgentData override failed */ }
         }
-        
-        // --- ---.
+
+        // --- 设备信息辅助 ---
         if (!window.__WTA_VIEWPORT_INFO__) {
             Object.defineProperty(window, '__WTA_VIEWPORT_INFO__', {
                 value: {
@@ -667,10 +653,11 @@ object ChromeExtensionMobileCompat {
             });
         }
     })();
-    
+
+    // ==================== 10. 滚动/溢出修复 ====================
     (function fixScrolling() {
         var bodyObserver = null;
-        
+
         function watchBody() {
             if (!document.body || bodyObserver) return;
             var lastOverflow = '';
@@ -681,12 +668,14 @@ object ChromeExtensionMobileCompat {
                 }
                 lastOverflow = cur;
             });
-            bodyObserver.observe(document.body, { attributes: true, attributeFilter: ['style'] });
+            if (document.body instanceof Node) {
+                bodyObserver.observe(document.body, { attributes: true, attributeFilter: ['style'] });
+            }
         }
-        
+
         if (document.body) { watchBody(); }
         else { document.addEventListener('DOMContentLoaded', watchBody); }
-        
+
         window.__WTA_RESTORE_SCROLL__ = function() {
             if (document.body) {
                 var orig = document.body.getAttribute('data-wta-original-overflow') || '';
@@ -694,8 +683,8 @@ object ChromeExtensionMobileCompat {
                 document.body.removeAttribute('data-wta-original-overflow');
             }
         };
-        
-        // extension wheel to body.
+
+        // 防止扩展弹出层的 wheel 事件泄漏到 body
         document.addEventListener('wheel', function(e) {
             var el = e.target;
             while (el && el !== document.body) {
@@ -703,7 +692,7 @@ object ChromeExtensionMobileCompat {
                     var s = window.getComputedStyle(el);
                     if (s.overflow === 'auto' || s.overflow === 'scroll' ||
                         s.overflowY === 'auto' || s.overflowY === 'scroll') {
-                        // in extension Check is to.
+                        // 在扩展弹出层内，检查是否到达滚动边界
                         var atTop = el.scrollTop <= 0 && e.deltaY < 0;
                         var atBottom = (el.scrollTop + el.clientHeight >= el.scrollHeight - 1) && e.deltaY > 0;
                         if (atTop || atBottom) {
@@ -716,20 +705,21 @@ object ChromeExtensionMobileCompat {
             }
         }, { passive: false });
     })();
-    
-    // when viewport fixed can.
+
+    // ==================== 11. 虚拟键盘适配 ====================
+    // 虚拟键盘弹出时 viewport 高度变化，fixed 定位元素可能偏移
     (function patchVirtualKeyboard() {
         if (!window.visualViewport) return;
-        
+
         var initialHeight = window.visualViewport.height;
         var keyboardVisible = false;
-        
+
         window.visualViewport.addEventListener('resize', function() {
             var currentHeight = window.visualViewport.height;
             var heightDiff = initialHeight - currentHeight;
             var wasVisible = keyboardVisible;
-            keyboardVisible = heightDiff > 100; // px.
-            
+            keyboardVisible = heightDiff > 100; // 键盘通常 > 100px
+
             if (keyboardVisible !== wasVisible) {
                 try {
                     window.dispatchEvent(new CustomEvent('wta:keyboard', {
@@ -740,8 +730,8 @@ object ChromeExtensionMobileCompat {
                         }
                     }));
                 } catch(e) { /* keyboard event dispatch failed */ }
-                
-                // extension fixed .
+
+                // 调整扩展的 fixed 底部元素，避免被键盘遮挡
                 document.documentElement.style.setProperty(
                     '--wta-keyboard-height',
                     keyboardVisible ? heightDiff + 'px' : '0px'
@@ -749,13 +739,14 @@ object ChromeExtensionMobileCompat {
             }
         });
     })();
-    
-    // extension use dblclick .
+
+    // ==================== 12. 双击事件桥 ====================
+    // 某些扩展使用 dblclick 事件，移动端需要模拟
     (function patchDblClick() {
         var lastTapTime = 0;
         var lastTapTarget = null;
         var DOUBLE_TAP_MS = 300;
-        
+
         document.addEventListener('touchend', function(e) {
             var now = Date.now();
             var target = e.target;
@@ -777,12 +768,13 @@ object ChromeExtensionMobileCompat {
             }
         }, { passive: true, capture: true });
     })();
-    
-    // extension can observe wheel .
-    // as wheel.
+
+    // ==================== 13. 滚轮事件模拟 ====================
+    // 桌面扩展可能监听 wheel 事件（如自定义滚动），移动端没有滚轮
+    // 将两指捏合缩放手势映射为 wheel 事件（ctrl+wheel = zoom 是桌面惯例）
     (function patchWheelEvents() {
         var lastScale = 1;
-        
+
         document.addEventListener('touchstart', function(e) {
             if (e.touches.length === 2) {
                 var dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -790,7 +782,7 @@ object ChromeExtensionMobileCompat {
                 lastScale = Math.sqrt(dx * dx + dy * dy);
             }
         }, { passive: true });
-        
+
         document.addEventListener('touchmove', function(e) {
             if (e.touches.length === 2) {
                 var dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -798,11 +790,11 @@ object ChromeExtensionMobileCompat {
                 var scale = Math.sqrt(dx * dx + dy * dy);
                 var delta = lastScale - scale;
                 lastScale = scale;
-                
+
                 var cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
                 var cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
                 var target = document.elementFromPoint(cx, cy) || document.body;
-                
+
                 try {
                     target.dispatchEvent(new WheelEvent('wheel', {
                         bubbles: true, cancelable: true,
@@ -814,29 +806,20 @@ object ChromeExtensionMobileCompat {
             }
         }, { passive: true });
     })();
-    
+
 })();
 """.trimIndent()
 
-    /**
-     * extension Popup.
-     *
-     * extension popup.html when in in onClick .
-     * when JS bridge popup WebView.
-     *
-     * @param extensionId extension ID.
-     * @param popupPath popup.html.
-     * @return in use onClick.
-     */
-    fun getPopupOnClickScript(extensionId: String, popupPath: String): String {
+    fun getPopupOnClickScript(extensionId: String, popupPath: String, token: String = ""): String {
         val safeExtId = extensionId.replace("'", "\\'")
         val safePath = popupPath.replace("'", "\\'")
+        val safeToken = token.replace("'", "\\'")
         return """
             function() {
                 if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.openPopup === 'function') {
-                    WtaExtBridge.openPopup('$safeExtId', '$safePath');
+                    WtaExtBridge.openPopup('$safeExtId', '$safeToken', '$safePath');
                 } else {
-                    // Fallback: in iframe in popup.
+                    // Fallback: 在面板 iframe 中加载 popup
                     var url = 'chrome-extension://$safeExtId/$safePath';
                     console.log('[WTA] Opening popup: ' + url);
                 }

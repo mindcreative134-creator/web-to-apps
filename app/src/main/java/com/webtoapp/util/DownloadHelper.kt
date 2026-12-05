@@ -1,79 +1,76 @@
 package com.webtoapp.util
 
 import android.app.DownloadManager
+import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
+import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.documentfile.provider.DocumentFile
 import com.webtoapp.core.logging.AppLogger
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.core.webview.DocumentDownloadPolicy
+import com.webtoapp.core.webview.WebDownloadReferrer
+import com.webtoapp.data.model.DownloadLocationMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.io.UnsupportedEncodingException
 import java.net.URLDecoder
 
-/**
- * Download helper
- */
 object DownloadHelper {
-    
+
     private const val TAG = "DownloadHelper"
-    
-    // Download
-    private const val MAX_RETRY_COUNT = 3
-    private const val RETRY_DELAY_MS = 1000L
+
+    private const val COPY_BUFFER_SIZE = 64 * 1024
     private val DOWNLOAD_ALLOWED_SCHEMES = setOf("http", "https")
-    
-    // Pre-compiled regex for Content-Disposition parsing (avoid Pattern.compile per call)
+
     private val RFC5987_REGEX = Regex("""filename\*\s*=\s*([^']*)'([^']*)'(.+)""", RegexOption.IGNORE_CASE)
     private val QUOTED_FILENAME_REGEX = Regex("""filename\s*=\s*"([^"]+)""""", RegexOption.IGNORE_CASE)
     private val UNQUOTED_FILENAME_REGEX = Regex("""filename\s*=\s*([^;\s]+)""", RegexOption.IGNORE_CASE)
-    
-    // Note.
-    private val retryCountMap = mutableMapOf<String, Int>()
-    
-    /**
-     * Content-Disposition URL
-     * Priority:Content-Disposition > URL >
-     */
+
+    private val downloadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     fun parseFileName(url: String, contentDisposition: String?, mimeType: String?): String {
         var fileName: String? = null
-        
-        // 1. Content-Disposition
+
         if (!contentDisposition.isNullOrBlank()) {
             fileName = parseContentDisposition(contentDisposition)
         }
-        
-        // 2. URL
+
         if (fileName.isNullOrBlank()) {
             fileName = parseFileNameFromUrl(url)
         }
-        
-        // 3.
+
         if (fileName.isNullOrBlank()) {
             fileName = URLUtil.guessFileName(url, contentDisposition, mimeType) ?: "download"
         }
-        
-        // 4.
+
         fileName = ensureExtension(fileName, mimeType)
-        
-        return fileName
+
+        return fileName.substringAfterLast('/').substringAfterLast('\\')
+            .takeUnless { it.isBlank() || it == "." || it == ".." } ?: "download"
     }
-    
-    /**
-     * Content-Disposition
-     * ：
-     * - filename="xxx.pdf"
-     * - filename=xxx.pdf
-     * - filename*=UTF-8''xxx.pdf (RFC 5987)
-     * - filename*=utf-8'zh-CN'xxx.pdf
-     */
+
     private fun parseContentDisposition(contentDisposition: String): String? {
-        // RFC 5987 (filename*=)
+
         RFC5987_REGEX.find(contentDisposition)?.let { match ->
             val encoding = match.groupValues[1].ifBlank { "UTF-8" }
             val encodedName = match.groupValues[3]
@@ -81,92 +78,78 @@ object DownloadHelper {
                 try {
                     return URLDecoder.decode(encodedName, encoding)
                 } catch (e: UnsupportedEncodingException) {
-                    // ，
+
                 }
             }
         }
-        
-        // filename="xxx"
+
         QUOTED_FILENAME_REGEX.find(contentDisposition)?.let { match ->
             val name = match.groupValues[1]
             if (name.isNotBlank()) {
                 return decodeFileName(name)
             }
         }
-        
-        // filename=xxx
+
         UNQUOTED_FILENAME_REGEX.find(contentDisposition)?.let { match ->
             val name = match.groupValues[1]
             if (name.isNotBlank()) {
                 return decodeFileName(name)
             }
         }
-        
+
         return null
     }
-    
-    /**
-     * （ URL ）
-     */
+
     private fun decodeFileName(name: String): String {
         var decoded = name
         try {
-            // URL
+
             if (name.contains("%")) {
                 decoded = URLDecoder.decode(name, "UTF-8")
             }
         } catch (e: Exception) {
-            // Note.
+
         }
-        // Note.
+
         return decoded.trim().removeSurrounding("\"").removeSurrounding("'")
     }
-    
-    /**
-     * URL
-     */
+
     private fun parseFileNameFromUrl(url: String): String? {
         try {
             val uri = Uri.parse(url)
             val path = uri.path ?: return null
-            
-            // Get
+
             val lastSegment = path.substringAfterLast('/')
             if (lastSegment.isBlank()) return null
-            
-            // Check（）
+
             if (lastSegment.contains('.') && !lastSegment.startsWith('.')) {
                 val decoded = try {
                     URLDecoder.decode(lastSegment, "UTF-8")
                 } catch (e: Exception) {
                     lastSegment
                 }
-                // Filter
+
                 if (decoded.length <= 255 && !decoded.contains('?') && !decoded.contains('&')) {
                     return decoded
                 }
             }
         } catch (e: Exception) {
-            // Note.
+
         }
         return null
     }
-    
-    /**
-     * Note.
-     */
+
     private fun ensureExtension(fileName: String, mimeType: String?): String {
-        // ，
+
         val lastDot = fileName.lastIndexOf('.')
         if (lastDot > 0 && lastDot < fileName.length - 1) {
             val ext = fileName.substring(lastDot + 1).lowercase()
-            // Check（ bin ）
+
             if (ext.length in 2..5 && ext != "bin") {
                 return fileName
             }
         }
-        
-        // MIME
+
         if (!mimeType.isNullOrBlank()) {
             val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
             if (!ext.isNullOrBlank()) {
@@ -174,265 +157,296 @@ object DownloadHelper {
                 return "$baseName.$ext"
             }
         }
-        
+
         return fileName
     }
-    
-    /**
-     * Note.
-     */
-    enum class DownloadMethod {
-        DOWNLOAD_MANAGER,  // Note.
-        BROWSER           // Note.
-    }
-    
-    /**
-     * Note.
-     * @param context parameter
-     * @param url parameter
-     * @param userAgent User-Agent
-     * @param contentDisposition parameter
-     * @param mimeType parameter
-     * @param contentLength parameter
-     * @param method parameter
-     * @param showEnhancedNotification parameter
-     * @param saveToGallery parameter
-     * @param scope parameter
-     * @param onBlobDownload parameter
-     */
+
     fun handleDownload(
         context: Context,
         url: String,
         userAgent: String,
         contentDisposition: String,
         mimeType: String,
-        contentLength: Long,
-        method: DownloadMethod = DownloadMethod.DOWNLOAD_MANAGER,
+        referrer: String? = null,
         showEnhancedNotification: Boolean = true,
         saveToGallery: Boolean = true,
-        scope: CoroutineScope? = null,
-        onBlobDownload: ((blobUrl: String, filename: String) -> Unit)? = null
+        onBlobDownload: ((blobUrl: String, filename: String) -> Unit)? = null,
+        downloadLocationMode: DownloadLocationMode = DownloadLocationMode.SYSTEM_DOWNLOAD,
+        customDownloadDirUri: String = "",
+        albumName: String = ""
     ) {
-        // Check Blob URL（blob: DownloadManager ）
-        if (url.startsWith("blob:")) {
-            val filename = parseFileName(url, contentDisposition, mimeType)
+        if (url.startsWith("blob:") || url.startsWith("data:")) {
             if (onBlobDownload != null) {
-                Toast.makeText(context, AppStringsProvider.current().blobDownloadProcessing, Toast.LENGTH_SHORT).show()
-                onBlobDownload(url, filename)
+                Toast.makeText(context, Strings.blobDownloadProcessing, Toast.LENGTH_SHORT).show()
+                onBlobDownload(url, parseFileName(url, contentDisposition, mimeType))
             } else {
-                // ，
-                Toast.makeText(context, AppStringsProvider.current().blobDownloadFailed, Toast.LENGTH_SHORT).show()
-            }
-            return
-        }
-        
-        // Check Data URL
-        if (url.startsWith("data:")) {
-            val filename = parseFileName(url, contentDisposition, mimeType)
-            if (onBlobDownload != null) {
-                Toast.makeText(context, AppStringsProvider.current().blobDownloadProcessing, Toast.LENGTH_SHORT).show()
-                onBlobDownload(url, filename)
-            } else {
-                Toast.makeText(context, AppStringsProvider.current().blobDownloadFailed, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, Strings.blobDownloadFailed, Toast.LENGTH_SHORT).show()
             }
             return
         }
 
         val safeUrl = sanitizeDownloadUrl(url)
         if (safeUrl.isEmpty()) {
-            AppLogger.w(TAG, "Blocked unsafe download URL: $url")
-            Toast.makeText(context, AppStringsProvider.current().downloadFailed, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, Strings.downloadFailed, Toast.LENGTH_SHORT).show()
             return
         }
-        
+
         val fileName = parseFileName(safeUrl, contentDisposition, mimeType)
-        
-        // Check，， MediaSaver
-        if (saveToGallery && MediaSaver.isMediaFile(mimeType, fileName) && scope != null) {
-            saveMediaToGallery(context, safeUrl, fileName, mimeType, scope)
-            return
+        val initialMime = mimeType.ifBlank {
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(fileName.substringAfterLast('.', "").lowercase())
+                ?: "application/octet-stream"
         }
-        
-        when (method) {
-            DownloadMethod.DOWNLOAD_MANAGER -> {
-                downloadWithManager(context, safeUrl, userAgent, contentDisposition, mimeType, showEnhancedNotification)
-            }
-            DownloadMethod.BROWSER -> {
-                openInBrowser(context, safeUrl)
-            }
+        val download = HttpDownload(safeUrl, userAgent, referrer, fileName, initialMime)
+        val appContext = context.applicationContext
+        val mode = if (downloadLocationMode == DownloadLocationMode.CUSTOM && customDownloadDirUri.isBlank()) {
+            DownloadLocationMode.SYSTEM_DOWNLOAD
+        } else {
+            downloadLocationMode
         }
-    }
-    
-    /**
-     * Note.
-     */
-    private fun saveMediaToGallery(
-        context: Context,
-        url: String,
-        fileName: String,
-        mimeType: String,
-        scope: CoroutineScope
-    ) {
-        val mediaType = MediaSaver.getMediaType(mimeType) ?: MediaSaver.getMediaTypeByExtension(fileName)
-        val notificationManager = DownloadNotificationManager.getInstance(context)
-        val progressNotificationId = notificationManager.showIndeterminateProgress(fileName)
-        
-        val savingMsg = when (mediaType) {
-            MediaSaver.MediaType.IMAGE -> AppStringsProvider.current().savingImageToGallery
-            MediaSaver.MediaType.VIDEO -> AppStringsProvider.current().savingVideoToGallery
-            else -> AppStringsProvider.current().savingToGallery
-        }
-        Toast.makeText(context, savingMsg, Toast.LENGTH_SHORT).show()
-        
-        scope.launch(Dispatchers.Main) {
-            val result = MediaSaver.saveFromUrl(context, url, fileName, mimeType)
-            
-            when (result) {
-                is MediaSaver.SaveResult.Success -> {
-                    val savedMsg = when (mediaType) {
-                        MediaSaver.MediaType.IMAGE -> AppStringsProvider.current().imageSavedToGallery
-                        MediaSaver.MediaType.VIDEO -> AppStringsProvider.current().videoSavedToGallery
-                        else -> AppStringsProvider.current().imageSavedToGallery
-                    }
-                    Toast.makeText(context, savedMsg, Toast.LENGTH_SHORT).show()
-                    
-                    // Show
-                    notificationManager.showMediaSaveComplete(
-                        fileName = fileName,
-                        uri = result.uri,
-                        mimeType = mimeType,
-                        isImage = mediaType == MediaSaver.MediaType.IMAGE,
-                        progressNotificationId = progressNotificationId
-                    )
-                }
-                is MediaSaver.SaveResult.Error -> {
-                    Toast.makeText(context, AppStringsProvider.current().saveFailedWithReason.replace("%s", result.message), Toast.LENGTH_SHORT).show()
-                    notificationManager.showSaveFailed(fileName, result.message, progressNotificationId)
+
+        if (mode == DownloadLocationMode.ASK) {
+            DownloadSavePrompter.prompt(context, fileName, initialMime) { uri ->
+                if (uri == null) {
+                    Toast.makeText(context, Strings.downloadSaveCancelled, Toast.LENGTH_SHORT).show()
+                } else {
+                    downloadInApp(appContext, download, mode, customDownloadDirUri, uri)
                 }
             }
-        }
-    }
-    
-    /**
-     * （）
-     */
-    fun downloadWithManager(
-        context: Context,
-        url: String,
-        userAgent: String,
-        contentDisposition: String,
-        mimeType: String,
-        showEnhancedNotification: Boolean = true,
-        retryOnFailure: Boolean = true
-    ) {
-        val safeUrl = sanitizeDownloadUrl(url)
-        if (safeUrl.isEmpty()) {
-            AppLogger.w(TAG, "Blocked unsafe download URL in downloadWithManager: $url")
-            Toast.makeText(context, AppStringsProvider.current().downloadFailed, Toast.LENGTH_SHORT).show()
             return
         }
 
-        try {
-            // Note.
-            val fileName = parseFileName(safeUrl, contentDisposition, mimeType)
-            val originHeader = buildOriginHeader(safeUrl)
-            
+        val gallery = mode == DownloadLocationMode.SYSTEM_DOWNLOAD &&
+            saveToGallery && MediaSaver.isMediaFile(mimeType, fileName)
+        val cookie = CookieManager.getInstance().getCookie(safeUrl)
+        val network = appContext.getSystemService(ConnectivityManager::class.java)
+        val capabilities = network?.getNetworkCapabilities(network.activeNetwork)
+        val unvalidatedNetwork = capabilities != null &&
+            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        val canSaveDirectly = mode != DownloadLocationMode.SYSTEM_DOWNLOAD ||
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(appContext, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+        val adaptiveHttps = canSaveDirectly && Uri.parse(safeUrl).scheme.equals("https", ignoreCase = true)
+
+        if (adaptiveHttps || gallery || mode == DownloadLocationMode.CUSTOM ||
+            DocumentDownloadPolicy.isLoopbackUrl(safeUrl) || unvalidatedNetwork ||
+            !cookie.isNullOrBlank() || WebDownloadReferrer.containsPageDetails(referrer)
+        ) {
+            downloadInApp(appContext, download, mode, customDownloadDirUri, gallery = gallery, albumName = albumName)
+            return
+        }
+
+        val id = try {
             val request = DownloadManager.Request(Uri.parse(safeUrl)).apply {
-                // SetUser-Agent
-                addRequestHeader("User-Agent", userAgent)
-                
-                // Attach cookies from current WebView session.
-                // Without Cookie header, many authenticated downloads return 401/403.
-                CookieManager.getInstance().getCookie(safeUrl)?.let { cookie ->
-                    if (cookie.isNotBlank()) {
-                        addRequestHeader("Cookie", cookie)
+                if (userAgent.isNotBlank()) addRequestHeader("User-Agent", userAgent)
+                referrer?.let { addRequestHeader("Referer", it) }
+                setNotificationVisibility(
+                    if (showEnhancedNotification && canHideDownloadManagerNotification(appContext)) {
+                        DownloadManager.Request.VISIBILITY_HIDDEN
+                    } else {
+                        DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                    }
+                )
+                setTitle(fileName)
+                setDescription(Strings.downloadingNotificationText)
+                if (mode == DownloadLocationMode.APP_PRIVATE) {
+                    setDestinationInExternalFilesDir(appContext, Environment.DIRECTORY_DOWNLOADS, fileName)
+                } else {
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                }
+                if (initialMime != "application/octet-stream") setMimeType(initialMime)
+            }
+            appContext.getSystemService(DownloadManager::class.java).enqueue(request)
+        } catch (e: RuntimeException) {
+            AppLogger.w(TAG, "System download could not be enqueued", e)
+            downloadInApp(appContext, download, mode, customDownloadDirUri)
+            return
+        }
+
+        if (showEnhancedNotification) DownloadNotificationManager.getInstance(appContext).trackDownload(id, fileName, initialMime)
+        Toast.makeText(context, Strings.startDownload.replace("%s", fileName), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun canHideDownloadManagerNotification(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION") ==
+            PackageManager.PERMISSION_GRANTED
+
+    private data class HttpDownload(
+        val url: String,
+        val userAgent: String,
+        val referrer: String?,
+        val fileName: String,
+        val mimeType: String
+    )
+
+    private data class SavedDownload(val name: String, val path: String, val uri: Uri? = null)
+
+    private fun downloadInApp(
+        context: Context,
+        download: HttpDownload,
+        mode: DownloadLocationMode,
+        customDir: String,
+        chosenUri: Uri? = null,
+        gallery: Boolean = false,
+        albumName: String = ""
+    ) {
+        val notifications = DownloadNotificationManager.getInstance(context)
+        val notificationId = notifications.showIndeterminateProgress(download.fileName)
+        downloadScope.launch {
+            try {
+                val transfer = WebDownloadTransfer(
+                    cookieFor = { CookieManager.getInstance().getCookie(it.toString()) },
+                    statusError = Strings::httpErrorCode,
+                    transferError = Strings.downloadFailed,
+                    log = { AppLogger.d(TAG, "Download $notificationId $it") }
+                )
+                var mime = download.mimeType
+                val saved = transfer.open(download.url, download.userAgent, download.referrer).use { input ->
+                    val serverMime = input.mime
+                    if (mime == "application/octet-stream" && serverMime.isNotBlank()) mime = serverMime
+                    val apk = DownloadArtifact.isApk(download.fileName, mime)
+                    if (apk && serverMime.equals("text/html", ignoreCase = true)) throw IOException(Strings.downloadFailed)
+                    val checked = if (apk) DownloadArtifact.requireContent(input, Strings.notifDownloadEmptyResponse) else input
+                    val source = DownloadProgressInput(checked, input.totalBytes) { bytes ->
+                        notifications.updateTransferProgress(notificationId, download.fileName, bytes, input.totalBytes)
+                    }
+                    if (gallery) {
+                        when (val result = MediaSaver.saveFromStream(context, source, download.fileName, mime, albumName)) {
+                            is MediaSaver.SaveResult.Success -> SavedDownload(download.fileName, result.path, result.uri)
+                            is MediaSaver.SaveResult.Error -> throw IOException(result.message)
+                        }
+                    } else {
+                        saveDownload(context, download.fileName, mime, mode, customDir, chosenUri) { output ->
+                            source.copyTo(output, COPY_BUFFER_SIZE)
+                        }
                     }
                 }
-                
-                // Add origin/referer headers for anti-hotlink protection on some sites.
-                // Many CDNs reject requests without these headers and return 403.
-                originHeader?.let { origin ->
-                    addRequestHeader("Origin", origin)
-                    addRequestHeader("Referer", "$origin/")
+
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, Strings.savedTo.replace("%s", saved.name), Toast.LENGTH_LONG).show()
+                    notifications.showSaveComplete(saved.name, saved.path, mime, notificationId, saved.uri?.toString())
                 }
-                
-                // Set
-                if (showEnhancedNotification) {
-                    // ，，
-                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
-                } else {
-                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                }
-                setTitle(fileName)
-                setDescription("Downloading...")
-                
-                // SetDownload
-                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                
-                // AllowWiFi
-                setAllowedNetworkTypes(
-                    DownloadManager.Request.NETWORK_WIFI or 
-                    DownloadManager.Request.NETWORK_MOBILE
-                )
-                
-                // SetMIME
-                if (mimeType.isNotBlank()) {
-                    setMimeType(mimeType)
+            } catch (e: Exception) {
+                val reason = e.message ?: Strings.unknownError
+                AppLogger.w(TAG, "In-app download failed", e)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, Strings.saveFailedWithReason.replace("%s", reason), Toast.LENGTH_SHORT).show()
+                    notifications.showSaveFailed(download.fileName, reason, notificationId)
                 }
             }
-            
-            val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val downloadId = downloadManager.enqueue(request)
-            
-            // Note.
-            if (showEnhancedNotification) {
-                val notificationManager = DownloadNotificationManager.getInstance(context)
-                notificationManager.trackDownload(downloadId, fileName, mimeType)
-            }
-            
-            // Note.
-            retryCountMap.remove(safeUrl)
-            
-            Toast.makeText(context, AppStringsProvider.current().startDownload.replace("%s", fileName), Toast.LENGTH_SHORT).show()
-            
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Operation failed", e)
-            
-            // Note.
-            if (retryOnFailure) {
-                val currentRetry = retryCountMap[safeUrl] ?: 0
-                if (currentRetry < MAX_RETRY_COUNT) {
-                    retryCountMap[safeUrl] = currentRetry + 1
-                    Toast.makeText(
-                        context, 
-                        "${AppStringsProvider.current().downloadFailed}, ${AppStringsProvider.current().retry} (${currentRetry + 1}/$MAX_RETRY_COUNT)...", 
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    
-                    // Note.
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                        downloadWithManager(context, safeUrl, userAgent, contentDisposition, mimeType, showEnhancedNotification, true)
-                    }, RETRY_DELAY_MS * (currentRetry + 1))
-                    return
-                }
-            }
-            
-            // ，
-            retryCountMap.remove(safeUrl)
-            Toast.makeText(context, AppStringsProvider.current().downloadFailedTryBrowser, Toast.LENGTH_SHORT).show()
-            openInBrowser(context, safeUrl)
         }
     }
-    
-    /**
-     * Note.
-     */
+
+    private class DownloadProgressInput(
+        input: InputStream,
+        private val totalBytes: Long,
+        private val report: (Long) -> Unit
+    ) : FilterInputStream(input) {
+        private var bytes = 0L
+        private var lastUpdate = 0L
+
+        override fun read(): Int = super.read().also { onRead(if (it < 0) -1 else 1) }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+            super.read(buffer, offset, length).also(::onRead)
+
+        private fun onRead(count: Int) {
+            if (count <= 0) return
+            bytes += count
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastUpdate >= 500 || bytes == totalBytes) {
+                lastUpdate = now
+                report(bytes)
+            }
+        }
+    }
+
+    private fun saveDownload(
+        context: Context,
+        fileName: String,
+        mime: String,
+        mode: DownloadLocationMode,
+        customDir: String,
+        chosenUri: Uri?,
+        write: (OutputStream) -> Unit
+    ): SavedDownload {
+        val resolver = context.contentResolver
+        if (chosenUri != null) {
+            val output = resolver.openOutputStream(chosenUri, "wt") ?: throw IOException(Strings.cannotWriteFile)
+            output.use(write)
+            return SavedDownload(fileName, chosenUri.toString(), chosenUri)
+        }
+
+        if (mode == DownloadLocationMode.CUSTOM && customDir.startsWith("content://")) {
+            val directory = DocumentFile.fromTreeUri(context, Uri.parse(customDir))
+            val target = directory?.createFile(mime, fileName) ?: throw IOException(Strings.cannotWriteFile)
+            try {
+                val output = resolver.openOutputStream(target.uri) ?: throw IOException(Strings.cannotWriteFile)
+                output.use(write)
+                return SavedDownload(target.name ?: fileName, target.uri.toString(), target.uri)
+            } catch (e: Exception) {
+                target.delete()
+                throw e
+            }
+        }
+
+        if (mode == DownloadLocationMode.SYSTEM_DOWNLOAD && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, mime)
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IOException(Strings.cannotWriteFile)
+            try {
+                val output = resolver.openOutputStream(uri) ?: throw IOException(Strings.cannotWriteFile)
+                output.use(write)
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                if (resolver.update(uri, values, null, null) != 1) throw IOException(Strings.cannotWriteFile)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+            val actualName = runCatching {
+                resolver.query(uri, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) it.getString(0) else null
+                }
+            }.getOrNull() ?: fileName
+            return SavedDownload(actualName, uri.toString(), uri)
+        }
+
+        val directory = when (mode) {
+            DownloadLocationMode.APP_PRIVATE -> context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+            DownloadLocationMode.CUSTOM -> File(customDir)
+            DownloadLocationMode.SYSTEM_DOWNLOAD -> Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            DownloadLocationMode.ASK -> throw IOException(Strings.cannotWriteFile)
+        }
+        if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
+            throw IOException(Strings.cannotWriteFile)
+        }
+        var target = File(directory, fileName)
+        val extension = if ('.' in fileName) "." + fileName.substringAfterLast('.') else ""
+        val stem = fileName.removeSuffix(extension)
+        var index = 1
+        while (!target.createNewFile()) target = File(directory, "${stem}_${index++}$extension")
+        try {
+            target.outputStream().use(write)
+        } catch (e: Exception) {
+            target.delete()
+            throw e
+        }
+        if (mode == DownloadLocationMode.CUSTOM) MediaSaver.scanIntoGallery(context, target, mime)
+        return SavedDownload(target.name, target.absolutePath)
+    }
+
     fun openInBrowser(context: Context, url: String) {
         try {
             context.openUrl(url)
         } catch (e: Exception) {
             AppLogger.e(TAG, "Operation failed", e)
-            Toast.makeText(context, AppStringsProvider.current().cannotOpenBrowser, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, Strings.cannotOpenBrowser, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -442,38 +456,20 @@ object DownloadHelper {
         return if (isAllowedUrlScheme(normalized, DOWNLOAD_ALLOWED_SCHEMES)) normalized else ""
     }
 
-    private fun buildOriginHeader(url: String): String? {
-        return try {
-            val uri = Uri.parse(url)
-            val scheme = uri.scheme ?: return null
-            val host = uri.host ?: return null
-            if (!isAllowedUrlScheme(url, DOWNLOAD_ALLOWED_SCHEMES)) return null
-            if (uri.port > 0) "$scheme://$host:${uri.port}" else "$scheme://$host"
-        } catch (e: Exception) {
-            null
-        }
-    }
-    
-    /**
-     * URL
-     */
     fun guessExtension(url: String, mimeType: String?): String {
-        // MIME
+
         mimeType?.let {
             val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(it)
             if (!ext.isNullOrBlank()) return ".$ext"
         }
-        
-        // URL
+
         val path = Uri.parse(url).path ?: return ""
         val lastDot = path.lastIndexOf('.')
         if (lastDot >= 0 && lastDot < path.length - 1) {
             val ext = path.substring(lastDot)
             if (ext.length <= 5) return ext
         }
-        
+
         return ""
     }
 }
-
-

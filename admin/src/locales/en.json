@@ -194,6 +194,27 @@
       "monthly_label": "Monthly",
       "yearly_label": "Yearly",
       "all_label": "History"
+    },
+    "live": {
+      "section_title": "Live User & Device Tracking",
+      "section_sub": "Real-time online status, daily installs, opens & activity feed",
+      "refresh": "Refresh Live",
+      "online_now": "Online Now",
+      "total_installs": "Tracked Installs",
+      "opens_today": "Opens Today",
+      "uninstalls": "Uninstalls / Churned",
+      "installs_vs_opens": "Daily Installs & App Opens (14d)",
+      "installs_label": "New Installs",
+      "opens_label": "App Opens",
+      "devices_title": "Live Devices & Active Users",
+      "events_title": "Recent Activity Stream",
+      "col_status": "Status",
+      "col_user": "User",
+      "col_device": "Device / OS",
+      "col_screen": "Screen / Action",
+      "col_install": "First Install",
+      "col_last_seen": "Last Seen",
+      "col_opens": "Opens"
     }
   },
   "config": {

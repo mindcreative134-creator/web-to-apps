@@ -73,7 +73,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.webtoapp.core.extension.ExtensionManager
+import com.webtoapp.core.plugin.Plugin
+import com.webtoapp.core.plugin.PluginKind
+import com.webtoapp.core.plugin.PluginStore
+import com.webtoapp.util.GsonProvider
 import org.koin.compose.koinInject
 
 // ════════════════════════════════════════════════
@@ -91,12 +94,17 @@ internal fun PublishModuleSheet(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = androidx.compose.ui.platform.LocalContext.current
-    // Load local modules from ExtensionManager
-    val extensionManager: ExtensionManager = koinInject()
-    val localModules by extensionManager.modules.collectAsState()
+    // Load local plugins from PluginStore
+    val pluginStore = remember(context) { PluginStore.getInstance(context) }
+    val userPlugins by pluginStore.plugins.collectAsState()
+    val builtInPlugins by pluginStore.builtInPlugins.collectAsState()
+    val localModules = remember(userPlugins, builtInPlugins) {
+        (userPlugins + builtInPlugins.filter { !it.builtIn }).distinctBy { it.id }
+            .ifEmpty { userPlugins }
+    }
 
-    // Selected module
-    var selectedModule by remember { mutableStateOf<com.webtoapp.core.extension.ExtensionModule?>(null) }
+    // Selected plugin
+    var selectedModule by remember { mutableStateOf<Plugin?>(null) }
     var showModulePicker by remember { mutableStateOf(false) }
 
     // Auto-filled from module, but editable
@@ -156,37 +164,36 @@ internal fun PublishModuleSheet(
     ) { uris -> screenshotUris = screenshotUris + uris }
 
     val moduleCategories = listOf(
-        "tools" to AppStringsProvider.current().catTools, "ui" to "", "media" to AppStringsProvider.current().catMedia,
-        "social" to AppStringsProvider.current().catSocial, "productivity" to "",
-        "education" to "", "entertainment" to "",
-        "developer" to "", "other" to AppStringsProvider.current().catOther
+        "tools" to AppStringsProvider.current().catTools,
+        "ui" to "UI",
+        "media" to AppStringsProvider.current().catMedia,
+        "social" to AppStringsProvider.current().catSocial,
+        "productivity" to AppStringsProvider.current().catProductivity,
+        "education" to AppStringsProvider.current().catEducation,
+        "entertainment" to AppStringsProvider.current().catEntertainment,
+        "developer" to AppStringsProvider.current().catDeveloper,
+        "other" to AppStringsProvider.current().catOther
     )
 
-    // Map ExtensionModule category to store category string
-    fun mapCategory(cat: com.webtoapp.core.extension.ModuleCategory): String = when (cat) {
-        com.webtoapp.core.extension.ModuleCategory.CONTENT_FILTER,
-        com.webtoapp.core.extension.ModuleCategory.CONTENT_ENHANCE -> "tools"
-        com.webtoapp.core.extension.ModuleCategory.STYLE_MODIFIER,
-        com.webtoapp.core.extension.ModuleCategory.THEME -> "ui"
-        com.webtoapp.core.extension.ModuleCategory.MEDIA,
-        com.webtoapp.core.extension.ModuleCategory.VIDEO,
-        com.webtoapp.core.extension.ModuleCategory.IMAGE,
-        com.webtoapp.core.extension.ModuleCategory.AUDIO -> "media"
-        com.webtoapp.core.extension.ModuleCategory.SOCIAL -> "social"
-        com.webtoapp.core.extension.ModuleCategory.FUNCTION_ENHANCE,
-        com.webtoapp.core.extension.ModuleCategory.AUTOMATION,
-        com.webtoapp.core.extension.ModuleCategory.DATA_EXTRACT,
-        com.webtoapp.core.extension.ModuleCategory.DATA_SAVE -> "productivity"
-        com.webtoapp.core.extension.ModuleCategory.READING,
-        com.webtoapp.core.extension.ModuleCategory.TRANSLATE -> "education"
-        com.webtoapp.core.extension.ModuleCategory.SHOPPING,
-        com.webtoapp.core.extension.ModuleCategory.NAVIGATION,
-        com.webtoapp.core.extension.ModuleCategory.INTERACTION -> "entertainment"
-        com.webtoapp.core.extension.ModuleCategory.DEVELOPER,
-        com.webtoapp.core.extension.ModuleCategory.SECURITY,
-        com.webtoapp.core.extension.ModuleCategory.ANTI_TRACKING -> "developer"
-        com.webtoapp.core.extension.ModuleCategory.ACCESSIBILITY,
-        com.webtoapp.core.extension.ModuleCategory.OTHER -> "other"
+    fun mapPluginKindLabel(kind: PluginKind): String = when (kind) {
+        PluginKind.HCJ -> "HCJ Plugin"
+        PluginKind.USERSCRIPT -> "UserScript"
+        PluginKind.CHROME_EXTENSION -> "Extension"
+    }
+
+    // Build portable share code for plugin packages
+    fun encodePluginShareCode(plugin: Plugin, files: Map<String, String>): String {
+        val payload = mapOf(
+            "id" to plugin.id,
+            "name" to plugin.name,
+            "version" to plugin.versionName,
+            "description" to plugin.description,
+            "author" to plugin.authorName,
+            "kind" to plugin.kind.name,
+            "files" to files
+        )
+        val jsonBytes = GsonProvider.gson.toJson(payload).toByteArray(Charsets.UTF_8)
+        return "WTA_PLUGIN_V1:" + android.util.Base64.encodeToString(jsonBytes, android.util.Base64.NO_WRAP)
     }
 
     // Module picker dialog
@@ -195,9 +202,9 @@ internal fun PublishModuleSheet(
             onDismissRequest = { showModulePicker = false },
             title = {
                 Column {
-                    Text("", fontWeight = FontWeight.Bold)
+                    Text("Select Extension Module", fontWeight = FontWeight.Bold)
                     Text(
-                        "${localModules.size} ",
+                        "${localModules.size} available",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
@@ -239,9 +246,12 @@ internal fun PublishModuleSheet(
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 textAlign = TextAlign.Center)
-                            Text("EditCreate",
+                            Text(
+                                AppStringsProvider.current().storeEmptyDesc,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 } else {
@@ -254,16 +264,16 @@ internal fun PublishModuleSheet(
                             Surface(
                                 onClick = {
                                     selectedModule = module
-                                    // Auto-fill all fields from module metadata
                                     name = module.name
                                     description = module.description
-                                    selectedCategory = mapCategory(module.category)
-                                    tags = module.tags.joinToString(",")
-                                    versionName = module.version.name
-                                    versionCode = module.version.code
-                                    // Generate share code
-                                    shareCode = module.toShareCode()
+                                    tags = module.kind.name.lowercase()
+                                    versionName = module.versionName
+                                    versionCode = 1
                                     showModulePicker = false
+                                    scope.launch {
+                                        val files = pluginStore.readPackageFiles(module.id)
+                                        shareCode = encodePluginShareCode(module, files)
+                                    }
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (isSelected)
@@ -307,14 +317,14 @@ internal fun PublishModuleSheet(
                                             overflow = TextOverflow.Ellipsis)
                                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Text(
-                                                module.category.getDisplayName(),
+                                                mapPluginKindLabel(module.kind),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                             )
                                             Text(
-                                                "v\${module.version.name}",
+                                                "v${module.versionName}",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
                                             )
                                         }
                                     }
@@ -399,10 +409,10 @@ internal fun PublishModuleSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Select Module", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "Create",
+                        "Pick a local extension module to publish",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -451,12 +461,12 @@ internal fun PublishModuleSheet(
                                     Text(selectedModule!!.name, fontWeight = FontWeight.SemiBold)
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
-                                            selectedModule!!.category.getDisplayName(),
+                                            mapPluginKindLabel(selectedModule!!.kind),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Text(
-                                            "v${selectedModule!!.version.name}",
+                                            "v${selectedModule!!.versionName}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.primary
                                         )
@@ -469,7 +479,7 @@ internal fun PublishModuleSheet(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    "",
+                                    "Tap to pick a plugin",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
@@ -518,10 +528,10 @@ internal fun PublishModuleSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Basic Info", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "、IconVersion",
+                        "Module name, icon & version",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -532,8 +542,8 @@ internal fun PublishModuleSheet(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text(" *") },
-                        placeholder = { Text("：") },
+                        label = { Text("Module Name *") },
+                        placeholder = { Text("e.g. Dark Reader") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -653,10 +663,10 @@ internal fun PublishModuleSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Description & Tags", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "，",
+                        "Describe what this module does",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -666,8 +676,8 @@ internal fun PublishModuleSheet(
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        label = { Text(" ( Markdown)") },
-                        placeholder = { Text("...") },
+                        label = { Text("Description (Markdown)") },
+                        placeholder = { Text("Describe features, permissions, usage...") },
                         minLines = 4,
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth(),
@@ -866,11 +876,11 @@ internal fun PublishModuleSheet(
                                 shape = RoundedCornerShape(4.dp),
                                 color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
                             ) {
-                                Text("", modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                Text("Optional", modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer, fontSize = 10.sp)
                             }
                         }
-                        Text("，Home",
+                        Text("Link a team for this module",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                     }
@@ -881,14 +891,14 @@ internal fun PublishModuleSheet(
                         ExposedDropdownMenuBox(expanded = teamDropdownExpanded, onExpandedChange = { teamDropdownExpanded = it }) {
                             OutlinedTextField(
                                 value = selectedTeam?.name ?: "", onValueChange = {}, readOnly = true,
-                                label = { Text(AppStringsProvider.current().teamSelectTeam) }, placeholder = { Text("") },
+                                label = { Text(AppStringsProvider.current().teamSelectTeam) }, placeholder = { Text("Choose a team") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = teamDropdownExpanded) },
                                 modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(), shape = RoundedCornerShape(12.dp),
                                 leadingIcon = { Icon(Icons.Outlined.Groups, null, modifier = Modifier.size(20.dp)) }
                             )
                             ExposedDropdownMenu(expanded = teamDropdownExpanded, onDismissRequest = { teamDropdownExpanded = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    text = { Text("No Team", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                                     leadingIcon = { Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)) },
                                     onClick = { selectedTeamId = null; teamDropdownExpanded = false }
                                 )

@@ -122,11 +122,11 @@ fun CloudAppConfigCard(
                     Spacer(modifier = Modifier.size(12.dp))
                     Column {
                         Text(
-                            text = "",
+                            text = "Cloud Project & Remote SDK",
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = selectedProject()?.name?.ifBlank { "" } ?: if (enabled) "" else "Enable",
+                            text = selectedProject()?.name?.ifBlank { "Linked Project" } ?: if (enabled) "Select a cloud project" else "Enable remote updates, config & analytics",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -149,25 +149,25 @@ fun CloudAppConfigCard(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "，、Announcement、Export APK。",
+                        text = "Connect this app to your Cloud Project for remote updates, announcements, activation verification, and analytics.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     if (projectsLoading) {
                         Text(
-                            text = "…",
+                            text = "Loading cloud projects…",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else if (projects.isEmpty()) {
                         Text(
-                            text = "Current。Create。",
+                            text = "No cloud projects found. Create a project in Cloud Console first.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
                     } else {
-                        SettingsSection(title = "") {
+                        SettingsSection(title = "Select Cloud Project") {
                             projects.forEach { project ->
                                 val selected = selectedProjectId == project.id
                                 Row(
@@ -221,72 +221,72 @@ fun CloudAppConfigCard(
 
                     val effectiveConfig = config?.takeIf { enabled } ?: CloudAppConfig(enabled = true)
 
-                    SettingsSection(title = "Enable") {
+                    SettingsSection(title = "Cloud SDK Features") {
                         SettingsSwitch(
-                            title = "",
-                            subtitle = "VersionNotice",
+                            title = "Auto Update Check",
+                            subtitle = "Check for new app versions on launch",
                             checked = effectiveConfig.updateCheckEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(updateCheckEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "Announcement",
-                            subtitle = "AnnouncementApp",
+                            title = "Cloud Announcements",
+                            subtitle = "Fetch & display remote announcements",
                             checked = effectiveConfig.announcementEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(announcementEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "",
-                            subtitle = "ExportApp",
+                            title = "Remote Config",
+                            subtitle = "Sync dynamic key-value parameters",
                             checked = effectiveConfig.remoteConfigEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(remoteConfigEnabled = it)) }
                         )
                         SettingsSwitch(
                             title = "Activation Code",
-                            subtitle = "",
+                            subtitle = "Verify license keys against cloud server",
                             checked = effectiveConfig.activationCodeEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(activationCodeEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "",
-                            subtitle = "、、",
+                            title = "Usage Analytics",
+                            subtitle = "Report installs, opens, and session metrics",
                             checked = effectiveConfig.statsReportEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(statsReportEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "",
-                            subtitle = "Enable FCM ",
+                            title = "FCM Push Notifications",
+                            subtitle = "Enable Firebase Cloud Messaging",
                             checked = effectiveConfig.fcmPushEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(fcmPushEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "",
-                            subtitle = "",
+                            title = "Remote Scripts",
+                            subtitle = "Load remote JS patches dynamically",
                             checked = effectiveConfig.remoteScriptEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(remoteScriptEnabled = it)) }
                         )
                         SettingsSwitch(
-                            title = "",
-                            subtitle = "",
+                            title = "Crash Reporting",
+                            subtitle = "Automatically send uncaught crash logs",
                             checked = effectiveConfig.reportCrashes,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(reportCrashes = it)) }
                         )
                         SettingsSwitch(
-                            title = "",
-                            subtitle = "EnableVersion",
+                            title = "Force Update",
+                            subtitle = "Require users to install latest version",
                             checked = effectiveConfig.forceUpdateEnabled,
                             onCheckedChange = { onConfigChange(effectiveConfig.copy(forceUpdateEnabled = it)) }
                         )
                     }
 
-                    SettingsSection(title = "Current") {
+                    SettingsSection(title = "Bound Project") {
                         val project = selectedProject()
                         Text(
-                            text = "：${project?.name ?: effectiveConfig.projectName.ifBlank { "" }}",
+                            text = "Project: ${project?.name ?: effectiveConfig.projectName.ifBlank { "None" }}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Project Key：${project?.projectKey ?: effectiveConfig.projectKey.ifBlank { "" }}",
+                            text = "Project Key: ${project?.projectKey ?: effectiveConfig.projectKey.ifBlank { "Not linked" }}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

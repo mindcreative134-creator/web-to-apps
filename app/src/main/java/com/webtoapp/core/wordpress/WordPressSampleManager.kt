@@ -1,52 +1,47 @@
 package com.webtoapp.core.wordpress
 
 import android.content.Context
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.core.sample.SampleProjectExtractor
 import com.webtoapp.core.sample.TypedSampleProject
 
-/**
- * Note: brief English comment.
- */
 object WordPressSampleManager {
-    
-    fun getSampleProjects(context: Context): List<TypedSampleProject> {
-        val baseIds = listOf("wp-blog", "wp-woocommerce", "wp-portfolio")
+
+    fun getSampleProjects(): List<TypedSampleProject> {
+        val suffix = SampleProjectExtractor.getLanguageSuffix()
         return listOf(
             TypedSampleProject(
-                id = "${baseIds[0]}${SampleProjectExtractor.getLanguageSuffix(context, baseIds[0])}",
-                name = AppStringsProvider.current().sampleWpBlogName,
-                description = AppStringsProvider.current().sampleWpBlogDesc,
+                id = "wp-blog$suffix",
+                name = Strings.sampleWpBlogName,
+                description = Strings.sampleWpBlogDesc,
                 frameworkName = "WordPress",
                 icon = "📝",
-                tags = listOf("WP 6.4", AppStringsProvider.current().sampleTagBlog, AppStringsProvider.current().sampleTagSqlite),
+                tags = listOf("WP 6.4", Strings.sampleTagBlog, Strings.sampleTagSqlite),
                 brandColor = 0xFF21759B
             ),
             TypedSampleProject(
-                id = "${baseIds[1]}${SampleProjectExtractor.getLanguageSuffix(context, baseIds[1])}",
-                name = AppStringsProvider.current().sampleWpWooName,
-                description = AppStringsProvider.current().sampleWpWooDesc,
+                id = "wp-woocommerce$suffix",
+                name = Strings.sampleWpWooName,
+                description = Strings.sampleWpWooDesc,
                 frameworkName = "WooCommerce",
                 icon = "🛒",
-                tags = listOf("WooCommerce", AppStringsProvider.current().sampleTagEcommerce, AppStringsProvider.current().sampleTagSqlite),
+                tags = listOf("WooCommerce", Strings.sampleTagEcommerce, Strings.sampleTagSqlite),
                 brandColor = 0xFF96588A
             ),
             TypedSampleProject(
-                id = "${baseIds[2]}${SampleProjectExtractor.getLanguageSuffix(context, baseIds[2])}",
-                name = AppStringsProvider.current().sampleWpPortfolioName,
-                description = AppStringsProvider.current().sampleWpPortfolioDesc,
+                id = "wp-portfolio$suffix",
+                name = Strings.sampleWpPortfolioName,
+                description = Strings.sampleWpPortfolioDesc,
                 frameworkName = "WordPress",
                 icon = "🎨",
-                tags = listOf(AppStringsProvider.current().sampleTagPortfolio, AppStringsProvider.current().sampleTagResponsive, AppStringsProvider.current().sampleTagSqlite),
+                tags = listOf(Strings.sampleTagPortfolio, Strings.sampleTagResponsive, Strings.sampleTagSqlite),
                 brandColor = 0xFF0073AA
             )
         )
     }
-    
+
     suspend fun extractSampleProject(
         context: Context,
         projectId: String
     ): Result<String> = SampleProjectExtractor.extractSampleProject(context, projectId)
 }
-
-

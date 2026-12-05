@@ -1,0 +1,16 @@
+WebToApp turns any website URL, HTML file, frontend project, or web app into a standalone Android APK and Play-ready App Bundle directly on your Android device — no PC required.
+
+Build native-feeling Android apps from websites in seconds with full browser control, offline packaging, privacy isolation, ad blocking, custom splash screens, and Play Store export tools.
+
+Key Features:
+• Website to App & APK Converter: Wrap any URL or multi-site portal (Tabs, Drawer, Feed, or Cards) into an installable Android app or APK.
+• HTML, Frontend & Local Runtime Support: Package local HTML/CSS/JS, Vue/React/Vite dist folders, Offline Website Packs, Gallery & Media apps, or Node.js, PHP, Python, Go, and WordPress projects.
+• Play Store Ready Export: Built-in Play Policy Checker and on-device AAB/APK exporter with custom keystore signing, package name, version code, and permission controls.
+• AI Coding Agent & Model Studio: Built-in AI assistant and HTML/JS plugin generator with configurable API providers and instant live preview.
+• Plugin Manager & Userscripts: Install, edit, or test modular HTML+CSS+JS plugins and custom userscripts per app.
+• Hosts & uBlock Ad Blocker: Block trackers and unwanted elements using built-in filter lists and custom rules.
+• Browser Kernel & Privacy Shield: Configure WebView or GeckoView runtime, custom User-Agent, DoH (DNS-over-HTTPS), CA certificates, device disguise, and multi-site session isolation.
+• File Manager, Usage Stats & Data Backup: Manage project assets, inspect app health and usage analytics, and back up or restore all app configs safely.
+• Cloud Sync & Refer & Earn (Optional): Sign in with email or Google to sync cloud projects, manage activation codes, and invite friends to unlock bonus Pro days.
+
+Start creating immediately without mandatory sign-up — convert your first website into an Android app today with WebToApp.

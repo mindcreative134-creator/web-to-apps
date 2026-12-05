@@ -1,5 +1,9 @@
 package com.webtoapp.ui.components
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,30 +25,45 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaIdleFloat
+import com.webtoapp.ui.design.WtaKawaiiBox
 import com.webtoapp.util.IconLibraryItem
 import com.webtoapp.util.IconLibraryStorage
 import kotlinx.coroutines.launch
 
-/**
- * icon dialog
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IconLibraryDialog(
     onDismiss: () -> Unit,
-    onSelectIcon: (String) -> Unit,  // backiconfilepath
+    onSelectIcon: (String) -> Unit,
     onOpenAiGenerator: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val icons by IconLibraryStorage.iconsFlow.collectAsState(initial = emptyList())
-    
-    // Initializeicon
+
     LaunchedEffect(Unit) {
         IconLibraryStorage.initialize(context)
     }
-    
+
+    val uploadImageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val item = IconLibraryStorage.saveFromUri(context, uri)
+                if (item != null) {
+                    onSelectIcon(item.path)
+                    onDismiss()
+                } else {
+                    Toast.makeText(context, Strings.saveFailed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
@@ -55,7 +74,7 @@ fun IconLibraryDialog(
             Column(
                 modifier = Modifier.padding(24.dp)
             ) {
-                // Note
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -77,24 +96,65 @@ fun IconLibraryDialog(
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text(AppStringsProvider.current().iconLibrary, style = MaterialTheme.typography.headlineSmall)
+                        Text(Strings.iconLibrary, style = MaterialTheme.typography.headlineSmall)
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, AppStringsProvider.current().closeDialog)
+                        Icon(Icons.Default.Close, Strings.closeDialog)
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(8.dp))
-                
+
                 Text(
-                    AppStringsProvider.current().selectIconOrGenerate,
+                    Strings.selectIconOrGenerate,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
-                // AI button
+
+                OutlinedCard(
+                    onClick = {
+                        uploadImageLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Outlined.AddPhotoAlternate,
+                            null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
+                            Text(
+                                Strings.uploadToLibrary,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                Strings.uploadToLibraryDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
                 OutlinedCard(
                     onClick = {
                         onDismiss()
@@ -117,11 +177,11 @@ fun IconLibraryDialog(
                         Spacer(modifier = Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
                             Text(
-                                AppStringsProvider.current().aiGenerateIcon,
+                                Strings.aiGenerateIcon,
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                AppStringsProvider.current().useAiToGenerateIcon,
+                                Strings.useAiToGenerateIcon,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -133,10 +193,9 @@ fun IconLibraryDialog(
                         )
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
-                // Icon
+
                 if (icons.isEmpty()) {
                     Box(
                         modifier = Modifier
@@ -145,21 +204,18 @@ fun IconLibraryDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                Icons.Outlined.Collections,
-                                null,
-                                modifier = Modifier.size(48.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                            )
+                            WtaIdleFloat {
+                                WtaKawaiiBox(modifier = Modifier.size(72.dp))
+                            }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                AppStringsProvider.current().iconLibraryEmpty,
+                                Strings.iconLibraryEmpty,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                AppStringsProvider.current().iconLibraryEmptyHint,
+                                Strings.iconLibraryEmptyHint,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
@@ -167,11 +223,11 @@ fun IconLibraryDialog(
                     }
                 } else {
                     Text(
-                        "${AppStringsProvider.current().savedIcons} (${icons.size})",
+                        "${Strings.savedIcons} (${icons.size})",
                         style = MaterialTheme.typography.labelMedium
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    
+
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(4),
                         modifier = Modifier
@@ -180,7 +236,7 @@ fun IconLibraryDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(icons) { icon ->
+                        items(icons, key = { it.id }) { icon ->
                             IconGridItem(
                                 icon = icon,
                                 onClick = { onSelectIcon(icon.path) },
@@ -188,21 +244,21 @@ fun IconLibraryDialog(
                                     scope.launch {
                                         IconLibraryStorage.delete(context, icon)
                                     }
-                                }
+                                },
+                                modifier = Modifier.animateItem(),
                             )
                         }
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
-                // bottombutton
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text(AppStringsProvider.current().btnCancel)
+                        Text(Strings.btnCancel)
                     }
                 }
             }
@@ -210,19 +266,17 @@ fun IconLibraryDialog(
     }
 }
 
-/**
- * icon
- */
 @Composable
 private fun IconGridItem(
     icon: IconLibraryItem,
     onClick: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    
+
     Box(
-        modifier = Modifier
+        modifier = modifier
             .aspectRatio(1f)
             .clip(RoundedCornerShape(12.dp))
             .border(
@@ -238,8 +292,7 @@ private fun IconGridItem(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
-        
-        // AI
+
         if (icon.isAiGenerated) {
             Surface(
                 modifier = Modifier
@@ -258,8 +311,7 @@ private fun IconGridItem(
                 )
             }
         }
-        
-        // Deletebutton
+
         IconButton(
             onClick = { showDeleteConfirm = true },
             modifier = Modifier
@@ -268,19 +320,18 @@ private fun IconGridItem(
         ) {
             Icon(
                 Icons.Default.Close,
-                AppStringsProvider.current().deleteAction,
+                Strings.deleteAction,
                 modifier = Modifier.size(14.dp),
                 tint = MaterialTheme.colorScheme.error
             )
         }
     }
-    
-    // Delete dialog
+
     if (showDeleteConfirm) {
-        AlertDialog(
+        WtaAlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(AppStringsProvider.current().deleteIcon) },
-            text = { Text(AppStringsProvider.current().deleteIconConfirm) },
+            title = Strings.deleteIcon,
+            text = Strings.deleteIconConfirm,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -288,16 +339,14 @@ private fun IconGridItem(
                         showDeleteConfirm = false
                     }
                 ) {
-                    Text(AppStringsProvider.current().deleteAction, color = MaterialTheme.colorScheme.error)
+                    Text(Strings.deleteAction, color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(AppStringsProvider.current().btnCancel)
+                    Text(Strings.btnCancel)
                 }
             }
         )
     }
 }
-
-

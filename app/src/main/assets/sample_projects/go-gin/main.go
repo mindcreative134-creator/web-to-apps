@@ -1,6 +1,6 @@
 package main
 
-// Gin REST API  —  Go Web 
+// Gin REST API 仪表盘 — 精美的 Go Web 应用示例
 import (
 	"fmt"
 	"math/rand"
@@ -63,7 +63,7 @@ func main() {
 func getDashboardHTML() string {
 	uptime := time.Since(startTime).Round(time.Second)
 	bars := ""
-	days := []string{"", "", "", "", "", "", ""}
+	days := []string{"周一", "周二", "周三", "周四", "周五", "周六", "周日"}
 	for i, d := range days {
 		h := 20 + rand.Intn(70)
 		delay := fmt.Sprintf("%.2f", 0.3+float64(i)*0.08)
@@ -71,10 +71,10 @@ func getDashboardHTML() string {
 	}
 
 	routes := []struct{ method, path, desc, ms string }{
-		{"GET", "/", "", "<1ms"},
-		{"GET", "/api/items", "", "~1ms"},
-		{"GET", "/api/items/:id", "", "~1ms"},
-		{"GET", "/api/health", "", "<1ms"},
+		{"GET", "/", "仪表盘首页", "<1ms"},
+		{"GET", "/api/items", "获取商品列表", "~1ms"},
+		{"GET", "/api/items/:id", "获取商品详情", "~1ms"},
+		{"GET", "/api/health", "健康检查", "<1ms"},
 	}
 	routeHTML := ""
 	for _, r := range routes {
@@ -119,18 +119,18 @@ body::before{content:'';position:fixed;top:-40%%;left:-40%%;width:180%%;height:1
 @keyframes fadeIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}.m,.card{animation:fadeIn .5s ease backwards}
 </style></head><body>
 <div class="c">
-<div class="hdr"><div><h1>🚀 Gin Dashboard</h1><p> Go Web </p></div><div class="badge"><span class="dot"></span></div></div>
+<div class="hdr"><div><h1>🚀 Gin Dashboard</h1><p>高性能 Go Web 框架</p></div><div class="badge"><span class="dot"></span>运行中</div></div>
 <div class="row">
-<div class="m"><div class="m-val">%s</div><div class="m-label"></div></div>
-<div class="m"><div class="m-val">%d</div><div class="m-label"></div></div>
-<div class="m"><div class="m-val">4</div><div class="m-label"></div></div>
+<div class="m"><div class="m-val">%s</div><div class="m-label">运行时间</div></div>
+<div class="m"><div class="m-val">%d</div><div class="m-label">商品数</div></div>
+<div class="m"><div class="m-val">4</div><div class="m-label">路由数</div></div>
 </div>
-<div class="card"><div class="card-h"><span class="card-t">API </span><span class="card-b">⚡ RESTful</span></div>%s</div>
-<div class="card"><div class="card-h"><span class="card-t"></span><span class="card-b">📊 </span></div><div class="chart">%s</div></div>
-<div class="card"><div class="card-h"><span class="card-t"></span><span class="card-b">🧪 </span></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="try" onclick="tryApi('/api/items')">📦 </button><button class="try" onclick="tryApi('/api/health')">💚 </button></div>
+<div class="card"><div class="card-h"><span class="card-t">API 路由</span><span class="card-b">⚡ RESTful</span></div>%s</div>
+<div class="card"><div class="card-h"><span class="card-t">请求趋势</span><span class="card-b">📊 本周</span></div><div class="chart">%s</div></div>
+<div class="card"><div class="card-h"><span class="card-t">在线测试</span><span class="card-b">🧪 交互</span></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="try" onclick="tryApi('/api/items')">📦 商品列表</button><button class="try" onclick="tryApi('/api/health')">💚 健康检查</button></div>
 <div class="result" id="r"></div></div>
-<div class="ft"><div class="ft-b"><span class="dot" style="width:5px;height:5px;border-radius:50%%;background:var(--blue);box-shadow:0 0 6px var(--blue)"></span>Gin · Go 1.22 · </div></div>
+<div class="ft"><div class="ft-b"><span class="dot" style="width:5px;height:5px;border-radius:50%%;background:var(--blue);box-shadow:0 0 6px var(--blue)"></span>Gin · Go 1.22 · 运行中</div></div>
 </div>
 <script>function tryApi(u){var r=document.getElementById('r');r.style.display='block';r.textContent='⏳ ...';var t=performance.now();fetch(u).then(function(x){return x.json()}).then(function(d){r.textContent=JSON.stringify(d,null,2)+'\n⏱️ '+Math.round(performance.now()-t)+'ms'}).catch(function(e){r.textContent='❌ '+e.message})}</script>
 </body></html>`, uptime, len(items), routeHTML, bars)

@@ -57,7 +57,8 @@ fun ProfileScreen(
     onNavigateDevices: () -> Unit = {},
     onNavigateActivationCode: () -> Unit = {},
     onNavigateTeams: () -> Unit = {},
-    onNavigateSubscription: () -> Unit = {}
+    onNavigateSubscription: () -> Unit = {},
+    onNavigateReferral: () -> Unit = {}
 ) {
     val authState by authViewModel.authState.collectAsStateWithLifecycle()
     val proStatus by authViewModel.proStatus.collectAsStateWithLifecycle()
@@ -163,7 +164,7 @@ fun ProfileScreen(
                     text = user.username.firstOrNull()?.uppercase() ?: "U",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             }
 
@@ -190,10 +191,11 @@ fun ProfileScreen(
                 "ultra_lifetime" -> "Ultra ∞"
                 else -> "Free"
             }
+            val isDark = com.webtoapp.ui.theme.LocalIsDarkTheme.current
             val planColor = when {
-                user.proPlan == "ultra_lifetime" -> Color(0xFFFFD700)
-                user.proPlan.startsWith("ultra") -> Color(0xFFFFD700)
-                user.proPlan == "pro_lifetime" || user.proPlan == "lifetime" -> Color(0xFFE040FB)
+                user.proPlan == "ultra_lifetime" -> if (isDark) Color(0xFFFFD700) else Color(0xFFB45309)
+                user.proPlan.startsWith("ultra") -> if (isDark) Color(0xFFFFD700) else Color(0xFFB45309)
+                user.proPlan == "pro_lifetime" || user.proPlan == "lifetime" -> if (isDark) Color(0xFFE040FB) else Color(0xFF9333EA)
                 user.proPlan.startsWith("pro") -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.outline
             }
@@ -221,6 +223,55 @@ fun ProfileScreen(
             )
 
             Spacer(modifier = Modifier.height(16.dp))
+
+            // Refer & Earn Card
+            EnhancedElevatedCard(
+                onClick = onNavigateReferral,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Outlined.Redeem,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
+                        Text(
+                            text = "Refer & Earn Free Pro",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (!user.referralCode.isNullOrBlank()) {
+                                "Code: ${user.referralCode} · ${user.referralCount} invited (+15d Pro/invite)"
+                            } else {
+                                "Invite friends and unlock +15d Pro & Ultra rewards"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        Icons.Outlined.ChevronRight,
+                        null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             // activation code
             EnhancedElevatedCard(
@@ -433,7 +484,7 @@ fun ProfileScreen(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = stringResource(R.string.delete_account_title),
+                    text = AppStringsProvider.current().deleteAccountTitle,
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -623,7 +674,7 @@ private fun DeleteAccountDialog(
                     tint = MaterialTheme.colorScheme.error
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.delete_account_title), color = MaterialTheme.colorScheme.error)
+                Text(AppStringsProvider.current().deleteAccountTitle, color = MaterialTheme.colorScheme.error)
             }
         },
         text = {
@@ -635,7 +686,7 @@ private fun DeleteAccountDialog(
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Text(
-                        stringResource(R.string.delete_account_warning),
+                        AppStringsProvider.current().deleteAccountWarning,
                         modifier = Modifier.padding(12.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer
@@ -644,7 +695,7 @@ private fun DeleteAccountDialog(
                 PremiumTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.delete_account_password_label)) },
+                    label = { Text(AppStringsProvider.current().deleteAccountPasswordLabel) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
@@ -654,7 +705,7 @@ private fun DeleteAccountDialog(
                 PremiumTextField(
                     value = reason,
                     onValueChange = { reason = it },
-                    label = { Text(stringResource(R.string.delete_account_reason_label)) },
+                    label = { Text(AppStringsProvider.current().deleteAccountReasonLabel) },
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 3,
                     shape = RoundedCornerShape(10.dp)
@@ -662,7 +713,7 @@ private fun DeleteAccountDialog(
                 PremiumTextField(
                     value = confirmText,
                     onValueChange = { confirmText = it },
-                    label = { Text(stringResource(R.string.delete_account_confirm_label)) },
+                    label = { Text(AppStringsProvider.current().deleteAccountConfirmLabel) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp),
@@ -690,7 +741,7 @@ private fun DeleteAccountDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(stringResource(R.string.delete_account_button))
+                Text(AppStringsProvider.current().deleteAccountButton)
             }
         },
         dismissButton = {
@@ -826,7 +877,7 @@ private fun ProStatusCard(proStatus: ProStatus?, user: UserProfile, onNavigateSu
                             color = Color(0xFFFFD700)
                         )
                         Text(
-                            text = "${AppStringsProvider.current().authUpgradeDesc} \$${"%,.0f".format(upgradeCost)}",
+                            text = "${AppStringsProvider.current().authUpgradeDesc} $" + "%,.0f".format(upgradeCost),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -836,7 +887,7 @@ private fun ProStatusCard(proStatus: ProStatus?, user: UserProfile, onNavigateSu
                         color = Color(0xFFFFD700).copy(alpha = 0.15f)
                     ) {
                         Text(
-                            text = "\$${"%,.0f".format(upgradeCost)}",
+                            text = "$" + "%,.0f".format(upgradeCost),
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                             color = Color(0xFFFFD700),
                             fontWeight = FontWeight.Bold,

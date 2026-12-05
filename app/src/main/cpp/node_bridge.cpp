@@ -1,5 +1,3 @@
-/* Note. */
-
 #include <jni.h>
 #include <android/log.h>
 #include <string>
@@ -18,66 +16,84 @@
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 #define LOGD(...) __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, __VA_ARGS__)
 
-// Note.
 typedef int (*node_start_func)(int argc, char *argv[]);
 
-// Note.
+typedef void (*set_16kb_appcompat_fn)(int enable);
+
+static void enable_16kb_app_compat_if_needed() {
+    long page_size = sysconf(_SC_PAGESIZE);
+    if (page_size < 16384L) {
+        return;
+    }
+
+    set_16kb_appcompat_fn fn = nullptr;
+
+    // Android 16+ loader 符号（首选）
+    fn = (set_16kb_appcompat_fn)dlsym(RTLD_DEFAULT, "__loader_android_set_16kb_appcompat_mode");
+
+    // Android 15/16 通用符号
+    if (fn == nullptr) {
+        fn = (set_16kb_appcompat_fn)dlsym(RTLD_DEFAULT, "android_set_16kb_appcompat_mode");
+    }
+
+    // 极端 fallback（防止符号被移除）
+    if (fn == nullptr) {
+        fn = (set_16kb_appcompat_fn)dlsym(RTLD_DEFAULT, "__android_set_16kb_appcompat_mode");
+    }
+
+    if (fn != nullptr) {
+        fn(1);  // enable 16KB appcompat
+    }
+}
+
 static void *g_node_handle = nullptr;
 static node_start_func g_node_start = nullptr;
 static bool g_node_started = false;
 static int g_node_exit_code = -1;
 
-// Note.
 static int g_stdout_pipe[2] = {-1, -1};
 static int g_stderr_pipe[2] = {-1, -1};
 static int g_original_stdout = -1;
 static int g_original_stderr = -1;
 
-// Note.
 static sigjmp_buf g_abort_jmpbuf;
 static volatile bool g_abort_handler_active = false;
 static struct sigaction g_old_sigabrt_action;
 
-// Note.
 static JavaVM *g_jvm = nullptr;
 static jobject g_callback_ref = nullptr;
 
-/* Note. */
 static void sigabrt_handler(int sig) {
     if (g_abort_handler_active) {
         LOGW("Caught SIGABRT from Node.js — recovering gracefully");
         g_abort_handler_active = false;
-        // Note.
+
         sigaction(SIGABRT, &g_old_sigabrt_action, nullptr);
-        // Note.
+
         siglongjmp(g_abort_jmpbuf, 1);
     } else {
-        // Note.
+
         sigaction(SIGABRT, &g_old_sigabrt_action, nullptr);
         raise(SIGABRT);
     }
 }
 
-/* Note. */
 static void install_abort_handler() {
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
     sa.sa_handler = sigabrt_handler;
-    sa.sa_flags = 0; // Note.
+    sa.sa_flags = 0;
     sigemptyset(&sa.sa_mask);
     sigaction(SIGABRT, &sa, &g_old_sigabrt_action);
 
-    // Note.
     signal(SIGPIPE, SIG_IGN);
 }
 
-/* Note. */
 static void uninstall_abort_handler() {
     g_abort_handler_active = false;
     sigaction(SIGABRT, &g_old_sigabrt_action, nullptr);
 }
 
-/* Note. */
 static void *log_reader_thread(void *arg) {
     int fd = *((int *)arg);
     const char *tag = (fd == g_stdout_pipe[0]) ? "NodeJS" : "NodeJS-err";
@@ -87,7 +103,7 @@ static void *log_reader_thread(void *arg) {
     ssize_t n;
     while ((n = read(fd, buf, sizeof(buf) - 1)) > 0) {
         buf[n] = '\0';
-        // Note.
+
         char *line = buf;
         char *nl;
         while ((nl = strchr(line, '\n')) != nullptr) {
@@ -95,7 +111,6 @@ static void *log_reader_thread(void *arg) {
             if (strlen(line) > 0) {
                 __android_log_print(level, tag, "%s", line);
 
-                // Note.
                 if (g_jvm && g_callback_ref) {
                     JNIEnv *env = nullptr;
                     bool attached = false;
@@ -108,11 +123,22 @@ static void *log_reader_thread(void *arg) {
                     if (env) {
                         jclass cls = env->GetObjectClass(g_callback_ref);
                         jmethodID mid = env->GetMethodID(cls, "onOutput", "(Ljava/lang/String;Z)V");
+                        if (env->ExceptionCheck()) {
+                            env->ExceptionDescribe();
+                            env->ExceptionClear();
+                            mid = nullptr;
+                        }
                         if (mid) {
                             jstring jline = env->NewStringUTF(line);
                             jboolean isErr = (fd == g_stderr_pipe[0]) ? JNI_TRUE : JNI_FALSE;
                             env->CallVoidMethod(g_callback_ref, mid, jline, isErr);
+                            if (env->ExceptionCheck()) {
+                                env->ExceptionDescribe();
+                                env->ExceptionClear();
+                            }
                             env->DeleteLocalRef(jline);
+                        } else {
+                            LOGE("callback onOutput method not found");
                         }
                         env->DeleteLocalRef(cls);
                         if (attached) {
@@ -123,7 +149,7 @@ static void *log_reader_thread(void *arg) {
             }
             line = nl + 1;
         }
-        // Note.
+
         if (strlen(line) > 0) {
             __android_log_print(level, tag, "%s", line);
         }
@@ -131,24 +157,20 @@ static void *log_reader_thread(void *arg) {
     return nullptr;
 }
 
-/* Note. */
 static bool setup_output_redirect() {
     if (pipe(g_stdout_pipe) != 0 || pipe(g_stderr_pipe) != 0) {
         LOGE("Failed to create pipes: %s", strerror(errno));
         return false;
     }
 
-    // Note.
     g_original_stdout = dup(STDOUT_FILENO);
     g_original_stderr = dup(STDERR_FILENO);
 
-    // Note.
     dup2(g_stdout_pipe[1], STDOUT_FILENO);
     dup2(g_stderr_pipe[1], STDERR_FILENO);
     close(g_stdout_pipe[1]);
     close(g_stderr_pipe[1]);
 
-    // Note.
     pthread_t stdout_thread, stderr_thread;
     pthread_create(&stdout_thread, nullptr, log_reader_thread, &g_stdout_pipe[0]);
     pthread_create(&stderr_thread, nullptr, log_reader_thread, &g_stderr_pipe[0]);
@@ -158,7 +180,6 @@ static bool setup_output_redirect() {
     return true;
 }
 
-/* Note. */
 static void restore_output() {
     if (g_original_stdout >= 0) {
         dup2(g_original_stdout, STDOUT_FILENO);
@@ -181,7 +202,6 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     return JNI_VERSION_1_6;
 }
 
-/* Note. */
 JNIEXPORT jboolean JNICALL
 Java_com_webtoapp_core_nodejs_NodeBridge_nativeLoadNode(
         JNIEnv *env,
@@ -201,7 +221,6 @@ Java_com_webtoapp_core_nodejs_NodeBridge_nativeLoadNode(
 
     LOGI("Loading libnode.so from: %s", path);
 
-    // Note.
     struct stat st;
     if (stat(path, &st) != 0) {
         LOGE("libnode.so not found: %s (errno=%d: %s)", path, errno, strerror(errno));
@@ -210,7 +229,7 @@ Java_com_webtoapp_core_nodejs_NodeBridge_nativeLoadNode(
     }
     LOGI("libnode.so size: %lld bytes", (long long)st.st_size);
 
-    // Note.
+    enable_16kb_app_compat_if_needed();
     g_node_handle = dlopen(path, RTLD_LAZY);
     env->ReleaseStringUTFChars(nodePath, path);
 
@@ -219,12 +238,9 @@ Java_com_webtoapp_core_nodejs_NodeBridge_nativeLoadNode(
         return JNI_FALSE;
     }
 
-    // Note.
-    // Note.
-    // Note.
     g_node_start = (node_start_func)dlsym(g_node_handle, "node_start");
     if (!g_node_start) {
-        // Note.
+
         g_node_start = (node_start_func)dlsym(g_node_handle, "_ZN4node5StartEiPPc");
     }
     if (!g_node_start) {
@@ -238,7 +254,6 @@ Java_com_webtoapp_core_nodejs_NodeBridge_nativeLoadNode(
     return JNI_TRUE;
 }
 
-/* Note. */
 JNIEXPORT jint JNICALL
 Java_com_webtoapp_core_nodejs_NodeBridge_nativeStartNode(
         JNIEnv *env,
@@ -258,18 +273,14 @@ Java_com_webtoapp_core_nodejs_NodeBridge_nativeStartNode(
 
     g_node_started = true;
 
-    // Note.
     if (callback) {
         g_callback_ref = env->NewGlobalRef(callback);
     }
 
-    // Note.
     setup_output_redirect();
 
-    // Note.
     jsize argc = env->GetArrayLength(arguments);
 
-    // Note.
     int total_size = 0;
     for (int i = 0; i < argc; i++) {
         jstring arg = (jstring)env->GetObjectArrayElement(arguments, i);
@@ -299,28 +310,25 @@ Java_com_webtoapp_core_nodejs_NodeBridge_nativeStartNode(
         LOGI("  argv[%d] = %s", i, argv[i]);
     }
 
-    // Note.
     install_abort_handler();
 
     int result;
-    // Note.
+
     if (sigsetjmp(g_abort_jmpbuf, 1) == 0) {
-        // Note.
+
         g_abort_handler_active = true;
         result = g_node_start(argc, argv);
         g_abort_handler_active = false;
         LOGI("Node.js exited with code: %d", result);
     } else {
-        // Note.
+
         result = -99;
         LOGE("Node.js aborted (SIGABRT caught). Returning error code %d instead of crashing.", result);
     }
 
-    // Note.
     uninstall_abort_handler();
     g_node_exit_code = result;
 
-    // Note.
     free(argv);
     free(args_buffer);
     restore_output();
@@ -333,7 +341,6 @@ Java_com_webtoapp_core_nodejs_NodeBridge_nativeStartNode(
     return result;
 }
 
-/* Note. */
 JNIEXPORT jboolean JNICALL
 Java_com_webtoapp_core_nodejs_NodeBridge_nativeIsStarted(
         JNIEnv *env,
@@ -341,7 +348,6 @@ Java_com_webtoapp_core_nodejs_NodeBridge_nativeIsStarted(
     return g_node_started ? JNI_TRUE : JNI_FALSE;
 }
 
-/* Note. */
 JNIEXPORT jboolean JNICALL
 Java_com_webtoapp_core_nodejs_NodeBridge_nativeIsLoaded(
         JNIEnv *env,
@@ -349,5 +355,4 @@ Java_com_webtoapp_core_nodejs_NodeBridge_nativeIsLoaded(
     return (g_node_handle != nullptr && g_node_start != nullptr) ? JNI_TRUE : JNI_FALSE;
 }
 
-} // extern "C"
-
+}

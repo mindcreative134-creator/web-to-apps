@@ -46,8 +46,14 @@ class AuthRepository(
     /**
      * Note.
      */
-    suspend fun register(email: String, username: String, password: String, verificationCode: String): AuthResult<UserProfile> {
-        return when (val result = apiClient.register(email, username, password, verificationCode)) {
+    suspend fun register(
+        email: String,
+        username: String,
+        password: String,
+        verificationCode: String,
+        referralCode: String? = null
+    ): AuthResult<UserProfile> {
+        return when (val result = apiClient.register(email, username, password, verificationCode, referralCode)) {
             is AuthResult.Success -> {
                 val loginResponse = result.data
                 // Save tokens directly — no separate login call needed
@@ -233,6 +239,22 @@ class AuthRepository(
      */
     suspend fun bindEmail(email: String, verificationCode: String): AuthResult<String> {
         return apiClient.bindEmail(email, verificationCode)
+    }
+
+    // ─── Refer & Earn ───
+
+    suspend fun getReferralInfo(): AuthResult<ReferralInfo> {
+        return apiClient.getReferralInfo()
+    }
+
+    suspend fun applyReferralCode(code: String): AuthResult<ReferralApplyResult> {
+        return when (val result = apiClient.applyReferralCode(code)) {
+            is AuthResult.Success -> {
+                tokenManager.saveUserJson(gson.toJson(result.data.user))
+                result
+            }
+            is AuthResult.Error -> result
+        }
     }
 }
 

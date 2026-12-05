@@ -52,13 +52,13 @@ fun BlackTechConfigCard(
     
     // modeselectstate
     val flashlightModes = listOf(
-        "" to "",
-        "" to "，10",
-        "" to "，Send",
-        "SOS " to " (... --- ...)",
-        "" to "",
-        "" to "，",
-        "" to "，"
+        "Steady" to "Constant flashlight beam",
+        "Strobe" to "Fast flashing strobe (10Hz)",
+        "Morse Code" to "Blink custom Morse text message",
+        "SOS" to "Standard SOS signal (... --- ...)",
+        "Heartbeat" to "Double-pulse heartbeat rhythm",
+        "Breathing" to "Slow rhythmic flash fade",
+        "Emergency" to "Rapid alternating alert signal"
     )
     
     // current inmode
@@ -371,11 +371,11 @@ fun BlackTechConfigCard(
                                                     flashlightMorseText = it
                                                     updateConfig()
                                                 },
-                                                label = { Text("") },
-                                                placeholder = { Text(": SOS, HELLO") },
+                                                label = { Text("Morse Text") },
+                                                placeholder = { Text("e.g. SOS, HELLO") },
                                                 supportingText = {
                                                     Text(
-                                                        " A-Z、0-9、",
+                                                        "Supports A-Z, 0-9, and spaces",
                                                         style = MaterialTheme.typography.labelSmall
                                                     )
                                                 },

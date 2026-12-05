@@ -11,74 +11,71 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.core.logging.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-/**
- * 
- * 
- * ：
- * -  + 
- * -  / 
- * - 
- * - ETA 
- * -  URL
- * - / Action 
- */
 @SuppressLint("StaticFieldLeak")
 class DependencyDownloadNotification private constructor(private val context: Context) {
-    
+
     companion object {
         private const val TAG = "DependencyDownloadNotification"
         private const val CHANNEL_ID = "dep_download_channel"
-        private val CHANNEL_NAME get() = AppStringsProvider.current().runtimeDownloadChannel
+        private val CHANNEL_NAME get() = Strings.runtimeDownloadChannel
         private const val NOTIFICATION_ID = 8001
-        
+        private const val PROGRESS_NOTIFICATION_INTERVAL_MS = 2_000L
+
         const val ACTION_PAUSE = "com.webtoapp.DEP_DOWNLOAD_PAUSE"
         const val ACTION_RESUME = "com.webtoapp.DEP_DOWNLOAD_RESUME"
-        
+
         @Volatile
         private var INSTANCE: DependencyDownloadNotification? = null
-        
+
         fun getInstance(context: Context): DependencyDownloadNotification {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: DependencyDownloadNotification(context.applicationContext).also { INSTANCE = it }
             }
         }
     }
-    
+
     private val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val progressNotificationGate = NotificationRateGate(PROGRESS_NOTIFICATION_INTERVAL_MS)
     private var receiver: BroadcastReceiver? = null
-    
+
     init {
         createChannel()
         registerReceiver()
         observeEngine()
     }
-    
-    // ====================  ====================
-    
+
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                CHANNEL_NAME,
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = AppStringsProvider.current().runtimeDownloadChannelDesc
-                setShowBadge(false)
+            try {
+                val name = CHANNEL_NAME.ifBlank { "Downloads" }
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    name,
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    val desc = Strings.runtimeDownloadChannelDesc
+                    if (desc.isNotBlank()) description = desc
+                    setShowBadge(false)
+                }
+                notificationManager.createNotificationChannel(channel)
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "createNotificationChannel failed", e)
             }
-            notificationManager.createNotificationChannel(channel)
         }
     }
-    
+
     private fun registerReceiver() {
         receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -99,9 +96,7 @@ class DependencyDownloadNotification private constructor(private val context: Co
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
     }
-    
-    // ====================  ====================
-    
+
     private fun observeEngine() {
         scope.launch {
             DependencyDownloadEngine.state.collectLatest { state ->
@@ -116,9 +111,7 @@ class DependencyDownloadNotification private constructor(private val context: Co
             }
         }
     }
-    
-    // ==================== Build ====================
-    
+
     private fun hasPermission(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
@@ -126,122 +119,155 @@ class DependencyDownloadNotification private constructor(private val context: Co
             ) == PackageManager.PERMISSION_GRANTED
         } else true
     }
-    
+
     private fun showProgress(dl: DependencyDownloadEngine.State.Downloading) {
-        if (!hasPermission()) return
-        
+        if (!hasPermission()) {
+            dismiss()
+            return
+        }
+        if (!progressNotificationGate.allow("downloading", dl.displayName, SystemClock.elapsedRealtime())) return
+
         val percent = (dl.progress * 100).toInt()
         val sizeText = "${DependencyDownloadEngine.formatSize(dl.bytesDownloaded)} / ${DependencyDownloadEngine.formatSize(dl.totalBytes)}"
         val speedText = DependencyDownloadEngine.formatSpeed(dl.speedBytesPerSec)
         val etaText = DependencyDownloadEngine.formatEta(dl.etaSeconds)
         val startText = DependencyDownloadEngine.formatTime(dl.startTimeMillis)
-        
-        // BigText 
+
         val details = buildString {
-            append("$sizeText · $speedText · ${AppStringsProvider.current().depDownloadRemaining} $etaText\n")
-            append("${AppStringsProvider.current().depDownloadStarted}: $startText\n")
+            append("$sizeText · $speedText · ${Strings.depDownloadRemaining} $etaText\n")
+            append("${Strings.depDownloadStarted}: $startText\n")
             append(dl.url)
         }
-        
+
+        // The receiver is registered RECEIVER_NOT_EXPORTED; on Android 14+ an implicit
+        // intent is dropped before it ever reaches it, so the action must carry the package.
         val pauseIntent = PendingIntent.getBroadcast(
             context, 0,
-            Intent(ACTION_PAUSE),
+            Intent(ACTION_PAUSE).setPackage(context.packageName),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle("${dl.displayName}  $percent%")
-            .setContentText("$sizeText · $speedText · ${AppStringsProvider.current().depDownloadRemaining} $etaText")
+            .setContentText("$sizeText · $speedText · ${Strings.depDownloadRemaining} $etaText")
             .setStyle(NotificationCompat.BigTextStyle().bigText(details))
             .setProgress(100, percent, dl.totalBytes <= 0)
-            .addAction(android.R.drawable.ic_media_pause, AppStringsProvider.current().depDownloadPause, pauseIntent)
+            .addAction(android.R.drawable.ic_media_pause, Strings.depDownloadPause, pauseIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
-        
+
         notificationManager.notify(NOTIFICATION_ID, notification)
     }
-    
+
     private fun showPaused(paused: DependencyDownloadEngine.State.Paused) {
-        if (!hasPermission()) return
-        
+        if (!hasPermission()) {
+            dismiss()
+            return
+        }
+        if (!progressNotificationGate.allow("paused", paused.displayName, SystemClock.elapsedRealtime())) return
+
         val percent = (paused.progress * 100).toInt()
         val sizeText = "${DependencyDownloadEngine.formatSize(paused.bytesDownloaded)} / ${DependencyDownloadEngine.formatSize(paused.totalBytes)}"
-        
+
         val resumeIntent = PendingIntent.getBroadcast(
             context, 0,
-            Intent(ACTION_RESUME),
+            Intent(ACTION_RESUME).setPackage(context.packageName),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        
+
         val details = buildString {
-            append("${AppStringsProvider.current().depDownloadPaused} · $sizeText\n")
-            append("${AppStringsProvider.current().depDownloadStarted}: ${DependencyDownloadEngine.formatTime(paused.startTimeMillis)}\n")
+            append("${Strings.depDownloadPaused} · $sizeText\n")
+            append("${Strings.depDownloadStarted}: ${DependencyDownloadEngine.formatTime(paused.startTimeMillis)}\n")
             append(paused.url)
         }
-        
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_pause)
-            .setContentTitle("${paused.displayName}  ${AppStringsProvider.current().depDownloadPaused} $percent%")
-            .setContentText("${AppStringsProvider.current().depDownloadPaused} · $sizeText")
+            .setContentTitle("${paused.displayName}  ${Strings.depDownloadPaused} $percent%")
+            .setContentText("${Strings.depDownloadPaused} · $sizeText")
             .setStyle(NotificationCompat.BigTextStyle().bigText(details))
             .setProgress(100, percent, false)
-            .addAction(android.R.drawable.ic_media_play, AppStringsProvider.current().depDownloadResume, resumeIntent)
+            .addAction(android.R.drawable.ic_media_play, Strings.depDownloadResume, resumeIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
-        
+
         notificationManager.notify(NOTIFICATION_ID, notification)
     }
-    
+
     private fun showExtracting(displayName: String) {
-        if (!hasPermission()) return
-        
+        if (!hasPermission()) {
+            dismiss()
+            return
+        }
+        progressNotificationGate.allow("extracting", displayName, SystemClock.elapsedRealtime())
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("${AppStringsProvider.current().depDownloadExtracting} $displayName")
+            .setContentTitle("${Strings.depDownloadExtracting} $displayName")
             .setProgress(0, 0, true)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
-        
+
         notificationManager.notify(NOTIFICATION_ID, notification)
     }
-    
+
     private fun showComplete() {
-        if (!hasPermission()) return
-        
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle(AppStringsProvider.current().depDownloadComplete)
-            .setContentText(AppStringsProvider.current().depDownloadAllReady)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .build()
-        
-        notificationManager.notify(NOTIFICATION_ID, notification)
+        progressNotificationGate.reset()
+        dismiss()
     }
-    
+
     private fun showError(message: String) {
-        if (!hasPermission()) return
-        
+        progressNotificationGate.reset()
+
+        if (!hasPermission()) {
+            dismiss()
+            return
+        }
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_error)
-            .setContentTitle(AppStringsProvider.current().downloadFailed)
+            .setContentTitle(Strings.downloadFailed)
             .setContentText(message)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
-        
+
         notificationManager.notify(NOTIFICATION_ID, notification)
     }
-    
+
     private fun dismiss() {
+        progressNotificationGate.reset()
         notificationManager.cancel(NOTIFICATION_ID)
     }
 }
 
+internal class NotificationRateGate(private val minIntervalMs: Long) {
+    private var lastPhase: String? = null
+    private var lastDisplayName: String? = null
+    private var lastNotifyAtMs: Long = Long.MIN_VALUE
+
+    fun allow(phase: String, displayName: String?, nowMs: Long): Boolean {
+        val phaseChanged = phase != lastPhase || displayName != lastDisplayName
+        if (!phaseChanged && nowMs - lastNotifyAtMs < minIntervalMs) {
+            return false
+        }
+
+        lastPhase = phase
+        lastDisplayName = displayName
+        lastNotifyAtMs = nowMs
+        return true
+    }
+
+    fun reset() {
+        lastPhase = null
+        lastDisplayName = null
+        lastNotifyAtMs = Long.MIN_VALUE
+    }
+}

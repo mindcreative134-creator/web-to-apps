@@ -314,55 +314,55 @@
         <div class="hdr">
             <div class="hdr-icon">⚛️</div>
             <h1>React Todo</h1>
-            <p> React 18 </p>
+            <p>基于 React 18 的现代任务管理</p>
         </div>
         <div class="stats">
             <div class="stat">
                 <div class="stat-val" id="total">5</div>
-                <div class="stat-label"></div>
+                <div class="stat-label">全部</div>
             </div>
             <div class="stat">
                 <div class="stat-val" id="active">3</div>
-                <div class="stat-label"></div>
+                <div class="stat-label">待办</div>
             </div>
             <div class="stat">
                 <div class="stat-val" id="completed">2</div>
-                <div class="stat-label"></div>
+                <div class="stat-label">完成</div>
             </div>
         </div>
-        <div class="input-row"><input type="text" id="inp" placeholder="..."
+        <div class="input-row"><input type="text" id="inp" placeholder="添加新任务..."
                 onkeydown="if(event.key==='Enter')addTodo()"><button class="add-btn" onclick="addTodo()">+</button>
         </div>
         <div class="filter-row">
-            <div class="filter active" onclick="setFilter('all',this)"></div>
-            <div class="filter" onclick="setFilter('active',this)"></div>
-            <div class="filter" onclick="setFilter('done',this)"></div>
+            <div class="filter active" onclick="setFilter('all',this)">全部</div>
+            <div class="filter" onclick="setFilter('active',this)">待办</div>
+            <div class="filter" onclick="setFilter('done',this)">已完成</div>
         </div>
         <div class="todo-list" id="list"></div>
         <div class="ft">
-            <div class="ft-b">⚛️ React 18 ·  · WebToApp</div>
+            <div class="ft-b">⚛️ React 18 · 纯前端示例 · WebToApp</div>
         </div>
     </div>
     <script>
         var todos = [
-            { id: 1, text: ' React Hooks', done: true, tag: '' },
-            { id: 2, text: ' Todo ', done: true, tag: '' },
-            { id: 3, text: '', done: false, tag: '' },
-            { id: 4, text: '', done: false, tag: '' },
-            { id: 5, text: '', done: false, tag: '' }
+            { id: 1, text: '学习 React Hooks', done: true, tag: '学习' },
+            { id: 2, text: '构建 Todo 组件', done: true, tag: '开发' },
+            { id: 3, text: '添加暗色主题', done: false, tag: '设计' },
+            { id: 4, text: '实现数据持久化', done: false, tag: '功能' },
+            { id: 5, text: '编写单元测试', done: false, tag: '测试' }
         ];
         var filter = 'all', nextId = 6;
         function render() {
             var f = todos.filter(function (t) { return filter === 'all' ? true : filter === 'active' ? !t.done : t.done });
             var list = document.getElementById('list');
-            if (f.length === 0) { list.innerHTML = '<div class="empty">🎉 </div>'; } else {
+            if (f.length === 0) { list.innerHTML = '<div class="empty">🎉 没有任务</div>'; } else {
                 list.innerHTML = f.map(function (t, i) { return '<div class="todo' + (t.done ? ' done' : '') + '" style="animation-delay:' + (i * 0.05) + 's"><div class="check" onclick="toggle(' + t.id + ')">' + (t.done ? '✓' : '') + '</div><div class="todo-text" onclick="toggle(' + t.id + ')">' + t.text + '</div><span class="todo-tag">' + t.tag + '</span><button class="del-btn" onclick="del(' + t.id + ')">×</button></div>' }).join('');
             }
             document.getElementById('total').textContent = todos.length;
             document.getElementById('active').textContent = todos.filter(function (t) { return !t.done }).length;
             document.getElementById('completed').textContent = todos.filter(function (t) { return t.done }).length;
         }
-        function addTodo() { var v = document.getElementById('inp').value.trim(); if (!v) return; todos.unshift({ id: nextId++, text: v, done: false, tag: '' }); document.getElementById('inp').value = ''; render(); }
+        function addTodo() { var v = document.getElementById('inp').value.trim(); if (!v) return; todos.unshift({ id: nextId++, text: v, done: false, tag: '新建' }); document.getElementById('inp').value = ''; render(); }
         function toggle(id) { todos.forEach(function (t) { if (t.id === id) t.done = !t.done }); render(); }
         function del(id) { todos = todos.filter(function (t) { return t.id !== id }); render(); }
         function setFilter(f, el) { filter = f; document.querySelectorAll('.filter').forEach(function (e) { e.classList.remove('active') }); el.classList.add('active'); render(); }

@@ -170,6 +170,7 @@ fun CommunityScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -191,6 +192,8 @@ fun CommunityScreen(
                                     label,
                                     fontSize = 13.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimary
                                             else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -822,7 +825,7 @@ private fun CreatePostSheet(
                         shape = RoundedCornerShape(10.dp), maxLines = 4,
                         supportingText = {
                             Text(
-                                stringResource(com.webtoapp.R.string.community_recipe_json_supporting),
+                                AppStringsProvider.current().communityRecipeJsonSupporting,
                                 fontSize = 10.sp
                             )
                         }
@@ -834,7 +837,7 @@ private fun CreatePostSheet(
                         value = tutorialTitle, onValueChange = { tutorialTitle = it },
                         placeholder = {
                             Text(
-                                stringResource(com.webtoapp.R.string.community_tutorial_title_placeholder),
+                                AppStringsProvider.current().communityTutorialTitlePlaceholder,
                                 fontSize = 13.sp
                             )
                         },
@@ -844,7 +847,7 @@ private fun CreatePostSheet(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        stringResource(com.webtoapp.R.string.community_difficulty_label),
+                        AppStringsProvider.current().communityDifficultyLabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -867,7 +870,7 @@ private fun CreatePostSheet(
                         value = questionTitle, onValueChange = { questionTitle = it },
                         placeholder = {
                             Text(
-                                stringResource(com.webtoapp.R.string.community_question_title_placeholder),
+                                AppStringsProvider.current().communityQuestionTitlePlaceholder,
                                 fontSize = 13.sp
                             )
                         },
@@ -884,9 +887,9 @@ private fun CreatePostSheet(
                 value = content, onValueChange = { content = it },
                 placeholder = { Text(
                     when (selectedPostType) {
-                        "showcase" -> stringResource(com.webtoapp.R.string.community_showcase_content_placeholder)
-                        "tutorial" -> stringResource(com.webtoapp.R.string.community_tutorial_content_placeholder)
-                        "question" -> stringResource(com.webtoapp.R.string.community_question_content_placeholder)
+                        "showcase" -> AppStringsProvider.current().communityShowcaseContentPlaceholder
+                        "tutorial" -> AppStringsProvider.current().communityTutorialContentPlaceholder
+                        "question" -> AppStringsProvider.current().communityQuestionContentPlaceholder
                         else -> AppStringsProvider.current().communityWhatsNew
                     }, fontSize = 14.sp
                 ) },

@@ -7,6 +7,7 @@ import com.webtoapp.core.cloud.CloudApiClient
 import com.webtoapp.core.auth.AuthResult
 import com.webtoapp.core.auth.TokenManager
 import com.webtoapp.core.logging.AppLogger
+import com.webtoapp.core.shell.EndpointVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -41,6 +42,7 @@ internal class CloudApiSupport(
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .apply { httpCache?.let { cache(it) } }
+        .addInterceptor { chain -> EndpointVault.attachSignedHeaders(chain) }
         .addInterceptor { chain ->
             val request = chain.request()
             val isIdempotent = request.method in listOf("GET", "HEAD")

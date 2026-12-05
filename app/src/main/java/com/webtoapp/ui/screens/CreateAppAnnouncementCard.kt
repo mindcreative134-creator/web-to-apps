@@ -3,6 +3,8 @@ package com.webtoapp.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import com.webtoapp.ui.animation.CardExpandTransition
 import com.webtoapp.ui.animation.CardCollapseTransition
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -10,24 +12,25 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import com.webtoapp.R
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.theme.ifDescriptionsShown
 import com.webtoapp.data.model.*
 import com.webtoapp.ui.components.*
 import com.webtoapp.ui.components.announcement.AnnouncementDialog
 import com.webtoapp.ui.components.announcement.AnnouncementConfig
-import com.webtoapp.ui.components.announcement.AnnouncementTemplate
 import com.webtoapp.ui.components.announcement.AnnouncementTemplateSelector
+import com.webtoapp.ui.components.announcement.toStoredTemplate
+import com.webtoapp.ui.components.announcement.toUiTemplate
+import com.webtoapp.ui.design.*
 import com.webtoapp.ui.viewmodel.EditState
 
-/**
- * announcementsettingscard
- * itemunified UI: CollapsibleCardHeader + SettingsSwitch + PremiumTextField +.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnnouncementCard(
@@ -35,339 +38,469 @@ fun AnnouncementCard(
     onEnabledChange: (Boolean) -> Unit,
     onAnnouncementChange: (Announcement) -> Unit
 ) {
-    var showPreview by remember { mutableStateOf(false) }
+    AnnouncementCard(
+        enabled = editState.announcementEnabled,
+        announcement = editState.announcement,
+        onEnabledChange = onEnabledChange,
+        onAnnouncementChange = onAnnouncementChange
+    )
+}
 
-    // previewdialog
-    if (showPreview && (editState.announcement.title.isNotBlank() || editState.announcement.content.isNotBlank())) {
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AnnouncementCard(
+    enabled: Boolean,
+    announcement: Announcement,
+    onEnabledChange: (Boolean) -> Unit,
+    onAnnouncementChange: (Announcement) -> Unit
+) {
+    var showPreview by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    val iconPickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri: android.net.Uri? ->
+        uri?.let {
+            try {
+                val savedPath = com.webtoapp.util.IconStorage.saveIconFromUri(context, it)
+                if (savedPath != null) {
+                    onAnnouncementChange(announcement.copy(customIconPath = savedPath))
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    val previewBitmap = remember(announcement.customIconPath) {
+        announcement.customIconPath?.let { p ->
+            try { com.webtoapp.util.BoundedBitmaps.decodeBoundedBitmapFile(p) } catch (e: Exception) { null }
+        }
+    }
+
+    if (showPreview && (announcement.title.isNotBlank() || announcement.content.isNotBlank())) {
         AnnouncementDialog(
             config = AnnouncementConfig(
-                announcement = editState.announcement,
-                template = AnnouncementTemplate.valueOf(editState.announcement.template.name),
-                showEmoji = editState.announcement.showEmoji,
-                animationEnabled = editState.announcement.animationEnabled
+                announcement = announcement,
+                template = announcement.template.toUiTemplate(),
+                customIconBitmap = previewBitmap
             ),
             onDismiss = { showPreview = false },
-            onLinkClick = { /* previewmode handle */ }
+            onLinkClick = {  }
         )
     }
 
-    EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+    WtaSettingCard {
+        WtaToggleRow(
+            icon = Icons.Outlined.Campaign,
+            title = Strings.popupAnnouncement,
+            checked = enabled,
+            onCheckedChange = onEnabledChange
+        )
+
+        AnimatedVisibility(
+            visible = enabled,
+            enter = CardExpandTransition,
+            exit = CardCollapseTransition
         ) {
-            // header: icon + +
-            CollapsibleCardHeader(
-                icon = Icons.Outlined.Campaign,
-                title = AppStringsProvider.current().popupAnnouncement,
-                checked = editState.announcementEnabled,
-                onCheckedChange = onEnabledChange
-            )
+            Column {
+                WtaSectionDivider()
 
-            AnimatedVisibility(
-                visible = editState.announcementEnabled,
-                enter = CardExpandTransition,
-                exit = CardCollapseTransition
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier.padding(horizontal = WtaSpacing.RowHorizontal),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Spacer(modifier = Modifier.height(WtaSpacing.ContentGap))
 
-                    // select
                     AnnouncementTemplateSelector(
-                        selectedTemplate = AnnouncementTemplate.valueOf(
-                            editState.announcement.template.name
-                        ),
+                        selectedTemplate = announcement.template.toUiTemplate(),
                         onTemplateSelected = { template ->
                             onAnnouncementChange(
-                                editState.announcement.copy(
-                                    template = AnnouncementTemplateType.valueOf(template.name)
+                                announcement.copy(
+                                    template = template.toStoredTemplate()
                                 )
                             )
                         }
                     )
+                }
 
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
+                WtaToggleRow(
+                    icon = Icons.Outlined.Image,
+                    title = Strings.announcementShowIcon,
+                    subtitle = Strings.announcementShowIconHint.ifDescriptionsShown(),
+                    checked = announcement.showIcon,
+                    onCheckedChange = {
+                        onAnnouncementChange(announcement.copy(showIcon = it))
+                    }
+                )
 
-                    // announcement
+                AnimatedVisibility(visible = announcement.showIcon) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = WtaSpacing.RowHorizontal),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val bitmap = previewBitmap
+                            if (bitmap != null) {
+                                androidx.compose.foundation.Image(
+                                    bitmap = bitmap.asImageBitmap(),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(12.dp)),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Outlined.Campaign,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        if (announcement.customIconPath != null) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = { iconPickerLauncher.launch("image/*") },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(Strings.announcementCustomIcon)
+                            }
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    onAnnouncementChange(announcement.copy(customIconPath = null))
+                                }
+                            ) {
+                                Text(
+                                    Strings.announcementRemoveCustomIcon,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        } else {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = { iconPickerLauncher.launch("image/*") },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Outlined.AddPhotoAlternate, null, Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(Strings.announcementCustomIcon)
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.padding(horizontal = WtaSpacing.RowHorizontal),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+
                     PremiumTextField(
-                        value = editState.announcement.title,
+                        value = announcement.title,
                         onValueChange = {
-                            onAnnouncementChange(editState.announcement.copy(title = it))
+                            onAnnouncementChange(announcement.copy(title = it))
                         },
-                        label = { Text(AppStringsProvider.current().announcementTitle) },
+                        label = { Text(Strings.announcementTitle) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    // announcementcontent
                     PremiumTextField(
-                        value = editState.announcement.content,
+                        value = announcement.content,
                         onValueChange = {
-                            onAnnouncementChange(editState.announcement.copy(content = it))
+                            onAnnouncementChange(announcement.copy(content = it))
                         },
-                        label = { Text(AppStringsProvider.current().announcementContent) },
+                        label = { Text(Strings.announcementContent) },
                         supportingText = {
-                            Text(
-                                "${editState.announcement.content.length}/500",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (editState.announcement.content.length > 500)
-                                    MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (!announcement.contentIsHtml) {
+                                Text(
+                                    "${announcement.content.length}/500",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (announcement.content.length > 500)
+                                        MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         },
                         minLines = 3,
-                        maxLines = 5,
+                        maxLines = if (announcement.contentIsHtml) 10 else 5,
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
 
-                    // URL
+                WtaToggleRow(
+                    icon = Icons.Outlined.Code,
+                    title = Strings.announcementContentHtml,
+                    subtitle = Strings.announcementContentHtmlDesc.ifDescriptionsShown(),
+                    checked = announcement.contentIsHtml,
+                    onCheckedChange = {
+                        onAnnouncementChange(announcement.copy(contentIsHtml = it))
+                    }
+                )
+
+                Column(
+                    modifier = Modifier.padding(horizontal = WtaSpacing.RowHorizontal),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     PremiumTextField(
-                        value = editState.announcement.linkUrl ?: "",
+                        value = announcement.linkUrl ?: "",
                         onValueChange = {
-                            onAnnouncementChange(editState.announcement.copy(linkUrl = it.ifBlank { null }))
+                            onAnnouncementChange(announcement.copy(linkUrl = it.ifBlank { null }))
                         },
-                        label = { Text(AppStringsProvider.current().linkUrl) },
+                        label = { Text(Strings.linkUrl) },
                         placeholder = { Text("https://...") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    // button( onlywhen URL display)
                     AnimatedVisibility(
-                        visible = !editState.announcement.linkUrl.isNullOrBlank()
+                        visible = !announcement.linkUrl.isNullOrBlank()
                     ) {
                         PremiumTextField(
-                            value = editState.announcement.linkText ?: "",
+                            value = announcement.linkText ?: "",
                             onValueChange = {
-                                onAnnouncementChange(editState.announcement.copy(linkText = it.ifBlank { null }))
+                                onAnnouncementChange(announcement.copy(linkText = it.ifBlank { null }))
                             },
-                            label = { Text(AppStringsProvider.current().linkButtonText) },
-                            placeholder = { Text(AppStringsProvider.current().viewDetails) },
+                            label = { Text(Strings.linkButtonText) },
+                            placeholder = { Text(Strings.viewDetails) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
 
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-
-                    // display
-                    Text(
-                        AppStringsProvider.current().displayFrequency,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PremiumFilterChip(
-                            selected = editState.announcement.showOnce,
-                            onClick = { onAnnouncementChange(editState.announcement.copy(showOnce = true)) },
-                            label = { Text(AppStringsProvider.current().showOnce) },
-                            leadingIcon = if (editState.announcement.showOnce) {
-                                { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                            } else null
-                        )
-                        PremiumFilterChip(
-                            selected = !editState.announcement.showOnce,
-                            onClick = { onAnnouncementChange(editState.announcement.copy(showOnce = false)) },
-                            label = { Text(AppStringsProvider.current().everyLaunch) },
-                            leadingIcon = if (!editState.announcement.showOnce) {
-                                { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                            } else null
-                        )
-                    }
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-
-                    // settings
-                    Text(
-                        AppStringsProvider.current().announcementTriggerSettings,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-
-                    SettingsSwitch(
-                        title = AppStringsProvider.current().announcementTriggerOnLaunch,
-                        subtitle = AppStringsProvider.current().announcementTriggerOnLaunchHint,
-                        checked = editState.announcement.triggerOnLaunch,
-                        onCheckedChange = {
-                            onAnnouncementChange(editState.announcement.copy(triggerOnLaunch = it))
-                        }
-                    )
-
-                    SettingsSwitch(
-                        title = AppStringsProvider.current().announcementTriggerOnNoNetwork,
-                        subtitle = AppStringsProvider.current().announcementTriggerOnNoNetworkHint,
-                        checked = editState.announcement.triggerOnNoNetwork,
-                        onCheckedChange = {
-                            onAnnouncementChange(editState.announcement.copy(triggerOnNoNetwork = it))
-                        }
-                    )
-
-                    // Note
-                    var intervalExpanded by remember { mutableStateOf(false) }
-                    val intervalOptions = listOf(0, 1, 3, 5, 10, 15, 30, 60)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                AppStringsProvider.current().announcementTriggerInterval,
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
-                                )
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                AppStringsProvider.current().announcementTriggerIntervalHint,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        ExposedDropdownMenuBox(
-                            expanded = intervalExpanded,
-                            onExpandedChange = { intervalExpanded = it },
-                            modifier = Modifier.width(110.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        if (editState.announcement.triggerIntervalMinutes == 0)
-                                            AppStringsProvider.current().announcementIntervalDisabled
-                                        else
-                                            "${editState.announcement.triggerIntervalMinutes} ${AppStringsProvider.current().minutesShort}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = intervalExpanded)
-                                }
-                            }
-                            ExposedDropdownMenu(
-                                expanded = intervalExpanded,
-                                onDismissRequest = { intervalExpanded = false }
-                            ) {
-                                intervalOptions.forEach { interval ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                if (interval == editState.announcement.triggerIntervalMinutes) {
-                                                    Icon(
-                                                        Icons.Filled.Check, null,
-                                                        modifier = Modifier.size(16.dp),
-                                                        tint = MaterialTheme.colorScheme.primary
-                                                    )
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                }
-                                                Text(
-                                                    if (interval == 0) AppStringsProvider.current().announcementIntervalDisabled
-                                                    else "$interval ${AppStringsProvider.current().minutesShort}"
-                                                )
-                                            }
-                                        },
-                                        onClick = {
-                                            onAnnouncementChange(editState.announcement.copy(triggerIntervalMinutes = interval))
-                                            intervalExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Note
-                    AnimatedVisibility(
-                        visible = editState.announcement.triggerIntervalMinutes > 0
-                    ) {
-                        SettingsSwitch(
-                            title = AppStringsProvider.current().announcementTriggerIntervalIncludeLaunch,
-                            subtitle = AppStringsProvider.current().announcementTriggerOnLaunchHint,
-                            checked = editState.announcement.triggerIntervalIncludeLaunch,
-                            onCheckedChange = {
-                                onAnnouncementChange(editState.announcement.copy(triggerIntervalIncludeLaunch = it))
-                            }
-                        )
-                    }
-
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-
-                    // advanced
-                    Text(
-                        AppStringsProvider.current().announcementAdvancedOptions,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-
-                    SettingsSwitch(
-                        title = AppStringsProvider.current().showEmoji,
-                        subtitle = AppStringsProvider.current().announcementEmojiHint,
-                        checked = editState.announcement.showEmoji,
-                        onCheckedChange = {
-                            onAnnouncementChange(editState.announcement.copy(showEmoji = it))
-                        }
-                    )
-
-                    SettingsSwitch(
-                        title = AppStringsProvider.current().enableAnimation,
-                        subtitle = AppStringsProvider.current().announcementAnimationHint,
-                        checked = editState.announcement.animationEnabled,
-                        onCheckedChange = {
-                            onAnnouncementChange(editState.announcement.copy(animationEnabled = it))
-                        }
-                    )
-
-                    SettingsSwitch(
-                        title = AppStringsProvider.current().announcementRequireConfirmLabel,
-                        subtitle = AppStringsProvider.current().announcementRequireConfirmHint,
-                        checked = editState.announcement.requireConfirmation,
-                        onCheckedChange = {
-                            onAnnouncementChange(editState.announcement.copy(requireConfirmation = it))
-                        }
-                    )
-
-                    SettingsSwitch(
-                        title = AppStringsProvider.current().announcementAllowNeverShowLabel,
-                        subtitle = AppStringsProvider.current().announcementAllowNeverShowHint,
-                        checked = editState.announcement.allowNeverShow,
-                        onCheckedChange = {
-                            onAnnouncementChange(editState.announcement.copy(allowNeverShow = it))
-                        }
-                    )
-
-                    // previewbutton
                     PremiumOutlinedButton(
                         onClick = { showPreview = true },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = editState.announcement.title.isNotBlank() || editState.announcement.content.isNotBlank()
+                        enabled = announcement.title.isNotBlank() || announcement.content.isNotBlank()
                     ) {
                         Icon(Icons.Outlined.Preview, null, Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(AppStringsProvider.current().previewAnnouncementEffect)
+                        Text(Strings.previewAnnouncementEffect)
                     }
+
+                    Spacer(modifier = Modifier.height(WtaSpacing.ContentGap))
                 }
+
+                WtaSectionDivider()
+
+                AnnouncementTriggerSection(
+                    announcement = announcement,
+                    onAnnouncementChange = onAnnouncementChange
+                )
+
+                WtaSectionDivider()
+
+                AnnouncementAdvancedSection(
+                    announcement = announcement,
+                    onAnnouncementChange = onAnnouncementChange
+                )
+
+                Spacer(modifier = Modifier.height(WtaSpacing.ContentGap))
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AnnouncementTriggerSection(
+    announcement: Announcement,
+    onAnnouncementChange: (Announcement) -> Unit
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
 
+    WtaChoiceRow(
+        title = Strings.announcementTriggerSettings,
+        icon = Icons.Outlined.AccessTime,
+        value = "",
+        isExpanded = expanded,
+        onClick = { expanded = !expanded }
+    )
 
+    AnimatedVisibility(
+        visible = expanded,
+        enter = CardExpandTransition,
+        exit = CardCollapseTransition
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            WtaToggleRow(
+                title = Strings.announcementTriggerOnLaunch,
+                subtitle = Strings.announcementTriggerOnLaunchHint.ifDescriptionsShown(),
+                icon = Icons.Outlined.RocketLaunch,
+                checked = announcement.triggerOnLaunch,
+                onCheckedChange = {
+                    onAnnouncementChange(announcement.copy(triggerOnLaunch = it))
+                }
+            )
+
+            WtaToggleRow(
+                title = Strings.announcementTriggerOnNoNetwork,
+                subtitle = Strings.announcementTriggerOnNoNetworkHint.ifDescriptionsShown(),
+                icon = Icons.Outlined.CloudOff,
+                checked = announcement.triggerOnNoNetwork,
+                onCheckedChange = {
+                    onAnnouncementChange(announcement.copy(triggerOnNoNetwork = it))
+                }
+            )
+
+            var intervalExpanded by remember { mutableStateOf(false) }
+            val intervalOptions = listOf(0, 1, 3, 5, 10, 15, 30, 60)
+
+            WtaSettingRow(
+                title = Strings.announcementTriggerInterval,
+                subtitle = Strings.announcementTriggerIntervalHint.ifDescriptionsShown(),
+                icon = Icons.Outlined.Timer
+            ) {
+                ExposedDropdownMenuBox(
+                    expanded = intervalExpanded,
+                    onExpandedChange = { intervalExpanded = it },
+                    modifier = Modifier.width(110.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = { intervalExpanded = true },
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(WtaRadius.Button)
+                    ) {
+                        Text(
+                            if (announcement.triggerIntervalMinutes == 0)
+                                Strings.announcementIntervalDisabled
+                            else
+                                "${announcement.triggerIntervalMinutes} ${Strings.minutesShort}",
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = intervalExpanded)
+                    }
+                    ExposedDropdownMenu(
+                        expanded = intervalExpanded,
+                        onDismissRequest = { intervalExpanded = false }
+                    ) {
+                        intervalOptions.forEach { interval ->
+                            DropdownMenuItem(
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (interval == announcement.triggerIntervalMinutes) {
+                                            Icon(
+                                                Icons.Filled.Check, null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                        }
+                                        Text(
+                                            if (interval == 0) Strings.announcementIntervalDisabled
+                                            else "$interval ${Strings.minutesShort}"
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    onAnnouncementChange(announcement.copy(triggerIntervalMinutes = interval))
+                                    intervalExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = announcement.triggerIntervalMinutes > 0
+            ) {
+                WtaToggleRow(
+                    title = Strings.announcementTriggerIntervalIncludeLaunch,
+                    icon = Icons.Outlined.PlayCircle,
+                    checked = announcement.triggerIntervalIncludeLaunch,
+                    onCheckedChange = {
+                        onAnnouncementChange(announcement.copy(triggerIntervalIncludeLaunch = it))
+                    }
+                )
+            }
+
+            WtaSectionDivider()
+
+            Text(
+                Strings.displayFrequency,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(
+                    start = WtaSpacing.RowHorizontal,
+                    top = WtaSpacing.ContentGap,
+                    bottom = WtaSpacing.ContentGap
+                )
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = WtaSpacing.RowHorizontal),
+                horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
+            ) {
+                WtaChip(
+                    selected = announcement.showOnce,
+                    onClick = { onAnnouncementChange(announcement.copy(showOnce = true)) },
+                    label = Strings.showOnce,
+                    showSelectedCheck = false
+                )
+                WtaChip(
+                    selected = !announcement.showOnce,
+                    onClick = { onAnnouncementChange(announcement.copy(showOnce = false)) },
+                    label = Strings.everyLaunch,
+                    showSelectedCheck = false
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnnouncementAdvancedSection(
+    announcement: Announcement,
+    onAnnouncementChange: (Announcement) -> Unit
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
+    WtaChoiceRow(
+        title = Strings.announcementAdvancedOptions,
+        icon = Icons.Outlined.Tune,
+        value = "",
+        isExpanded = expanded,
+        onClick = { expanded = !expanded }
+    )
+
+    AnimatedVisibility(
+        visible = expanded,
+        enter = CardExpandTransition,
+        exit = CardCollapseTransition
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            WtaToggleRow(
+                title = Strings.announcementRequireConfirmLabel,
+                subtitle = Strings.announcementRequireConfirmHint.ifDescriptionsShown(),
+                icon = Icons.Outlined.TaskAlt,
+                checked = announcement.requireConfirmation,
+                onCheckedChange = {
+                    onAnnouncementChange(announcement.copy(requireConfirmation = it))
+                }
+            )
+
+            WtaToggleRow(
+                title = Strings.announcementAllowNeverShowLabel,
+                subtitle = Strings.announcementAllowNeverShowHint.ifDescriptionsShown(),
+                icon = Icons.Outlined.VisibilityOff,
+                checked = announcement.allowNeverShow,
+                onCheckedChange = {
+                    onAnnouncementChange(announcement.copy(allowNeverShow = it))
+                }
+            )
+        }
+    }
+}

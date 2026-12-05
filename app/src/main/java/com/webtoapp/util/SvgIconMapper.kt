@@ -1,22 +1,23 @@
 package com.webtoapp.util
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.graphics.vector.ImageVector
 
 object SvgIconMapper {
+
     fun getIcon(iconId: String): ImageVector = when (iconId) {
+
         "package", "📦"       -> Icons.Outlined.Inventory2
         "folder", "📁", "📂"  -> Icons.Outlined.FolderOpen
-        "file", "📄"          -> Icons.AutoMirrored.Outlined.InsertDriveFile
-        "clipboard", "📋"     -> Icons.AutoMirrored.Outlined.Assignment
+        "file"                -> Icons.Outlined.InsertDriveFile
+        "clipboard", "📋"     -> Icons.Outlined.Assignment
         "search", "🔍", "🔎"  -> Icons.Outlined.Search
-        "settings", "⚙️"     -> Icons.Outlined.Settings
+        "settings"            -> Icons.Outlined.Settings
 
         "code", "📝"          -> Icons.Outlined.Code
-        "book", "📖", "📚"   -> Icons.AutoMirrored.Outlined.MenuBook
+        "book", "📖"          -> Icons.Outlined.MenuBook
         "wrench", "🔧"        -> Icons.Outlined.Build
         "palette", "🎨"       -> Icons.Outlined.Palette
         "brush"               -> Icons.Outlined.Brush
@@ -48,21 +49,21 @@ object SvgIconMapper {
         "puzzle"              -> Icons.Outlined.Extension
         "monkey", "🐵"        -> Icons.Outlined.Code
         "cat", "🐱"           -> Icons.Outlined.Pets
-        "help", "❓"          -> Icons.AutoMirrored.Outlined.Help
+        "help", "❓"          -> Icons.Outlined.Help
 
         "priority_high", "🔴" -> Icons.Filled.Circle
         "priority_medium", "🟡" -> Icons.Filled.Circle
         "priority_low", "🟢"  -> Icons.Filled.Circle
-        "error", "❌"         -> Icons.Outlined.Error
+        "error"               -> Icons.Outlined.Error
         "check", "✅"         -> Icons.Outlined.CheckCircle
 
         "play", "▶"           -> Icons.Filled.PlayArrow
         "pause", "⏸"         -> Icons.Filled.Pause
         "music", "music_note", "🎵" -> Icons.Outlined.MusicNote
-        "camera", "📷", "📸" -> Icons.Outlined.CameraAlt
+        "camera", "📷"        -> Icons.Outlined.CameraAlt
         "movie", "🎬"         -> Icons.Outlined.Movie
         "image", "🖼️"        -> Icons.Outlined.Image
-        "volume", "🔊"        -> Icons.AutoMirrored.Outlined.VolumeUp
+        "volume", "🔊"        -> Icons.Outlined.VolumeUp
 
         "dark_mode", "🌙"     -> Icons.Outlined.DarkMode
         "font_download", "🔤" -> Icons.Outlined.FontDownload
@@ -75,7 +76,7 @@ object SvgIconMapper {
         "notifications_off", "🔕" -> Icons.Outlined.NotificationsOff
         "cookie", "🍪"        -> Icons.Outlined.Cookie
 
-        "star", "⭐", "🌟"   -> Icons.Outlined.Star
+        "star", "⭐"          -> Icons.Outlined.Star
         "heart", "❤️"         -> Icons.Outlined.Favorite
         "fire", "🔥"          -> Icons.Outlined.LocalFireDepartment
         "diamond", "💎"       -> Icons.Outlined.Diamond
@@ -100,7 +101,7 @@ object SvgIconMapper {
         "flower", "🌸", "🌱"  -> Icons.Outlined.LocalFlorist
         "nature"              -> Icons.Outlined.Nature
 
-        "chat", "💬"          -> Icons.AutoMirrored.Outlined.Chat
+        "chat", "💬"          -> Icons.Outlined.Chat
         "info"                -> Icons.Outlined.Info
         "download"            -> Icons.Outlined.Download
         "share"               -> Icons.Outlined.Share
@@ -113,18 +114,25 @@ object SvgIconMapper {
         "desktop_windows"     -> Icons.Outlined.DesktopWindows
         "visibility"          -> Icons.Outlined.Visibility
         "attachment", "📎"    -> Icons.Outlined.AttachFile
+        "⏸️" -> Icons.Outlined.Pause
+        "❌" -> Icons.Outlined.Error
         "add_circle", "➕"   -> Icons.Outlined.AddCircle
+        "📄" -> Icons.Outlined.InsertDriveFile
+        "📚" -> Icons.Outlined.MenuBook
         "home", "🏠"          -> Icons.Outlined.Home
+        "📸" -> Icons.Outlined.CameraAlt
         "fast_forward", "⏩" -> Icons.Outlined.FastForward
         "phone_android", "📱" -> Icons.Outlined.PhoneAndroid
         "computer", "💻"     -> Icons.Outlined.Computer
+        "🌟" -> Icons.Outlined.Star
         "trophy", "🏆"       -> Icons.Outlined.EmojiEvents
         "festival", "🎪"    -> Icons.Outlined.Celebration
-        "list", "📜"          -> Icons.AutoMirrored.Outlined.List
+        "list", "📜"          -> Icons.Outlined.List
+        "⚙️" -> Icons.Outlined.Settings
         "build", "🩹"        -> Icons.Outlined.Build
 
         "tv", "📺"            -> Icons.Outlined.Tv
-        "menu_book", "📕"     -> Icons.AutoMirrored.Outlined.MenuBook
+        "menu_book", "📕"     -> Icons.Outlined.MenuBook
         "check_circle"        -> Icons.Outlined.CheckCircle
         "folder_open"         -> Icons.Outlined.FolderOpen
         "newspaper", "📰"     -> Icons.Outlined.Newspaper
@@ -139,7 +147,8 @@ object SvgIconMapper {
         "translate"           -> Icons.Outlined.Translate
         "picture_in_picture"  -> Icons.Outlined.PictureInPicture
         "repeat", "🔁"       -> Icons.Outlined.Repeat
-        else                  -> Icons.AutoMirrored.Outlined.HelpOutline
+
+        else                  -> Icons.Outlined.HelpOutline
     }
 
     fun getFilledIcon(iconId: String): ImageVector = when (iconId) {
@@ -236,4 +245,3 @@ object SvgIconMapper {
         return value.isNotBlank() && value.any { it.code > 127 }
     }
 }
-

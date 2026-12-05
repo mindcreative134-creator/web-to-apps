@@ -1,31 +1,37 @@
 package com.webtoapp.core.engine
 
-/**
- * Note.
- */
+import com.webtoapp.core.i18n.Strings
+
 enum class EngineType(
     val displayName: String,
-    val description: String,
-    /** MB. */
+
     val estimatedSizeMb: Int,
-    /** download. */
+
     val requiresDownload: Boolean
 ) {
-    /** default system. */
+
     SYSTEM_WEBVIEW(
         displayName = "System WebView",
-        description = " Android WebView ",
         estimatedSizeMb = 0,
         requiresDownload = false
     ),
 
-    /** Mozilla GeckoView Firefox. */
     GECKOVIEW(
         displayName = "GeckoView (Firefox)",
-        description = " Firefox ，Ad",
-        estimatedSizeMb = 55,
+        estimatedSizeMb = 80,
         requiresDownload = true
     );
+
+    val supported: Boolean
+        get() = this == SYSTEM_WEBVIEW || !com.webtoapp.BuildConfig.FDROID
+
+    fun availableForDistribution(): EngineType = if (supported) this else SYSTEM_WEBVIEW
+
+    val description: String
+        get() = when (this) {
+            SYSTEM_WEBVIEW -> Strings.engineSystemWebviewDesc
+            GECKOVIEW -> Strings.engineGeckoviewDesc
+        }
 
     companion object {
         fun fromString(value: String): EngineType {

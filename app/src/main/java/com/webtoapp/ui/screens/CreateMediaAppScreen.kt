@@ -1,6 +1,11 @@
 package com.webtoapp.ui.screens
 
 import android.net.Uri
+import com.webtoapp.ui.design.WtaChip
+import com.webtoapp.ui.design.WtaIconPlate
+import com.webtoapp.ui.design.WtaSpacing
+import com.webtoapp.ui.design.WtaSwitch
+import com.webtoapp.ui.icons.WtaAppTypeIcon
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -8,12 +13,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,32 +31,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.theme.LocalShowDescriptions
+import com.webtoapp.ui.theme.ifDescriptionsShown
 import com.webtoapp.data.model.AppType
 import com.webtoapp.data.model.MediaConfig
 import com.webtoapp.data.model.SplashOrientation
 import com.webtoapp.ui.components.*
+import com.webtoapp.ui.screens.create.WtaCreateFlowScaffold
+import com.webtoapp.ui.screens.create.WtaCreateFlowSection
 import kotlinx.coroutines.flow.first
-import com.webtoapp.ui.components.ThemedBackgroundBox
 import com.webtoapp.ui.components.EnhancedElevatedCard
 
-/**
- * create/edit app( / APP)
- * 
- * Note
- * type Hero area( = gradient, = gradient)
- * file display( file, , )
- * panel( , , )
- * select
- * colorselect
- * Note
- * settings( , )
- * preview
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateMediaAppScreen(
-    webAppRepository: com.webtoapp.data.repository.WebAppRepository,
     existingAppId: Long? = null,
     onBack: () -> Unit,
     onCreated: (
@@ -68,70 +59,54 @@ fun CreateMediaAppScreen(
 ) {
     val context = LocalContext.current
     val isEditMode = existingAppId != null
-    
-    // editmodeload app
+
     var existingApp by remember { mutableStateOf<com.webtoapp.data.model.WebApp?>(null) }
     LaunchedEffect(existingAppId) {
         if (existingAppId != null) {
-            existingApp = webAppRepository.getWebAppById(existingAppId).first()
+            existingApp = org.koin.java.KoinJavaComponent.get<com.webtoapp.data.repository.WebAppRepository>(com.webtoapp.data.repository.WebAppRepository::class.java)
+                .getWebAppById(existingAppId)
+                .first()
         }
     }
-    val scrollState = rememberScrollState()
-    
-    // App
+
     var appName by remember { mutableStateOf("") }
     var appIcon by remember { mutableStateOf<Uri?>(null) }
     var appIconPath by remember { mutableStateOf<String?>(null) }
-    
-    // Mediatype
+
     var mediaType by remember { mutableStateOf(AppType.IMAGE) }
-    
-    // mode
+
     var mediaUri by remember { mutableStateOf<Uri?>(null) }
-    
-    // Mediaconfig
+
     var enableAudio by remember { mutableStateOf(true) }
     var loop by remember { mutableStateOf(true) }
     var autoPlay by remember { mutableStateOf(true) }
     var fillScreen by remember { mutableStateOf(true) }
     var orientation by remember { mutableStateOf(SplashOrientation.PORTRAIT) }
     var backgroundColor by remember { mutableStateOf("#000000") }
-    
-    // file
+
     var fileName by remember { mutableStateOf<String?>(null) }
     var fileSize by remember { mutableStateOf<Long?>(null) }
     var fileMimeType by remember { mutableStateOf<String?>(null) }
-    
-    // Note
+
     var brightness by remember { mutableFloatStateOf(1.0f) }
     var contrast by remember { mutableFloatStateOf(1.0f) }
     var saturation by remember { mutableFloatStateOf(1.0f) }
-    
-    // Note
+
     var playbackSpeed by remember { mutableFloatStateOf(1.0f) }
-    
-    // Note
+
     var keepScreenOn by remember { mutableStateOf(true) }
-    
-    // config
+
     var swipeDismiss by remember { mutableStateOf(true) }
     var doubleTapZoom by remember { mutableStateOf(true) }
-    
-    // Themeconfig
+
     var themeType by remember { mutableStateOf("AURORA") }
-    
-    // Note
-    val brandColor = remember(mediaType) {
-        if (mediaType == AppType.IMAGE) Color(0xFF7C4DFF) else Color(0xFFFF5252)
-    }
-    val brandGradient = remember(mediaType) {
-        if (mediaType == AppType.IMAGE)
-            listOf(Color(0xFF7C4DFF).copy(alpha = 0.15f), Color(0xFF448AFF).copy(alpha = 0.05f))
-        else
-            listOf(Color(0xFFFF5252).copy(alpha = 0.15f), Color(0xFFFF6E40).copy(alpha = 0.05f))
-    }
-    
-    // editmode: load app UIstate
+
+    val accentColor = MaterialTheme.colorScheme.onSurface
+    val accentGradient = listOf(
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    )
+
     LaunchedEffect(existingApp) {
         existingApp?.let { app ->
             appName = app.name
@@ -157,8 +132,7 @@ fun CreateMediaAppScreen(
             themeType = app.themeType
         }
     }
-    
-    // file
+
     fun readFileMetadata(uri: Uri) {
         try {
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
@@ -171,105 +145,86 @@ fun CreateMediaAppScreen(
             }
             fileMimeType = context.contentResolver.getType(uri)
         } catch (e: Exception) {
-            // failed
+
         }
     }
-    
-    // Fileselect
+
     val imagePickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri -> uri?.let { mediaUri = it; readFileMetadata(it) } }
-    
+
     val videoPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri -> uri?.let { mediaUri = it; readFileMetadata(it) } }
-    
+
     val iconPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri -> uri?.let { appIcon = it } }
-    
-    // create
+
     val canCreate = mediaUri != null
-    
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text(AppStringsProvider.current().createMediaAppTitle) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, AppStringsProvider.current().back)
+
+    WtaCreateFlowScaffold(
+        title = Strings.createMediaAppTitle,
+        onBack = onBack,
+        actions = {
+            TextButton(
+                onClick = {
+                    val finalIconUri = appIconPath?.let { Uri.parse("file://$it") } ?: appIcon
+                    mediaUri?.let { uri ->
+                        onCreated(
+                            appName.ifBlank { Strings.createMediaApp },
+                            mediaType,
+                            uri,
+                            MediaConfig(
+                                mediaPath = uri.toString(),
+                                enableAudio = enableAudio,
+                                loop = loop,
+                                autoPlay = autoPlay,
+                                fillScreen = fillScreen,
+                                orientation = orientation,
+                                backgroundColor = backgroundColor,
+                                keepScreenOn = keepScreenOn
+                            ),
+                            finalIconUri,
+                            themeType
+                        )
                     }
                 },
-                actions = {
-                    TextButton(
-                        onClick = {
-                            val finalIconUri = appIconPath?.let { Uri.parse("file://$it") } ?: appIcon
-                            mediaUri?.let { uri ->
-                                onCreated(
-                                    appName.ifBlank { AppStringsProvider.current().createMediaApp },
-                                    mediaType,
-                                    uri,
-                                    MediaConfig(
-                                        mediaPath = uri.toString(),
-                                        enableAudio = enableAudio,
-                                        loop = loop,
-                                        autoPlay = autoPlay,
-                                        fillScreen = fillScreen,
-                                        orientation = orientation,
-                                        backgroundColor = backgroundColor,
-                                        keepScreenOn = keepScreenOn
-                                    ),
-                                    finalIconUri,
-                                    themeType
-                                )
-                            }
-                        },
-                        enabled = canCreate
-                    ) {
-                        Text(AppStringsProvider.current().btnCreate)
-                    }
-                }
-            )
+                enabled = canCreate
+            ) {
+                Text(Strings.btnCreate)
+            }
         }
-    ) { padding ->
-        ThemedBackgroundBox(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
+    ) {
         Column(
-            modifier = Modifier.fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ========== 1. type Hero ==========
+            WtaCreateFlowSection(title = Strings.importProject) {
+
             MediaHeroSection(
                 mediaType = mediaType,
-                brandColor = brandColor,
-                brandGradient = brandGradient,
+                accentColor = accentColor,
+                accentGradient = accentGradient,
                 fileName = fileName,
                 fileSize = fileSize,
                 fileMimeType = fileMimeType
             )
-            
-            // ========== 2. typeselect ==========
+
             EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = AppStringsProvider.current().selectMediaType,
+                        text = Strings.selectMediaType,
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         MediaTypeOption(
                             icon = Icons.Outlined.Image,
-                            label = AppStringsProvider.current().image,
+                            label = Strings.image,
                             selected = mediaType == AppType.IMAGE,
                             onClick = {
                                 mediaType = AppType.IMAGE
@@ -282,7 +237,7 @@ fun CreateMediaAppScreen(
                         )
                         MediaTypeOption(
                             icon = Icons.Outlined.Videocam,
-                            label = AppStringsProvider.current().video,
+                            label = Strings.video,
                             selected = mediaType == AppType.VIDEO,
                             onClick = {
                                 mediaType = AppType.VIDEO
@@ -296,27 +251,26 @@ fun CreateMediaAppScreen(
                     }
                 }
             }
-            
-            // ========== 3. fileselect( preview) ==========
+
             EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                .background(brandColor.copy(alpha = 0.1f)),
+                                .background(accentColor.copy(alpha = 0.1f)),
                             contentAlignment = Alignment.Center
                         ) { Icon(
                             if (mediaType == AppType.IMAGE) Icons.Outlined.Image else Icons.Outlined.Videocam,
-                            null, tint = brandColor, modifier = Modifier.size(22.dp)
+                            null, tint = accentColor, modifier = Modifier.size(22.dp)
                         ) }
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            text = if (mediaType == AppType.IMAGE) AppStringsProvider.current().selectImage else AppStringsProvider.current().selectVideo,
+                            text = if (mediaType == AppType.IMAGE) Strings.selectImage else Strings.selectVideo,
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
                     Spacer(modifier = Modifier.height(12.dp))
-                    
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -328,7 +282,7 @@ fun CreateMediaAppScreen(
                             )
                             .border(
                                 width = 2.dp,
-                                color = if (mediaUri != null) brandColor
+                                color = if (mediaUri != null) accentColor
                                 else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
                                 shape = RoundedCornerShape(12.dp)
                             )
@@ -360,17 +314,17 @@ fun CreateMediaAppScreen(
                                     Icon(
                                         Icons.Filled.PlayCircle, null,
                                         modifier = Modifier.size(64.dp),
-                                        tint = brandColor
+                                        tint = accentColor
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        text = AppStringsProvider.current().videoSelected,
+                                        text = Strings.videoSelected,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = brandColor
+                                        color = accentColor
                                     )
                                 }
                             }
-                            // Filename label
+
                             fileName?.let { name ->
                                 Box(
                                     modifier = Modifier
@@ -398,42 +352,43 @@ fun CreateMediaAppScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = if (mediaType == AppType.IMAGE) AppStringsProvider.current().clickToSelectImage else AppStringsProvider.current().clickToSelectVideo,
+                                    text = if (mediaType == AppType.IMAGE) Strings.clickToSelectImage else Strings.clickToSelectVideo,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     }
-                    
-                    // Enhanced: file metadata
+
                     if (mediaUri != null && (fileSize != null || fileMimeType != null)) {
                         Spacer(modifier = Modifier.height(8.dp))
                         MediaFileInfoRow(
                             fileSize = fileSize,
                             mimeType = fileMimeType,
-                            brandColor = brandColor
+                            accentColor = accentColor
                         )
                     }
                 }
             }
-            
-            // ========== 4. App Info ==========
+            }
+
+            WtaCreateFlowSection(title = Strings.appConfig) {
+            if (!isEditMode) {
             EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = AppStringsProvider.current().labelAppInfo,
+                        text = Strings.labelAppInfo,
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    
+
                     AppNameTextFieldSimple(
                         value = appName,
                         onValueChange = { appName = it },
-                        placeholder = AppStringsProvider.current().createMediaApp
+                        placeholder = Strings.createMediaApp
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    
+
                     IconPickerWithLibrary(
                         iconUri = appIcon,
                         iconPath = appIconPath,
@@ -445,63 +400,64 @@ fun CreateMediaAppScreen(
                     )
                 }
             }
-            
-            // ========== 5. Display Settings ==========
+            }
+
             EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                .background(brandColor.copy(alpha = 0.1f)),
+                                .background(accentColor.copy(alpha = 0.1f)),
                             contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Outlined.Tune, null, tint = brandColor, modifier = Modifier.size(22.dp)) }
+                        ) { Icon(Icons.Outlined.Tune, null, tint = accentColor, modifier = Modifier.size(22.dp)) }
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text(AppStringsProvider.current().labelDisplaySettings, style = MaterialTheme.typography.titleMedium)
+                        Text(Strings.labelDisplaySettings, style = MaterialTheme.typography.titleMedium)
                     }
                     Spacer(modifier = Modifier.height(12.dp))
-                    
-                    SettingsRow(title = AppStringsProvider.current().fillScreen, subtitle = AppStringsProvider.current().fillScreenHint) {
-                        PremiumSwitch(
+
+                    SettingsRow(title = Strings.fillScreen, subtitle = Strings.fillScreenHint.ifDescriptionsShown()) {
+                        WtaSwitch(
                             checked = fillScreen,
                             onCheckedChange = { fillScreen = it },
                         )
                     }
-                    
-                    SettingsRow(title = AppStringsProvider.current().landscapeMode, subtitle = AppStringsProvider.current().landscapeModeHint) {
-                        PremiumSwitch(
+
+                    if (!isEditMode) {
+                    SettingsRow(title = Strings.landscapeMode, subtitle = Strings.landscapeModeHint.ifDescriptionsShown()) {
+                        WtaSwitch(
                             checked = orientation == SplashOrientation.LANDSCAPE,
                             onCheckedChange = {
                                 orientation = if (it) SplashOrientation.LANDSCAPE else SplashOrientation.PORTRAIT
                             },
                         )
                     }
-                    
-                    // Enhanced: keep screen on
+                    }
+
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    SettingsRow(title = AppStringsProvider.current().mediaScreenLock, subtitle = AppStringsProvider.current().mediaScreenLockHint) {
-                        PremiumSwitch(
+                    SettingsRow(title = Strings.mediaScreenLock, subtitle = Strings.mediaScreenLockHint.ifDescriptionsShown()) {
+                        WtaSwitch(
                             checked = keepScreenOn,
                             onCheckedChange = { keepScreenOn = it },
                         )
                     }
-                    
+
                     if (mediaType == AppType.VIDEO) {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                        
-                        SettingsRow(title = AppStringsProvider.current().enableAudio, subtitle = AppStringsProvider.current().enableAudioHint) {
-                            PremiumSwitch(
+
+                        SettingsRow(title = Strings.enableAudio, subtitle = Strings.enableAudioHint.ifDescriptionsShown()) {
+                            WtaSwitch(
                                 checked = enableAudio,
                                 onCheckedChange = { enableAudio = it },
                             )
                         }
-                        SettingsRow(title = AppStringsProvider.current().loopPlay, subtitle = AppStringsProvider.current().loopPlayHint) {
-                            PremiumSwitch(
+                        SettingsRow(title = Strings.loopPlay, subtitle = Strings.loopPlayHint.ifDescriptionsShown()) {
+                            WtaSwitch(
                                 checked = loop,
                                 onCheckedChange = { loop = it },
                             )
                         }
-                        SettingsRow(title = AppStringsProvider.current().autoPlay, subtitle = AppStringsProvider.current().autoPlayHint) {
-                            PremiumSwitch(
+                        SettingsRow(title = Strings.autoPlay, subtitle = Strings.autoPlayHint.ifDescriptionsShown()) {
+                            WtaSwitch(
                                 checked = autoPlay,
                                 onCheckedChange = { autoPlay = it },
                             )
@@ -509,17 +465,15 @@ fun CreateMediaAppScreen(
                     }
                 }
             }
-            
-            // ========== 6. Video Speed (Video Only) ==========
+
             if (mediaType == AppType.VIDEO && mediaUri != null) {
                 MediaPlaybackSpeedCard(
                     speed = playbackSpeed,
                     onSpeedChange = { playbackSpeed = it },
-                    brandColor = brandColor
+                    accentColor = accentColor
                 )
             }
-            
-            // ========== 7. Image Adjustments (Image Only) ==========
+
             if (mediaType == AppType.IMAGE && mediaUri != null) {
                 MediaImageAdjustCard(
                     brightness = brightness,
@@ -529,20 +483,18 @@ fun CreateMediaAppScreen(
                     saturation = saturation,
                     onSaturationChange = { saturation = it },
                     onReset = { brightness = 1.0f; contrast = 1.0f; saturation = 1.0f },
-                    brandColor = brandColor
+                    accentColor = accentColor
                 )
             }
-            
-            // ========== 8. Background Color ==========
+
             if (mediaUri != null) {
                 MediaBackgroundColorCard(
                     selected = backgroundColor,
                     onSelect = { backgroundColor = it },
-                    brandColor = brandColor
+                    accentColor = accentColor
                 )
             }
-            
-            // ========== 9. Gesture Settings ==========
+
             if (mediaUri != null) {
                 MediaGestureCard(
                     swipeDismiss = swipeDismiss,
@@ -550,49 +502,47 @@ fun CreateMediaAppScreen(
                     doubleTapZoom = doubleTapZoom,
                     onDoubleTapZoomChange = { doubleTapZoom = it },
                     isImage = mediaType == AppType.IMAGE,
-                    brandColor = brandColor
+                    accentColor = accentColor
                 )
             }
-            
-            // Hint message
+            }
+
+            if (LocalShowDescriptions.current) {
+            WtaCreateFlowSection(title = Strings.preview) {
             EnhancedElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = brandColor.copy(alpha = 0.08f))
+                colors = CardDefaults.cardColors(containerColor = accentColor.copy(alpha = 0.08f))
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
                     verticalAlignment = Alignment.Top
                 ) {
-                    Icon(Icons.Outlined.Info, null, modifier = Modifier.size(20.dp), tint = brandColor)
+                    Icon(Icons.Outlined.Info, null, modifier = Modifier.size(20.dp), tint = accentColor)
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = AppStringsProvider.current().mediaAppHint.replace(
+                        text = Strings.mediaAppHint.replace(
                             "%s",
-                            if (mediaType == AppType.IMAGE) AppStringsProvider.current().fullscreenDisplayImage else AppStringsProvider.current().fullscreenPlayVideo
+                            if (mediaType == AppType.IMAGE) Strings.fullscreenDisplayImage else Strings.fullscreenPlayVideo
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
-            
+            }
+            }
+
             Spacer(modifier = Modifier.height(32.dp))
         }
     }
-        }
 }
 
-// ==================== Private Composable Components ====================
-
-/**
- * Hero area
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MediaHeroSection(
     mediaType: AppType,
-    brandColor: Color,
-    brandGradient: List<Color>,
+    accentColor: Color,
+    accentGradient: List<Color>,
     fileName: String?,
     fileSize: Long?,
     fileMimeType: String?
@@ -606,69 +556,66 @@ private fun MediaHeroSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    brush = Brush.horizontalGradient(colors = brandGradient),
+                    brush = Brush.horizontalGradient(colors = accentGradient),
                     shape = RoundedCornerShape(16.dp)
                 )
                 .padding(20.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.size(56.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = brandColor.copy(alpha = 0.15f)
+                WtaIconPlate(
+                    containerColor = accentColor.copy(alpha = 0.15f),
+                    modifier = Modifier.size(56.dp)
                 ) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(
-                            if (mediaType == AppType.IMAGE) Icons.Outlined.Image else Icons.Outlined.Videocam,
-                            null, modifier = Modifier.size(32.dp), tint = brandColor
-                        )
-                    }
+                    WtaAppTypeIcon(
+                        type = mediaType,
+                        modifier = Modifier.size(32.dp),
+                        color = accentColor
+                    )
                 }
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
                     Text(
-                        text = if (mediaType == AppType.IMAGE) AppStringsProvider.current().mediaImageInfo else AppStringsProvider.current().mediaVideoInfo,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = brandColor
+                        text = if (mediaType == AppType.IMAGE) Strings.mediaImageInfo else Strings.mediaVideoInfo,
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                        color = accentColor
                     )
                     Text(
                         text = if (mediaType == AppType.IMAGE)
-                            AppStringsProvider.current().clickToSelectImage
-                        else AppStringsProvider.current().clickToSelectVideo,
+                            Strings.clickToSelectImage
+                        else Strings.clickToSelectVideo,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (fileName != null || fileSize != null) {
                         Spacer(modifier = Modifier.height(6.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            // label
+
                             fileMimeType?.let { mime ->
                                 val ext = mime.substringAfter("/").uppercase()
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
-                                    color = brandColor.copy(alpha = 0.12f)
+                                    color = accentColor.copy(alpha = 0.12f)
                                 ) {
                                     Text(
                                         text = ext,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = brandColor,
-                                        fontWeight = FontWeight.Bold
+                                        color = accentColor,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
-                            // label
+
                             fileSize?.let { size ->
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
-                                    color = brandColor.copy(alpha = 0.12f)
+                                    color = accentColor.copy(alpha = 0.12f)
                                 ) {
                                     Text(
                                         text = formatFileSize(size),
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = brandColor,
+                                        color = accentColor,
                                         fontFamily = FontFamily.Monospace
                                     )
                                 }
@@ -681,20 +628,17 @@ private fun MediaHeroSection(
     }
 }
 
-/**
- * file
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MediaFileInfoRow(
     fileSize: Long?,
     mimeType: String?,
-    brandColor: Color
+    accentColor: Color
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(8.dp),
-        color = brandColor.copy(alpha = 0.06f)
+        color = accentColor.copy(alpha = 0.06f)
     ) {
         FlowRow(
             modifier = Modifier.padding(10.dp),
@@ -703,10 +647,10 @@ private fun MediaFileInfoRow(
         ) {
             fileSize?.let { size ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Storage, null, modifier = Modifier.size(14.dp), tint = brandColor)
+                    Icon(Icons.Outlined.Storage, null, modifier = Modifier.size(14.dp), tint = accentColor)
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        "${AppStringsProvider.current().mediaFileSize}: ${formatFileSize(size)}",
+                        "${Strings.mediaFileSize}: ${formatFileSize(size)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -714,10 +658,10 @@ private fun MediaFileInfoRow(
             }
             mimeType?.let { mime ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Description, null, modifier = Modifier.size(14.dp), tint = brandColor)
+                    Icon(Icons.Outlined.Description, null, modifier = Modifier.size(14.dp), tint = accentColor)
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        "${AppStringsProvider.current().mediaFormat}: ${mime.substringAfter("/")}",
+                        "${Strings.mediaFormat}: ${mime.substringAfter("/")}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -727,58 +671,52 @@ private fun MediaFileInfoRow(
     }
 }
 
-/**
- * card
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MediaPlaybackSpeedCard(
     speed: Float,
     onSpeedChange: (Float) -> Unit,
-    brandColor: Color
+    accentColor: Color
 ) {
     val speeds = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
-    
+
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(brandColor.copy(alpha = 0.1f)),
+                        .background(accentColor.copy(alpha = 0.1f)),
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Speed, null, tint = brandColor, modifier = Modifier.size(22.dp)) }
+                ) { Icon(Icons.Outlined.Speed, null, tint = accentColor, modifier = Modifier.size(22.dp)) }
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().mediaPlaybackSpeed, style = MaterialTheme.typography.titleMedium)
+                Text(Strings.mediaPlaybackSpeed, style = MaterialTheme.typography.titleMedium)
             }
             Spacer(modifier = Modifier.height(12.dp))
-            
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
             ) {
                 speeds.forEach { s ->
                     val isSelected = speed == s
-                    PremiumFilterChip(
+                    WtaChip(
                         selected = isSelected,
                         onClick = { onSpeedChange(s) },
-                        label = {
-                            Text(
-                                "${s}x",
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        },
-                        modifier = Modifier.weight(weight = 1f, fill = true)
-                    )
+                        modifier = Modifier.weight(weight = 1f, fill = true),
+                        showSelectedCheck = false
+                    ) {
+                        Text(
+                            "${s}x",
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/**
- * card
- */
 @Composable
 private fun MediaImageAdjustCard(
     brightness: Float,
@@ -788,69 +726,67 @@ private fun MediaImageAdjustCard(
     saturation: Float,
     onSaturationChange: (Float) -> Unit,
     onReset: () -> Unit,
-    brandColor: Color
+    accentColor: Color
 ) {
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(brandColor.copy(alpha = 0.1f)),
+                        .background(accentColor.copy(alpha = 0.1f)),
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Tune, null, tint = brandColor, modifier = Modifier.size(22.dp)) }
+                ) { Icon(Icons.Outlined.Tune, null, tint = accentColor, modifier = Modifier.size(22.dp)) }
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().mediaImageAdjust, style = MaterialTheme.typography.titleMedium)
+                Text(Strings.mediaImageAdjust, style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
                 TextButton(onClick = onReset) {
-                    Text(AppStringsProvider.current().mediaReset, style = MaterialTheme.typography.labelSmall, color = brandColor)
+                    Text(Strings.mediaReset, style = MaterialTheme.typography.labelSmall, color = accentColor)
                 }
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                AppStringsProvider.current().mediaImageAdjustHint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (LocalShowDescriptions.current) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    Strings.mediaImageAdjustHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
-            
-            // Note
+
             MediaSliderRow(
-                label = AppStringsProvider.current().mediaBrightness,
+                label = Strings.mediaBrightness,
                 value = brightness,
                 onValueChange = onBrightnessChange,
                 valueRange = 0.5f..2.0f,
-                brandColor = brandColor
+                accentColor = accentColor
             )
-            // Note
+
             MediaSliderRow(
-                label = AppStringsProvider.current().mediaContrast,
+                label = Strings.mediaContrast,
                 value = contrast,
                 onValueChange = onContrastChange,
                 valueRange = 0.5f..2.0f,
-                brandColor = brandColor
+                accentColor = accentColor
             )
-            // Note
+
             MediaSliderRow(
-                label = AppStringsProvider.current().mediaSaturation,
+                label = Strings.mediaSaturation,
                 value = saturation,
                 onValueChange = onSaturationChange,
                 valueRange = 0.0f..2.0f,
-                brandColor = brandColor
+                accentColor = accentColor
             )
         }
     }
 }
 
-/**
- * Note
- */
 @Composable
 private fun MediaSliderRow(
     label: String,
     value: Float,
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
-    brandColor: Color
+    accentColor: Color
 ) {
     Column(modifier = Modifier.padding(vertical = 2.dp)) {
         Row(
@@ -863,8 +799,8 @@ private fun MediaSliderRow(
                 String.format(java.util.Locale.getDefault(), "%.1f", value),
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = brandColor,
-                fontWeight = FontWeight.Bold
+                color = accentColor,
+                fontWeight = FontWeight.SemiBold
             )
         }
         Slider(
@@ -872,47 +808,44 @@ private fun MediaSliderRow(
             onValueChange = onValueChange,
             valueRange = valueRange,
             colors = SliderDefaults.colors(
-                thumbColor = brandColor,
-                activeTrackColor = brandColor
+                thumbColor = accentColor,
+                activeTrackColor = accentColor
             )
         )
     }
 }
 
-/**
- * colorselectcard
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MediaBackgroundColorCard(
     selected: String,
     onSelect: (String) -> Unit,
-    brandColor: Color
+    accentColor: Color
 ) {
     val colors = listOf(
         "#000000" to "Black",
         "#FFFFFF" to "White",
-        "#1A1A2E" to "Dark Blue",
-        "#16213E" to "Navy",
+        "#121212" to "Ink",
         "#1B1B1B" to "Charcoal",
         "#2D2D2D" to "Dark Gray",
-        "#0D1117" to "GitHub Dark",
-        "#282C34" to "VS Code"
+        "#444444" to "Mid Gray",
+        "#707070" to "Slate Gray",
+        "#BDBDBD" to "Light Gray"
     )
-    
+
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(brandColor.copy(alpha = 0.1f)),
+                        .background(accentColor.copy(alpha = 0.1f)),
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Palette, null, tint = brandColor, modifier = Modifier.size(22.dp)) }
+                ) { Icon(Icons.Outlined.Palette, null, tint = accentColor, modifier = Modifier.size(22.dp)) }
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().mediaBackgroundColor, style = MaterialTheme.typography.titleMedium)
+                Text(Strings.mediaBackgroundColor, style = MaterialTheme.typography.titleMedium)
             }
             Spacer(modifier = Modifier.height(12.dp))
-            
+
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -925,7 +858,7 @@ private fun MediaBackgroundColorCard(
                         shape = RoundedCornerShape(10.dp),
                         color = color,
                         border = if (isSelected)
-                            androidx.compose.foundation.BorderStroke(3.dp, brandColor)
+                            androidx.compose.foundation.BorderStroke(3.dp, accentColor)
                         else
                             androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         onClick = { onSelect(hex) }
@@ -946,9 +879,6 @@ private fun MediaBackgroundColorCard(
     }
 }
 
-/**
- * settingscard
- */
 @Composable
 private fun MediaGestureCard(
     swipeDismiss: Boolean,
@@ -956,31 +886,31 @@ private fun MediaGestureCard(
     doubleTapZoom: Boolean,
     onDoubleTapZoomChange: (Boolean) -> Unit,
     isImage: Boolean,
-    brandColor: Color
+    accentColor: Color
 ) {
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(brandColor.copy(alpha = 0.1f)),
+                        .background(accentColor.copy(alpha = 0.1f)),
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.TouchApp, null, tint = brandColor, modifier = Modifier.size(22.dp)) }
+                ) { Icon(Icons.Outlined.TouchApp, null, tint = accentColor, modifier = Modifier.size(22.dp)) }
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().mediaGestureConfig, style = MaterialTheme.typography.titleMedium)
+                Text(Strings.mediaGestureConfig, style = MaterialTheme.typography.titleMedium)
             }
             Spacer(modifier = Modifier.height(12.dp))
-            
-            SettingsRow(title = AppStringsProvider.current().mediaSwipeDismiss, subtitle = AppStringsProvider.current().mediaSwipeDismissHint) {
-                PremiumSwitch(
+
+            SettingsRow(title = Strings.mediaSwipeDismiss, subtitle = Strings.mediaSwipeDismissHint.ifDescriptionsShown()) {
+                WtaSwitch(
                     checked = swipeDismiss,
                     onCheckedChange = onSwipeDismissChange,
                 )
             }
-            
+
             if (isImage) {
-                SettingsRow(title = AppStringsProvider.current().mediaDoubleTapZoom, subtitle = AppStringsProvider.current().mediaDoubleTapZoomHint) {
-                    PremiumSwitch(
+                SettingsRow(title = Strings.mediaDoubleTapZoom, subtitle = Strings.mediaDoubleTapZoomHint.ifDescriptionsShown()) {
+                    WtaSwitch(
                         checked = doubleTapZoom,
                         onCheckedChange = onDoubleTapZoomChange,
                     )
@@ -990,9 +920,6 @@ private fun MediaGestureCard(
     }
 }
 
-/**
- * type card
- */
 @Composable
 fun MediaTypeOption(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -1038,13 +965,10 @@ fun MediaTypeOption(
     }
 }
 
-/**
- * settings
- */
 @Composable
 fun SettingsRow(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     trailing: @Composable () -> Unit
 ) {
     Row(
@@ -1056,19 +980,18 @@ fun SettingsRow(
     ) {
         Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
             Text(text = title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         trailing()
     }
 }
 
-/**
- * file
- */
 private fun formatFileSize(bytes: Long): String {
     return when {
         bytes < 1024 -> "$bytes B"
@@ -1077,5 +1000,3 @@ private fun formatFileSize(bytes: Long): String {
         else -> "${String.format(java.util.Locale.getDefault(), "%.2f", bytes.toDouble() / 1024 / 1024 / 1024)} GB"
     }
 }
-
-

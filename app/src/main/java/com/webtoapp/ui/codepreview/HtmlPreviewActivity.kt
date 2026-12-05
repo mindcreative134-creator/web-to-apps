@@ -40,15 +40,17 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
-import com.webtoapp.core.i18n.AppStringsProvider
+import androidx.webkit.WebViewAssetLoader
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.design.WtaFadeIn
+import com.webtoapp.ui.design.WtaFadeOut
 import com.webtoapp.ui.theme.WebToAppTheme
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
-/**
- * HTMLActivity
- * AIHTML
- */
+
+private const val CONSOLE_LOG_CAP = 500
+
 class HtmlPreviewActivity : ComponentActivity() {
 
     companion object {
@@ -59,17 +61,10 @@ class HtmlPreviewActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppLogger.lifecycle("HtmlPreviewActivity", "onCreate", "intent extras=${intent.extras?.keySet()?.joinToString()}")
-        
+
         val filePath = intent.getStringExtra(EXTRA_FILE_PATH)
         val htmlContent = intent.getStringExtra(EXTRA_HTML_CONTENT)
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: ""
-        
-        if (filePath == null && htmlContent == null) {
-            AppLogger.e("HtmlPreviewActivity", "Both filePath and htmlContent are null, finishing activity")
-            finish()
-            return
-        }
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: Strings.preview
 
         setContent {
             WebToAppTheme { _ ->
@@ -77,10 +72,7 @@ class HtmlPreviewActivity : ComponentActivity() {
                     filePath = filePath,
                     htmlContent = htmlContent,
                     title = title,
-                    onBack = { 
-                        AppLogger.i("HtmlPreviewActivity", "Back pressed, finishing activity")
-                        finish() 
-                    }
+                    onBack = { finish() }
                 )
             }
         }
@@ -105,16 +97,15 @@ private fun HtmlPreviewScreen(
     var isDevToolsExpanded by remember { mutableStateOf(false) }
     var showSourceDialog by remember { mutableStateOf(false) }
     var sourceCode by remember { mutableStateOf("") }
-    
-    // Comment
+
     LaunchedEffect(filePath, htmlContent) {
         sourceCode = when {
-            filePath != null -> try { File(filePath).readText() } catch (e: Exception) { "None" }
+            filePath != null -> try { File(filePath).readText() } catch (e: Exception) { Strings.htmlCannotReadFile }
             htmlContent != null -> htmlContent
             else -> ""
         }
     }
-    
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -133,19 +124,19 @@ private fun HtmlPreviewScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.Close, "Close")
+                        Icon(Icons.Default.Close, Strings.close)
                     }
                 },
                 actions = {
-                    // Comment
+
                     IconButton(onClick = { showSourceDialog = true }) {
-                        Icon(Icons.Outlined.Description, "")
+                        Icon(Icons.Outlined.Description, Strings.viewSourceCode)
                     }
-                    // Refresh
+
                     IconButton(onClick = { webView?.reload() }) {
-                        Icon(Icons.Default.Refresh, "Refresh")
+                        Icon(Icons.Default.Refresh, Strings.refresh)
                     }
-                    // Comment
+
                     IconButton(onClick = { showDevTools = !showDevTools }) {
                         BadgedBox(
                             badge = {
@@ -156,11 +147,11 @@ private fun HtmlPreviewScreen(
                         ) {
                             Icon(
                                 if (showDevTools) Icons.Filled.Code else Icons.Outlined.Code,
-                                ""
+                                Strings.developerTools
                             )
                         }
                     }
-                    // Comment
+
                     IconButton(onClick = {
                         filePath?.let { path ->
                             try {
@@ -179,15 +170,15 @@ private fun HtmlPreviewScreen(
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 }
-                                context.startActivity(Intent.createChooser(intent, ""))
+                                context.startActivity(Intent.createChooser(intent, Strings.chooseBrowser))
                             } catch (e: Exception) {
-                                Toast.makeText(context, "${AppStringsProvider.current().cannotOpenInBrowser}: ${e.message}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "${Strings.cannotOpenInBrowser}: ${e.message}", Toast.LENGTH_SHORT).show()
                             }
                         } ?: run {
-                            Toast.makeText(context, AppStringsProvider.current().noFilePathAvailable, Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, Strings.noFilePathAvailable, Toast.LENGTH_SHORT).show()
                         }
                     }) {
-                        Icon(Icons.Outlined.OpenInBrowser, "")
+                        Icon(Icons.Outlined.OpenInBrowser, Strings.openInBrowser)
                     }
                 }
             )
@@ -198,33 +189,63 @@ private fun HtmlPreviewScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Load
+
             if (isLoading) {
                 LinearProgressIndicator(
                     progress = { loadProgress / 100f },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize
                 )
             }
-            
-            // WebView
+
             Box(modifier = Modifier.weight(weight = 1f, fill = true)) {
                 val activity = context as? ComponentActivity
                 val lifecycleScope = activity?.lifecycleScope
-                
+
                 AndroidView(
                     factory = { ctx ->
-                        WebView(ctx).apply {
+                        com.webtoapp.core.webview.WtaWebView(ctx).apply {
                             webView = this
-                            // SetWebView
+
                             setBackgroundColor(android.graphics.Color.WHITE)
-                            
-                            // Blob/Data URL
+
+                            try {
+                                if (com.webtoapp.BuildConfig.DEBUG) {
+                                    WebView.setWebContentsDebuggingEnabled(true)
+                                }
+                            } catch (_: Throwable) {  }
+
                             lifecycleScope?.let { scope ->
-                                val downloadBridge = com.webtoapp.core.webview.DownloadBridge(ctx, scope)
+                                val downloadBridge = com.webtoapp.core.webview.DownloadBridge(
+                                    ctx,
+                                    scope,
+                                    currentPageUrl = { url }
+                                )
                                 addJavascriptInterface(downloadBridge, com.webtoapp.core.webview.DownloadBridge.JS_INTERFACE_NAME)
+
+                                val printBridge = com.webtoapp.core.webview.PrintBridge(
+                                    context = ctx,
+                                    scope = scope,
+                                    webViewProvider = { this }
+                                )
+                                addJavascriptInterface(printBridge, com.webtoapp.core.webview.PrintBridge.JS_INTERFACE_NAME)
                             }
-                            
+
+                            val projectRoot: File? = filePath?.let { File(it).parentFile }
+                            val assetLoader = WebViewAssetLoader.Builder()
+                                .setDomain("appassets.androidplatform.net")
+                                .apply {
+                                    if (projectRoot != null && projectRoot.isDirectory) {
+                                        addPathHandler(
+                                            "/local/",
+                                            WebViewAssetLoader.InternalStoragePathHandler(ctx, projectRoot)
+                                        )
+                                    }
+                                }
+                                .build()
+
                             setupWebView(
+                                assetLoader = assetLoader,
                                 onProgressChanged = { progress ->
                                     loadProgress = progress
                                     isLoading = progress < 100
@@ -237,32 +258,21 @@ private fun HtmlPreviewScreen(
                                     isLoading = false
                                 },
                                 onConsoleMessage = { entry ->
-                                    consoleMessages = consoleMessages + entry
+                                    consoleMessages = (consoleMessages + entry).takeLast(CONSOLE_LOG_CAP)
                                 }
                             )
-                            
-                            // Load
-                            // HTTPS baseURL CDN
-                            // file://
+
                             when {
                                 filePath != null -> {
                                     val file = File(filePath)
-                                    val htmlContent = file.readText()
-                                    val baseDir = file.parentFile?.absolutePath ?: ""
-                                    
-                                    // HTTPS baseURL WebView
-                                    // Local shouldInterceptRequest
-                                    loadDataWithBaseURL(
-                                        "https://localhost/__local__/$baseDir/",
-                                        htmlContent,
-                                        "text/html",
-                                        "UTF-8",
-                                        null
-                                    )
+
+                                    val url = "https://appassets.androidplatform.net/local/${file.name}"
+                                    loadUrl(url)
                                 }
                                 htmlContent != null -> {
+
                                     loadDataWithBaseURL(
-                                        "https://localhost/__local__/",
+                                        "https://appassets.androidplatform.net/inline/",
                                         htmlContent,
                                         "text/html",
                                         "UTF-8",
@@ -274,15 +284,14 @@ private fun HtmlPreviewScreen(
                     },
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.White)  // Comment
+                        .background(Color.White)
                 )
             }
-            
-            // Comment
+
             AnimatedVisibility(
                 visible = showDevTools,
-                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+                enter = slideInVertically(initialOffsetY = { it }) + WtaFadeIn,
+                exit = slideOutVertically(targetOffsetY = { it }) + WtaFadeOut
             ) {
                 DevToolsPanel(
                     consoleMessages = consoleMessages,
@@ -291,13 +300,13 @@ private fun HtmlPreviewScreen(
                     onClear = { consoleMessages = emptyList() },
                     onRunScript = { script ->
                         webView?.evaluateJavascript(script) { result ->
-                            consoleMessages = consoleMessages + ConsoleLogEntry(
+                            consoleMessages = (consoleMessages + ConsoleLogEntry(
                                 level = ConsoleLevel.LOG,
                                 message = "=> $result",
                                 source = "eval",
                                 lineNumber = 0,
                                 timestamp = System.currentTimeMillis()
-                            )
+                            )).takeLast(CONSOLE_LOG_CAP)
                         }
                     },
                     modifier = if (isDevToolsExpanded) Modifier.fillMaxHeight(0.6f) else Modifier.heightIn(max = 200.dp)
@@ -305,8 +314,7 @@ private fun HtmlPreviewScreen(
             }
         }
     }
-    
-    // Comment
+
     if (showSourceDialog) {
         SourceCodeDialog(
             sourceCode = sourceCode,
@@ -317,6 +325,7 @@ private fun HtmlPreviewScreen(
 
 @SuppressLint("SetJavaScriptEnabled")
 private fun WebView.setupWebView(
+    assetLoader: WebViewAssetLoader,
     onProgressChanged: (Int) -> Unit,
     onPageStarted: (String) -> Unit,
     onPageFinished: () -> Unit,
@@ -332,130 +341,54 @@ private fun WebView.setupWebView(
         builtInZoomControls = true
         displayZoomControls = false
         setSupportZoom(true)
+
         mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-        // Allow HTML JS/CSS
+
         @Suppress("DEPRECATION")
         allowFileAccessFromFileURLs = true
         @Suppress("DEPRECATION")
         allowUniversalAccessFromFileURLs = true
-        // JavaScript
+
         javaScriptCanOpenWindowsAutomatically = true
-        // Support
+
+        databaseEnabled = true
+
+        mediaPlaybackRequiresUserGesture = false
     }
-    
+
     webViewClient = object : WebViewClient() {
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             super.onPageStarted(view, url, favicon)
-            AppLogger.d("HtmlPreviewActivity", "onPageStarted: $url")
             url?.let { onPageStarted(it) }
         }
-        
-        override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
-            super.onReceivedError(view, request, error)
-            AppLogger.e("HtmlPreviewActivity", "onReceivedError: ${error?.errorCode} - ${error?.description} for ${request?.url}")
-        }
 
-        override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: WebResourceResponse?) {
-            super.onReceivedHttpError(view, request, errorResponse)
-            AppLogger.e("HtmlPreviewActivity", "onReceivedHttpError: ${errorResponse?.statusCode} for ${request?.url}")
-        }
-        
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
             onPageFinished()
-            
-            // Inject Blob/Data URL
+
             view?.evaluateJavascript(com.webtoapp.core.webview.DownloadBridge.getInjectionScript(), null)
-            
-            // Debug JavaScript
-            view?.evaluateJavascript("""
-                (function() {
-                    console.log('[DEBUG] JavaScript is working!');
-                    console.log('[DEBUG] Document ready state: ' + document.readyState);
-                    console.log('[DEBUG] Script tags count: ' + document.getElementsByTagName('script').length);
-                    console.log('[DEBUG] Vue available: ' + (typeof Vue !== 'undefined'));
-                    console.log('[DEBUG] React available: ' + (typeof React !== 'undefined'));
-                    var scripts = document.getElementsByTagName('script');
-                    for (var i = 0; i < scripts.length; i++) {
-                        var script = scripts[i];
-                        var src = script.src || '(inline)';
-                        var contentLength = script.textContent ? script.textContent.length : 0;
-                        console.log('[DEBUG] Script ' + i + ': src=' + src + ', contentLength=' + contentLength);
-                    }
-                    return 'JS check complete';
-                })();
-            """.trimIndent()) { result ->
-                AppLogger.d("HtmlPreviewActivity", "JS check result: $result")
-            }
+            view?.evaluateJavascript(com.webtoapp.core.webview.PrintBridge.getInjectionScript(), null)
         }
-        
+
         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-            return false  // WebView
+            return false
         }
-        
-        /**
-         * Comment
-         * - baseURL
-         * - CDN
-         */
+
         override fun shouldInterceptRequest(
             view: WebView?,
             request: WebResourceRequest?
         ): WebResourceResponse? {
-            val url = request?.url?.toString() ?: return null
-            
-            AppLogger.d("HtmlPreviewActivity", "shouldInterceptRequest: $url")
-            
-            // Check baseURL
-            if (url.startsWith("https://localhost/__local__/")) {
-                val localPath = url.removePrefix("https://localhost/__local__/")
-                AppLogger.d("HtmlPreviewActivity", "Loading local resource: $localPath")
-                
-                return try {
-                    val file = java.io.File(localPath)
-                    if (file.exists() && file.isFile) {
-                        val mimeType = getMimeTypeForFile(localPath)
-                        val inputStream = java.io.FileInputStream(file)
-                        WebResourceResponse(mimeType, "UTF-8", inputStream)
-                    } else {
-                        AppLogger.w("HtmlPreviewActivity", "Local file not found: $localPath")
-                        null
-                    }
-                } catch (e: Exception) {
-                    AppLogger.e("HtmlPreviewActivity", "Error loading local resource: $localPath", e)
-                    null
-                }
-            }
-            
-            // External CDN null
-            return null
-        }
-        
-        private fun getMimeTypeForFile(path: String): String {
-            val extension = path.substringAfterLast('.', "").lowercase()
-            return when (extension) {
-                "html", "htm" -> "text/html"
-                "css" -> "text/css"
-                "js" -> "application/javascript"
-                "json" -> "application/json"
-                "png" -> "image/png"
-                "jpg", "jpeg" -> "image/jpeg"
-                "gif" -> "image/gif"
-                "svg" -> "image/svg+xml"
-                "woff" -> "font/woff"
-                "woff2" -> "font/woff2"
-                "ttf" -> "font/ttf"
-                else -> "application/octet-stream"
-            }
+            val url = request?.url ?: return null
+            return assetLoader.shouldInterceptRequest(url)
         }
     }
-    
+
     webChromeClient = object : WebChromeClient() {
         override fun onProgressChanged(view: WebView?, newProgress: Int) {
             super.onProgressChanged(view, newProgress)
             onProgressChanged(newProgress)
         }
-        
+
         override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
             consoleMessage?.let {
                 val level = when (it.messageLevel()) {
@@ -475,24 +408,21 @@ private fun WebView.setupWebView(
             }
             return true
         }
-        
-        // Support
+
         override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
             super.onShowCustomView(view, callback)
         }
-        
+
         override fun onHideCustomView() {
             super.onHideCustomView()
         }
     }
 }
 
-// Comment
 enum class ConsoleLevel {
     LOG, INFO, WARNING, ERROR, DEBUG
 }
 
-// Comment
 data class ConsoleLogEntry(
     val level: ConsoleLevel,
     val message: String,
@@ -514,25 +444,23 @@ private fun DevToolsPanel(
     var scriptInput by remember { mutableStateOf("") }
     var selectedMessage by remember { mutableStateOf<ConsoleLogEntry?>(null) }
     val listState = rememberLazyListState()
-    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()) }
-    
-    // Auto
+
     LaunchedEffect(consoleMessages.size) {
         if (consoleMessages.isNotEmpty()) {
             listState.animateScrollToItem(consoleMessages.size - 1)
         }
     }
-    
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = Color(0xFF1E1E1E),
         tonalElevation = 8.dp
     ) {
         Column {
-            // Comment
+
             Surface(
                 color = Color(0xFF2D2D2D),
                 modifier = Modifier.fillMaxWidth()
@@ -549,12 +477,12 @@ private fun DevToolsPanel(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            AppStringsProvider.current().console,
+                            Strings.console,
                             style = MaterialTheme.typography.labelMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
-                        // Error/
+
                         val errorCount = consoleMessages.count { it.level == ConsoleLevel.ERROR }
                         val warnCount = consoleMessages.count { it.level == ConsoleLevel.WARNING }
                         if (errorCount > 0) {
@@ -584,48 +512,48 @@ private fun DevToolsPanel(
                             }
                         }
                     }
-                    
+
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        // Copy
+
                         IconButton(
                             onClick = {
                                 val allLogs = consoleMessages.joinToString("\n") { entry ->
                                     "[${timeFormat.format(Date(entry.timestamp))}] [${entry.level}] ${entry.message} (${entry.source}:${entry.lineNumber})"
                                 }
                                 clipboardManager.setText(AnnotatedString(allLogs))
-                                Toast.makeText(context, AppStringsProvider.current().copiedAllLogs, Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, Strings.copiedAllLogs, Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
                                 Icons.Outlined.ContentCopy,
-                                contentDescription = AppStringsProvider.current().copyAll,
+                                contentDescription = Strings.copyAll,
                                 tint = Color.White.copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        // Comment
+
                         IconButton(
                             onClick = onClear,
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
                                 Icons.Outlined.Delete,
-                                contentDescription = AppStringsProvider.current().clear,
+                                contentDescription = Strings.clear,
                                 tint = Color.White.copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        // Expand/
+
                         IconButton(
                             onClick = onExpandToggle,
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
                                 if (isExpanded) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
-                                contentDescription = if (isExpanded) AppStringsProvider.current().collapse else AppStringsProvider.current().expand,
+                                contentDescription = if (isExpanded) Strings.collapse else Strings.expand,
                                 tint = Color.White.copy(alpha = 0.7f),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -633,8 +561,7 @@ private fun DevToolsPanel(
                     }
                 }
             }
-            
-            // Comment
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -646,7 +573,7 @@ private fun DevToolsPanel(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            AppStringsProvider.current().noConsoleMessages,
+                            Strings.noConsoleMessages,
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.5f)
                         )
@@ -664,15 +591,14 @@ private fun DevToolsPanel(
                                 onClick = { selectedMessage = if (selectedMessage == entry) null else entry },
                                 onCopy = {
                                     clipboardManager.setText(AnnotatedString(entry.message))
-                                    Toast.makeText(context, AppStringsProvider.current().copied, Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, Strings.copied, Toast.LENGTH_SHORT).show()
                                 }
                             )
                         }
                     }
                 }
             }
-            
-            // Script
+
             Surface(
                 color = Color(0xFF2D2D2D),
                 modifier = Modifier.fillMaxWidth()
@@ -693,12 +619,12 @@ private fun DevToolsPanel(
                     OutlinedTextField(
                         value = scriptInput,
                         onValueChange = { scriptInput = it },
-                        placeholder = { 
+                        placeholder = {
                             Text(
-                                AppStringsProvider.current().inputJavaScriptExpression,
+                                Strings.inputJavaScriptExpression,
                                 color = Color.White.copy(alpha = 0.3f),
                                 style = MaterialTheme.typography.bodySmall
-                            ) 
+                            )
                         },
                         modifier = Modifier.weight(weight = 1f, fill = true),
                         singleLine = true,
@@ -726,14 +652,13 @@ private fun DevToolsPanel(
                             contentColor = Color.Black
                         )
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = AppStringsProvider.current().`run`)
+                        Icon(Icons.Default.PlayArrow, contentDescription = Strings.run)
                     }
                 }
             }
         }
     }
-    
-    // Comment
+
     selectedMessage?.let { entry ->
         MessageDetailDialog(
             entry = entry,
@@ -756,14 +681,14 @@ private fun ConsoleLogItem(
         ConsoleLevel.WARNING -> Color(0xFF4A3A1A)
         else -> if (isSelected) Color(0xFF3A3A3A) else Color.Transparent
     }
-    
+
     val textColor = when (entry.level) {
         ConsoleLevel.ERROR -> Color(0xFFCF6679)
         ConsoleLevel.WARNING -> Color(0xFFFFB74D)
         ConsoleLevel.DEBUG -> Color(0xFF81C784)
         else -> Color.White.copy(alpha = 0.9f)
     }
-    
+
     val iconVector = when (entry.level) {
         ConsoleLevel.ERROR -> Icons.Filled.Error
         ConsoleLevel.WARNING -> Icons.Filled.Warning
@@ -771,7 +696,7 @@ private fun ConsoleLogItem(
         ConsoleLevel.INFO -> Icons.Filled.Info
         ConsoleLevel.LOG -> Icons.Filled.Description
     }
-    
+
     Surface(
         color = backgroundColor,
         modifier = Modifier
@@ -784,15 +709,14 @@ private fun ConsoleLogItem(
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.Top
         ) {
-            // Icon
+
             Icon(
                 iconVector,
                 contentDescription = null,
                 modifier = Modifier.padding(end = 8.dp).size(12.dp),
                 tint = textColor
             )
-            
-            // Comment
+
             Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
                 SelectionContainer {
                     Text(
@@ -804,8 +728,7 @@ private fun ConsoleLogItem(
                         color = textColor
                     )
                 }
-                
-                // Comment
+
                 Text(
                     "${entry.source}:${entry.lineNumber} • ${timeFormat.format(Date(entry.timestamp))}",
                     style = MaterialTheme.typography.labelSmall,
@@ -813,15 +736,14 @@ private fun ConsoleLogItem(
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
-            
-            // Copy
+
             IconButton(
                 onClick = onCopy,
                 modifier = Modifier.size(24.dp)
             ) {
                 Icon(
                     Icons.Outlined.ContentCopy,
-                    contentDescription = AppStringsProvider.current().copy,
+                    contentDescription = Strings.copy,
                     tint = Color.White.copy(alpha = 0.5f),
                     modifier = Modifier.size(14.dp)
                 )
@@ -836,10 +758,9 @@ private fun MessageDetailDialog(
     timeFormat: SimpleDateFormat,
     onDismiss: () -> Unit
 ) {
-    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
-    
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -852,7 +773,7 @@ private fun MessageDetailDialog(
             color = Color(0xFF1E1E1E)
         ) {
             Column {
-                // Comment
+
                 Surface(
                     color = Color(0xFF2D2D2D),
                     modifier = Modifier.fillMaxWidth()
@@ -865,7 +786,7 @@ private fun MessageDetailDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            AppStringsProvider.current().logDetails,
+                            Strings.logDetails,
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White
                         )
@@ -880,40 +801,38 @@ Message:
 ${entry.message}
                                 """.trimIndent()
                                 clipboardManager.setText(AnnotatedString(fullLog))
-                                Toast.makeText(context, AppStringsProvider.current().copiedFullLog, Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, Strings.copiedFullLog, Toast.LENGTH_SHORT).show()
                             }) {
-                                Icon(Icons.Outlined.ContentCopy, contentDescription = AppStringsProvider.current().copy, tint = Color.White)
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = Strings.copy, tint = Color.White)
                             }
                             IconButton(onClick = onDismiss) {
-                                Icon(Icons.Default.Close, contentDescription = AppStringsProvider.current().close, tint = Color.White)
+                                Icon(Icons.Default.Close, contentDescription = Strings.close, tint = Color.White)
                             }
                         }
                     }
                 }
-                
-                // Comment
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .padding(16.dp)
                 ) {
-                    // Comment
-                    InfoRow(AppStringsProvider.current().level, entry.level.name)
-                    InfoRow(AppStringsProvider.current().time, timeFormat.format(Date(entry.timestamp)))
-                    InfoRow(AppStringsProvider.current().source, "${entry.source}:${entry.lineNumber}")
-                    
+
+                    InfoRow(Strings.level, entry.level.name)
+                    InfoRow(Strings.time, timeFormat.format(Date(entry.timestamp)))
+                    InfoRow(Strings.source, "${entry.source}:${entry.lineNumber}")
+
                     Spacer(modifier = Modifier.height(16.dp))
-                    
+
                     Text(
-                        AppStringsProvider.current().messageContent,
+                        Strings.messageContent,
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White.copy(alpha = 0.7f)
                     )
-                    
+
                     Spacer(modifier = Modifier.height(8.dp))
-                    
-                    // Comment
+
                     Surface(
                         color = Color(0xFF2D2D2D),
                         shape = RoundedCornerShape(8.dp),
@@ -963,10 +882,9 @@ private fun SourceCodeDialog(
     sourceCode: String,
     onDismiss: () -> Unit
 ) {
-    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
-    
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -979,7 +897,7 @@ private fun SourceCodeDialog(
             color = Color(0xFF1E1E1E)
         ) {
             Column {
-                // Comment
+
                 Surface(
                     color = Color(0xFF2D2D2D),
                     modifier = Modifier.fillMaxWidth()
@@ -992,25 +910,24 @@ private fun SourceCodeDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            AppStringsProvider.current().sourceCode,
+                            Strings.sourceCode,
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White
                         )
                         Row {
                             IconButton(onClick = {
                                 clipboardManager.setText(AnnotatedString(sourceCode))
-                                Toast.makeText(context, AppStringsProvider.current().copiedSourceCode, Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, Strings.copiedSourceCode, Toast.LENGTH_SHORT).show()
                             }) {
-                                Icon(Icons.Outlined.ContentCopy, contentDescription = AppStringsProvider.current().copy, tint = Color.White)
+                                Icon(Icons.Outlined.ContentCopy, contentDescription = Strings.copy, tint = Color.White)
                             }
                             IconButton(onClick = onDismiss) {
-                                Icon(Icons.Default.Close, contentDescription = AppStringsProvider.current().close, tint = Color.White)
+                                Icon(Icons.Default.Close, contentDescription = Strings.close, tint = Color.White)
                             }
                         }
                     }
                 }
-                
-                // Comment
+
                 val lines = sourceCode.lines()
                 LazyColumn(
                     modifier = Modifier.fillMaxSize()
@@ -1022,7 +939,7 @@ private fun SourceCodeDialog(
                                 .background(if (index % 2 == 0) Color.Transparent else Color(0xFF252525))
                                 .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
-                            // Comment
+
                             Text(
                                 "${index + 1}",
                                 style = MaterialTheme.typography.bodySmall.copy(
@@ -1031,7 +948,7 @@ private fun SourceCodeDialog(
                                 color = Color.White.copy(alpha = 0.3f),
                                 modifier = Modifier.width(40.dp)
                             )
-                            // Comment
+
                             SelectionContainer {
                                 Text(
                                     lines[index],
@@ -1048,7 +965,3 @@ private fun SourceCodeDialog(
         }
     }
 }
-
-
-
-

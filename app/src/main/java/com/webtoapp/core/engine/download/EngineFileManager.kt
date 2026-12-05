@@ -6,10 +6,6 @@ import android.os.Build
 import com.webtoapp.core.engine.EngineType
 import java.io.File
 
-/**
- * 
- * 、Version、
- */
 class EngineFileManager(private val context: Context) {
 
     companion object {
@@ -17,73 +13,68 @@ class EngineFileManager(private val context: Context) {
         private const val KEY_VERSION_PREFIX = "engine_version_"
         private const val KEY_DOWNLOAD_TIME_PREFIX = "engine_download_time_"
 
-        /** GeckoView  */
         private const val GECKO_ENGINE_DIR = "gecko_engine"
+
+        const val GECKO_OMNI_JA = "omni.ja"
     }
 
     private val prefs: SharedPreferences by lazy {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    /**
-     * 
-     */
     fun getEngineDir(type: EngineType): File {
         val dirName = when (type) {
             EngineType.GECKOVIEW -> GECKO_ENGINE_DIR
-            else -> return File(context.filesDir, "engines") // fallback
+            else -> return File(context.filesDir, "engines")
         }
         return File(context.filesDir, dirName).apply { mkdirs() }
     }
 
-    /**
-     *  ABI  .so 
-     * ：{filesDir}/gecko_engine/lib/arm64-v8a/
-     */
     fun getAbiDir(type: EngineType, abi: String): File {
         return File(getEngineDir(type), "lib/$abi").apply { mkdirs() }
     }
 
-    /**
-     * （ ABI  .so ）
-     */
-    fun isEngineDownloaded(type: EngineType): Boolean {
+    fun isEngineDownloaded(type: EngineType, requiredVersion: String? = null): Boolean {
         if (!type.requiresDownload) return true
         val engineDir = getEngineDir(type)
         val libDir = File(engineDir, "lib")
         if (!libDir.exists()) return false
 
-        //  ABI  .so 
+        if (type == EngineType.GECKOVIEW && !getOmniJaFile(type).exists()) return false
+
+        if (requiredVersion != null && getDownloadedVersion(type) != requiredVersion) return false
+
         return libDir.listFiles()?.any { abiDir ->
             abiDir.isDirectory && abiDir.listFiles()?.any { it.extension == "so" } == true
         } == true
     }
 
-    /**
-     *  ABI 
-     */
     fun isAbiDownloaded(type: EngineType, abi: String): Boolean {
         val abiDir = getAbiDir(type, abi)
-        return abiDir.exists() && abiDir.listFiles()?.any { it.extension == "so" } == true
+        val hasSo = abiDir.exists() && abiDir.listFiles()?.any { it.extension == "so" } == true
+
+        if (type == EngineType.GECKOVIEW) {
+            return hasSo && getOmniJaFile(type).exists()
+        }
+        return hasSo
     }
 
-    /**
-     *  ABI
-     */
+    fun getOmniJaFile(type: EngineType): File {
+        return File(getEngineDir(type), GECKO_OMNI_JA)
+    }
+
+    fun isOmniJaDownloaded(type: EngineType): Boolean {
+        return getOmniJaFile(type).exists() && getOmniJaFile(type).length() > 0
+    }
+
     fun getDevicePrimaryAbi(): String {
         return Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
     }
 
-    /**
-     * Version
-     */
     fun getDownloadedVersion(type: EngineType): String? {
         return prefs.getString("${KEY_VERSION_PREFIX}${type.name}", null)
     }
 
-    /**
-     * SaveVersion
-     */
     fun setDownloadedVersion(type: EngineType, version: String) {
         prefs.edit()
             .putString("${KEY_VERSION_PREFIX}${type.name}", version)
@@ -91,18 +82,12 @@ class EngineFileManager(private val context: Context) {
             .apply()
     }
 
-    /**
-     *  (bytes)
-     */
     fun getEngineSize(type: EngineType): Long {
         val dir = getEngineDir(type)
         if (!dir.exists()) return 0
         return dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
     }
 
-    /**
-     * Delete
-     */
     fun deleteEngineFiles(type: EngineType): Boolean {
         val dir = getEngineDir(type)
         val deleted = dir.deleteRecursively()
@@ -115,10 +100,6 @@ class EngineFileManager(private val context: Context) {
         return deleted
     }
 
-    /**
-     *  .so （ APK Build）
-     * @return Map<abi, List<File>>   {"arm64-v8a": [libxul.so, libmozglue.so, ...]}
-     */
     fun listEngineNativeLibs(type: EngineType): Map<String, List<File>> {
         val result = mutableMapOf<String, List<File>>()
         val libDir = File(getEngineDir(type), "lib")
@@ -133,4 +114,3 @@ class EngineFileManager(private val context: Context) {
         return result
     }
 }
-

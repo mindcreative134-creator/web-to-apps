@@ -140,7 +140,8 @@ data class CloudSdkConfig(
     val autoInstallAfterDownload: Boolean = true
 ) {
     companion object {
-        const val DEFAULT_API_BASE_URL = "https://api-server-production-61044307.up.railway.app"
+        @JvmField
+        val DEFAULT_API_BASE_URL: String = EndpointVault.apiBaseUrl()
 
         /** DisableDefault */
         val DISABLED = CloudSdkConfig(enabled = false)

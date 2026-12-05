@@ -199,6 +199,8 @@ export const storeApi = {
 // ─── Analytics (Admin) ───
 export const analyticsApi = {
     trends: (scope = 'daily') => api.get('/admin/analytics/trends', { params: { scope } }),
+    liveTracking: (days = 14) => api.get('/admin/analytics/live-tracking', { params: { days } }),
+    markUninstalled: (deviceId) => api.post(`/admin/analytics/devices/${encodeURIComponent(deviceId)}/mark-uninstalled`),
 }
 
 // ─── Credentials (Admin) ───

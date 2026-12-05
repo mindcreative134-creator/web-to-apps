@@ -10,21 +10,6 @@ import java.net.URLEncoder
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Translate —  Native Translate， CORS 
- *
- * Translate（）：
- * 1. Google Translate (translate.googleapis.com)    — 、None
- * 2. MyMemory       (api.mymemory.translated.net)  — Translate
- * 3. LibreTranslate  (libretranslate.com)           — Translate
- * 4. Lingva         (lingva.ml)                     —  Google 
- *
- * ：
- * -  Chrome  API
- * -  Native  HttpURLConnection ， WebView CORS
- * - ：CurrentFailed ≥3 
- * - ：Translate Dispatchers.IO ， Dispatchers.Main  WebView
- */
 class TranslateBridge(
     private val webView: WebView,
     private val scope: CoroutineScope
@@ -33,7 +18,6 @@ class TranslateBridge(
         private const val TAG = "TranslateBridge"
         const val JS_INTERFACE_NAME = "_nativeTranslate"
 
-        /** Translate —  */
         enum class TranslateEngine(val displayName: String) {
             GOOGLE("Google Translate"),
             MYMEMORY("MyMemory"),
@@ -41,105 +25,67 @@ class TranslateBridge(
             LINGVA("Lingva Translate");
         }
 
-        //  API 
         private const val GOOGLE_API = "https://translate.googleapis.com/translate_a/single"
         private const val MYMEMORY_API = "https://api.mymemory.translated.net/get"
         private const val LIBRE_API = "https://libretranslate.com/translate"
         private const val LINGVA_API = "https://lingva.ml/api/v1"
 
-        // ：Failed N 
         private const val ENGINE_FAILURE_THRESHOLD = 3
-        // Note
+
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 15_000
-        // Note
+
         private const val RETRY_DELAY_MS = 200L
     }
 
-    // Current
     @Volatile
     private var activeEngineIndex = 0
 
-    // Failed
     private val failureCounts = IntArray(TranslateEngine.entries.size)
 
-    /** （） */
     private val engines = TranslateEngine.entries.toTypedArray()
 
-    /** Current */
     private fun currentEngine(): TranslateEngine = engines[activeEngineIndex]
 
-    /**
-     * Success — Failed
-     */
     private fun recordSuccess(engine: TranslateEngine) {
         failureCounts[engine.ordinal] = 0
     }
 
-    /**
-     * Failed — 
-     */
     private fun recordFailure(engine: TranslateEngine) {
         failureCounts[engine.ordinal]++
         if (failureCounts[engine.ordinal] >= ENGINE_FAILURE_THRESHOLD) {
             val nextIndex = (engine.ordinal + 1) % engines.size
-            AppLogger.w(TAG, "${engine.displayName} Failed ${failureCounts[engine.ordinal]} ， ${engines[nextIndex].displayName}")
+            AppLogger.w(TAG, "${engine.displayName} 连续失败 ${failureCounts[engine.ordinal]} 次，降级到 ${engines[nextIndex].displayName}")
             activeEngineIndex = nextIndex
         }
     }
 
-    /**
-     * JavaScript Translate
-     * @param textsJson JSON Translate
-     * @param targetLang 
-     * @param callbackId  ID，Back JavaScript
-     */
     @JavascriptInterface
     fun translate(textsJson: String, targetLang: String, callbackId: String) {
         scope.launch(Dispatchers.IO) {
             try {
                 val texts = JSONArray(textsJson)
-                val results = mutableListOf<String>()
-
-                // Translate， 10 
-                val batchSize = 10
-                for (i in 0 until texts.length() step batchSize) {
-                    val batch = mutableListOf<String>()
-                    for (j in i until minOf(i + batchSize, texts.length())) {
-                        batch.add(texts.getString(j))
-                    }
-                    val translated = translateBatchWithFallback(batch, targetLang)
-                    results.addAll(translated)
+                val pending = ArrayList<String>(texts.length())
+                for (i in 0 until texts.length()) {
+                    pending.add(texts.getString(i))
                 }
-
-                // Back JavaScript
-                val resultsJson = JSONArray(results).toString()
-                    .replace("\\", "\\\\")
-                    .replace("'", "\\'")
-                    .replace("\n", "\\n")
-                    .replace("\r", "\\r")
-
+                val results = translateBatchWithFallback(pending, targetLang)
+                // callbackId comes from page JS. Quote it, or a crafted id
+                // ('x');payload();//) executes when the async call completes.
+                val call = translateCallbackSuccess(callbackId, results)
                 withContext(Dispatchers.Main) {
-                    webView.evaluateJavascript(
-                        "window._translateCallback('$callbackId', '$resultsJson');",
-                        null
-                    )
+                    webView.evaluateJavascript(call, null)
                 }
             } catch (e: Exception) {
-                AppLogger.e(TAG, "TranslateFailed", e)
+                AppLogger.e(TAG, "翻译执行失败", e)
+                val call = translateCallbackError(callbackId, e.message ?: "translation failed")
                 withContext(Dispatchers.Main) {
-                    webView.evaluateJavascript(
-                        "window._translateCallback('$callbackId', null, '${e.message?.replace("'", "\\'")}');",
-                        null
-                    )
+                    webView.evaluateJavascript(call, null)
                 }
             }
         }
     }
 
-    /**
-     * JavaScript Current（ UI ）
-     */
     @JavascriptInterface
     fun getEngineStatus(): String {
         val status = JSONObject().apply {
@@ -157,9 +103,6 @@ class TranslateBridge(
         return status.toString()
     }
 
-    /**
-     * JavaScript Translate
-     */
     @JavascriptInterface
     fun setEngine(engineName: String) {
         val engine = engines.find {
@@ -168,157 +111,146 @@ class TranslateBridge(
         }
         if (engine != null) {
             activeEngineIndex = engine.ordinal
-            failureCounts[engine.ordinal] = 0  // Failed
-            AppLogger.i(TAG, "Translate: ${engine.displayName}")
+            failureCounts[engine.ordinal] = 0
+            AppLogger.i(TAG, "手动切换翻译引擎: ${engine.displayName}")
         }
     }
 
-    /**
-     * Translate — 
-     */
-    private fun translateBatchWithFallback(texts: List<String>, targetLang: String): List<String> {
+    private suspend fun translateBatchWithFallback(texts: List<String>, targetLang: String): List<String> {
         if (texts.isEmpty()) return emptyList()
 
-        // （Current）
         val attemptOrder = (0 until engines.size).map { offset ->
             engines[(activeEngineIndex + offset) % engines.size]
         }
 
+        var lastError: Exception? = null
         for (engine in attemptOrder) {
             try {
-                val result = when (engine) {
-                    TranslateEngine.GOOGLE -> translateViaGoogle(texts, targetLang)
-                    TranslateEngine.MYMEMORY -> translateViaMyMemory(texts, targetLang)
-                    TranslateEngine.LIBRE -> translateViaLibre(texts, targetLang)
-                    TranslateEngine.LINGVA -> translateViaLingva(texts, targetLang)
-                }
+                val result = translateAll(engine, texts, targetLang)
                 recordSuccess(engine)
                 if (engine != currentEngine()) {
-                    // Success，
                     activeEngineIndex = engine.ordinal
-                    AppLogger.i(TAG, "TranslateSuccess，: ${engine.displayName}")
+                    AppLogger.i(TAG, "降级翻译成功，切换活跃引擎到: ${engine.displayName}")
                 }
                 return result
             } catch (e: Exception) {
-                AppLogger.w(TAG, "${engine.displayName} TranslateFailed: ${e.message}")
+                lastError = e
+                AppLogger.w(TAG, "${engine.displayName} 翻译失败: ${e.message}")
                 recordFailure(engine)
-                // Note
-                Thread.sleep(RETRY_DELAY_MS)
+                delay(RETRY_DELAY_MS)
             }
         }
 
-        // Failed，Back
-        AppLogger.e(TAG, "TranslateFailed，Back")
-        return texts
+        AppLogger.e(TAG, "所有翻译引擎均失败")
+        throw lastError ?: IllegalStateException("all translation engines failed")
     }
 
-    // ═══════════════════════════════════════════════════
-    //  1: Google Translate (translate.googleapis.com)
-    // ═══════════════════════════════════════════════════
+    private fun translateAll(
+        engine: TranslateEngine,
+        texts: List<String>,
+        targetLang: String
+    ): List<String> {
+        val limit = limitFor(engine)
+        val pieces = TranslateTextPlan.piecesFor(texts, limit)
+        val translated = MutableList(pieces.size) { "" }
+        for (batch in TranslateTextPlan.batches(pieces, limit)) {
+            val payload = TranslateTextPlan.join(pieces, batch)
+            val raw = translatePayload(engine, payload, targetLang)
+            val parts = TranslateTextPlan.splitTranslated(raw, batch.size)
+                ?: batch.map { index ->
+                    translatePayload(engine, pieces[index].text, targetLang)
+                }
+            batch.forEachIndexed { offset, pieceIndex ->
+                translated[pieceIndex] = parts[offset]
+            }
+        }
+        return TranslateTextPlan.reassemble(texts.size, pieces, translated)
+    }
 
-    private fun translateViaGoogle(texts: List<String>, targetLang: String): List<String> {
-        val combined = texts.joinToString("\n")
-        val encoded = URLEncoder.encode(combined, "UTF-8")
-        val urlStr = "$GOOGLE_API?client=gtx&sl=auto&tl=$targetLang&dt=t&q=$encoded"
+    private fun limitFor(engine: TranslateEngine): TranslateTextPlan.Limit {
+        return when (engine) {
+            TranslateEngine.GOOGLE -> TranslateTextPlan.GOOGLE
+            TranslateEngine.MYMEMORY -> TranslateTextPlan.MYMEMORY
+            TranslateEngine.LIBRE -> TranslateTextPlan.LIBRE
+            TranslateEngine.LINGVA -> TranslateTextPlan.LINGVA
+        }
+    }
 
-        val url = URL(urlStr)
-        val conn = url.openConnection() as HttpURLConnection
+    private fun translatePayload(engine: TranslateEngine, payload: String, targetLang: String): String {
+        if (payload.isEmpty()) return ""
+        return when (engine) {
+            TranslateEngine.GOOGLE -> translateViaGoogle(payload, targetLang)
+            TranslateEngine.MYMEMORY -> translateViaMyMemory(payload, targetLang)
+            TranslateEngine.LIBRE -> translateViaLibre(payload, targetLang)
+            TranslateEngine.LINGVA -> translateViaLingva(payload, targetLang)
+        }
+    }
+
+    private fun translateViaGoogle(payload: String, targetLang: String): String {
+        val encoded = URLEncoder.encode(payload, "UTF-8")
+        // targetLang comes from the page: encode it so it cannot inject
+        // query/path structure into the fixed API endpoint.
+        val lang = URLEncoder.encode(targetLang, "UTF-8")
+        val url = URL("$GOOGLE_API?client=gtx&sl=auto&tl=$lang&dt=t&q=$encoded")
+        val conn = TranslateProxyRoute.open(url)
         conn.requestMethod = "GET"
         conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36")
         conn.connectTimeout = CONNECT_TIMEOUT_MS
         conn.readTimeout = READ_TIMEOUT_MS
 
         return try {
-            val response = conn.inputStream.bufferedReader().readText()
-            parseGoogleResponse(response, texts.size)
+            val response = readBody(conn, "Google")
+            parseGoogleResponse(response)
         } finally {
             conn.disconnect()
         }
     }
 
-    private fun parseGoogleResponse(response: String, expectedCount: Int): List<String> {
-        // Google Translate API Back: [[["translated","original",null,null,10],...],null,"en",...]
-        val results = mutableListOf<String>()
-        try {
-            val json = JSONArray(response)
-            val translations = json.getJSONArray(0)
-            val sb = StringBuilder()
-
-            for (i in 0 until translations.length()) {
-                val item = translations.getJSONArray(i)
-                sb.append(item.getString(0))
-            }
-
-            // Note
-            val parts = sb.toString().split("\n")
-            results.addAll(parts)
-
-            // Note
-            while (results.size < expectedCount) {
-                results.add("")
-            }
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "Google Failed: ${e.message}")
-            for (i in 0 until expectedCount) results.add("")
+    private fun parseGoogleResponse(response: String): String {
+        val json = JSONArray(response)
+        val translations = json.getJSONArray(0)
+        val sb = StringBuilder()
+        for (i in 0 until translations.length()) {
+            val item = translations.getJSONArray(i)
+            if (!item.isNull(0)) sb.append(item.getString(0))
         }
-        return results
+        if (sb.isEmpty()) throw IllegalStateException("Google response had no translation")
+        return sb.toString()
     }
 
-    // ═══════════════════════════════════════════════════
-    //  2: MyMemory (api.mymemory.translated.net)
-    // ═══════════════════════════════════════════════════
-
-    private fun translateViaMyMemory(texts: List<String>, targetLang: String): List<String> {
-        // MyMemory Translate，
-        // ，（）
-        val combined = texts.joinToString("\n")
-        val encoded = URLEncoder.encode(combined, "UTF-8")
-        // MyMemory  autodetect
+    private fun translateViaMyMemory(payload: String, targetLang: String): String {
+        val encoded = URLEncoder.encode(payload, "UTF-8")
         val langPair = URLEncoder.encode("autodetect|$targetLang", "UTF-8")
-        val urlStr = "$MYMEMORY_API?q=$encoded&langpair=$langPair"
-
-        val url = URL(urlStr)
-        val conn = url.openConnection() as HttpURLConnection
+        val url = URL("$MYMEMORY_API?q=$encoded&langpair=$langPair")
+        val conn = TranslateProxyRoute.open(url)
         conn.requestMethod = "GET"
         conn.setRequestProperty("User-Agent", "WebToApp/1.0")
         conn.connectTimeout = CONNECT_TIMEOUT_MS
         conn.readTimeout = READ_TIMEOUT_MS
 
         return try {
-            val response = conn.inputStream.bufferedReader().readText()
-            parseMyMemoryResponse(response, texts.size)
+            parseMyMemoryResponse(readBody(conn, "MyMemory"))
         } finally {
             conn.disconnect()
         }
     }
 
-    private fun parseMyMemoryResponse(response: String, expectedCount: Int): List<String> {
-        val results = mutableListOf<String>()
-        try {
-            val json = JSONObject(response)
-            val responseData = json.getJSONObject("responseData")
-            val translatedText = responseData.getString("translatedText")
-
-            val parts = translatedText.split("\n")
-            results.addAll(parts)
-
-            while (results.size < expectedCount) results.add("")
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "MyMemory Failed: ${e.message}")
-            for (i in 0 until expectedCount) results.add("")
+    private fun parseMyMemoryResponse(response: String): String {
+        val json = JSONObject(response)
+        val status = json.optInt("responseStatus", 0)
+        if (status != 200) {
+            throw IllegalStateException(
+                "MyMemory status $status: ${json.optString("responseDetails")}"
+            )
         }
-        return results
+        val translated = json.getJSONObject("responseData").optString("translatedText")
+        if (translated.isBlank()) throw IllegalStateException("MyMemory response had no translation")
+        return translated
     }
 
-    // ═══════════════════════════════════════════════════
-    //  3: LibreTranslate (libretranslate.com)
-    // ═══════════════════════════════════════════════════
-
-    private fun translateViaLibre(texts: List<String>, targetLang: String): List<String> {
-        val combined = texts.joinToString("\n")
-
+    private fun translateViaLibre(payload: String, targetLang: String): String {
         val url = URL(LIBRE_API)
-        val conn = url.openConnection() as HttpURLConnection
+        val conn = TranslateProxyRoute.open(url)
         conn.requestMethod = "POST"
         conn.setRequestProperty("Content-Type", "application/json")
         conn.setRequestProperty("User-Agent", "WebToApp/1.0")
@@ -327,7 +259,7 @@ class TranslateBridge(
         conn.doOutput = true
 
         val body = JSONObject().apply {
-            put("q", combined)
+            put("q", payload)
             put("source", "auto")
             put("target", targetLang)
             put("format", "text")
@@ -337,70 +269,58 @@ class TranslateBridge(
             conn.outputStream.use { os ->
                 os.write(body.toByteArray(Charsets.UTF_8))
             }
-            val response = conn.inputStream.bufferedReader().readText()
-            parseLibreResponse(response, texts.size)
+            parseLibreResponse(readBody(conn, "LibreTranslate"))
         } finally {
             conn.disconnect()
         }
     }
 
-    private fun parseLibreResponse(response: String, expectedCount: Int): List<String> {
-        val results = mutableListOf<String>()
-        try {
-            val json = JSONObject(response)
-            val translatedText = json.getString("translatedText")
-
-            val parts = translatedText.split("\n")
-            results.addAll(parts)
-
-            while (results.size < expectedCount) results.add("")
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "LibreTranslate Failed: ${e.message}")
-            for (i in 0 until expectedCount) results.add("")
+    private fun parseLibreResponse(response: String): String {
+        val json = JSONObject(response)
+        if (json.has("error")) {
+            throw IllegalStateException("LibreTranslate: ${json.optString("error")}")
         }
-        return results
+        val translated = json.optString("translatedText")
+        if (translated.isBlank()) throw IllegalStateException("LibreTranslate response had no translation")
+        return translated
     }
 
-    // ═══════════════════════════════════════════════════
-    //  4: Lingva Translate (lingva.ml)
-    // ═══════════════════════════════════════════════════
-
-    private fun translateViaLingva(texts: List<String>, targetLang: String): List<String> {
-        val combined = texts.joinToString("\n")
-        val encoded = URLEncoder.encode(combined, "UTF-8")
-        // Lingva API: /api/v1/:source/:target/:query
-        val urlStr = "$LINGVA_API/auto/$targetLang/$encoded"
-
-        val url = URL(urlStr)
-        val conn = url.openConnection() as HttpURLConnection
+    private fun translateViaLingva(payload: String, targetLang: String): String {
+        val encoded = URLEncoder.encode(payload, "UTF-8")
+        // Path segment: encode so a crafted lang cannot walk out of /auto/<lang>/.
+        val lang = URLEncoder.encode(targetLang, "UTF-8")
+        val url = URL("$LINGVA_API/auto/$lang/$encoded")
+        val conn = TranslateProxyRoute.open(url)
         conn.requestMethod = "GET"
         conn.setRequestProperty("User-Agent", "WebToApp/1.0")
         conn.connectTimeout = CONNECT_TIMEOUT_MS
         conn.readTimeout = READ_TIMEOUT_MS
 
         return try {
-            val response = conn.inputStream.bufferedReader().readText()
-            parseLingvaResponse(response, texts.size)
+            parseLingvaResponse(readBody(conn, "Lingva"))
         } finally {
             conn.disconnect()
         }
     }
 
-    private fun parseLingvaResponse(response: String, expectedCount: Int): List<String> {
-        val results = mutableListOf<String>()
-        try {
-            val json = JSONObject(response)
-            val translatedText = json.getString("translation")
-
-            val parts = translatedText.split("\n")
-            results.addAll(parts)
-
-            while (results.size < expectedCount) results.add("")
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "Lingva Failed: ${e.message}")
-            for (i in 0 until expectedCount) results.add("")
+    private fun parseLingvaResponse(response: String): String {
+        val json = JSONObject(response)
+        if (json.has("error")) {
+            throw IllegalStateException("Lingva: ${json.optString("error")}")
         }
-        return results
+        val translated = json.optString("translation")
+        if (translated.isBlank()) throw IllegalStateException("Lingva response had no translation")
+        return translated
+    }
+
+    private fun readBody(conn: HttpURLConnection, engineName: String): String {
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) {
+            throw IllegalStateException("$engineName HTTP $code")
+        }
+        if (body.isBlank()) throw IllegalStateException("$engineName returned an empty body")
+        return body
     }
 }
-

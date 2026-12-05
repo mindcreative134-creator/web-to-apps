@@ -2,6 +2,7 @@ package com.webtoapp.ui.screens.create.runtime
 
 import com.webtoapp.core.golang.GoDependencyManager
 import com.webtoapp.ui.screens.create.common.ProjectImportAnalysis
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.ui.screens.create.common.ProjectImportException
 import com.webtoapp.ui.screens.create.common.formatProjectName
 import com.webtoapp.ui.screens.create.common.parseEnvFile
@@ -28,13 +29,14 @@ data class GoProjectImportAnalysis(
 class GoProjectImportAnalyzer {
     fun analyze(projectDir: File): GoProjectImportAnalysis {
         if (!projectDir.exists() || !projectDir.isDirectory) {
-            throw ProjectImportException("Go ")
+            throw ProjectImportException(Strings.importGoDirNotFound)
         }
 
         val goModInfo = parseGoMod(File(projectDir, "go.mod"))
         val framework = detectFramework(projectDir, goModInfo.dependencies)
         val binaryName = detectBinary(projectDir)
         val binaryFile = binaryName?.let { findBinary(projectDir, it) }
+        val targetArch = normalizeArch(GoDependencyManager.getDeviceAbi())
 
         return GoProjectImportAnalysis(
             projectDir = projectDir,
@@ -49,9 +51,19 @@ class GoProjectImportAnalyzer {
             modulePath = goModInfo.modulePath,
             goVersion = goModInfo.goVersion,
             dependencies = goModInfo.dependencies,
-            targetArch = "arm64",
+            targetArch = targetArch,
             healthCheckEndpoint = "/health",
         )
+    }
+
+    private fun normalizeArch(abi: String): String {
+        return when (abi) {
+            "arm64-v8a" -> "arm64-v8a"
+            "armeabi-v7a" -> "armeabi-v7a"
+            "x86_64" -> "x86_64"
+            "x86" -> "x86"
+            else -> "arm64-v8a"
+        }
     }
 
     private fun parseGoMod(goMod: File): GoModInfo {
@@ -147,7 +159,3 @@ private data class GoModInfo(
     val goVersion: String? = null,
     val dependencies: List<Pair<String, String>> = emptyList(),
 )
-
-
-
-

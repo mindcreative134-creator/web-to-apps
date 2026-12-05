@@ -89,6 +89,7 @@ fun AuthScreen(
     var regPasswordVisible by remember { mutableStateOf(false) }
     var regConfirmPasswordVisible by remember { mutableStateOf(false) }
     var regVerificationCode by remember { mutableStateOf("") }
+    var regReferralCode by remember { mutableStateOf("") }
 
     // verify
     var codeCountdown by remember { mutableIntStateOf(0) }
@@ -734,6 +735,17 @@ fun AuthScreen(
                                         isError = regConfirmPassword.isNotEmpty() && regPassword != regConfirmPassword
                                     )
 
+                                    OutlinedTextField(
+                                        value = regReferralCode,
+                                        onValueChange = { regReferralCode = it.uppercase().take(16) },
+                                        label = { Text("Referral Code (Optional · +7 Days Pro)") },
+                                        leadingIcon = {
+                                            Icon(Icons.Outlined.CardGiftcard, null, modifier = Modifier.size(20.dp))
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
 
                                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -741,7 +753,13 @@ fun AuthScreen(
                                     PremiumButton(
                                         onClick = {
                                             focusManager.clearFocus()
-                                            authViewModel.register(regEmail, regUsername, regPassword, regConfirmPassword)
+                                            authViewModel.register(
+                                                email = regEmail,
+                                                username = regUsername,
+                                                password = regPassword,
+                                                confirmPassword = regConfirmPassword,
+                                                referralCode = regReferralCode
+                                            )
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()

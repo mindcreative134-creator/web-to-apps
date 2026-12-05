@@ -10,17 +10,24 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.widget.Toast
 import com.webtoapp.core.logging.AppLogger
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.core.shell.ShellConfig
 import com.webtoapp.core.webview.LongPressHandler
+import com.webtoapp.core.webview.LongPressHapticGate
+import com.webtoapp.core.webview.VideoPosterCompat
+import com.webtoapp.core.webview.WebScrollTracker
 import com.webtoapp.core.webview.WebViewCallbacks
-import com.webtoapp.core.shell.ShellRuntimeServices
 
-/**
- * create Shell mode WebView
- *
- * update, handle, notify with WebViewCallbacks override
- */
+private fun isLocalRuntimeShellUrl(url: String?): Boolean {
+    if (url.isNullOrBlank()) return false
+    return url.startsWith("http://127.0.0.1:", ignoreCase = true) ||
+        url.startsWith("http://localhost:", ignoreCase = true)
+}
+
+private fun isOwnInjectionMarker(message: String): Boolean =
+    message.startsWith("[UserScript:") || message.startsWith("[WebToApp") ||
+        message.startsWith("[WTA]") || message.startsWith("[wta-")
+
 fun createShellWebViewCallbacks(
     context: android.content.Context,
     config: ShellConfig,
@@ -36,76 +43,92 @@ fun createShellWebViewCallbacks(
     updateProgress: (Int) -> Unit,
     updateError: (String?) -> Unit,
     updateNavigation: (canBack: Boolean, canForward: Boolean) -> Unit,
-    updateWebViewRef: (WebView?) -> Unit,
-    notifyRecreationKeyIncrement: () -> Unit,
-    notifyLongPressMenu: (LongPressHandler.LongPressResult, Float, Float) -> Unit
+    onWebViewRetired: (WebView) -> Unit,
+    notifyLongPressMenu: (LongPressHandler.LongPressResult, Float, Float) -> Unit,
+    resetStatusBarAutoColor: () -> Unit = {},
+    scheduleStatusBarAutoColorSample: () -> Unit = {},
+    onRefreshFinished: () -> Unit = {},
+    onConsoleLog: (ConsoleLogEntry) -> Unit = {}
 ): WebViewCallbacks {
     return object : WebViewCallbacks {
         override fun onPageStarted(url: String?) {
+            (context as? ShellActivity)?.pageResume?.onPageStarted()
             if (url == "about:blank") return
+            updateError(null)
+            (context as? ShellActivity)?.onShellPageStarted()
             updateLoading(true)
             updateUrl(url ?: "")
-            com.webtoapp.core.shell.ShellLogger.logWebView("", url ?: "")
-            
-            // Inject document_start remote( )
-            webViewRefProvider()?.let { wv ->
-                (context as? ShellActivity)?.cloudSdkManager?.let { sdkManager ->
-                    val code = sdkManager.getRemoteScriptCode("document_start", url ?: "")
-                    if (code.isNotBlank()) {
-                        wv.evaluateJavascript(code, null)
-                        AppLogger.d("ShellActivity", "Injected document_start scripts for: $url")
-                    }
+            webViewRefProvider()?.let { WebScrollTracker.reset(it) }
+            resetStatusBarAutoColor()
+            com.webtoapp.core.shell.ShellLogger.logWebView("开始加载", url ?: "")
+        }
+
+        override fun onConsoleMessage(level: Int, message: String, sourceId: String, lineNumber: Int) {
+            val consoleLevel = when (level) {
+                0 -> ConsoleLevel.DEBUG
+                1 -> ConsoleLevel.LOG
+                2 -> ConsoleLevel.INFO
+                3 -> ConsoleLevel.WARNING
+                4 -> ConsoleLevel.ERROR
+                else -> ConsoleLevel.LOG
+            }
+            AppLogger.d("ShellConsole", "[$consoleLevel] $message ($sourceId:$lineNumber)")
+            if (level >= 3 && isOwnInjectionMarker(message)) {
+                val line = "[$consoleLevel] $message ($sourceId:$lineNumber)"
+                if (level >= 4) {
+                    com.webtoapp.core.shell.ShellLogger.e("ShellConsole", line)
+                } else {
+                    com.webtoapp.core.shell.ShellLogger.w("ShellConsole", line)
                 }
             }
+            onConsoleLog(ConsoleLogEntry(consoleLevel, message, sourceId, lineNumber, System.currentTimeMillis()))
         }
 
         override fun onUrlChanged(webView: WebView?, url: String?) {
-            // SPA navigation (pushState/replaceState) — update nav state in real time
+
             webView?.let {
                 updateNavigation(it.canGoBack(), it.canGoForward())
             }
             if (url != null) updateUrl(url)
+            scheduleStatusBarAutoColorSample()
+        }
+
+        override fun onNavigationStateChanged(canGoBack: Boolean, canGoForward: Boolean) {
+            updateNavigation(canGoBack, canGoForward)
+        }
+
+        override fun onPageCommitVisible(url: String?) {
+            (context as? ShellActivity)?.pageResume?.onPageCommitVisible(url)
+            scheduleStatusBarAutoColorSample()
         }
 
         override fun onPageFinished(url: String?) {
             if (url == "about:blank") return
             updateLoading(false)
+            (context as? ShellActivity)?.pageResume?.onPageFinished(url)
+            onRefreshFinished()
             updateUrl(url ?: "")
             com.webtoapp.core.shell.ShellLogger.logWebView("Loading complete", url ?: "")
             webViewRefProvider()?.let {
+                val isLocalRuntimePage = isLocalRuntimeShellUrl(url)
                 updateNavigation(it.canGoBack(), it.canGoForward())
-                
-                // Trigger Interstitial Ad
-                if (config.adsEnabled && config.adConfig.interstitialEnabled) {
-                    ShellRuntimeServices.ads.showInterstitialAd(context as? android.app.Activity ?: return@let)
-                }
+                WebScrollTracker.injectScript(it)
+                VideoPosterCompat.injectScript(it)
 
-                // Inject
-                if (config.translateEnabled) {
+                if (config.translateEnabled && !isLocalRuntimePage) {
                     injectTranslateScript(it, config.translateTargetLanguage, config.translateShowButton)
                 }
-                
-                // Injectlong- press( long- press)
-                longPressHandler.injectLongPressEnhancer(it)
-                
-                // Injectremote
-                (context as? ShellActivity)?.cloudSdkManager?.let { sdkManager ->
-                    val endCode = sdkManager.getRemoteScriptCode("document_end", url ?: "")
-                    if (endCode.isNotBlank()) {
-                        it.evaluateJavascript(endCode, null)
-                        AppLogger.d("ShellActivity", "Injected document_end scripts for: $url")
-                    }
-                    
-                    // document_idle: ( )
-                    val idleCode = sdkManager.getRemoteScriptCode("document_idle", url ?: "")
-                    if (idleCode.isNotBlank()) {
-                        it.postDelayed({
-                            it.evaluateJavascript(idleCode, null)
-                            AppLogger.d("ShellActivity", "Injected document_idle scripts for: $url")
-                        }, 300)
-                    }
+
+                if (!isLocalRuntimePage && config.webViewConfig.longPressMenuEnabled) {
+                    longPressHandler.injectLongPressEnhancer(it)
+                } else {
+                    AppLogger.d("ShellActivity", "Skip Shell onPageFinished enhancements for local runtime page: $url")
                 }
+
             }
+            (context as? ShellActivity)?.mediaSessionBridge?.onPageFinishedFallback()
+            (context as? ShellActivity)?.onShellPageReady()
+            scheduleStatusBarAutoColorSample()
         }
 
         override fun onProgressChanged(progress: Int) {
@@ -120,14 +143,20 @@ fun createShellWebViewCallbacks(
         override fun onIconReceived(icon: Bitmap?) {}
 
         override fun onError(errorCode: Int, description: String) {
+            (context as? ShellActivity)?.pageResume?.onPageFailed()
             updateError(description)
             updateLoading(false)
-            com.webtoapp.core.shell.ShellLogger.logWebView("Error", currentUrlProvider(), "errorCode=$errorCode, description=$description")
+            com.webtoapp.core.shell.ShellLogger.logWebView("加载错误", currentUrlProvider(), "errorCode=$errorCode, description=$description")
         }
 
         override fun onSslError(error: String) {
-            updateError("SSLError")
-            com.webtoapp.core.shell.ShellLogger.logWebView("SSLError", currentUrlProvider(), error)
+            (context as? ShellActivity)?.pageResume?.onPageFailed()
+            updateError(Strings.sslError)
+            com.webtoapp.core.shell.ShellLogger.logWebView("SSL错误", currentUrlProvider(), error)
+        }
+
+        override fun onExternalAppLaunch(url: String, sourceUrl: String?) {
+            (context as? ShellActivity)?.noteExternalAppLaunch(sourceUrl)
         }
 
         override fun onExternalLink(url: String) {
@@ -140,13 +169,14 @@ fun createShellWebViewCallbacks(
                 AppLogger.w("ShellActivity", "No app to handle external link: $url", e)
                 Toast.makeText(
                     context,
-                    AppStringsProvider.current().cannotOpenLink,
+                    Strings.cannotOpenLink,
                     Toast.LENGTH_SHORT
                 ).show()
             }
         }
 
         override fun onShowCustomView(view: View?, callback: WebChromeClient.CustomViewCallback?) {
+            updateError(null)
             view?.let { handleShowCustomView(it, callback) }
         }
 
@@ -158,13 +188,23 @@ fun createShellWebViewCallbacks(
             origin: String?,
             callback: GeolocationPermissions.Callback?
         ) {
-            // Activity Android
+
             (context as? ShellActivity)?.handleGeolocationPermission(origin, callback)
-                ?: callback?.invoke(origin, true, false)
+                ?: callback?.invoke(origin, false, false)
+        }
+
+        override fun onAndroidPermissionsRequest(permissions: Array<String>, onResult: (Boolean) -> Unit) {
+            (context as? ShellActivity)?.handleAndroidPermissionsRequest(permissions, onResult)
+                ?: onResult(true)
+        }
+
+        override fun requestGeolocationAccess(onResult: (Boolean) -> Unit) {
+            (context as? ShellActivity)?.requestGeolocationAccess(onResult)
+                ?: onResult(false)
         }
 
         override fun onPermissionRequest(request: PermissionRequest?) {
-            // Activity Androidsystem( , )
+
             AppLogger.d("ShellActivity", "WebViewCallbacks.onPermissionRequest called, request: ${request?.resources?.joinToString()}")
             request?.let { req ->
                 val shellActivity = context as? ShellActivity
@@ -178,47 +218,68 @@ fun createShellWebViewCallbacks(
             } ?: AppLogger.w("ShellActivity", "Permission request is null")
         }
 
+        override fun onPermissionRequestCanceled(request: PermissionRequest?) {
+            request?.let { (context as? ShellActivity)?.onCapturePermissionCanceled(it) }
+        }
+
         override fun onShowFileChooser(
             filePathCallback: android.webkit.ValueCallback<Array<Uri>>?,
             fileChooserParams: WebChromeClient.FileChooserParams?
         ): Boolean {
             return handleFileChooser(filePathCallback, fileChooserParams)
         }
-        
+
         override fun onDownloadStart(
             url: String,
             userAgent: String,
             contentDisposition: String,
             mimeType: String,
-            contentLength: Long
+            contentLength: Long,
+            referrer: String?
         ) {
-            // Checkand download
+
             (context as? ShellActivity)?.handleDownloadWithPermission(
-                url, userAgent, contentDisposition, mimeType, contentLength
+                url, userAgent, contentDisposition, mimeType, referrer
             )
         }
-        
+
+        override fun onExternalDownloadResponse(
+            url: String,
+            userAgent: String,
+            contentDisposition: String,
+            mimeType: String,
+            contentLength: Long,
+            body: java.io.InputStream
+        ) {
+
+            val shellActivity = context as? ShellActivity
+            if (shellActivity != null) {
+                shellActivity.handleExternalDownloadResponse(
+                    url, userAgent, contentDisposition, mimeType, contentLength, body
+                )
+            } else {
+                try { body.close() } catch (e: Exception) { }
+            }
+        }
+
         override fun onLongPress(webView: WebView, x: Float, y: Float): Boolean {
-            // long- press, check long- press
-            // if, alwaysintercept hidesystemdefault previewdialog
+
             val hitResult = webView.hitTestResult
             val hitType = hitResult.type
-            @Suppress("DEPRECATION")
             val isLink = hitType == WebView.HitTestResult.SRC_ANCHOR_TYPE ||
                          hitType == WebView.HitTestResult.ANCHOR_TYPE
-            
-            // Checklong- press
-            if (!config.webViewConfig.longPressMenuEnabled) {
-                return isLink // long- pressalwaysintercept hidepreviewdialog
+            val hapticOnActionOnly = config.webViewConfig.longPressHapticOnActionOnly
+            val menuEnabled = config.webViewConfig.longPressMenuEnabled
+
+            if (!menuEnabled) {
+                return isLink
             }
-            
-            // If it isedit or type, intercept, WebView handledefault select
+
             if (hitType == WebView.HitTestResult.EDIT_TEXT_TYPE ||
                 hitType == WebView.HitTestResult.UNKNOWN_TYPE) {
-                return false
+                return LongPressHapticGate.finish(webView, hapticOnActionOnly, false)
             }
-            
-            // JS long- press
+
             longPressHandler.getLongPressDetails(webView, x, y) { result ->
                 when (result) {
                     is LongPressHandler.LongPressResult.Image,
@@ -229,32 +290,25 @@ fun createShellWebViewCallbacks(
                     }
                     is LongPressHandler.LongPressResult.Text,
                     is LongPressHandler.LongPressResult.None -> {
-                        // or area, display
+
                     }
                 }
             }
-            
-            // , type, intercept display
-            return when (hitType) {
+
+            val handled = when (hitType) {
                 WebView.HitTestResult.IMAGE_TYPE,
                 WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE,
                 WebView.HitTestResult.SRC_ANCHOR_TYPE,
-                @Suppress("DEPRECATION")
                 WebView.HitTestResult.ANCHOR_TYPE -> true
-                else -> false  // intercept, default select
+                else -> false
             }
+            return LongPressHapticGate.finish(webView, hapticOnActionOnly, handled)
         }
-        
-        override fun onRenderProcessGone(didCrash: Boolean) {
-            AppLogger.w("ShellActivity", "Render process gone (crash=$didCrash), triggering WebView recreation")
-            updateWebViewRef(null)
+
+        override fun onRenderProcessGone(webView: WebView, didCrash: Boolean) {
+            AppLogger.w("ShellActivity", "Render process gone (crash=$didCrash)")
             updateError(null)
-            notifyRecreationKeyIncrement()
+            onWebViewRetired(webView)
         }
     }
 }
-
-
-
-
-

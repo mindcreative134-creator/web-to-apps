@@ -4,36 +4,31 @@ import android.content.Context
 import android.net.Uri
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Ad Blocker — production-grade ABP/uBlock-compatible filter engine
- *
- * Supports:
- * - ABP / EasyList / AdGuard network filter syntax (||, @@, $modifiers)
- * - Cosmetic element hiding (## / #@#)
- * - Resource-type–aware blocking ($script, $image, $stylesheet, …)
- * - $third-party / $first-party / $domain modifiers
- * - Exception rules (@@) to prevent page breakage
- * - Anti-anti-adblock scriptlet injection (abort-on-property-read, etc.)
- * - Comprehensive safelist for critical infrastructure domains
- * - Hosts file import (standard, AdGuard DNS, ABP)
- */
 class AdBlocker {
 
-    // ==================== Resource type enum ====================
     enum class ResourceType {
         DOCUMENT, SUBDOCUMENT, SCRIPT, STYLESHEET, IMAGE, FONT,
         XMLHTTPREQUEST, MEDIA, WEBSOCKET, OBJECT, PING, OTHER;
 
         companion object {
             fun fromWebViewType(type: String): ResourceType = when (type) {
-                "main_frame" -> DOCUMENT
+                "main_frame", "document" -> DOCUMENT
                 "sub_frame" -> SUBDOCUMENT
                 "script" -> SCRIPT
                 "stylesheet" -> STYLESHEET
@@ -49,37 +44,53 @@ class AdBlocker {
         }
     }
 
-    // ==================== Parsed filter data classes ====================
-    /**
-     * A parsed network filter rule.
-     * Compiled once, matched many times — hot path is simple string/set operations.
-     */
     private data class NetworkFilter(
         val pattern: String,
-        val regex: Regex?,
+        val regexSource: String?,
         val isException: Boolean,
         val matchCase: Boolean,
-        // Domain constraints: block only on these domains (empty = all)
+
         val domains: Set<String>,
         val excludedDomains: Set<String>,
-        // Resource type constraints
-        val allowedTypes: Set<ResourceType>?,   // null = all types
+
+        val allowedTypes: Set<ResourceType>?,
         val excludedTypes: Set<ResourceType>,
-        // Party constraints
+
         val thirdPartyOnly: Boolean,
         val firstPartyOnly: Boolean,
-        // Raw host anchor for fast O(1) pre-check (||domain^ → "domain")
-        val anchorDomain: String?
-    )
 
-    /**
-     * A parsed cosmetic filter (element hiding rule).
-     */
+        val anchorDomain: String?,
+
+        val rawRule: String = ""
+    ) {
+        @Volatile
+        private var compiledRegex: Regex? = null
+        @Volatile
+        private var compileAttempted: Boolean = false
+
+        fun regex(): Regex? {
+            if (compileAttempted) return compiledRegex
+            synchronized(this) {
+                if (!compileAttempted) {
+                    compiledRegex = regexSource?.let { compileTranslatedRegex(it, matchCase) }
+                    compileAttempted = true
+                }
+                return compiledRegex
+            }
+        }
+    }
+
     data class CosmeticFilter(
         val selector: String,
         val isException: Boolean,
-        val domains: Set<String>,       // apply only on these domains (empty = all)
-        val excludedDomains: Set<String>
+        val domains: Set<String>,
+        val excludedDomains: Set<String>,
+
+        val rawRule: String = "",
+        val styleOverride: String? = null,
+        val injectedCss: String? = null,
+        val proceduralOps: List<String>? = null,
+        val proceduralRaw: String? = null
     )
 
     companion object {
@@ -88,11 +99,47 @@ class AdBlocker {
         private val WHITESPACE_REGEX = Regex("\\s+")
         private val ABP_SEPARATOR_REGEX = Regex("[^\\w%.\\-]")
 
-        // Critical infrastructure — NEVER block these or pages will break
+        private const val STYLE_PSEUDO = ":style("
+
+        private val PROCEDURAL_PSEUDO_CLASSES = listOf(
+            ":has-text(", ":not-text(", ":matches-css(", ":matches-css-before(", ":matches-css-after(",
+            ":matches-attr(", ":matches-media(", ":matches-path(", ":matches-prop(",
+            ":xpath(", ":remove(", ":remove-attr(", ":watch-attr(", ":watch-attrs(",
+            ":upward(", ":downward(", ":nth-ancestor(", ":min-text-length(",
+            ":others(", ":lcs(", ":lcss(", ":pattern("
+        )
+
+        private val LIST_TITLE_REGEX = Regex("(?i)^!\\s*Title\\s*:\\s*(.+)$")
+
+        private val EXPIRES_REGEX = Regex("(?i)^!\\s*Expires\\s*:\\s*(\\d+)\\s*(days?|hours?|d|h)\\b")
+
+        const val MIN_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000L
+        const val MAX_REFRESH_INTERVAL_MS = 14 * 24 * 60 * 60 * 1000L
+        const val DEFAULT_REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000L
+        private const val REFRESH_FAILURE_BACKOFF_MS = 60 * 60 * 1000L
+
+        fun expiresIntervalMs(content: String): Long =
+            content.lineSequence().take(25)
+                .firstNotNullOfOrNull { line ->
+                    EXPIRES_REGEX.matchEntire(line.trim())?.let { m ->
+                        val n = m.groupValues[1].toLongOrNull() ?: return@let null
+                        val hours = if (m.groupValues[2].lowercase().startsWith("d")) n * 24 else n
+                        hours * 60 * 60 * 1000L
+                    }
+                }
+                ?.coerceIn(MIN_REFRESH_INTERVAL_MS, MAX_REFRESH_INTERVAL_MS)
+                ?: DEFAULT_REFRESH_INTERVAL_MS
+
+        private fun extractListTitle(content: String): String? =
+            content.lineSequence().take(25)
+                .firstNotNullOfOrNull { LIST_TITLE_REGEX.matchEntire(it.trim())?.groupValues?.get(1)?.trim() }
+                ?.takeIf { it.isNotEmpty() }
+                ?.take(120)
+
         private val SAFELIST_HOSTS = setOf(
-            // Translation
+
             "translate.googleapis.com", "translate.google.com", "translation.googleapis.com",
-            // CDNs serving first-party content / JS libraries
+
             "cdn.jsdelivr.net", "cdnjs.cloudflare.com", "unpkg.com",
             "ajax.googleapis.com", "fonts.googleapis.com", "fonts.gstatic.com",
             "code.jquery.com", "cdn.bootcdn.net", "cdn.bootcss.com",
@@ -100,13 +147,13 @@ class AdBlocker {
             "cdn.npmmirror.com", "registry.npmmirror.com",
             "stackpath.bootstrapcdn.com", "maxcdn.bootstrapcdn.com",
             "cdn.tailwindcss.com",
-            // Cloud / API services — essential for SaaS apps
+
             "firebaseapp.com", "firebaseio.com", "firebase.googleapis.com",
             "cloudfunctions.net", "cloudflare.com", "workers.dev",
             "vercel.app", "netlify.app", "pages.dev",
             "amazonaws.com", "cloudfront.net",
             "azureedge.net", "azurewebsites.net",
-            // Login / OAuth — all providers from OAuthCompatEngine
+
             "accounts.google.com", "accounts.youtube.com", "myaccount.google.com",
             "login.microsoftonline.com", "login.live.com", "login.windows.net", "login.microsoft.com",
             "appleid.apple.com",
@@ -120,40 +167,42 @@ class AdBlocker {
             "www.linkedin.com", "linkedin.com",
             "accounts.spotify.com",
             "id.twitch.tv",
-            // Payment
+
             "js.stripe.com", "checkout.stripe.com", "www.paypal.com",
             "pay.google.com", "applepay.cdn-apple.com",
             "alipay.com", "mapi.alipay.com",
-            // reCAPTCHA / hCaptcha / Cloudflare Turnstile
+
             "www.google.com", "www.gstatic.com",
             "hcaptcha.com", "js.hcaptcha.com",
             "challenges.cloudflare.com",
             "recaptcha.net", "www.recaptcha.net",
-            // Map tiles / Geo
+
             "maps.googleapis.com", "maps.gstatic.com",
             "api.mapbox.com", "tiles.mapbox.com",
             "tile.openstreetmap.org", "api.amap.com", "webapi.amap.com",
             "api.map.baidu.com", "maponline0.bdimg.com",
-            // Essential media / streaming
+
             "i.ytimg.com", "www.youtube.com", "youtube.com",
             "player.vimeo.com",
-            // Error monitoring (essential for app developers)
+
             "sentry.io", "browser.sentry-cdn.com",
             "bugsnag.com", "sessions.bugsnag.com",
-            // Push / Notification services
+
             "onesignal.com", "cdn.onesignal.com",
             "fcm.googleapis.com", "mtalk.google.com",
-            // Shopping / E-commerce essentials
+
             "www.taobao.com", "www.tmall.com", "www.jd.com",
             "www.amazon.com", "www.ebay.com",
-            // WebSocket / Real-time services
+
+            "aliexpress.com", "aliexpress.ru", "aliexpress-media.com",
+            "alicdn.com",
+
             "wss.pusher.com", "realtime-cloud.ably.io",
             "sockjs.pusher.com"
         )
 
-        // Popular hosts file / filter list sources — International focus
         fun getPopularHostsSources() = listOf(
-            // ── Core (enabled by default for all users) ──
+
             HostsSource(
                 name = "EasyList",
                 url = "https://easylist.to/easylist/easylist.txt",
@@ -166,13 +215,28 @@ class AdBlocker {
             ),
             HostsSource(
                 name = "uBlock Filters",
-                url = "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt",
+                url = UBlockFilterSources.ADS,
                 description = "uBlock Origin default filters — advanced rules for modern ad tech"
             ),
             HostsSource(
                 name = "uBlock Privacy",
-                url = "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/privacy.txt",
+                url = UBlockFilterSources.PRIVACY,
                 description = "uBlock Origin privacy-specific filters"
+            ),
+            HostsSource(
+                name = com.webtoapp.core.i18n.Strings.hostsUBlockQuickFixes,
+                url = UBlockFilterSources.QUICK_FIXES,
+                description = com.webtoapp.core.i18n.Strings.hostsUBlockQuickFixesDesc
+            ),
+            HostsSource(
+                name = com.webtoapp.core.i18n.Strings.hostsUBlockBadware,
+                url = UBlockFilterSources.BADWARE,
+                description = com.webtoapp.core.i18n.Strings.hostsUBlockBadwareDesc
+            ),
+            HostsSource(
+                name = com.webtoapp.core.i18n.Strings.hostsUBlockUnbreak,
+                url = UBlockFilterSources.UNBREAK,
+                description = com.webtoapp.core.i18n.Strings.hostsUBlockUnbreakDesc
             ),
             HostsSource(
                 name = "AdGuard Base",
@@ -189,16 +253,16 @@ class AdBlocker {
                 url = "https://filters.adtidy.org/extension/ublock/filters/14.txt",
                 description = "Blocks cookie notices, newsletter popups, and other annoyances"
             ),
-            // ── Host-level lists ──
+
             HostsSource(
                 name = "StevenBlack Hosts",
                 url = "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
-                description = com.webtoapp.core.i18n.AppStringsProvider.current().hostsStevenBlackDesc
+                description = com.webtoapp.core.i18n.Strings.hostsStevenBlackDesc
             ),
             HostsSource(
                 name = "AdAway Default",
                 url = "https://adaway.org/hosts.txt",
-                description = com.webtoapp.core.i18n.AppStringsProvider.current().hostsAdAwayDesc
+                description = com.webtoapp.core.i18n.Strings.hostsAdAwayDesc
             ),
             HostsSource(
                 name = "Peter Lowe's List",
@@ -208,9 +272,9 @@ class AdBlocker {
             HostsSource(
                 name = "1Hosts Lite",
                 url = "https://o0.pages.dev/Lite/hosts.txt",
-                description = com.webtoapp.core.i18n.AppStringsProvider.current().hosts1HostsLiteDesc
+                description = com.webtoapp.core.i18n.Strings.hosts1HostsLiteDesc
             ),
-            // ── Regional lists (Europe) ──
+
             HostsSource(
                 name = "EasyList Germany",
                 url = "https://easylist.to/easylistgermany/easylistgermany.txt",
@@ -241,21 +305,11 @@ class AdBlocker {
                 url = "https://easylist-downloads.adblockplus.org/easylistportuguese.txt",
                 description = "Portuguese/Brazilian websites — blocks ads on PT/BR domains"
             ),
-            // ── Regional lists (Asia-Pacific) ──
+
             HostsSource(
                 name = "AdGuard Japanese",
                 url = "https://filters.adtidy.org/extension/ublock/filters/7.txt",
                 description = "Japanese websites — blocks ads on JP domains & Japanese ad networks"
-            ),
-            HostsSource(
-                name = "List-KR (Korea)",
-                url = "https://raw.githubusercontent.com/ADBFilter/KoreanAdblockList/main/koreanlist.txt",
-                description = "Korean websites — blocks ads on KR domains & Korean ad networks"
-            ),
-            HostsSource(
-                name = "ABP Indonesia",
-                url = "https://raw.githubusercontent.com/nicemayi/nicemayi-abp/master/nicemayi.txt",
-                description = "Indonesian websites — regional ad network and popup blocking"
             ),
             HostsSource(
                 name = "EasyList China",
@@ -265,28 +319,19 @@ class AdBlocker {
             HostsSource(
                 name = "AdGuard DNS Filter",
                 url = "https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt",
-                description = com.webtoapp.core.i18n.AppStringsProvider.current().hostsAdGuardDesc
+                description = com.webtoapp.core.i18n.Strings.hostsAdGuardDesc
             ),
-            HostsSource(
-                name = "Anti-AD",
-                url = "https://anti-ad.net/hosts.txt",
-                description = com.webtoapp.core.i18n.AppStringsProvider.current().hostsAntiADDesc
-            )
         )
 
-        @Deprecated("Use getPopularHostsSources() instead for i18n support")
-        val POPULAR_HOSTS_SOURCES get() = getPopularHostsSources()
-
-        // ==================== Comprehensive default ad/tracker domains ====================
         private val DEFAULT_AD_HOSTS = setOf(
-            // Google Ads
+
             "googleadservices.com", "googlesyndication.com", "doubleclick.net",
             "googletagmanager.com", "googletagservices.com",
             "pagead2.googlesyndication.com", "adservice.google.com",
             "afs.googlesyndication.com", "partner.googleadservices.com",
-            // Facebook / Meta
+
             "an.facebook.com", "pixel.facebook.com",
-            // Major ad exchanges
+
             "adnxs.com", "advertising.com", "taboola.com", "outbrain.com",
             "criteo.com", "criteo.net", "pubmatic.com", "rubiconproject.com",
             "casalemedia.com", "openx.net", "bidswitch.net", "adsrvr.org",
@@ -297,28 +342,28 @@ class AdBlocker {
             "zedo.com", "undertone.com", "conversantmedia.com",
             "indexexchange.com", "spotxchange.com", "districtm.io",
             "triplelift.com", "gumgum.com", "nativo.com",
-            // Programmatic / header bidding
+
             "prebid.org", "id5-sync.com", "liveintent.com",
             "intentiq.com", "33across.com",
             "kargo.com", "brightcom.com", "nextmillennium.io",
             "emxdgt.com", "rhythmone.com", "improvedigital.com",
-            // Video ad platforms
+
             "springserve.com", "spotx.tv", "teads.tv",
             "viralize.com", "unruly.co", "connatix.com",
             "vidoomy.com", "primis.tech",
-            // Tracking / analytics (ad-serving related)
+
             "moatads.com", "doubleverify.com", "adsafeprotected.com",
             "scorecardresearch.com", "imrworldwide.com", "quantserve.com",
             "demdex.net", "krxd.net", "exelator.com", "bluekai.com",
             "eyeota.net", "rlcdn.com", "pippio.com",
             "addthis.com", "sharethis.com",
-            // Pop-ups / redirectors
+
             "popads.net", "popcash.net", "propellerads.com",
             "clickadu.com", "trafficjunky.com", "exoclick.com",
             "juicyads.com", "plugrush.com", "hilltopads.com",
             "a-ads.com", "admaven.com", "evadav.com",
             "richpush.com", "pushground.com", "megapush.com",
-            // Chinese ad networks
+
             "cpro.baidu.com", "pos.baidu.com", "cbjs.baidu.com",
             "eclick.baidu.com", "hm.baidu.com",
             "tanx.com", "alimama.com", "mmstat.com",
@@ -335,39 +380,39 @@ class AdBlocker {
             "aduu.cn", "baidustatic.com",
             "e.qq.com", "gdt.qq.com", "mi.gdt.qq.com",
             "biddingx.com", "dsp.baidu.com",
-            // Japanese ad networks
+
             "i-mobile.co.jp", "microad.net", "adlantis.jp",
             "adjust.com", "ad-stir.com", "impact-ad.jp",
             "fluct.jp", "geniee.co.jp", "logly.co.jp",
-            // Korean ad networks
+
             "adcreative.naver.com", "dn.adpnut.com",
             "ad.daum.net", "adfurikun.jp",
             "cauly.co.kr", "mobon.net",
-            // Indian / Southeast Asian ad networks
+
             "vserv.com", "inmobi.com", "madgicx.com",
             "adcolony.com", "vungle.com", "ironsource.com",
             "applovin.com", "unity3d.com",
-            // European ad networks
+
             "adform.net", "adform.com", "serving.adform.net",
             "smartadserver.com", "www6.smartadserver.com", "ww392.smartadserver.com",
             "teads.tv", "a.teads.tv", "cdn.teads.tv",
             "adtrue.com", "strossle.com", "plista.com",
             "meetrics.net", "adition.com", "yieldlab.net",
             "ligatus.com", "audience.network",
-            // Turkish ad networks
+
             "reklamstore.com", "hurriyet.com.tr/reklam",
             "ilanjet.com", "adnow.com",
-            // Russian ad networks
+
             "yandex-adv.com", "an.yandex.ru", "awaps.yandex.ru",
             "adfox.yandex.ru", "bs.yandex.ru",
             "mc.yandex.ru", "adfox.ru",
-            // Latin American ad networks
+
             "publicidade.uol.com.br", "bol.uol.com.br",
             "publitas.com", "adsmovil.com",
-            // Southeast Asian ad specific
+
             "adtima.vn", "admicro.vn",
             "accesstrade.vn", "eclick.vn",
-            // Mobile SDK ad networks (global)
+
             "ads.mopub.com", "mopub.com",
             "fyber.com", "inner-active.mobi",
             "startapp.com", "is.com",
@@ -378,15 +423,12 @@ class AdBlocker {
             "pangle.io", "pangleglobal.biz",
             "liftoff.io", "smaato.net",
             "mobilefuse.com", "verve.com",
-            // Generic ad-serving patterns
+
             "revive-adserver.com", "adzerk.net", "buysellads.com"
         )
 
-        // ==================== Built-in ABP Network Filter Rules ====================
-        // These fire immediately without downloading external lists.
-        // Curated for international coverage (EN/EU/JP/KR/SEA markets).
         private val DEFAULT_NETWORK_RULES = listOf(
-            // ── Google Ads / DoubleClick ──
+
             "||pagead2.googlesyndication.com^",
             "||adservice.google.com^",
             "||www.googleadservices.com/pagead/conversion*",
@@ -397,18 +439,18 @@ class AdBlocker {
             "||ad.doubleclick.net^",
             "||static.doubleclick.net/instream/ad_status.js",
             "||fundingchoicesmessages.google.com^",
-            // ── Meta / Facebook Ads ──
+
             "||an.facebook.com^",
             "||pixel.facebook.com^",
             "||tr.facebook.com^",
             "||ad.atdmt.com^",
             "||connect.facebook.net/*/fbevents.js\$script",
-            // ── Amazon Ads ──
+
             "||s.amazon-adsystem.com^",
             "||aax.amazon-adsystem.com^",
             "||fls-na.amazon.com^",
             "||unagi.amazon.com/1/events^",
-            // ── Major SSPs & Exchanges ──
+
             "||ib.adnxs.com^",
             "||prebid.adnxs.com^",
             "||ads.pubmatic.com^",
@@ -426,7 +468,7 @@ class AdBlocker {
             "||gum.criteo.com^",
             "||ssp.yahoo.com^",
             "||ads.yahoo.com^",
-            // ── Native / Content Recommendation ──
+
             "||cdn.taboola.com/libtrc^",
             "||trc.taboola.com^",
             "||widgets.outbrain.com/outbrain.js",
@@ -436,7 +478,7 @@ class AdBlocker {
             "||nativo.com/ad^",
             "||assets.nativo.com^",
             "||ads.yieldmo.com^",
-            // ── Pop-under / Aggressive Ad Networks ──
+
             "||propellerads.com^",
             "||cdn.propellerads.com^",
             "||popads.net^",
@@ -454,7 +496,7 @@ class AdBlocker {
             "||ad.admaven.com^",
             "||richpush.com^",
             "||evadav.com^",
-            // ── Video Ads ──
+
             "||imasdk.googleapis.com/js/sdkloader/ima3.js",
             "||vid.springserve.com^",
             "||ads.stickyadstv.com^",
@@ -462,7 +504,7 @@ class AdBlocker {
             "||a.teads.tv^",
             "||cdn.teads.tv^",
             "||s.innovid.com^",
-            // ── Ad Verification / Viewability (3rd-party tracking) ──
+
             "||pixel.moatads.com^",
             "||z.moatads.com^",
             "||cdn.doubleverify.com/dvbs_src.js",
@@ -473,7 +515,7 @@ class AdBlocker {
             "||b.scorecardresearch.com^",
             "||pixel.quantserve.com^",
             "||imrworldwide.com/cgi-bin/m^",
-            // ── Data Brokers / Audience Targeting ──
+
             "||dpm.demdex.net^",
             "||tags.bluekai.com^",
             "||stags.bluekai.com^",
@@ -484,32 +526,31 @@ class AdBlocker {
             "||rlcdn.com^",
             "||pippio.com^",
             "||hb.yahoo.net^",
-            // ── Cookie Consent / GDPR Banners ──
-            // Exception: allow CMP frameworks to load but hide their UI via cosmetic rules
+
             "||cdn.cookielaw.org^\$third-party",
             "||consent.cookiebot.com^\$third-party",
             "||consent.cookiefirst.com^\$third-party",
             "||cdn.consentmanager.net^\$third-party",
-            // ── Newsletter / Subscription Popups ──
+
             "||cdn.optinmonster.com^",
             "||api.convertkit.com/forms^\$third-party",
             "||js.hsforms.net^\$third-party",
             "||js.hscollectedforms.net^\$third-party",
             "||sumo.com/sumo.min.js\$third-party",
-            // ── Anti-adblock bypass (common detectors) ──
+
             "||btloader.com^",
             "||fundingchoicesmessages.google.com^",
             "||pagead2.googlesyndication.com/pagead/managed/js/ump/",
-            // ── Mobile Specific ──
+
             "||sdk.iad-01.braze.com^",
             "||sdk.iad-03.braze.com^",
             "||logs.applovin.com^",
             "||ms.applovin.com^",
             "||ads.inmobi.com^",
-            "||config.uca.cloudScope.unity3d.com^\$third-party",
+            "||config.uca.cloud.unity3d.com^\$third-party",
             "||ads.mopub.com^",
             "||art.mopub.com^",
-            // ── Exception rules — NEVER block these ──
+
             "@@||sentry.io^",
             "@@||browser.sentry-cdn.com^",
             "@@||challenges.cloudflare.com^",
@@ -529,10 +570,8 @@ class AdBlocker {
             "@@||firebase.googleapis.com^"
         )
 
-        // ==================== Built-in Cosmetic (Element Hiding) Rules ====================
-        // Universal selectors that hide common ad containers across international sites.
         private val DEFAULT_COSMETIC_RULES = listOf(
-            // ── Generic ad containers (by ID) ──
+
             "###ad-banner",
             "###ad-container",
             "###ad-wrapper",
@@ -548,7 +587,7 @@ class AdBlocker {
             "###google_ads",
             "###dfp-ad-top",
             "###dfp-ad-right",
-            // ── Generic ad containers (by class) ──
+
             "##.ad-banner",
             "##.ad-container",
             "##.ad-wrapper",
@@ -569,7 +608,7 @@ class AdBlocker {
             "##.sponsored-post",
             "##.native-ad",
             "##.promoted-content",
-            // ── Taboola / Outbrain / Native ──
+
             "##.taboola-widget",
             "##.trc_rbox",
             "##.trc_related_container",
@@ -579,7 +618,7 @@ class AdBlocker {
             "##.ob-widget",
             "##.ob-smartfeed-wrapper",
             "##.revcontent-widget",
-            // ── Cookie consent / GDPR banners ──
+
             "##.cookie-banner",
             "##.cookie-consent",
             "##.cookie-notice",
@@ -602,7 +641,7 @@ class AdBlocker {
             "##div[class*=\"cookie-notice\"]",
             "##div[id*=\"cookie-law\"]",
             "##div[aria-label=\"Cookie consent\"]",
-            // ── Newsletter / Subscription popups ──
+
             "##.newsletter-popup",
             "##.newsletter-modal",
             "##.subscribe-popup",
@@ -611,13 +650,13 @@ class AdBlocker {
             "##.exit-intent-popup",
             "##div[class*=\"newsletter-popup\"]",
             "##div[class*=\"email-signup\"]",
-            // ── Interstitials / Overlays ──
+
             "##.modal-backdrop[style*=\"z-index\"]",
             "##.interstitial-ad",
             "##.overlay-ad",
             "##.lightbox-ad",
             "##div[class*=\"interstitial\"]",
-            // ── Common data attributes ──
+
             "##div[data-ad]",
             "##div[data-ad-slot]",
             "##div[data-ad-unit]",
@@ -626,7 +665,7 @@ class AdBlocker {
             "##ins.adsbygoogle",
             "##div[data-native-ad]",
             "##div[data-sponsored]",
-            // ── Social tracking widgets (hidden embeds, not visible widgets) ──
+
             "##img[src*=\"/pixel.gif?\"]",
             "##img[src*=\"/beacon?\"]",
             "##img[src*=\"/track?\"]",
@@ -634,7 +673,6 @@ class AdBlocker {
             "##img[src*=\"facebook.com/tr?\"]"
         )
 
-        // Resource type modifier name → enum
         private val TYPE_MODIFIERS = mapOf(
             "script" to ResourceType.SCRIPT,
             "stylesheet" to ResourceType.STYLESHEET,
@@ -649,12 +687,12 @@ class AdBlocker {
             "subdocument" to ResourceType.SUBDOCUMENT,
             "sub_frame" to ResourceType.SUBDOCUMENT,
             "document" to ResourceType.DOCUMENT,
+            "doc" to ResourceType.DOCUMENT,
+            "frame" to ResourceType.SUBDOCUMENT,
             "ping" to ResourceType.PING,
             "other" to ResourceType.OTHER
         )
 
-        // First-party ad paths — match ads served from the page's own domain
-        // These paths are common across ad-serving platforms
         private val FIRST_PARTY_AD_PATH_PATTERNS = listOf(
             "/ads/", "/ad/", "/adserver/", "/adservice/",
             "/adsense/", "/admanager/", "/adx/",
@@ -669,106 +707,180 @@ class AdBlocker {
             "/ad_unit/", "/adunit/"
         )
 
-        // ★ Pre-compiled regex — single-pass matching replaces 17× String.contains() calls
         private val FIRST_PARTY_AD_PATH_REGEX: Regex by lazy {
             val escaped = FIRST_PARTY_AD_PATH_PATTERNS.joinToString("|") { Regex.escape(it) }
             Regex(escaped, RegexOption.IGNORE_CASE)
         }
 
-        // Essential resource URL patterns — NEVER block these regardless of other rules
-        // Prevents breaking core page functionality
         private val ESSENTIAL_RESOURCE_PATTERNS = listOf(
-            // Core framework files
+
             "/jquery", "/react", "/vue", "/angular",
             "/bootstrap", "/tailwind",
             "/lodash", "/underscore", "/axios",
             "/moment", "/dayjs",
-            // Web component / UI libraries
+
             "/element-ui/", "/element-plus/", "/ant-design/", "/antd/",
             "/material-ui/", "/mui/",
             "/swiper/", "/slick/", "/owl.carousel/",
-            // Essential web APIs
+
             "/api/", "/graphql", "/rest/",
             "/auth/", "/login", "/oauth",
             "/checkout/", "/payment/", "/pay/",
             "/cart/", "/order/",
-            // Service worker / manifest
+
             "/sw.js", "/service-worker", "/manifest.json", "/manifest.webmanifest"
         )
 
-        // ★ Pre-compiled regex — single-pass matching replaces 18× String.contains() calls
         private val ESSENTIAL_RESOURCE_REGEX: Regex by lazy {
             val escaped = ESSENTIAL_RESOURCE_PATTERNS.joinToString("|") { Regex.escape(it) }
             Regex(escaped, RegexOption.IGNORE_CASE)
         }
 
-        // Preallocate the blocked response buffer to ease GC pressure.
-        // Each page may block dozens of ads, so reuse the ByteArray instead of reallocating.
         val EMPTY_BYTES = ByteArray(0)
         val BLOCKED_JS_BYTES = "/* blocked */".toByteArray()
         val BLOCKED_CSS_BYTES = "/* blocked */".toByteArray()
         val BLOCKED_JSON_BYTES = "{}".toByteArray()
     }
 
-    // ==================== Storage ====================
-    // Fast domain lookup sets
     private val exactHosts = mutableSetOf<String>()
+    private val imageLiterals = java.util.TreeSet<String>()
     private val hostsFileHosts = mutableSetOf<String>()
     private val enabledHostsSources = mutableSetOf<String>()
+    private val disabledHostsSources = mutableSetOf<String>()
 
-    // Parsed ABP filters — split for performance
+    private val sourceRuleCounts = mutableMapOf<String, Int>()
+
+    private val customSourceNames = mutableMapOf<String, String>()
+
+    private val sourceLastRefresh = mutableMapOf<String, Long>()
+    private val sourceIntervals = mutableMapOf<String, Long>()
+
+    private val sourceRefreshFailures = mutableMapOf<String, Long>()
+
+    private val engineMutex = Mutex()
+    private val refreshRunning = AtomicBoolean(false)
+
+    private val ruleInstallWaiters = ArrayList<() -> Unit>()
+    private var ruleInstallHeld = false
+    private val refreshScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private var lastPrepSelected: List<String> = emptyList()
+    private var lastPrepCustomRules: List<String> = emptyList()
+
     private val networkBlockFilters = mutableListOf<NetworkFilter>()
     private val networkExceptionFilters = mutableListOf<NetworkFilter>()
-    // Anchor-domain index: domain → list of filter indices — O(1) lookup
+
     private val anchorDomainIndex = HashMap<String, MutableList<Int>>()
-    // ★ Exception filter anchor-domain index — mirrors anchorDomainIndex for @@rules
+
     private val exceptionAnchorDomainIndex = HashMap<String, MutableList<Int>>()
 
-    // ★ LRU cache — avoid recalculating shouldBlock for the same URL
-    // Iframes and repeated resources are common; cache hits stay around 30-50%
-    @Suppress("serial")
-    private val blockResultCache = object : LinkedHashMap<Int, Boolean>(256, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Boolean>?): Boolean = size > 512
+    private val unanchoredFilterIndex = java.util.IdentityHashMap<List<NetworkFilter>, MutableList<Int>>()
+
+    private fun rebuildUnanchoredIndex() {
+        unanchoredFilterIndex[networkBlockFilters] = networkBlockFilters
+            .mapIndexedNotNullTo(ArrayList()) { index, filter ->
+                if (filter.anchorDomain == null || '*' in filter.anchorDomain) index else null
+            }
+        unanchoredFilterIndex[networkExceptionFilters] = networkExceptionFilters
+            .mapIndexedNotNullTo(ArrayList()) { index, filter ->
+                if (filter.anchorDomain == null || '*' in filter.anchorDomain) index else null
+            }
     }
 
-    // Cosmetic filters
+    private fun trackUnanchored(filters: MutableList<NetworkFilter>, idx: Int) {
+        val existing = unanchoredFilterIndex[filters]
+        if (existing == null) {
+            unanchoredFilterIndex[filters] = mutableListOf(idx)
+        } else {
+            existing.add(idx)
+        }
+    }
+
+    @Suppress("serial")
+    private val blockResultCache = object : LinkedHashMap<String, Boolean>(512, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?): Boolean = size > 2048
+    }
+
+    @Volatile
+    private var cosmeticVersion = 0
+    private data class CosmeticEntry(
+        val version: Int,
+        val css: String,
+        val script: String,
+        val hideBatches: List<String>,
+        val proceduralJs: String
+    )
+    private val cosmeticCache = object : LinkedHashMap<String, CosmeticEntry>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CosmeticEntry>?): Boolean = size > 128
+    }
+
+    private fun bumpCosmeticVersion() {
+        cosmeticVersion++
+        synchronized(cosmeticCache) { cosmeticCache.clear() }
+    }
+
     private val cosmeticBlockFilters = mutableListOf<CosmeticFilter>()
     private val cosmeticExceptionFilters = mutableListOf<CosmeticFilter>()
 
-    // Anti-anti-adblock scriptlets
-    private val scriptletRules = mutableListOf<Pair<Set<String>, String>>() // domains → scriptlet call
+    private val scriptletRules = mutableListOf<Pair<Set<String>, String>>()
 
-    // Runtime-added custom rules need to keep their raw form so removeRule can rebuild safely.
-    private val customRules = mutableListOf<String>()
-    private var includeDefaultRules = true
-
+    @Volatile
     private var enabled = false
 
-    // ==================== Public API ====================
+    @Volatile
+    private var blockedCount: Long = 0L
 
     fun setEnabled(enable: Boolean) {
         enabled = enable
+        if (!enable) blockedCount = 0L
         synchronized(blockResultCache) { blockResultCache.clear() }
+        bumpCosmeticVersion()
     }
     fun isEnabled(): Boolean = enabled
 
-    /** Invalidate the LRU cache — call on page navigation */
+    fun holdRuleInstall() {
+        synchronized(ruleInstallWaiters) { ruleInstallHeld = true }
+    }
+
+    fun runWhenRulesInstalled(block: () -> Unit) {
+        val runNow = synchronized(ruleInstallWaiters) {
+            if (!ruleInstallHeld) {
+                true
+            } else {
+                ruleInstallWaiters.add(block)
+                false
+            }
+        }
+        if (runNow) block()
+    }
+
+    fun releaseRuleInstall() {
+        val waiters = synchronized(ruleInstallWaiters) {
+            ruleInstallHeld = false
+            val copy = ruleInstallWaiters.toList()
+            ruleInstallWaiters.clear()
+            copy
+        }
+        waiters.forEach { waiter ->
+            try {
+                waiter()
+            } catch (t: Throwable) {
+                com.webtoapp.core.logging.AppLogger.w("AdBlocker", "Deferred page load failed", t)
+            }
+        }
+    }
+
+    fun getBlockedCount(): Long = blockedCount
+    fun resetBlockedCount() { blockedCount = 0L }
+
     fun invalidateCache() {
         synchronized(blockResultCache) { blockResultCache.clear() }
+        bumpCosmeticVersion()
     }
 
-    /**
-     * Initialize blocker with custom rules and optional defaults.
-     */
-    fun initialize(customRules: List<String> = emptyList(), useDefaultRules: Boolean = true) {
-        includeDefaultRules = useDefaultRules
-        this.customRules.clear()
-        this.customRules.addAll(customRules)
-        rebuildConfiguredRules()
-    }
-
-    private fun clearConfiguredRules() {
+    fun initialize(customRules: List<String> = emptyList(), useDefaultRules: Boolean = false) {
         exactHosts.clear()
+        imageLiterals.clear()
         networkBlockFilters.clear()
         networkExceptionFilters.clear()
         anchorDomainIndex.clear()
@@ -776,32 +888,22 @@ class AdBlocker {
         cosmeticBlockFilters.clear()
         cosmeticExceptionFilters.clear()
         scriptletRules.clear()
+        unanchoredFilterIndex.clear()
         blockResultCache.clear()
-    }
 
-    private fun rebuildConfiguredRules() {
-        clearConfiguredRules()
-
-        if (includeDefaultRules) {
+        if (useDefaultRules) {
             exactHosts.addAll(DEFAULT_AD_HOSTS)
-            // ★ Built-in ABP network filter rules — instant protection without external lists
+
             DEFAULT_NETWORK_RULES.forEach { parseAndAddRule(it) }
-            // ★ Built-in cosmetic (element hiding) rules — hide ad containers, cookie banners, popups
+
             DEFAULT_COSMETIC_RULES.forEach { parseAndAddRule(it) }
         }
 
         customRules.forEach { parseAndAddRule(it) }
+        rebuildUnanchoredIndex()
+        bumpCosmeticVersion()
     }
 
-    /**
-     * Full-featured blocking check.
-     *
-     * @param url             Request URL
-     * @param pageHost        Host of the top-level page (for $third-party / $domain)
-     * @param resourceType    Resource type string from WebView (e.g. "script", "image")
-     * @param isThirdParty    Whether the request is third-party
-     * @return true if the request should be blocked
-     */
     fun shouldBlock(
         url: String,
         pageHost: String? = null,
@@ -813,38 +915,35 @@ class AdBlocker {
         val lowerUrl = url.lowercase()
         val urlHost = extractHost(lowerUrl)
 
-        // Safelist — critical infrastructure never blocked (HashSet O(1))
         if (urlHost != null && matchesHostSet(urlHost, SAFELIST_HOSTS)) return false
 
         val resType = resourceType?.let { ResourceType.fromWebViewType(it) } ?: ResourceType.OTHER
+        if (resType == ResourceType.DOCUMENT &&
+            !lowerUrl.startsWith("http://") && !lowerUrl.startsWith("https://")
+        ) return false
 
-        // Never block main document / subdocument navigations — prevents page breakage
-        if (resType == ResourceType.DOCUMENT) return false
-
-        // Essential resource protection — fonts, main stylesheets should never be blocked
-        // as they cause severe visual breakage (invisible text, missing layout)
         if (resType == ResourceType.FONT) return false
         if (resType == ResourceType.STYLESHEET && !isThirdParty) return false
 
-        // ★ Essential resource URL pattern protection — pre-compiled single-pass regex
         if (ESSENTIAL_RESOURCE_REGEX.containsMatchIn(lowerUrl)) return false
 
-        // ★ LRU cache lookup — skip repeated regex scans for identical URLs
-        val cacheKey = lowerUrl.hashCode() xor (if (isThirdParty) 0x9e3779b9.toInt() else 0)
+        val cacheKey = "$lowerUrl|${pageHost?.lowercase()}|${resType.ordinal}|${if (isThirdParty) 1 else 0}"
         synchronized(blockResultCache) {
-            blockResultCache[cacheKey]?.let { return it }
+            val cached = blockResultCache[cacheKey]
+            if (cached != null) {
+                if (cached) blockedCount++
+                return cached
+            }
         }
 
         val result = shouldBlockInternal(lowerUrl, urlHost, pageHost, resType, isThirdParty)
         synchronized(blockResultCache) {
             blockResultCache[cacheKey] = result
+            if (result) blockedCount++
         }
         return result
     }
 
-    /**
-     * Internal blocking logic — separated from shouldBlock for LRU cache wrapping.
-     */
     private fun shouldBlockInternal(
         lowerUrl: String,
         urlHost: String?,
@@ -852,8 +951,9 @@ class AdBlocker {
         resType: ResourceType,
         isThirdParty: Boolean
     ): Boolean {
-        // Phase 1: Exact host match (HashSet O(1) — fastest check)
-        val hostMatched = urlHost != null && (matchesHostSet(urlHost, exactHosts) || matchesHostSet(urlHost, hostsFileHosts))
+
+        val hostMatched = resType != ResourceType.DOCUMENT && urlHost != null &&
+            (matchesHostSet(urlHost, exactHosts) || matchesHostSet(urlHost, hostsFileHosts))
 
         if (hostMatched) {
             if (matchesAnyNetworkFilter(lowerUrl, urlHost, pageHost, resType, isThirdParty, networkExceptionFilters)) {
@@ -862,17 +962,16 @@ class AdBlocker {
             return true
         }
 
-        // Phase 2: Check exception filters
         if (matchesAnyNetworkFilter(lowerUrl, urlHost, pageHost, resType, isThirdParty, networkExceptionFilters)) {
             return false
         }
 
-        // Phase 3: ABP network filters (block rules)
+        if (resType == ResourceType.IMAGE && matchesImageLiteral(lowerUrl)) return true
+
         if (matchesAnyNetworkFilter(lowerUrl, urlHost, pageHost, resType, isThirdParty, networkBlockFilters)) {
             return true
         }
 
-        // Phase 4: First-party ad path detection — ★ pre-compiled single-pass regex
         if (!isThirdParty && FIRST_PARTY_AD_PATH_REGEX.containsMatchIn(lowerUrl)) {
             if (resType == ResourceType.SCRIPT || resType == ResourceType.XMLHTTPREQUEST ||
                 resType == ResourceType.SUBDOCUMENT) {
@@ -885,28 +984,24 @@ class AdBlocker {
         return false
     }
 
-    // Backward-compatible overload (existing call sites)
-    // Enhanced: extracts resource type from request headers for better filtering
     fun shouldBlock(request: WebResourceRequest): Boolean {
         val url = request.url.toString()
         val resType = inferResourceTypeFromRequest(request)
         return shouldBlock(url, resourceType = resType)
     }
 
-    /**
-     * Infer resource type from WebResourceRequest Accept header and URL extension.
-     */
     private fun inferResourceTypeFromRequest(request: WebResourceRequest): String {
+        if (request.isForMainFrame) return "main_frame"
         val accept = request.requestHeaders?.get("Accept") ?: ""
         return when {
-            accept.contains("text/html") -> "main_frame"
+            accept.contains("text/html") -> "sub_frame"
             accept.contains("text/css") -> "stylesheet"
             accept.contains("image/") -> "image"
             accept.contains("font/") || accept.contains("application/font") -> "font"
             accept.contains("application/javascript") || accept.contains("text/javascript") -> "script"
             accept.contains("application/json") -> "xmlhttprequest"
             else -> {
-                // Fallback: check URL extension
+
                 val path = request.url.path?.lowercase() ?: ""
                 when {
                     path.endsWith(".js") -> "script"
@@ -924,37 +1019,98 @@ class AdBlocker {
         }
     }
 
-    /**
-     * Get cosmetic CSS selectors to hide on a given page.
-     * Returns a CSS string ready for injection as a <style> element.
-     */
     fun getCosmeticFilterCss(pageHost: String): String {
         if (!enabled) return ""
+        return cosmeticEntry(pageHost).css
+    }
 
-        // Collect exception selectors for this page
-        val exceptionSelectors = cosmeticExceptionFilters
+    fun getCosmeticPayloadJson(pageHost: String): String {
+        if (!enabled) return ""
+        val entry = cosmeticEntry(pageHost)
+        val proc = entry.proceduralJs.ifEmpty { "[]" }
+        if (entry.css.isEmpty() && entry.hideBatches.isEmpty() && proc == "[]") return ""
+        return buildString {
+            append("{\"css\":").append(jsonString(entry.css))
+            append(",\"batches\":[")
+            entry.hideBatches.forEachIndexed { index, batch ->
+                if (index > 0) append(',')
+                append(jsonString(batch))
+            }
+            append("],\"proc\":").append(proc).append('}')
+        }
+    }
+
+    private fun cosmeticEntry(pageHost: String): CosmeticEntry {
+        val v = cosmeticVersion
+        synchronized(cosmeticCache) {
+            val hit = cosmeticCache[pageHost]
+            if (hit != null && hit.version == v) return hit
+        }
+        val (css, hideBatches) = buildCosmeticRules(pageHost)
+        val entry = CosmeticEntry(v, css, buildAntiAdblockScript(pageHost), hideBatches, buildProceduralJs(pageHost))
+        synchronized(cosmeticCache) { cosmeticCache[pageHost] = entry }
+        return entry
+    }
+
+    fun getCosmeticProceduralRulesJs(pageHost: String): String {
+        if (!enabled) return "[]"
+        return cosmeticEntry(pageHost).proceduralJs
+    }
+
+    private fun buildProceduralJs(pageHost: String): String {
+        val exceptionRaws = cosmeticExceptionFilters
             .filter { matchesCosmeticDomain(it, pageHost) }
+            .mapNotNull { it.proceduralRaw }
+            .toSet()
+        val rules = cosmeticBlockFilters.filter {
+            it.proceduralOps != null && matchesCosmeticDomain(it, pageHost) && it.proceduralRaw !in exceptionRaws
+        }
+        if (rules.isEmpty()) return "[]"
+        return rules.joinToString(",", "[", "]") { f ->
+            val ops = f.proceduralOps.orEmpty()
+            val remove = if (ops.any { it == "r" }) 1 else 0
+            """{"b":${jsonString(f.selector)},"o":[${ops.joinToString(",") { jsonString(it) }}],"a":$remove}"""
+        }
+    }
+
+    private fun jsonString(value: String): String =
+        '"' + value
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+            .replace("\t", "\\t") + '"'
+
+    fun getCosmeticHideBatches(pageHost: String): List<String> {
+        if (!enabled) return emptyList()
+        return cosmeticEntry(pageHost).hideBatches
+    }
+
+    private fun buildCosmeticRules(pageHost: String): Pair<String, List<String>> {
+
+        val exceptionSelectors = cosmeticExceptionFilters
+            .filter { it.proceduralOps == null && matchesCosmeticDomain(it, pageHost) }
             .map { it.selector }
             .toSet()
 
-        // Collect block selectors, minus exceptions
         val selectors = cosmeticBlockFilters
-            .filter { matchesCosmeticDomain(it, pageHost) && it.selector !in exceptionSelectors }
+            .filter {
+                it.styleOverride == null && it.proceduralOps == null &&
+                    matchesCosmeticDomain(it, pageHost) && it.selector !in exceptionSelectors
+            }
             .map { it.selector }
             .distinct()
             .toMutableList()
 
-        // Built-in universal cosmetic selectors — target common ad containers
-        // These work out-of-the-box without requiring imported filter lists
         val builtInSelectors = listOf(
-            // Google Ads / AdSense
+
             "ins.adsbygoogle",
             "[id^=\"google_ads_\"]",
             "[id^=\"div-gpt-ad\"]",
             "[data-ad-slot]",
             "[data-ad-client]",
             "[data-google-query-id]",
-            // Generic ad markers
+
             "[class*=\"ad-banner\"]",
             "[class*=\"ad-container\"]",
             "[class*=\"ad-wrapper\"]",
@@ -964,18 +1120,18 @@ class AdBlocker {
             "[data-ad]",
             "[data-adunit]",
             "[data-ad-unit]",
-            // Ad iframes
+
             "iframe[src*=\"doubleclick\"]",
             "iframe[src*=\"googlesyndication\"]",
             "iframe[src*=\"adservice\"]",
             "iframe[src*=\"ad.php\"]",
             "iframe[id*=\"google_ads\"]",
-            // Taboola / Outbrain native ads
+
             "[id^=\"taboola-\"]",
             "[class*=\"taboola\"]",
             "[class*=\"outbrain\"]",
             "[data-widget-type=\"taboola\"]",
-            // Common Chinese ad elements
+
             "[class*=\"ad-box\"]",
             "[class*=\"ad-slot\"]",
             "[id*=\"J_ad\"]",
@@ -989,27 +1145,43 @@ class AdBlocker {
             }
         }
 
-        if (selectors.isEmpty()) return ""
+        val styleRules = cosmeticBlockFilters
+            .filter { it.styleOverride != null && matchesCosmeticDomain(it, pageHost) && it.selector !in exceptionSelectors }
+            .map { "${it.selector} { ${it.styleOverride} }" }
 
-        // Batch selectors (avoid CSS selector list length limits in older WebViews)
+        val exceptionCss = cosmeticExceptionFilters
+            .filter { matchesCosmeticDomain(it, pageHost) }
+            .mapNotNull { it.injectedCss }
+            .toSet()
+        val injectedRules = cosmeticBlockFilters
+            .filter { it.injectedCss != null && matchesCosmeticDomain(it, pageHost) && it.injectedCss !in exceptionCss }
+            .map { it.injectedCss!! }
+
         val batchSize = 50
-        return selectors.chunked(batchSize).joinToString("\n") { batch ->
-            batch.joinToString(",\n") + " { display: none !important; visibility: hidden !important; height: 0 !important; min-height: 0 !important; overflow: hidden !important; }"
-        }
+        val hideBatches = selectors.chunked(batchSize).map { it.joinToString(",\n") }
+        val css = buildString {
+            hideBatches.forEach { batch ->
+                append(batch)
+                append(" { display: none !important; visibility: hidden !important; height: 0 !important; min-height: 0 !important; overflow: hidden !important; }\n")
+            }
+            styleRules.forEach { append(it).append('\n') }
+            injectedRules.forEach { append(it).append('\n') }
+        }.trimEnd()
+        return css to hideBatches
     }
 
-    /**
-     * Generate anti-anti-adblock scriptlet JS for a given page.
-     */
     fun getAntiAdblockScript(pageHost: String): String {
         if (!enabled) return ""
+        return cosmeticEntry(pageHost).script
+    }
+
+    private fun buildAntiAdblockScript(pageHost: String): String {
 
         val applicableScriptlets = scriptletRules.filter { (domains, _) ->
             domains.isEmpty() || domains.any { d ->
                 pageHost == d || pageHost.endsWith(".$d")
             }
         }
-        if (applicableScriptlets.isEmpty()) return ""
 
         val sb = StringBuilder()
         sb.appendLine("(function(){")
@@ -1020,27 +1192,19 @@ class AdBlocker {
             sb.appendLine(scriptlet)
         }
 
-        // Built-in universal anti-anti-adblock measures
         sb.appendLine(UNIVERSAL_ANTI_ADBLOCK_SCRIPT)
 
         sb.appendLine("})();")
         return sb.toString()
     }
 
-
-    /**
-     * Return empty response (used to block ad requests)
-     */
     fun createEmptyResponse(): WebResourceResponse {
         return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(EMPTY_BYTES))
     }
 
-    /**
-     * Create a type-specific empty response to avoid page errors
-     * Use the preallocated byte arrays and minimal InputStream wrappers to keep GC low
-     */
     fun createEmptyResponse(resourceType: String): WebResourceResponse {
         return when (resourceType) {
+            "main_frame", "document" -> createBlockedDocumentResponse()
             "script" -> WebResourceResponse("application/javascript", "UTF-8",
                 ByteArrayInputStream(BLOCKED_JS_BYTES))
             "stylesheet" -> WebResourceResponse("text/css", "UTF-8",
@@ -1053,98 +1217,531 @@ class AdBlocker {
         }
     }
 
-    // ==================== Rule counts ====================
+    private fun createBlockedDocumentResponse(): WebResourceResponse {
+        val title = android.text.TextUtils.htmlEncode(com.webtoapp.core.i18n.Strings.hostsBlockedPageTitle)
+        val hint = android.text.TextUtils.htmlEncode(com.webtoapp.core.i18n.Strings.hostsBlockedPageHint)
+        val html = """
+            <!doctype html>
+            <html>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <meta name="color-scheme" content="light dark">
+              <title>$title</title>
+              <body dir="auto" style="margin:2rem;font:1rem system-ui,sans-serif">
+                <h1>$title</h1>
+                <p>$hint</p>
+              </body>
+            </html>
+        """.trimIndent()
+        return WebResourceResponse("text/html", "UTF-8", html.byteInputStream())
+    }
+
     fun getRuleCount(): Int = exactHosts.size + hostsFileHosts.size +
-        networkBlockFilters.size + networkExceptionFilters.size +
+        getNetworkFilterCount() +
         cosmeticBlockFilters.size + cosmeticExceptionFilters.size
     fun getHostsFileRuleCount(): Int = hostsFileHosts.size
-    fun getNetworkFilterCount(): Int = networkBlockFilters.size + networkExceptionFilters.size
+
+    fun getImportedHostsRuleCount(): Int = sourceRuleCounts.values.sum()
+    fun getNetworkFilterCount(): Int = imageLiterals.size + networkBlockFilters.size + networkExceptionFilters.size
     fun getCosmeticFilterCount(): Int = cosmeticBlockFilters.size + cosmeticExceptionFilters.size
+
+    suspend fun setHostsSourceEnabled(context: Context, sourceKey: String, enable: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            if (enable) {
+                if (!enabledHostsSources.add(sourceKey)) {
+                    if (!disabledHostsSources.remove(sourceKey)) return@withContext Result.success(Unit)
+                } else {
+                    disabledHostsSources.remove(sourceKey)
+                }
+            } else {
+                if (!disabledHostsSources.add(sourceKey)) return@withContext Result.success(Unit)
+                enabledHostsSources.remove(sourceKey)
+            }
+            rebuildHostsFromSourceContents(context)
+            saveSourcesRegistry(context)
+            invalidateCache()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun removeHostsSource(context: Context, sourceKey: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            enabledHostsSources.remove(sourceKey)
+            disabledHostsSources.remove(sourceKey)
+            sourceRuleCounts.remove(sourceKey)
+            customSourceNames.remove(sourceKey)
+            AdBlockFilterCache.removeSourceContent(context, sourceKey)
+            if (sourceKey.startsWith("http://") || sourceKey.startsWith("https://")) {
+                AdBlockFilterCache.removeUrlContent(context, sourceKey)
+            }
+            rebuildHostsFromSourceContents(context)
+            saveSourcesRegistry(context)
+            invalidateCache()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun rebuildHostsFromSourceContents(context: Context) {
+        hostsFileHosts.clear()
+        exactHosts.clear()
+        imageLiterals.clear()
+        networkBlockFilters.clear()
+        networkExceptionFilters.clear()
+        anchorDomainIndex.clear()
+        exceptionAnchorDomainIndex.clear()
+        cosmeticBlockFilters.clear()
+        cosmeticExceptionFilters.clear()
+        scriptletRules.clear()
+
+        val activeSources = enabledHostsSources.toList()
+        for (sourceKey in activeSources) {
+            val content = AdBlockFilterCache.getSourceContent(context, sourceKey) ?: continue
+            val count = parseFilterContent(content, sourceKey)
+            sourceRuleCounts[sourceKey] = count
+        }
+        rebuildUnanchoredIndex()
+    }
 
     fun getStats(): Map<String, Int> = mapOf(
         "exactHosts" to exactHosts.size,
         "hostsFile" to hostsFileHosts.size,
-        "networkBlock" to networkBlockFilters.size,
+        "networkBlock" to networkBlockFilters.size + imageLiterals.size,
         "networkException" to networkExceptionFilters.size,
         "cosmeticBlock" to cosmeticBlockFilters.size,
         "cosmeticException" to cosmeticExceptionFilters.size,
         "scriptlets" to scriptletRules.size
     )
 
-    // ==================== Rule management ====================
-    fun addRule(rule: String) {
-        if (rule !in customRules) {
-            customRules.add(rule)
-            rebuildConfiguredRules()
-        } else {
-            synchronized(blockResultCache) { blockResultCache.clear() }
+    private fun resetEngineRules() {
+        exactHosts.clear()
+        imageLiterals.clear()
+        hostsFileHosts.clear()
+        networkBlockFilters.clear()
+        networkExceptionFilters.clear()
+        anchorDomainIndex.clear()
+        exceptionAnchorDomainIndex.clear()
+        cosmeticBlockFilters.clear()
+        cosmeticExceptionFilters.clear()
+        scriptletRules.clear()
+        unanchoredFilterIndex.clear()
+        synchronized(blockResultCache) { blockResultCache.clear() }
+        bumpCosmeticVersion()
+    }
+
+    private fun ingestFilterContent(sourceKey: String, content: String): Int {
+        val count = parseFilterContent(content, sourceKey)
+        enabledHostsSources.add(sourceKey)
+        disabledHostsSources.remove(sourceKey)
+        sourceRuleCounts[sourceKey] = count
+        return count
+    }
+
+    private suspend fun loadSourceContent(context: Context, sourceKey: String): String? {
+        AdBlockFilterCache.getSourceContent(context, sourceKey)?.let { return it }
+        if (sourceKey.startsWith("http://") || sourceKey.startsWith("https://")) {
+            return AdBlockFilterCache.getCachedUrlContent(context, sourceKey)
         }
+        return null
+    }
+
+    suspend fun prepareRuntimeFilters(
+        context: Context,
+        enabled: Boolean,
+        customRules: List<String> = emptyList(),
+        subscriptionUrls: List<String> = emptyList(),
+        refreshSources: Boolean = true
+    ) = withContext(Dispatchers.IO) {
+        engineMutex.withLock {
+            if (!enabled) {
+                setEnabled(false)
+                return@withLock
+            }
+            setEnabled(false)
+            val selected = subscriptionUrls.map { it.trim() }.filter { it.isNotEmpty() }
+            lastPrepSelected = selected
+            lastPrepCustomRules = customRules
+            if (selected.isEmpty()) {
+                loadHostsRules(context)
+                customRules.forEach { parseAndAddRule(it) }
+                setEnabled(true)
+                if (refreshSources) kickSourceRefresh(context, refreshableKeys(selected))
+                return@withLock
+            }
+            reingestSelected(context, selected, customRules)
+            setEnabled(true)
+            if (refreshSources) kickSourceRefresh(context, refreshableKeys(selected))
+        }
+    }
+
+    suspend fun installCompiledRules(readRules: ((String) -> Unit) -> Unit) = withContext(Dispatchers.IO) {
+        engineMutex.withLock {
+            setEnabled(false)
+            initialize()
+            readRules(::parseAndAddRule)
+            setEnabled(true)
+        }
+    }
+
+    private fun refreshableKeys(selected: List<String>): List<String> =
+        (selected + enabledHostsSources)
+            .filter { it.startsWith("http://") || it.startsWith("https://") }
+            .distinct()
+
+    private fun kickSourceRefresh(context: Context, keys: List<String>) {
+        if (keys.isEmpty() || !refreshRunning.compareAndSet(false, true)) return
+        refreshScope.launch {
+            try {
+                refreshDueSources(context, keys)
+            } catch (e: Exception) {
+                com.webtoapp.core.logging.AppLogger.e("AdBlocker", "Background subscription refresh failed", e)
+            } finally {
+                refreshRunning.set(false)
+            }
+        }
+    }
+
+    suspend fun refreshDueSources(
+        context: Context,
+        keys: List<String>,
+        forceNetwork: Boolean = true
+    ): Boolean = withContext(Dispatchers.IO) {
+        hydrateSourceRegistry(context, refreshScheduleOnly = true)
+        val now = System.currentTimeMillis()
+        var changed = false
+        for (key in keys) {
+            val interval = sourceIntervals[key] ?: DEFAULT_REFRESH_INTERVAL_MS
+            val last = sourceLastRefresh[key] ?: 0L
+            if (now - last < interval) continue
+            val failedAt = sourceRefreshFailures[key]
+            if (failedAt != null && now - failedAt < REFRESH_FAILURE_BACKOFF_MS) continue
+
+            val before = loadSourceContent(context, key)
+            val result = importHostsFromUrl(key, context, forceNetwork = forceNetwork)
+            if (result.isSuccess) {
+                if (loadSourceContent(context, key) != before) changed = true
+            } else {
+                sourceRefreshFailures[key] = now
+                com.webtoapp.core.logging.AppLogger.w(
+                    "AdBlocker",
+                    "Subscription refresh failed for $key: ${result.exceptionOrNull()?.message}"
+                )
+            }
+        }
+        if (changed) {
+            engineMutex.withLock {
+                rebuildEngine(context)
+            }
+        }
+        changed
+    }
+
+    private suspend fun reingestSelected(context: Context, selected: List<String>, customRules: List<String>) {
+        resetEngineRules()
+        for (sourceKey in selected) {
+            ingestSourceKey(context, sourceKey)
+        }
+        customRules.forEach { parseAndAddRule(it) }
+        rebuildUnanchoredIndex()
+    }
+
+    private suspend fun rebuildEngine(context: Context) {
+        resetEngineRules()
+        if (lastPrepSelected.isEmpty()) {
+            val legacy = File(context.filesDir, "adblock_hosts.txt")
+            if (legacy.exists()) hostsFileHosts.addAll(legacy.readLines().filter { it.isNotBlank() })
+            for (key in enabledHostsSources.toList()) {
+                ingestSourceKey(context, key)
+            }
+        } else {
+            for (key in lastPrepSelected) {
+                ingestSourceKey(context, key)
+            }
+        }
+        lastPrepCustomRules.forEach { parseAndAddRule(it) }
+        rebuildUnanchoredIndex()
+        saveCompiledStateToCache(context)
+    }
+
+    private suspend fun ingestSourceKey(context: Context, sourceKey: String) {
+        val content = loadSourceContent(context, sourceKey)
+        if (content != null) {
+            ingestFilterContent(sourceKey, content)
+        } else if (sourceKey.startsWith("http://") || sourceKey.startsWith("https://")) {
+            importHostsFromUrl(sourceKey, context)
+        }
+    }
+
+    suspend fun compileRulesText(
+        context: Context,
+        subscriptionUrls: List<String> = emptyList(),
+        customRules: List<String> = emptyList()
+    ): String {
+        val selected = subscriptionUrls.map { it.trim() }.filter { it.isNotEmpty() }
+        if (selected.isEmpty()) {
+            val compiler = AdBlocker()
+            compiler.loadHostsRules(context)
+            customRules.forEach { compiler.parseAndAddRule(it) }
+            return compiler.getCompiledRulesText()
+        }
+        val out = StringBuilder()
+        for (sourceKey in selected) {
+            coroutineContext.ensureActive()
+            val content = loadOrFetchFilterText(context, sourceKey) ?: continue
+            appendExportableRules(out, content, sourceKey)
+        }
+        customRules.forEach { rule ->
+            val trimmed = rule.trim()
+            if (trimmed.isNotEmpty() && !trimmed.startsWith("!") && !trimmed.startsWith("[")) {
+                if (out.isNotEmpty()) out.append('\n')
+                out.append(trimmed)
+            }
+        }
+        return out.toString()
+    }
+
+    private suspend fun loadOrFetchFilterText(context: Context, sourceKey: String): String? {
+        loadSourceContent(context, sourceKey)?.let { return it }
+        if (!sourceKey.startsWith("http://") && !sourceKey.startsWith("https://")) return null
+        val downloaded = downloadFilterText(sourceKey) ?: return null
+        AdBlockFilterCache.cacheUrlContent(context, sourceKey, downloaded)
+        AdBlockFilterCache.saveSourceContent(context, sourceKey, downloaded)
+        return downloaded
+    }
+
+    private suspend fun downloadFilterText(url: String): String? = withContext(Dispatchers.IO) {
+        val connection = URL(UBlockFilterSources.downloadUrl(url)).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 15000
+            connection.readTimeout = 30000
+            connection.setRequestProperty("User-Agent", "WebToApp/1.0")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
+            connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private suspend fun appendExportableRules(out: StringBuilder, content: String, sourceKey: String) {
+        val isAbpFormat = content.lineSequence().take(20).any { line ->
+            val t = line.trim()
+            t.startsWith("[Adblock") || t.startsWith("!") || t.startsWith("||") ||
+                t.startsWith("@@") || t.contains("##") || t.contains("#@#")
+        }
+        var seen = 0
+        for (line in UBlockFilterSources.lines(content, sourceKey)) {
+            if (seen++ % 4096 == 0) coroutineContext.ensureActive()
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("!")) continue
+            if (trimmed.startsWith("[") ||
+                (trimmed.startsWith("#") && !trimmed.startsWith("##") &&
+                    !trimmed.startsWith("#@#") && !trimmed.startsWith("#%#") &&
+                    !trimmed.startsWith("##+"))
+            ) {
+                continue
+            }
+            val exported = if (isAbpFormat) {
+                trimmed
+            } else {
+                val host = parseHostLine(trimmed)
+                if (host != null && isValidHost(host)) "||${host.lowercase()}^" else null
+            } ?: continue
+            if (out.isNotEmpty()) out.append('\n')
+            out.append(exported)
+        }
+    }
+
+    fun getCompiledRulesText(): String = buildString {
+        imageLiterals.forEach { append(it).append("\$image\n") }
+        exactHosts.forEach { append("||").append(it).append("^\n") }
+        hostsFileHosts.forEach { append("||").append(it).append("^\n") }
+        networkBlockFilters.forEach { if (it.rawRule.isNotEmpty()) append(it.rawRule).append("\n") }
+        networkExceptionFilters.forEach { if (it.rawRule.isNotEmpty()) append(it.rawRule).append("\n") }
+        cosmeticBlockFilters.forEach { if (it.rawRule.isNotEmpty()) append(it.rawRule).append("\n") }
+        cosmeticExceptionFilters.forEach { if (it.rawRule.isNotEmpty()) append(it.rawRule).append("\n") }
+    }.trimEnd()
+
+    fun addRule(rule: String) {
+        parseAndAddRule(rule)
+        rebuildUnanchoredIndex()
+        synchronized(blockResultCache) { blockResultCache.clear() }
+        bumpCosmeticVersion()
     }
 
     fun removeRule(rule: String) {
-        if (customRules.removeAll { it == rule }) {
-            rebuildConfiguredRules()
-        } else {
-            synchronized(blockResultCache) { blockResultCache.clear() }
-        }
+        if (rule.endsWith("\$image")) imageLiterals.remove(rule.removeSuffix("\$image"))
+        exactHosts.remove(rule)
+        networkBlockFilters.removeAll { it.rawRule == rule }
+        networkExceptionFilters.removeAll { it.rawRule == rule }
+        cosmeticBlockFilters.removeAll { it.rawRule == rule }
+        cosmeticExceptionFilters.removeAll { it.rawRule == rule }
+        rebuildUnanchoredIndex()
+        synchronized(blockResultCache) { blockResultCache.clear() }
+        bumpCosmeticVersion()
     }
 
     fun clearRules() {
-        includeDefaultRules = false
-        customRules.clear()
-        clearConfiguredRules()
+        exactHosts.clear()
+        imageLiterals.clear()
+        unanchoredFilterIndex.clear()
+        networkBlockFilters.clear()
+        networkExceptionFilters.clear()
+        anchorDomainIndex.clear()
+        exceptionAnchorDomainIndex.clear()
+        cosmeticBlockFilters.clear()
+        cosmeticExceptionFilters.clear()
+        scriptletRules.clear()
+        blockResultCache.clear()
+        bumpCosmeticVersion()
     }
 
-    fun clearHostsFileRules() {
-        hostsFileHosts.clear()
-        enabledHostsSources.clear()
-        synchronized(blockResultCache) { blockResultCache.clear() }
+    suspend fun clearHostsFileRules(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val sourceKeys = (enabledHostsSources + disabledHostsSources).toList()
+            hostsFileHosts.clear()
+            exactHosts.clear()
+            imageLiterals.clear()
+            enabledHostsSources.clear()
+            disabledHostsSources.clear()
+            sourceRuleCounts.clear()
+            customSourceNames.clear()
+            sourceLastRefresh.clear()
+            sourceIntervals.clear()
+            sourceRefreshFailures.clear()
+            networkBlockFilters.clear()
+            networkExceptionFilters.clear()
+            anchorDomainIndex.clear()
+            exceptionAnchorDomainIndex.clear()
+            cosmeticBlockFilters.clear()
+            cosmeticExceptionFilters.clear()
+            scriptletRules.clear()
+            for (key in sourceKeys) {
+                AdBlockFilterCache.removeSourceContent(context, key)
+                if (key.startsWith("http://") || key.startsWith("https://")) {
+                    AdBlockFilterCache.removeUrlContent(context, key)
+                }
+            }
+            synchronized(blockResultCache) { blockResultCache.clear() }
+            rebuildUnanchoredIndex()
+            bumpCosmeticVersion()
+            saveHostsRules(context)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     fun getEnabledHostsSources(): Set<String> = enabledHostsSources.toSet()
     fun isHostsSourceEnabled(url: String): Boolean = enabledHostsSources.contains(url)
+    fun getDisabledHostsSources(): Set<String> = disabledHostsSources.toSet()
+    fun isHostsSourceDisabled(url: String): Boolean = disabledHostsSources.contains(url)
+    fun getSourceRuleCount(sourceKey: String): Int = sourceRuleCounts[sourceKey] ?: 0
+    fun getAllDownloadedSourceKeys(): Set<String> = enabledHostsSources + disabledHostsSources
+    fun isHostsSourceDownloaded(url: String): Boolean =
+        enabledHostsSources.contains(url) || disabledHostsSources.contains(url)
 
-    // ==================== ABP Filter Parser ====================
+    fun getCustomHostsSources(): List<HostsSource> {
+        val presetUrls = getPopularHostsSources().map { it.url }.toSet()
+        return (enabledHostsSources + disabledHostsSources)
+            .filter { it !in presetUrls }
+            .map { key ->
+                HostsSource(
+                    name = customSourceNames[key] ?: fallbackSourceName(key),
+                    url = key,
+                    description = key
+                )
+            }
+            .sortedBy { it.name.lowercase() }
+    }
 
-    /**
-     * Parse a single filter rule in ABP / AdGuard / hosts format.
-     */
+    private fun fallbackSourceName(key: String): String {
+        if (key.startsWith("file:")) {
+            return extractSourceDisplayName(key)
+                ?: java.util.Locale.ROOT.let { key.removePrefix("file:").takeLast(48) }
+        }
+        return runCatching { java.net.URI(key).host }.getOrNull()
+            ?: key.takeLast(48)
+    }
+
+    private fun extractSourceDisplayName(rawUri: String): String? {
+        val raw = rawUri.substringAfterLast('/')
+            .substringBefore('?')
+            .substringBefore('#')
+        val decoded = android.net.Uri.decode(raw).trim()
+        return decoded.ifBlank { null }
+    }
+
+    private val RULE_DELIMITERS = listOf("#@$#", "#$#", "#@?#", "#?#", "#@#", "##")
+
     private fun parseAndAddRule(rawRule: String) {
         val rule = rawRule.trim()
         if (rule.isEmpty() || rule.startsWith("!") || rule.startsWith("[")) return
 
-        // Cosmetic filter: domain##selector or domain#@#selector
-        val cosmeticExIdx = rule.indexOf("#@#")
-        val cosmeticIdx = if (cosmeticExIdx < 0) rule.indexOf("##") else -1
-
-        if (cosmeticExIdx >= 0) {
-            parseCosmeticFilter(rule, cosmeticExIdx, "#@#", isException = true)
-            return
-        }
-        if (cosmeticIdx >= 0 && !rule.startsWith("||")) {
-            parseCosmeticFilter(rule, cosmeticIdx, "##", isException = false)
-            return
+        if (rule.endsWith("\$image")) {
+            val literal = rule.removeSuffix("\$image")
+            if (literal.length in 1..MAX_ABP_PATTERN_LEN && literal.all(::isImageLiteralChar)) {
+                imageLiterals.add(literal)
+                return
+            }
         }
 
-        // Scriptlet: domain#%#//scriptlet(...)
-        if (rule.contains("#%#//scriptlet(")) {
+        if (rule.contains("##+js(") || rule.contains("#%#//scriptlet(")) {
             parseScriptletRule(rule)
             return
         }
-        // AG scriptlet shorthand: domain##+js(...)
-        if (rule.contains("##+js(")) {
-            parseScriptletRule(rule)
+        if (rule.contains("#@#+js(") || rule.contains("#@#//scriptlet(")) return
+
+        if (rule.startsWith("||")) {
+            parseNetworkFilter(rule)
             return
         }
 
-        // Network filter
-        parseNetworkFilter(rule)
+        val (idx, delim) = RULE_DELIMITERS
+            .map { d -> rule.indexOf(d) to d }
+            .filter { it.first >= 0 }
+            .minByOrNull { it.first }
+            ?: run {
+                parseNetworkFilter(rule)
+                return
+            }
+
+        when (delim) {
+            "#$#", "#@$#" -> parseCssInjection(rule, idx, delim, isException = delim == "#@$#")
+            else -> parseCosmeticFilter(rule, idx, delim, isException = delim.startsWith("#@"))
+        }
     }
 
     private fun parseCosmeticFilter(rule: String, idx: Int, delimiter: String, isException: Boolean) {
         val domainPart = rule.substring(0, idx)
-        val selector = rule.substring(idx + delimiter.length).trim()
+        var selector = rule.substring(idx + delimiter.length).trim()
         if (selector.isEmpty()) return
+
+        var styleOverride: String? = null
+        val styleIdx = selector.lastIndexOf(STYLE_PSEUDO)
+        if (styleIdx >= 0 && selector.endsWith(")")) {
+            val body = selector.substring(styleIdx + STYLE_PSEUDO.length, selector.length - 1)
+            selector = selector.substring(0, styleIdx).trim()
+            val normalizedBody = body.replace("{", "").replace("}", "").trim()
+            styleOverride = if (normalizedBody.endsWith(";")) normalizedBody else "$normalizedBody;"
+            if (selector.isEmpty() || styleOverride.isEmpty()) return
+        }
+
+        var proceduralOps: List<String>? = null
+        var proceduralRaw: String? = null
+        val proc = parseProceduralSelector(selector)
+        if (proc != null) {
+            proceduralOps = proc.ops
+            proceduralRaw = selector
+            selector = proc.base
+        } else if (PROCEDURAL_PSEUDO_CLASSES.any { selector.contains(it) } ||
+            SUPPORTED_PROCEDURAL_PSEUDOS.any { selector.contains(it) }
+        ) {
+            return
+        }
 
         val (domains, excludedDomains) = parseDomainList(domainPart)
 
@@ -1152,7 +1749,83 @@ class AdBlocker {
             selector = selector,
             isException = isException,
             domains = domains,
-            excludedDomains = excludedDomains
+            excludedDomains = excludedDomains,
+            rawRule = rule,
+            styleOverride = styleOverride,
+            proceduralOps = proceduralOps,
+            proceduralRaw = proceduralRaw
+        )
+
+        if (isException) cosmeticExceptionFilters.add(filter)
+        else cosmeticBlockFilters.add(filter)
+    }
+
+    private val SUPPORTED_PROCEDURAL_PSEUDOS = listOf(":has-text(", ":upward(", ":remove(")
+
+    private data class ProceduralParse(val base: String, val ops: List<String>)
+
+    private fun parseProceduralSelector(selector: String): ProceduralParse? {
+        var depth = 0
+        var nested = false
+        val tops = mutableListOf<Pair<Int, String>>()
+        for (i in selector.indices) {
+            when {
+                selector[i] == '(' -> depth++
+                selector[i] == ')' -> depth--
+                else -> SUPPORTED_PROCEDURAL_PSEUDOS.firstOrNull { selector.startsWith(it, i) }?.let { name ->
+                    if (depth == 0) tops.add(i to name) else nested = true
+                }
+            }
+        }
+        if (nested || tops.isEmpty()) return null
+
+        val base = selector.substring(0, tops.first().first).trim()
+        if (base.isEmpty()) return null
+
+        val ops = mutableListOf<String>()
+        var cursor = tops.first().first
+        for ((idx, name) in tops) {
+            if (idx != cursor) return null
+            val open = idx + name.length - 1
+            var d = 0
+            var j = open
+            while (j < selector.length) {
+                if (selector[j] == '(') d++
+                else if (selector[j] == ')') {
+                    d--
+                    if (d == 0) break
+                }
+                j++
+            }
+            if (j >= selector.length) return null
+            val arg = selector.substring(open + 1, j).trim()
+            ops.add(
+                when (name) {
+                    ":has-text(" -> "t:$arg"
+                    ":upward(" -> "u:$arg"
+                    else -> "r"
+                }
+            )
+            cursor = j + 1
+        }
+        if (cursor != selector.length) return null
+        return ProceduralParse(base, ops)
+    }
+
+    private fun parseCssInjection(rule: String, idx: Int, delimiter: String, isException: Boolean) {
+        val domainPart = rule.substring(0, idx)
+        val css = rule.substring(idx + delimiter.length).trim()
+        if (css.isEmpty() || !css.contains("{") || !css.contains("}")) return
+
+        val (domains, excludedDomains) = parseDomainList(domainPart)
+
+        val filter = CosmeticFilter(
+            selector = "",
+            isException = isException,
+            domains = domains,
+            excludedDomains = excludedDomains,
+            rawRule = rule,
+            injectedCss = css
         )
 
         if (isException) cosmeticExceptionFilters.add(filter)
@@ -1164,7 +1837,6 @@ class AdBlocker {
         val domainPart = if (domainEnd > 0) rule.substring(0, domainEnd) else ""
         val (domains, _) = parseDomainList(domainPart)
 
-        // Extract scriptlet name & args
         val scriptletMatch = Regex("(?:scriptlet|js)\\((.+)\\)").find(rule) ?: return
         val args = scriptletMatch.groupValues[1].split(",").map { it.trim().removeSurrounding("'").removeSurrounding("\"") }
         if (args.isEmpty()) return
@@ -1180,20 +1852,18 @@ class AdBlocker {
         val isException = raw.startsWith("@@")
         if (isException) raw = raw.removePrefix("@@")
 
-        // Split off $ modifiers
         val dollarIdx = raw.lastIndexOf('$')
         var patternPart = raw
         var modifierPart = ""
         if (dollarIdx > 0) {
-            // Make sure $ is not inside a regex
+
             val beforeDollar = raw.substring(0, dollarIdx)
-            if (!beforeDollar.contains('/') || beforeDollar.count { it == '/' } % 2 == 0) {
+            if (isValidModifierPart(raw.substring(dollarIdx + 1))) {
                 patternPart = beforeDollar
                 modifierPart = raw.substring(dollarIdx + 1)
             }
         }
 
-        // Parse modifiers
         var thirdPartyOnly = false
         var firstPartyOnly = false
         var matchCase = false
@@ -1209,7 +1879,8 @@ class AdBlocker {
                     m == "third-party" || m == "3p" -> thirdPartyOnly = true
                     m == "~third-party" || m == "first-party" || m == "1p" -> firstPartyOnly = true
                     m == "match-case" -> matchCase = true
-                    m == "important" -> { /* priority — we already prioritize exceptions */ }
+                    m == "all" -> allowedTypes.addAll(ResourceType.entries)
+                    m == "important" -> {  }
                     m.startsWith("domain=") -> {
                         m.removePrefix("domain=").split("|").forEach { d ->
                             if (d.startsWith("~")) excludedDomainConstraints.add(d.removePrefix("~"))
@@ -1226,7 +1897,6 @@ class AdBlocker {
             }
         }
 
-        // Detect anchor domain: ||domain^ or ||domain/
         var anchorDomain: String? = null
         if (patternPart.startsWith("||")) {
             val domainEnd = patternPart.indexOfFirst { it == '^' || it == '/' || it == '*' || it == '$' }
@@ -1234,7 +1904,6 @@ class AdBlocker {
             else patternPart.removePrefix("||").removeSuffix("^").removeSuffix("$").lowercase()
         }
 
-        // Simple host-only rule: ||domain^ with no modifiers → fast path
         if (anchorDomain != null && !anchorDomain.contains('*') &&
             (patternPart == "||$anchorDomain^" || patternPart == "||$anchorDomain" ||
              patternPart == "||$anchorDomain^|") &&
@@ -1243,84 +1912,56 @@ class AdBlocker {
             return
         }
 
-        // Compile pattern to regex
-        val regex = compileAbpPattern(patternPart, matchCase)
+        val regexSource = translateAbpPattern(patternPart)
 
         val filter = NetworkFilter(
             pattern = patternPart,
-            regex = regex,
+            regexSource = regexSource,
             isException = isException,
             matchCase = matchCase,
-            domains = domainConstraints,
-            excludedDomains = excludedDomainConstraints,
-            allowedTypes = allowedTypes.ifEmpty { null },
-            excludedTypes = excludedTypes,
+            domains = domainConstraints.toSet(),
+            excludedDomains = excludedDomainConstraints.toSet(),
+            allowedTypes = allowedTypes.toSet().ifEmpty { null },
+            excludedTypes = excludedTypes.toSet(),
             thirdPartyOnly = thirdPartyOnly,
             firstPartyOnly = firstPartyOnly,
-            anchorDomain = anchorDomain
+            anchorDomain = anchorDomain,
+            rawRule = rule
         )
+
+        if (anchorDomain != null && !anchorDomain.contains('*')) {
+            if (isException) {
+                val idx = networkExceptionFilters.size
+                networkExceptionFilters.add(filter)
+                exceptionAnchorDomainIndex.getOrPut(anchorDomain) { mutableListOf() }.add(idx)
+            } else {
+                val idx = networkBlockFilters.size
+                networkBlockFilters.add(filter)
+                anchorDomainIndex.getOrPut(anchorDomain) { mutableListOf() }.add(idx)
+            }
+            return
+        }
 
         if (isException) {
             val idx = networkExceptionFilters.size
             networkExceptionFilters.add(filter)
-            // ★ Index exception filters by anchor domain for O(1) lookup
-            if (anchorDomain != null && !anchorDomain.contains('*')) {
-                exceptionAnchorDomainIndex.getOrPut(anchorDomain) { mutableListOf() }.add(idx)
-            }
+            trackUnanchored(networkExceptionFilters, idx)
         } else {
             val idx = networkBlockFilters.size
             networkBlockFilters.add(filter)
-            // Index by anchor domain for fast lookup
-            if (anchorDomain != null && !anchorDomain.contains('*')) {
-                anchorDomainIndex.getOrPut(anchorDomain) { mutableListOf() }.add(idx)
-            }
+            trackUnanchored(networkBlockFilters, idx)
         }
     }
 
-    /**
-     * Compile ABP filter pattern to Regex.
-     * ||  = domain anchor
-     * |   = string start/end anchor
-     * ^   = separator (anything except alphanumeric, %, -, .)
-     * *   = wildcard
-     */
-    private fun compileAbpPattern(pattern: String, matchCase: Boolean): Regex? {
-        if (pattern.isEmpty()) return null
-        return try {
-            var p = pattern
-            // Regex filter: /regex/
-            if (p.startsWith("/") && p.endsWith("/") && p.length > 2) {
-                val options = if (matchCase) emptySet() else setOf(RegexOption.IGNORE_CASE)
-                return Regex(p.substring(1, p.length - 1), options)
-            }
-
-            // Escape regex special chars (except ABP special chars we handle)
-            p = p.replace("\\", "\\\\")
-                .replace(".", "\\.")
-                .replace("+", "\\+")
-                .replace("?", "\\?")
-                .replace("{", "\\{")
-                .replace("}", "\\}")
-                .replace("(", "\\(")
-                .replace(")", "\\)")
-                .replace("[", "\\[")
-                .replace("]", "\\]")
-
-            // ABP special: || → domain anchor
-            p = p.replace("||", "^(?:https?|wss?)://(?:[^/]*\\.)?")
-            // ABP special: | at start → string start
-            if (p.startsWith("|")) p = "^" + p.removePrefix("|")
-            // ABP special: | at end → string end
-            if (p.endsWith("|")) p = p.removeSuffix("|") + "$"
-            // ABP special: ^ → separator
-            p = p.replace("^", "[^\\w%.\\-]")
-            // ABP special: * → wildcard
-            p = p.replace("*", ".*")
-
-            val options = if (matchCase) emptySet() else setOf(RegexOption.IGNORE_CASE)
-            Regex(p, options)
-        } catch (e: Exception) {
-            null
+    private fun isValidModifierPart(part: String): Boolean {
+        if (part.isBlank()) return false
+        return part.split(",").all { option ->
+            val o = option.trim().lowercase()
+            o == "third-party" || o == "3p" || o == "~third-party" || o == "first-party" ||
+                o == "1p" || o == "match-case" || o == "important" || o == "all" ||
+                o.startsWith("domain=") ||
+                (o.startsWith("~") && TYPE_MODIFIERS.containsKey(o.removePrefix("~"))) ||
+                TYPE_MODIFIERS.containsKey(o)
         }
     }
 
@@ -1333,10 +1974,40 @@ class AdBlocker {
             if (trimmed.startsWith("~")) exclude.add(trimmed.removePrefix("~"))
             else if (trimmed.isNotEmpty()) include.add(trimmed)
         }
-        return include to exclude
+        return include.toSet() to exclude.toSet()
     }
 
-    // ==================== Network filter matching ====================
+    private fun isImageLiteralChar(c: Char): Boolean = c in 'a'..'z' || c in '0'..'9' || c == '.' || c == '-'
+
+    private fun matchesImageLiteral(url: String): Boolean {
+        if (imageLiterals.isEmpty()) return false
+        val needsCaseVerification = url.any { it.code > 127 }
+        val searchUrl = if (needsCaseVerification) url.uppercase().lowercase() else url
+        var runEnd = 0
+        for (start in searchUrl.indices) {
+            if (!isImageLiteralChar(searchUrl[start])) continue
+            if (start >= runEnd) {
+                runEnd = start + 1
+                while (runEnd < searchUrl.length && isImageLiteralChar(searchUrl[runEnd])) runEnd++
+            }
+            var end = minOf(runEnd, start + MAX_ABP_PATTERN_LEN)
+            while (end > start) {
+                val candidate = imageLiterals.floor(searchUrl.substring(start, end)) ?: break
+                var common = 0
+                while (common < candidate.length && start + common < end && searchUrl[start + common] == candidate[common]) {
+                    common++
+                }
+                if (common == candidate.length) {
+                    if (!needsCaseVerification || Regex(Regex.escape(candidate), RegexOption.IGNORE_CASE).containsMatchIn(url)) {
+                        return true
+                    }
+                    common--
+                }
+                end = start + common
+            }
+        }
+        return false
+    }
 
     private fun matchesAnyNetworkFilter(
         url: String,
@@ -1346,14 +2017,13 @@ class AdBlocker {
         isThirdParty: Boolean,
         filters: List<NetworkFilter>
     ): Boolean {
-        // ★ Determine which domain index to use based on filter list identity
+
         val domainIndex = when {
             filters === networkBlockFilters -> anchorDomainIndex
             filters === networkExceptionFilters -> exceptionAnchorDomainIndex
             else -> null
         }
 
-        // Fast path: check anchor domain index first (O(1) per domain level)
         if (urlHost != null && domainIndex != null) {
             var domain: String = urlHost
             while (domain.contains('.')) {
@@ -1373,11 +2043,21 @@ class AdBlocker {
             }
         }
 
-        // Full scan for non-indexed filters (those without anchor domain)
-        for (filter in filters) {
-            if (filter.anchorDomain != null && domainIndex != null) continue
-            if (matchesNetworkFilter(filter, url, urlHost, pageHost, resType, isThirdParty)) {
-                return true
+        if (domainIndex != null) {
+            val fallback = unanchoredFilterIndex[filters]
+            if (fallback != null) {
+                for (idx in fallback) {
+                    val filter = filters[idx]
+                    if (matchesNetworkFilter(filter, url, urlHost, pageHost, resType, isThirdParty)) {
+                        return true
+                    }
+                }
+            }
+        } else {
+            for (filter in filters) {
+                if (matchesNetworkFilter(filter, url, urlHost, pageHost, resType, isThirdParty)) {
+                    return true
+                }
             }
         }
         return false
@@ -1391,15 +2071,17 @@ class AdBlocker {
         resType: ResourceType,
         isThirdParty: Boolean
     ): Boolean {
-        // Resource type check
+
+        if (resType == ResourceType.DOCUMENT) {
+            if (!filter.isException && filter.allowedTypes?.contains(ResourceType.DOCUMENT) != true) return false
+            if (filter.domains.isNotEmpty() && pageHost == null) return false
+        }
         if (filter.allowedTypes != null && resType !in filter.allowedTypes) return false
         if (resType in filter.excludedTypes) return false
 
-        // Party check
         if (filter.thirdPartyOnly && !isThirdParty) return false
         if (filter.firstPartyOnly && isThirdParty) return false
 
-        // Domain constraint check
         if (filter.domains.isNotEmpty() && pageHost != null) {
             if (!filter.domains.any { pageHost == it || pageHost.endsWith(".$it") }) return false
         }
@@ -1407,20 +2089,15 @@ class AdBlocker {
             if (filter.excludedDomains.any { pageHost == it || pageHost.endsWith(".$it") }) return false
         }
 
-        // Pattern match
-        val regex = filter.regex ?: return false
+        val regex = filter.regex() ?: return false
         return regex.containsMatchIn(url)
     }
-
-    // ==================== Cosmetic filter matching ====================
 
     private fun matchesCosmeticDomain(filter: CosmeticFilter, pageHost: String): Boolean {
         if (filter.excludedDomains.any { pageHost == it || pageHost.endsWith(".$it") }) return false
         if (filter.domains.isEmpty()) return true
         return filter.domains.any { pageHost == it || pageHost.endsWith(".$it") }
     }
-
-    // ==================== Host matching ====================
 
     private fun matchesHostSet(host: String, hostSet: Set<String>): Boolean {
         var domain = host
@@ -1431,13 +2108,8 @@ class AdBlocker {
         return hostSet.contains(domain)
     }
 
-    /**
-     * C-level host extraction with zero-allocation pointer traversal
-     * Avoid Uri.parse(url).host to skip URI object creation and extra GC
-     * shouldBlock runs for every subresource, so saving allocations matters
-     */
     private fun extractHost(url: String): String? {
-        // Fall back to Uri.parse when the C-level scan misses
+
         val host = com.webtoapp.core.perf.NativePerfEngine.extractHost(url)
         if (host != null) return host.lowercase()
         return try {
@@ -1447,12 +2119,6 @@ class AdBlocker {
         }
     }
 
-    // ==================== Scriptlet generator ====================
-
-    /**
-     * Generate JS code for common anti-anti-adblock scriptlets.
-     * Compatible with uBlock Origin / AdGuard scriptlet names.
-     */
     private fun generateScriptlet(name: String, args: List<String>): String {
         return when (name) {
             "abort-on-property-read", "aopr" -> {
@@ -1529,7 +2195,7 @@ class AdBlocker {
                         owner=owner[chain[i]];
                     }
                     var last=chain[chain.length-1];
-                    try{Object.defineProperty(owner,last,{value:$jsValue,writable:false,configurable:true});}catch(e){/* expected */}
+                    try{Object.defineProperty(owner,last,{value:$jsValue,writable:false,configurable:true});}catch(e){}
                 })();
                 """.trimIndent()
             }
@@ -1545,7 +2211,8 @@ class AdBlocker {
                         });
                     }
                     clean();
-                    new MutationObserver(function(){clean();}).observe(document.documentElement,{childList:true,subtree:true,attributes:true});
+                    var target=document.documentElement||document.body;
+                    if(target instanceof Node)new MutationObserver(function(){clean();}).observe(target,{childList:true,subtree:true,attributes:true});
                 })();
                 """.trimIndent()
             }
@@ -1561,7 +2228,8 @@ class AdBlocker {
                         });
                     }
                     clean();
-                    new MutationObserver(function(){clean();}).observe(document.documentElement,{childList:true,subtree:true,attributes:true});
+                    var target=document.documentElement||document.body;
+                    if(target instanceof Node)new MutationObserver(function(){clean();}).observe(target,{childList:true,subtree:true,attributes:true});
                 })();
                 """.trimIndent()
             }
@@ -1651,62 +2319,135 @@ class AdBlocker {
         }
     }
 
-    // ==================== Hosts File Support ====================
-
     suspend fun importHostsFromFile(context: Context, uri: Uri): Result<Int> = withContext(Dispatchers.IO) {
         try {
             val inputStream = context.contentResolver.openInputStream(uri)
                 ?: return@withContext Result.failure(Exception("Cannot open file"))
-            val count = inputStream.use { stream ->
-                parseFilterContent(stream.bufferedReader().readText())
+            val content = inputStream.use { stream -> stream.bufferedReader().readText() }
+            val count = parseFilterContent(content)
+            val sourceKey = "file:${uri}"
+            enabledHostsSources.add(sourceKey)
+            disabledHostsSources.remove(sourceKey)
+            sourceRuleCounts[sourceKey] = count
+            val resolverDisplayName = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0 && cursor.moveToFirst()) cursor.getString(idx)?.trim() else null
             }
+            customSourceNames[sourceKey] = resolverDisplayName
+                ?: extractSourceDisplayName(uri.toString())
+                ?: "custom-filters"
+            AdBlockFilterCache.saveSourceContent(context, sourceKey, content)
+            saveSourcesRegistry(context)
             Result.success(count)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    suspend fun importHostsFromUrl(url: String, context: Context? = null): Result<Int> = withContext(Dispatchers.IO) {
+    suspend fun importHostsFromUrl(url: String, context: Context? = null): Result<Int> =
+        importHostsFromUrl(url, context, null)
+
+    suspend fun importHostsFromUrl(
+        url: String,
+        context: Context? = null,
+        displayName: String? = null,
+        forceNetwork: Boolean = false,
+        onProgress: ((DownloadProgress) -> Unit)? = null
+    ): Result<Int> = withContext(Dispatchers.IO) {
         try {
-            // Try URL content cache first (avoid re-downloading within TTL)
+
             var content: String? = null
-            if (context != null) {
+            if (context != null && !forceNetwork) {
                 content = AdBlockFilterCache.getCachedUrlContent(context, url)
             }
-            
+
             if (content == null) {
-                // Download from network
-                val connection = URL(url).openConnection() as HttpURLConnection
+
+                val connection = URL(UBlockFilterSources.downloadUrl(url)).openConnection() as HttpURLConnection
                 connection.connectTimeout = 15000
                 connection.readTimeout = 30000
                 connection.setRequestProperty("User-Agent", "WebToApp/1.0")
                 if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                    connection.disconnect()
                     return@withContext Result.failure(
                         Exception("HTTP ${connection.responseCode}: ${connection.responseMessage}")
                     )
                 }
-                content = connection.inputStream.use { it.bufferedReader().readText() }
+
+                val totalBytes = connection.contentLengthLong
+                val startTime = System.currentTimeMillis()
+                content = connection.inputStream.use { stream ->
+                    val buffer = ByteArray(8192)
+                    val bytes = ByteArrayOutputStream()
+                    var downloaded = 0L
+                    var lastProgressAt = 0L
+                    while (true) {
+                        ensureActive()
+                        val read = stream.read(buffer)
+                        if (read <= 0) break
+                        downloaded += read
+                        bytes.write(buffer, 0, read)
+                        if (onProgress != null) {
+                            val now = System.currentTimeMillis()
+                            if (now - lastProgressAt >= 150) {
+                                lastProgressAt = now
+                                onProgress(
+                                    DownloadProgress(
+                                        downloadedBytes = downloaded,
+                                        totalBytes = totalBytes,
+                                        elapsedMillis = now - startTime
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    bytes.toString(Charsets.UTF_8.name())
+                }
                 connection.disconnect()
-                
-                // Cache the downloaded content
+
                 if (context != null) {
                     AdBlockFilterCache.cacheUrlContent(context, url, content)
                 }
             }
-            
-            val count = parseFilterContent(content)
+
+            onProgress?.invoke(
+                DownloadProgress(
+                    downloadedBytes = content.length.toLong(),
+                    totalBytes = content.length.toLong(),
+                    elapsedMillis = 0
+                )
+            )
+
+            if (context != null) {
+                AdBlockFilterCache.saveSourceContent(context, url, content)
+            }
             enabledHostsSources.add(url)
+            disabledHostsSources.remove(url)
+            sourceRuleCounts[url] = 0
+            if (!displayName.isNullOrBlank()) {
+                customSourceNames[url] = displayName
+            } else {
+                extractListTitle(content)?.let { customSourceNames[url] = it }
+            }
+            sourceLastRefresh[url] = System.currentTimeMillis()
+            sourceIntervals[url] = expiresIntervalMs(content)
+            sourceRefreshFailures.remove(url)
+            if (context != null) {
+                saveSourcesRegistry(context)
+            }
+
+            val count = parseFilterContent(content, url)
+            sourceRuleCounts[url] = count
+            if (context != null) {
+                saveSourcesRegistry(context)
+            }
             Result.success(count)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Result.failure(e)
         }
     }
 
-    /**
-     * Parse filter list content — supports both hosts format and ABP filter syntax.
-     * Auto-detects format: if lines start with [Adblock or contain ## / || / @@, treat as ABP.
-     */
-    private fun parseFilterContent(content: String): Int {
+    private fun parseFilterContent(content: String, sourceKey: String? = null): Int {
         var count = 0
         val isAbpFormat = content.lineSequence().take(20).any { line ->
             val t = line.trim()
@@ -1714,24 +2455,34 @@ class AdBlocker {
                 t.startsWith("@@") || t.contains("##") || t.contains("#@#")
         }
 
-        content.lineSequence().forEach { line ->
-            val trimmed = line.trim()
+        val lines = UBlockFilterSources.lines(content, sourceKey).iterator()
+        while (lines.hasNext()) {
+            val trimmed = lines.next().trim()
             if (trimmed.isEmpty() || trimmed.startsWith("!") || trimmed.startsWith("[") || trimmed.startsWith("#")) {
-                // For hosts format, # is comment; for ABP, lines starting with only # are ignored
+
                 if (!trimmed.startsWith("##") && !trimmed.startsWith("#@#") && !trimmed.startsWith("#%#") && !trimmed.startsWith("##+")) {
-                    return@forEach
+                    continue
                 }
             }
 
-            if (isAbpFormat) {
-                parseAndAddRule(trimmed)
-                count++
-            } else {
-                val host = parseHostLine(trimmed)
-                if (host != null && isValidHost(host)) {
-                    hostsFileHosts.add(host.lowercase())
+            try {
+                if (isAbpFormat) {
+                    parseAndAddRule(trimmed)
                     count++
+                } else {
+                    val host = parseHostLine(trimmed)
+                    if (host != null && isValidHost(host)) {
+                        hostsFileHosts.add(host.lowercase())
+                        count++
+                    }
                 }
+            } catch (oom: OutOfMemoryError) {
+                runCatching { System.gc() }
+                com.webtoapp.core.logging.AppLogger.w(
+                    "AdBlocker",
+                    "Stopped ingesting rules at #$count due to memory pressure; keeping partial rule set"
+                )
+                break
             }
         }
         return count
@@ -1770,48 +2521,94 @@ class AdBlocker {
 
     suspend fun saveHostsRules(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            // Legacy format (backward compat)
+
             val file = File(context.filesDir, "adblock_hosts.txt")
             file.writeText(hostsFileHosts.joinToString("\n"))
-            val sourcesFile = File(context.filesDir, "adblock_hosts_sources.txt")
-            sourcesFile.writeText(enabledHostsSources.joinToString("\n"))
-            
-            // Save full compiled state cache
+
+            saveSourcesRegistry(context)
+
             saveCompiledStateToCache(context)
-            
+
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
+    private fun registryLine(url: String, enabled: Boolean): String {
+        val count = sourceRuleCounts[url] ?: 0
+        val flag = if (enabled) 1 else 0
+        val name = customSourceNames[url] ?: ""
+        val lastRefresh = sourceLastRefresh[url] ?: 0
+        val interval = sourceIntervals[url] ?: 0
+        return "$url\t$count\t$flag\t$name\t$lastRefresh\t$interval"
+    }
+
+    private fun saveSourcesRegistry(context: Context) {
+        val sourcesFile = File(context.filesDir, "adblock_hosts_sources.txt")
+        sourcesFile.writeText(
+            buildString {
+                enabledHostsSources.forEach { url -> appendLine(registryLine(url, enabled = true)) }
+                disabledHostsSources.forEach { url -> appendLine(registryLine(url, enabled = false)) }
+            }.trimEnd()
+        )
+    }
+
     suspend fun loadHostsRules(context: Context): Result<Int> = withContext(Dispatchers.IO) {
         try {
-            // Try loading from compiled cache first (fast path)
+
             val cachedState = AdBlockFilterCache.loadCompiledState(context)
             if (cachedState != null) {
                 restoreFromCompiledState(cachedState)
-                com.webtoapp.core.logging.AppLogger.i("AdBlocker", 
+
+                hydrateSourceRegistry(context)
+                com.webtoapp.core.logging.AppLogger.i("AdBlocker",
                     "Restored from compiled cache: ${getRuleCount()} rules")
                 return@withContext Result.success(hostsFileHosts.size)
             }
-            
-            // Fallback to legacy format
+
             val file = File(context.filesDir, "adblock_hosts.txt")
             if (file.exists()) {
                 hostsFileHosts.addAll(file.readLines().filter { it.isNotBlank() })
             }
-            val sourcesFile = File(context.filesDir, "adblock_hosts_sources.txt")
-            if (sourcesFile.exists()) {
-                enabledHostsSources.addAll(sourcesFile.readLines().filter { it.isNotBlank() })
-            }
+            hydrateSourceRegistry(context)
             Result.success(hostsFileHosts.size)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Result.failure(e)
         }
     }
 
-    // ==================== Compiled State Cache Helpers ====================
+    suspend fun hydrateSourcesMetadata(context: Context) = withContext(Dispatchers.IO) {
+        hydrateSourceRegistry(context)
+    }
+
+    private fun hydrateSourceRegistry(context: Context, refreshScheduleOnly: Boolean = false) {
+        val sourcesFile = File(context.filesDir, "adblock_hosts_sources.txt")
+        if (!sourcesFile.exists()) return
+        sourcesFile.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .forEach { line ->
+                val parts = line.split("\t")
+                val url = parts.getOrNull(0) ?: return@forEach
+                parts.getOrNull(4)?.toLongOrNull()?.let {
+                    if (!refreshScheduleOnly || url !in sourceLastRefresh) sourceLastRefresh[url] = it
+                }
+                parts.getOrNull(5)?.toLongOrNull()?.takeIf { it > 0 }?.let {
+                    if (!refreshScheduleOnly || url !in sourceIntervals) sourceIntervals[url] = it
+                }
+                if (refreshScheduleOnly) return@forEach
+                val count = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                val enabledFlag = parts.getOrNull(2)
+                if (enabledFlag == "0") {
+                    disabledHostsSources.add(url)
+                } else {
+                    enabledHostsSources.add(url)
+                }
+                sourceRuleCounts[url] = count
+                parts.getOrNull(3)?.takeIf { it.isNotBlank() }?.let { customSourceNames[url] = it }
+            }
+    }
 
     private suspend fun saveCompiledStateToCache(context: Context) {
         val blockPatterns = networkBlockFilters.map { it.toSerializable() }
@@ -1822,6 +2619,8 @@ class AdBlocker {
             exactHosts = exactHosts.toSet(),
             hostsFileHosts = hostsFileHosts.toSet(),
             enabledSources = enabledHostsSources.toSet(),
+            disabledSources = disabledHostsSources.toSet(),
+            imageLiterals = imageLiterals.toList(),
             networkBlockPatterns = blockPatterns,
             networkExceptionPatterns = exceptionPatterns,
             cosmeticBlockFilters = cosmeticBlockFilters.toList(),
@@ -1834,6 +2633,8 @@ class AdBlocker {
         exactHosts.clear()
         hostsFileHosts.clear()
         enabledHostsSources.clear()
+        disabledHostsSources.clear()
+        sourceRuleCounts.clear()
         networkBlockFilters.clear()
         networkExceptionFilters.clear()
         anchorDomainIndex.clear()
@@ -1842,12 +2643,15 @@ class AdBlocker {
         cosmeticExceptionFilters.clear()
         scriptletRules.clear()
         blockResultCache.clear()
+        bumpCosmeticVersion()
 
         exactHosts.addAll(state.exactHosts)
+        imageLiterals.clear()
+        imageLiterals.addAll(state.imageLiterals)
         hostsFileHosts.addAll(state.hostsFileHosts)
         enabledHostsSources.addAll(state.enabledSources)
+        disabledHostsSources.addAll(state.disabledSources)
 
-        // Recompile network filters (pattern → regex)
         state.networkBlockFilters.forEachIndexed { idx, sf ->
             val filter = sf.toNetworkFilter()
             networkBlockFilters.add(filter)
@@ -1855,7 +2659,7 @@ class AdBlocker {
                 anchorDomainIndex.getOrPut(filter.anchorDomain) { mutableListOf() }.add(idx)
             }
         }
-        // ★ Index exception filters on restore
+
         state.networkExceptionFilters.forEachIndexed { idx, sf ->
             val filter = sf.toNetworkFilter()
             networkExceptionFilters.add(filter)
@@ -1867,6 +2671,7 @@ class AdBlocker {
         cosmeticBlockFilters.addAll(state.cosmeticBlockFilters)
         cosmeticExceptionFilters.addAll(state.cosmeticExceptionFilters)
         scriptletRules.addAll(state.scriptletRules)
+        rebuildUnanchoredIndex()
     }
 
     private fun NetworkFilter.toSerializable() = AdBlockFilterCache.SerializableNetworkFilter(
@@ -1884,7 +2689,7 @@ class AdBlocker {
 
     private fun AdBlockFilterCache.SerializableNetworkFilter.toNetworkFilter() = NetworkFilter(
         pattern = pattern,
-        regex = compileAbpPattern(pattern, matchCase),
+        regexSource = translateAbpPattern(pattern),
         isException = isException,
         matchCase = matchCase,
         domains = domains,
@@ -1901,9 +2706,52 @@ class AdBlocker {
     )
 }
 
-// ==================== Constants ====================
+private const val MAX_ABP_PATTERN_LEN = 1024
+private val MAX_CONSECUTIVE_STARS_REGEX = Regex("\\*{2,}(?:\\^\\*{2,})?")
 
-/** 1×1 transparent GIF — returned for blocked image requests to avoid broken-image icons */
+private fun translateAbpPattern(pattern: String): String? {
+    if (pattern.isEmpty()) return null
+    if (pattern.length > MAX_ABP_PATTERN_LEN) return null
+    if (MAX_CONSECUTIVE_STARS_REGEX.containsMatchIn(pattern)) return null
+
+    var p = pattern
+
+    if (p.startsWith("/") && p.endsWith("/") && p.length > 2) {
+        return p.substring(1, p.length - 1)
+    }
+
+    p = p.replace("\\", "\\\\")
+        .replace(".", "\\.")
+        .replace("+", "\\+")
+        .replace("?", "\\?")
+        .replace("{", "\\{")
+        .replace("}", "\\}")
+        .replace("(", "\\(")
+        .replace(")", "\\)")
+        .replace("[", "\\[")
+        .replace("]", "\\]")
+
+    p = p.replace("^", "[^\\w%.\\-]")
+
+    p = p.replace("||", "^(?:https?|wss?)://(?:[^/]*\\.)?")
+
+    if (p.startsWith("|")) p = "^" + p.removePrefix("|")
+
+    if (p.endsWith("|")) p = p.removeSuffix("|") + "$"
+
+    p = p.replace("*", ".*")
+    return p
+}
+
+private fun compileTranslatedRegex(translated: String, matchCase: Boolean): Regex? {
+    return try {
+        val options = if (matchCase) emptySet() else setOf(RegexOption.IGNORE_CASE)
+        Regex(translated, options)
+    } catch (e: Throwable) {
+        null
+    }
+}
+
 private val TRANSPARENT_GIF = byteArrayOf(
     0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00,
     0x00, 0x00, 0x00, 0x21, 0xF9.toByte(), 0x04, 0x01, 0x00, 0x00, 0x00,
@@ -1911,12 +2759,7 @@ private val TRANSPARENT_GIF = byteArrayOf(
     0x00, 0x02, 0x01, 0x00, 0x00
 )
 
-/**
- * Universal anti-anti-adblock measures.
- * These defuse the most common adblock detection patterns without targeting specific sites.
- */
 private const val UNIVERSAL_ANTI_ADBLOCK_SCRIPT = """
-// 1. Fake ad element — many detectors create a div with ad classes and check visibility
 (function(){
     var baitClasses=['ad-banner','ad_banner','ad-placeholder','adsbox','ad-container',
         'adbadge','BannerAd','ad-large','ad-top','GoogleAd','adsense',
@@ -1938,34 +2781,28 @@ private const val UNIVERSAL_ANTI_ADBLOCK_SCRIPT = """
     else document.addEventListener('DOMContentLoaded',createBait);
 })();
 
-// 2. Neutralize common adblock detection variables
 (function(){
     try{
-        // FuckAdBlock / BlockAdBlock
         window.fuckAdBlock=window.blockAdBlock={
-            onDetected:function(){return this;},onNotDetected:function(fn){try{fn();}catch(e){/* expected */}return this;},
-            on:function(_,fn){try{if(_===false||_==='notDetected')fn();}catch(e){/* expected */}return this;},
+            onDetected:function(){return this;},onNotDetected:function(fn){try{fn();}catch(e){}return this;},
+            on:function(_,fn){try{if(_===false||_==='notDetected')fn();}catch(e){}return this;},
             check:function(){return false;},emitEvent:function(){return this;}
         };
         window.sniffAdBlock=window.canRunAds=true;
         window.isAdBlockActive=false;
-        // AdBlock Detect 2.x
         if(typeof window.google_ad_status==='undefined')window.google_ad_status=1;
-        // Additional common detection flags
         window.adBlockEnabled=false;
         window.adBlockDetected=false;
         window.adblockEnabled=false;
         window.abd=false;
         window.AdBlockDetected=false;
-        // Adsense status spoofing
         if(typeof window.google_ad_status==='undefined')window.google_ad_status=1;
         if(typeof window.adsbygoogle==='undefined'){
             window.adsbygoogle={loaded:true,push:function(){}};
         }
-    }catch(e){/* anti-adblock defuse failed */}
+    }catch(e){}
 })();
 
-// 3. Prevent overlay/modal adblock walls — remove fixed/sticky overlays that appear after ads fail
 (function(){
     function removeWalls(){
         var selectors=[
@@ -1986,7 +2823,6 @@ private const val UNIVERSAL_ANTI_ADBLOCK_SCRIPT = """
                 el.style.setProperty('pointer-events','none','important');
             }
         });
-        // Restore scroll if locked
         if(document.body){
             var bs=window.getComputedStyle(document.body);
             if(bs.overflow==='hidden'||bs.overflowY==='hidden'){
@@ -1994,7 +2830,6 @@ private const val UNIVERSAL_ANTI_ADBLOCK_SCRIPT = """
                 document.body.style.setProperty('overflow-y','auto','important');
             }
         }
-        // Also fix html element overflow lock
         var html=document.documentElement;
         if(html){
             var hs=window.getComputedStyle(html);
@@ -2004,12 +2839,11 @@ private const val UNIVERSAL_ANTI_ADBLOCK_SCRIPT = """
         }
     }
     var obs=new MutationObserver(function(){removeWalls();});
-    if(document.documentElement)obs.observe(document.documentElement,{childList:true,subtree:true});
+    var obsTarget=document.documentElement||document.body;
+    if(obsTarget instanceof Node)obs.observe(obsTarget,{childList:true,subtree:true});
     setTimeout(function(){obs.disconnect();},15000);
 })();
 
-// 4. Spoof getComputedStyle for ad bait elements
-// Many detectors check if bait elements are hidden (height=0, display=none, visibility=hidden)
 (function(){
     try{
         var origGetCS=window.getComputedStyle;
@@ -2021,7 +2855,6 @@ private const val UNIVERSAL_ANTI_ADBLOCK_SCRIPT = """
                     'ad-container','ad-unit','textad','banner-ad','ad-wrapper'];
                 var isAdBait=adKeywords.some(function(k){return cls.indexOf(k)>=0;});
                 if(isAdBait){
-                    // Return a proxy that reports the element as visible
                     return new Proxy(result,{
                         get:function(target,prop){
                             if(prop==='display')return 'block';
@@ -2037,16 +2870,13 @@ private const val UNIVERSAL_ANTI_ADBLOCK_SCRIPT = """
             }
             return result;
         };
-    }catch(e){/* Proxy not supported — skip */}
+    }catch(e){}
 })();
 
-// 5. Intercept fetch/XHR requests to ad-detection beacon URLs
-// Prevent sites from reporting adblock status to their servers
 (function(){
     try{
         var adDetectPatterns=['/adblock','ad-detect','adblock-detect',
             'blockadblock','detect-ad','adblocker-detect','pagead/ads'];
-        // Intercept fetch
         var origFetch=window.fetch;
         window.fetch=function(url){
             if(typeof url==='string'){
@@ -2057,7 +2887,6 @@ private const val UNIVERSAL_ANTI_ADBLOCK_SCRIPT = """
             }
             return origFetch.apply(window,arguments);
         };
-        // Intercept XHR
         var origOpen=XMLHttpRequest.prototype.open;
         XMLHttpRequest.prototype.open=function(method,url){
             if(typeof url==='string'){
@@ -2083,19 +2912,28 @@ private const val UNIVERSAL_ANTI_ADBLOCK_SCRIPT = """
             }
             return origSend.apply(this,arguments);
         };
-    }catch(e){/* XHR/fetch interception failed */}
+    }catch(e){}
 })();
 """
 
-/**
- * Hosts source info
- */
 data class HostsSource(
     val name: String,
     val url: String,
     val description: String
 )
 
-
-
-
+data class DownloadProgress(
+    val downloadedBytes: Long,
+    val totalBytes: Long,
+    val elapsedMillis: Long
+) {
+    val isIndeterminate: Boolean get() = totalBytes <= 0
+    val fraction: Float get() = if (isIndeterminate) 0f else (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
+    val speedBytesPerSec: Long get() = if (elapsedMillis > 0) (downloadedBytes * 1000 / elapsedMillis) else 0
+    val etaSeconds: Long get() {
+        val speed = speedBytesPerSec
+        if (speed <= 0 || isIndeterminate) return -1
+        val remaining = totalBytes - downloadedBytes
+        return if (remaining <= 0) 0 else remaining / speed
+    }
+}

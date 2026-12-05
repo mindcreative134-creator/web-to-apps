@@ -2,9 +2,8 @@ package com.webtoapp.core.webview
 
 import android.graphics.Bitmap
 import android.net.Uri
-import android.webkit.*/**
- * WebView callback interface
- */
+import android.webkit.*
+
 interface WebViewCallbacks {
     fun onPageStarted(url: String?)
     fun onPageCommitVisible(url: String?) {}
@@ -19,64 +18,54 @@ interface WebViewCallbacks {
     fun onHideCustomView()
     fun onGeolocationPermission(origin: String?, callback: GeolocationPermissions.Callback?)
     fun onPermissionRequest(request: PermissionRequest?)
+
+    fun onPermissionRequestCanceled(request: PermissionRequest?) {}
+
+    fun onScrollChanged(webView: android.webkit.WebView?, scrollY: Int) {}
     fun onShowFileChooser(
         filePathCallback: ValueCallback<Array<Uri>>?,
         fileChooserParams: WebChromeClient.FileChooserParams?
     ): Boolean
-    
-    /**
-     * Download request callback
-     * @param url Download URL
-     * @param userAgent User-Agent
-     * @param contentDisposition Content-Disposition header
-     * @param mimeType MIME type
-     * @param contentLength File size
-     */
+
     fun onDownloadStart(
         url: String,
         userAgent: String,
         contentDisposition: String,
         mimeType: String,
-        contentLength: Long
+        contentLength: Long,
+        referrer: String? = null
     )
-    
-    /**
-     * Long press event callback
-     * @param webView WebView instance
-     * @param x Long press X coordinate
-     * @param y Long press Y coordinate
-     * @return Whether this event is consumed
-     */
+
+    fun onExternalDownloadResponse(
+        url: String,
+        userAgent: String,
+        contentDisposition: String,
+        mimeType: String,
+        contentLength: Long,
+        body: java.io.InputStream
+    ) {
+        onDownloadStart(url, userAgent, contentDisposition, mimeType, contentLength)
+    }
+
     fun onLongPress(webView: WebView, x: Float, y: Float): Boolean = false
-    
-    /**
-     * Console message callback
-     * @param level Log level
-     * @param message Message content
-     * @param sourceId Source file
-     * @param lineNumber Line number
-     */
+
     fun onConsoleMessage(level: Int, message: String, sourceId: String, lineNumber: Int) {}
-    
-    /**
-     * URL changed callback (triggered by SPA navigation via pushState/replaceState)
-     * Use this to update canGoBack/canGoForward state in real time
-     * @param webView The WebView instance
-     * @param url The new URL
-     */
+
     fun onUrlChanged(webView: WebView?, url: String?) {}
-    
-    /**
-     * New window request callback (window.open / target="_blank")
-     * @param resultMsg Message for passing to new window
-     */
-    fun onNewWindow(resultMsg: android.os.Message?) {}
-    
-    /**
-     * WebView render process gone callback.
-     * Called when the renderer crashes or is killed by the system (e.g. memory pressure).
-     * Implementations should recreate the WebView and reload the page.
-     * @param didCrash true if the renderer crashed, false if killed by system
-     */
-    fun onRenderProcessGone(didCrash: Boolean) {}
+
+    fun onNavigationStateChanged(canGoBack: Boolean, canGoForward: Boolean) {}
+
+    fun onNewWindow(resultMsg: android.os.Message?): Boolean = false
+
+    fun onRenderProcessGone(webView: WebView, didCrash: Boolean) {}
+
+    fun onExternalAppLaunch(url: String, sourceUrl: String?) {}
+
+    fun onAndroidPermissionsRequest(permissions: Array<String>, onResult: (Boolean) -> Unit) {
+        onResult(true)
+    }
+
+    fun requestGeolocationAccess(onResult: (Boolean) -> Unit) {
+        onResult(false)
+    }
 }

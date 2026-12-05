@@ -491,22 +491,22 @@ fun PostDetailScreen(
                                             val (typeIcon, typeLabel, typeColor) = when (p.postType) {
                                                 "showcase" -> Triple(
                                                     Icons.Outlined.Palette,
-                                                    stringResource(com.webtoapp.R.string.community_post_type_showcase),
+                                                    AppStringsProvider.current().communityPostTypeShowcase,
                                                     Color(0xFF6C5CE7)
                                                 )
                                                 "tutorial" -> Triple(
                                                     Icons.AutoMirrored.Outlined.MenuBook,
-                                                    stringResource(com.webtoapp.R.string.community_post_type_tutorial),
+                                                    AppStringsProvider.current().communityPostTypeTutorial,
                                                     Color(0xFF4CAF50)
                                                 )
                                                 "question" -> Triple(
                                                     Icons.AutoMirrored.Outlined.HelpOutline,
-                                                    stringResource(com.webtoapp.R.string.community_post_type_question),
+                                                    AppStringsProvider.current().communityPostTypeQuestion,
                                                     Color(0xFFFF9800)
                                                 )
                                                 else -> Triple(
                                                     Icons.Outlined.ChatBubble,
-                                                    stringResource(com.webtoapp.R.string.community_post_type_update),
+                                                    AppStringsProvider.current().communityPostTypeUpdate,
                                                     Color(0xFF9E9E9E)
                                                 )
                                             }
@@ -527,9 +527,9 @@ fun PostDetailScreen(
                                             if (p.postType == "tutorial" && p.difficulty != null) {
                                                 Spacer(Modifier.width(8.dp))
                                                 val (diffLabel, diffColor) = when (p.difficulty) {
-                                                    "beginner" -> stringResource(com.webtoapp.R.string.community_difficulty_beginner) to Color(0xFF4CAF50)
-                                                    "intermediate" -> stringResource(com.webtoapp.R.string.community_difficulty_intermediate) to Color(0xFFFF9800)
-                                                    "advanced" -> stringResource(com.webtoapp.R.string.community_difficulty_advanced) to Color(0xFFE91E63)
+                                                    "beginner" -> AppStringsProvider.current().communityDifficultyBeginner to Color(0xFF4CAF50)
+                                                    "intermediate" -> AppStringsProvider.current().communityDifficultyIntermediate to Color(0xFFFF9800)
+                                                    "advanced" -> AppStringsProvider.current().communityDifficultyAdvanced to Color(0xFFE91E63)
                                                     else -> p.difficulty to Color(0xFF9E9E9E)
                                                 }
                                                 Surface(shape = RoundedCornerShape(6.dp), color = diffColor.copy(alpha = 0.1f)) {
@@ -549,7 +549,7 @@ fun PostDetailScreen(
                                                         Icon(Icons.Filled.CheckCircle, null, Modifier.size(12.dp), tint = Color(0xFF4CAF50))
                                                         Spacer(Modifier.width(3.dp))
                                                         Text(
-                                                            stringResource(com.webtoapp.R.string.community_resolved),
+                                                            AppStringsProvider.current().communityResolved,
                                                             fontSize = 11.sp,
                                                             fontWeight = FontWeight.Bold,
                                                             color = Color(0xFF4CAF50)
@@ -606,20 +606,20 @@ fun PostDetailScreen(
                                                     Spacer(Modifier.width(12.dp))
                                                     Column(Modifier.weight(1f)) {
                                                         Text(
-                                                            p.appName ?: stringResource(com.webtoapp.R.string.community_work_default),
+                                                            p.appName ?: AppStringsProvider.current().communityWorkDefault,
                                                             fontWeight = FontWeight.Bold, fontSize = 17.sp
                                                         )
                                                         if (p.sourceType != null) {
                                                             val sourceLabel = when (p.sourceType) {
-                                                                "website" -> stringResource(com.webtoapp.R.string.community_source_website)
-                                                                "html" -> stringResource(com.webtoapp.R.string.community_source_html)
-                                                                "media" -> stringResource(com.webtoapp.R.string.community_source_media)
-                                                                "frontend" -> stringResource(com.webtoapp.R.string.community_source_frontend)
-                                                                "server" -> stringResource(com.webtoapp.R.string.community_source_server)
+                                                                "website" -> AppStringsProvider.current().communitySourceWebsite
+                                                                "html" -> AppStringsProvider.current().communitySourceHtml
+                                                                "media" -> AppStringsProvider.current().communitySourceMedia
+                                                                "frontend" -> AppStringsProvider.current().communitySourceFrontend
+                                                                "server" -> AppStringsProvider.current().communitySourceServer
                                                                 else -> p.sourceType
                                                             }
                                                             Text(
-                                                                stringResource(com.webtoapp.R.string.community_source_format, sourceLabel),
+                                                                AppStringsProvider.current().communitySourceFormat.format(sourceLabel),
                                                                 fontSize = 12.sp,
                                                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                                                             )
@@ -630,7 +630,7 @@ fun PostDetailScreen(
                                                 if (p.hasRecipe) {
                                                     Spacer(Modifier.height(12.dp))
                                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        val recipeImportedMsg = stringResource(com.webtoapp.R.string.community_recipe_imported)
+                                                        val recipeImportedMsg = AppStringsProvider.current().communityRecipeImported
                                                         Button(
                                                             onClick = {
                                                                 scope.launch {
@@ -652,7 +652,7 @@ fun PostDetailScreen(
                                                             Icon(Icons.Filled.Download, null, Modifier.size(16.dp))
                                                             Spacer(Modifier.width(6.dp))
                                                             Text(
-                                                                stringResource(com.webtoapp.R.string.community_import_recipe_one_tap),
+                                                                AppStringsProvider.current().communityImportRecipeOneTap,
                                                                 fontWeight = FontWeight.Bold,
                                                                 fontSize = 13.sp
                                                             )
@@ -660,10 +660,7 @@ fun PostDetailScreen(
                                                         if (p.recipeImportCount > 0) {
                                                             Spacer(Modifier.width(10.dp))
                                                             Text(
-                                                                stringResource(
-                                                                    com.webtoapp.R.string.community_import_count,
-                                                                    p.recipeImportCount
-                                                                ),
+                                                                AppStringsProvider.current().communityImportCount.format(p.recipeImportCount),
                                                                 fontSize = 12.sp, fontWeight = FontWeight.Medium,
                                                                 color = Color(0xFF6C5CE7).copy(alpha = 0.7f)
                                                             )
@@ -879,7 +876,7 @@ fun PostDetailScreen(
                                     if (p.postType == "showcase" && p.hasRecipe) {
                                         StatPill(
                                             "${p.recipeImportCount}",
-                                            stringResource(com.webtoapp.R.string.community_import)
+                                            AppStringsProvider.current().communityImport
                                         )
                                     }
                                 }

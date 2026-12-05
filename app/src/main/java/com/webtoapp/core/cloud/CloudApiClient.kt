@@ -9,6 +9,7 @@ import com.webtoapp.core.cloud.api.NotificationApi
 import com.webtoapp.core.cloud.api.ProjectApi
 import com.webtoapp.core.cloud.internal.CloudApiSupport
 import com.webtoapp.core.cloud.internal.CloudJsonParser
+import com.webtoapp.core.shell.EndpointVault
 import com.webtoapp.core.auth.AuthResult
 import com.webtoapp.core.auth.TokenManager
 import com.webtoapp.core.logging.AppLogger
@@ -33,7 +34,8 @@ import java.util.concurrent.TimeUnit
 class CloudApiClient(private val tokenManager: TokenManager, context: android.content.Context? = null) {
 
     companion object {
-        const val BASE_URL = "https://api-server-production-61044307.up.railway.app"
+        @JvmField
+        val BASE_URL: String = EndpointVault.apiBaseUrl()
         private const val TAG = "CloudApiClient"
     }
 

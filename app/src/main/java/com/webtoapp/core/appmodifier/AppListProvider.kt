@@ -10,35 +10,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/**
- * Note: brief English comment.
- * Note: brief English comment.
- */
 class AppListProvider(private val context: Context) {
 
     private val packageManager: PackageManager = context.packageManager
 
-    /**
-     * Note: brief English comment.
-     * Note: brief English comment.
-     * Note: brief English comment.
-     * Note: brief English comment.
-     */
     suspend fun getInstalledApps(
         filter: AppFilterType = AppFilterType.USER,
         searchQuery: String = ""
     ): List<InstalledAppInfo> = withContext(Dispatchers.IO) {
-        // Since Android 11 package visibility restrictions, avoid relying on
-        // QUERY_ALL_PACKAGES and only enumerate launchable apps.
-        val packageNames = getLaunchablePackageNames()
-        val packages = packageNames.mapNotNull { packageName ->
-            getPackageInfoSafely(packageName)
-        }
+
+        val packages = getVisiblePackages()
 
         packages
             .mapNotNull { packageInfo -> packageInfo.toInstalledAppInfo() }
             .filter { app ->
-                // Note: brief English comment.
+
                 when (filter) {
                     AppFilterType.ALL -> true
                     AppFilterType.USER -> !app.isSystemApp
@@ -46,7 +32,7 @@ class AppListProvider(private val context: Context) {
                 }
             }
             .filter { app ->
-                // Note: brief English comment.
+
                 if (searchQuery.isBlank()) {
                     true
                 } else {
@@ -57,19 +43,13 @@ class AppListProvider(private val context: Context) {
             .sortedBy { it.appName.lowercase() }
     }
 
-    /**
-     * Note: brief English comment.
-     */
     suspend fun getAppInfo(packageName: String): InstalledAppInfo? = withContext(Dispatchers.IO) {
         getPackageInfoSafely(packageName)?.toInstalledAppInfo()
     }
 
-    /**
-     * Note: brief English comment.
-     */
     private fun PackageInfo.toInstalledAppInfo(): InstalledAppInfo? {
         val appInfo = applicationInfo ?: return null
-        
+
         val appName = try {
             packageManager.getApplicationLabel(appInfo).toString()
         } catch (e: Exception) {
@@ -83,7 +63,7 @@ class AppListProvider(private val context: Context) {
         }
 
         val isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-        
+
         val apkPath = appInfo.sourceDir
         val apkSize = try {
             File(apkPath).length()
@@ -108,20 +88,15 @@ class AppListProvider(private val context: Context) {
             isSystemApp = isSystemApp,
             installedTime = firstInstallTime,
             updatedTime = lastUpdateTime,
-            apkSize = apkSize
+            apkSize = apkSize,
+            hasSplitApks = !appInfo.splitSourceDirs.isNullOrEmpty()
         )
     }
 
-    /**
-     * Note: brief English comment.
-     */
     fun isAppInstalled(packageName: String): Boolean {
         return getPackageInfoSafely(packageName) != null
     }
 
-    /**
-     * Note: brief English comment.
-     */
     suspend fun getAppCount(filter: AppFilterType = AppFilterType.USER): Int {
         return getInstalledApps(filter).size
     }
@@ -139,7 +114,25 @@ class AppListProvider(private val context: Context) {
         }
     }
 
-    private fun getLaunchablePackageNames(): Set<String> {
+    private fun getVisiblePackages(): List<PackageInfo> {
+        val byName = mutableMapOf<String, PackageInfo>()
+        runCatching {
+            val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getInstalledPackages(PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getInstalledPackages(0)
+            }
+            installed.forEach { byName[it.packageName] = it }
+        }
+        launcherPackageNames()
+            .filter { it !in byName }
+            .forEach { name -> getPackageInfoSafely(name)?.let { byName[name] = it } }
+        getPackageInfoSafely(context.packageName)?.let { byName.putIfAbsent(context.packageName, it) }
+        return byName.values.toList()
+    }
+
+    private fun launcherPackageNames(): Set<String> {
         val intent = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
         }
@@ -155,6 +148,5 @@ class AppListProvider(private val context: Context) {
         return resolves
             .mapNotNull { it.activityInfo?.packageName }
             .toMutableSet()
-            .apply { add(context.packageName) }
     }
 }

@@ -1,253 +1,288 @@
 # WebToApp ProGuard Rules
-# Optimize APK size while preserving full application functionality
+#
+# 策略：启用代码收缩（移除未使用代码）+ 资源压缩（移除未使用资源），
+# 禁用混淆与激进优化。这是经过线上事故反复验证后的"稳定优先"配置，
+# 减包体积仍能保留 30%+ 收益，但完全避免反射/泛型/ServiceLoader/JNI 类陷阱。
+#
+# 收益与权衡：
+#   - shrink:    保留，移除未使用类/方法（约 25% 体积削减）
+#   - obfuscate: 关闭（开源项目无意义，反而引入 Gson/Koin/反射 bug）
+#   - optimize:  关闭部分激进优化（保留默认收缩，避免内联引发的 NPE）
+#
+# 出问题时排查方法：
+#   1. ./gradlew :app:assembleRelease -PandroidProguardPrintUsage=true
+#      会在 build/outputs/mapping/release/usage.txt 写出被 R8 删除的所有内容
+#   2. ./gradlew :app:assembleRelease -PandroidProguardPrintSeeds=true
+#      会写出被显式 keep 的所有内容
+#   3. 把崩溃栈对照 build/outputs/mapping/release/mapping.txt 反推
 
-# ===== Keep Data Model Classes (Required for Gson Serialization) =====
--keep class com.webtoapp.data.model.** { *; }
--keep class com.webtoapp.core.shell.** { *; }
--keep class com.webtoapp.ui.data.** { *; }
+-dontobfuscate
 
-# Keep data model class constructors (Required for Gson deserialization)
-# Note: Do NOT blanket-keep all constructors — it defeats R8 optimization.
--keepclassmembers class com.webtoapp.data.model.** {
-    <init>(...);
-}
--keepclassmembers class com.webtoapp.core.shell.** {
-    <init>(...);
-}
--keepclassmembers class com.webtoapp.core.isolation.** {
-    <init>(...);
-}
--keepclassmembers class com.webtoapp.core.forcedrun.ForcedRunConfig {
-    <init>(...);
-}
--keepclassmembers class com.webtoapp.core.blacktech.BlackTechConfig {
-    <init>(...);
-}
--keepclassmembers class com.webtoapp.core.disguise.DisguiseConfig {
-    <init>(...);
-}
+# 关掉一组容易破坏反射 / Compose / 协程语义的优化模式
+# 这些是 R8 历史上反复出现 bug 的优化通道，关掉它们体积代价可忽略
+-optimizations !class/merging/*,!field/*,!method/marking/static,!method/inlining/*,!code/allocation/variable
+-optimizationpasses 1
 
-# ===== Room Database =====
--keep class * extends androidx.room.RoomDatabase
--keep @androidx.room.Entity class *
--keep @androidx.room.Dao class *
--keepclassmembers class * {
-    @androidx.room.* <methods>;
-}
-
-# ===== Kotlin =====
-# Note: Do NOT blanket-keep kotlin.** — it defeats R8 optimization.
-# Only keep what's actually needed for reflection/serialization.
--keep class kotlin.Metadata { *; }
--keepclassmembers class **$WhenMappings {
-    <fields>;
-}
--keepclassmembers class kotlin.Lazy {
-    public <methods>;
-}
--dontwarn kotlin.**
-
-# Kotlin Coroutines — MUST keep Android Main dispatcher (loaded via ServiceLoader reflection)
-# Without these rules, R8 strips AndroidDispatcherFactory -> Dispatchers.Main crashes at runtime
--keep class kotlinx.coroutines.android.AndroidDispatcherFactory { *; }
--keep class kotlinx.coroutines.android.AndroidExceptionPreHandler { *; }
--keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
--keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
--keepclassmembernames class kotlinx.** {
-    volatile <fields>;
-}
-# Keep ServiceLoader service configuration files
--keep class kotlinx.coroutines.CoroutineExceptionHandler
--keep class kotlinx.coroutines.internal.MainDispatcherFactory
-
-# ===== Gson Serialization =====
+# ============================================================
+# 调试 / 崩溃堆栈可读
+# ============================================================
+-keepattributes SourceFile,LineNumberTable
 -keepattributes Signature
+-keepattributes Exceptions
 -keepattributes *Annotation*
 -keepattributes EnclosingMethod
-# Note: Gson ships its own consumer ProGuard rules.
-# Only keep classes used via reflection that aren't covered by consumer rules.
--keep class sun.misc.Unsafe { *; }
--keep class * implements com.google.gson.TypeAdapterFactory
--keep class * implements com.google.gson.JsonSerializer
--keep class * implements com.google.gson.JsonDeserializer
-# Keep all fields annotated with @SerializedName (Gson deserialization)
--keepclassmembers,allowobfuscation class * {
-    @com.google.gson.annotations.SerializedName <fields>;
-}
-# Keep Gson-deserialized classes outside main data model packages
--keep class com.webtoapp.core.isolation.** { *; }
--keep class com.webtoapp.core.stats.** { *; }
--keep class com.webtoapp.core.extension.agent.GeneratedModuleData { *; }
--keep enum com.webtoapp.core.extension.ModuleRunMode { *; }
--keep enum com.webtoapp.core.extension.ModuleUiType { *; }
--keep enum com.webtoapp.core.extension.ModuleCategory { *; }
--keep enum com.webtoapp.core.extension.ModuleSourceType { *; }
-
-# ===== OkHttp =====
-# Note: OkHttp and Okio ship their own consumer ProGuard rules.
-# Only suppress warnings; blanket -keep is unnecessary and inflates APK.
--dontwarn okhttp3.**
--dontwarn okio.**
-
-# ===== WebView =====
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
-}
-
-# ===== Compose =====
-# Note: Compose ships its own consumer ProGuard rules.
-# Only suppress warnings; blanket -keep is unnecessary and inflates APK.
--dontwarn androidx.compose.**
-
-# ===== Crash Prevention General Rules =====
--keepattributes SourceFile,LineNumberTable
--keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations
 -keepattributes InnerClasses
+-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations
+-keepattributes RuntimeInvisibleAnnotations,RuntimeInvisibleParameterAnnotations
+-keepattributes RuntimeVisibleTypeAnnotations,RuntimeInvisibleTypeAnnotations
+-keepattributes AnnotationDefault
+-keepattributes MethodParameters
 
-# Keep Enums
+# 让崩溃栈打印 R8 重命名前的类名 / 行号
+-renamesourcefileattribute SourceFile
+
+# ============================================================
+# Android 组件 — Manifest 引用，必须保名
+# ============================================================
+-keep public class * extends android.app.Activity
+-keep public class * extends android.app.Service
+-keep public class * extends android.content.BroadcastReceiver
+-keep public class * extends android.content.ContentProvider
+-keep public class * extends android.accessibilityservice.AccessibilityService
+-keep public class * extends androidx.work.ListenableWorker
+-keep public class * extends android.app.Application
+-keep public class * extends androidx.fragment.app.Fragment
+-keep public class * extends androidx.lifecycle.ViewModel
+-keep public class * extends androidx.lifecycle.AndroidViewModel
+
+# ============================================================
+# 通用反射 — Parcelable / Serializable / enum / native
+# ============================================================
 -keepclassmembers enum * {
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
 
-# Keep Parcelable
 -keep class * implements android.os.Parcelable {
     public static final android.os.Parcelable$Creator *;
 }
 
-# Keep Serializable
 -keepclassmembers class * implements java.io.Serializable {
     static final long serialVersionUID;
-    private static final java.io.ObjectStreamField[] serialPersistentFields;
+    private static java.io.ObjectStreamField[] serialPersistentFields;
     private void writeObject(java.io.ObjectOutputStream);
     private void readObject(java.io.ObjectInputStream);
     java.lang.Object writeReplace();
     java.lang.Object readResolve();
 }
 
-# ===== R8 Optimization Strategy =====
-# Selective obfuscation: Shell mode runtime classes retain class names via -keep rules below.
-# Editor-side code (UI Screens, APK Builder, etc.) allows obfuscation to improve security and reduce size.
-# Note: If new classes are added for Shell runtime dependency, add corresponding -keep rules below.
+# JNI native 方法
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
 
-# Keep component class names referenced in AndroidManifest (Activity/Service/Receiver/Provider)
--keep public class * extends android.app.Activity
--keep public class * extends android.app.Service
--keep public class * extends android.content.BroadcastReceiver
--keep public class * extends android.content.ContentProvider
+# WebView @JavascriptInterface
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
 
-# ===== Shell Mode Runtime (Must be preserved in generated APK) =====
-# Shell Activity and UI components
--keep class com.webtoapp.ui.shell.** { *; }
+# View 的 XML inflate / setOnClick 反射回调
+-keepclassmembers class * extends android.view.View {
+    void set*(***);
+    *** get*();
+}
+-keepclassmembers class * extends android.app.Activity {
+    public void *(android.view.View);
+}
 
-# WebView engine and managers
--keep class com.webtoapp.core.webview.** { *; }
+# ============================================================
+# Kotlin
+# ============================================================
+-keep class kotlin.Metadata { *; }
+-keep class kotlin.reflect.** { *; }
+-keepclassmembers class **$WhenMappings { <fields>; }
+-keepclassmembers class kotlin.Lazy { public <methods>; }
+-keep class kotlin.jvm.internal.DefaultConstructorMarker { *; }
+-keepclassmembers class kotlin.coroutines.jvm.internal.** { *; }
+-dontwarn kotlin.**
+-dontwarn kotlinx.**
 
-# GeckoView engine
--keep class com.webtoapp.core.geckoview.** { *; }
--keep class org.mozilla.geckoview.** { *; }
--dontwarn org.mozilla.geckoview.**
+# Kotlin Coroutines — ServiceLoader 加载 Dispatchers.Main
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory
+-keepnames class kotlinx.coroutines.android.AndroidDispatcherFactory
+-keep class kotlinx.coroutines.android.AndroidDispatcherFactory { *; }
+-keep class kotlinx.coroutines.android.AndroidExceptionPreHandler { *; }
+-keep class kotlinx.coroutines.internal.MainDispatcherFactory { *; }
+-keep class kotlinx.coroutines.CoroutineExceptionHandler { *; }
+-keepclassmembers class kotlinx.coroutines.** {
+    volatile <fields>;
+}
+# Coroutines 调试 / 异常 hooks
+-keepnames class kotlinx.coroutines.flow.** { *; }
 
-# Backend runtimes (PHP, Node, Python, Go)
--keep class com.webtoapp.core.linux.** { *; }
--keep class com.webtoapp.core.wordpress.** { *; }
+# ============================================================
+# 项目自身代码 — 全部保留（开源 + 重反射）
+# ============================================================
+-keep class com.webtoapp.** { *; }
+-keepclassmembers class com.webtoapp.** { *; }
+-keep enum com.webtoapp.** { *; }
+-keep interface com.webtoapp.** { *; }
 
-# Forced run mode
--keep class com.webtoapp.core.forcedrun.** { *; }
+# data class 的合成构造器（含默认参数）— Gson 反序列化必须
+-keepclassmembers class com.webtoapp.data.model.** {
+    <init>(...);
+}
 
-# Disguise / Privacy features
--keep class com.webtoapp.core.disguise.** { *; }
--keep class com.webtoapp.core.blacktech.** { *; }
+# ============================================================
+# Room — KSP 生成的 _Impl 类已经在 com.webtoapp.** 范围内
+# ============================================================
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep @androidx.room.Entity class *
+-keep @androidx.room.Dao class *
+-keepclassmembers class * {
+    @androidx.room.* <methods>;
+}
+-dontwarn androidx.room.paging.**
 
-# Extension system (Runs extensions in Shell mode)
--keep class com.webtoapp.core.extension.** { *; }
+# ============================================================
+# Gson — 序列化 / 反序列化通过反射
+# ============================================================
+-keep class sun.misc.Unsafe { *; }
+-keep class com.google.gson.** { *; }
+-keep class * implements com.google.gson.TypeAdapter
+-keep class * implements com.google.gson.TypeAdapterFactory
+-keep class * implements com.google.gson.JsonSerializer
+-keep class * implements com.google.gson.JsonDeserializer
+-keep class * implements com.google.gson.InstanceCreator
+-keepclassmembers class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+    @com.google.gson.annotations.JsonAdapter <fields>;
+    @com.google.gson.annotations.Expose <fields>;
+}
 
-# Download management
--keep class com.webtoapp.util.DownloadNotificationManager { *; }
--keep class com.webtoapp.util.MediaSaver { *; }
--keep class com.webtoapp.util.MediaSaver$* { *; }
+# Gson TypeToken — R8 full mode 会把 `object : TypeToken<List<...>>() {}`
+# 匿名子类的 Signature 属性剥掉，运行时抛 IllegalStateException。
+# 参考: https://github.com/google/gson/blob/main/Troubleshooting.md#r8
+-keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
+-keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
 
-# Logging system
--keep class com.webtoapp.core.logging.** { *; }
-
-# i18n Strings (Referenced at runtime)
--keep class com.webtoapp.core.i18n.** { *; }
-
-# APK builder itself is not needed in Shell APK (only used by editor)
-# But ApkConfig and data classes may be serialized/referenced
--keep class com.webtoapp.core.apkbuilder.ApkConfig { *; }
-
-# Native APK optimizer - JNI reflection creates OptimizeResult objects from C layer
--keep class com.webtoapp.core.apkbuilder.NativeApkOptimizer { *; }
--keep class com.webtoapp.core.apkbuilder.NativeApkOptimizer$OptimizeResult { *; }
--keep class com.webtoapp.core.apkbuilder.NativeApkOptimizer$SizeBreakdown { *; }
-
-# ===== Third-Party Library Extra Rules =====
-# Apache Commons Compress (Used by editor, not needed in Shell mode, R8 can safely remove)
--dontwarn org.apache.commons.compress.**
--dontwarn org.tukaani.xz.**
-
-# ZXing (Used by editor)
--dontwarn com.google.zxing.**
--dontwarn com.journeyapps.**
-
-# apksig (Used by editor - V1/V2/V3 signing engine)
-# Asn1DerEncoder in apksig uses reflection (getDeclaredAnnotation/getDeclaredFields)
-# to read @Asn1Class/@Asn1Field annotations to serialize PKCS#7 SignedData structures.
-# If R8 strips these annotations and fields, signing fails:
-# "SignatureException: Failed to encode signature block"
--keep class com.android.apksig.** { *; }
--keepclassmembers class com.android.apksig.** { *; }
--dontwarn com.android.apksig.**
-
-# SnakeYAML
--dontwarn org.yaml.snakeyaml.**
-
-# Koin DI
+# ============================================================
+# Koin DI — 大量反射 + ServiceLoader
+# ============================================================
 -keep class org.koin.** { *; }
+-keepclassmembers class * {
+    public <init>(org.koin.core.scope.Scope);
+}
+-keepclassmembers class * extends org.koin.core.module.Module { *; }
 -dontwarn org.koin.**
 
-# ===== Classes Instantiated via Reflection (Koin/ViewModel/Application) =====
-# Application class
--keep class com.webtoapp.WebToAppApplication { *; }
+# ============================================================
+# OkHttp / Okio — Platform 反射检测 OS 安全栈
+# ============================================================
+-keep class okhttp3.internal.platform.** { *; }
+-keep class okhttp3.internal.publicsuffix.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
 
-# ViewModels (Created via Koin/AndroidX reflection)
--keep class * extends androidx.lifecycle.ViewModel {
-    <init>(...);
+# ============================================================
+# Coil — ServiceLoader 加载 fetcher / decoder / mapper
+# ============================================================
+-keep class coil.util.** { *; }
+-keep class coil.fetch.** { *; }
+-keep class coil.decode.** { *; }
+-keep class coil.map.** { *; }
+-dontwarn coil.**
+
+# ============================================================
+# apksig — 反射读取 @Asn1Class/@Asn1Field 注解序列化 PKCS#7
+# ============================================================
+-keep class com.android.apksig.** { *; }
+-keepclassmembers class com.android.apksig.** { *; }
+-keep @com.android.apksig.internal.asn1.Asn1Class class *
+-keepclassmembers class * {
+    @com.android.apksig.internal.asn1.Asn1Field *;
 }
--keep class * extends androidx.lifecycle.AndroidViewModel {
+-dontwarn com.android.apksig.**
+
+-keep class com.android.aapt.** { *; }
+-keepclassmembers class com.android.aapt.** { *; }
+-keep class com.android.bundle.** { *; }
+-keepclassmembers class com.android.bundle.** { *; }
+
+# ============================================================
+# GeckoView — 大量 JNI / 注解反射
+# ============================================================
+-keep class org.mozilla.geckoview.** { *; }
+-keep class org.mozilla.gecko.** { *; }
+-keepclassmembers class * extends org.mozilla.geckoview.GeckoSession$* { *; }
+-dontwarn org.mozilla.geckoview.**
+# GeckoView's bundled ExoPlayer references Checker Framework annotations.
+# Play Services used to pull those types in; the F-Droid flavor excludes GMS.
+-dontwarn org.checkerframework.**
+
+# ============================================================
+# Credentials API + GoogleId — 反射解析 ID Token
+# ============================================================
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.** { *; }
+-keep class com.google.android.gms.auth.api.identity.** { *; }
+-dontwarn androidx.credentials.**
+-dontwarn com.google.android.libraries.identity.**
+
+# ============================================================
+# DataStore Preferences
+# ============================================================
+-keep class androidx.datastore.** { *; }
+-dontwarn androidx.datastore.**
+
+# ============================================================
+# Compress / xz — ServiceLoader 加载格式
+# ============================================================
+-keep class org.apache.commons.compress.compressors.FileNameUtil { *; }
+-keep class org.apache.commons.compress.archivers.** { *; }
+-keep class org.tukaani.xz.** { *; }
+-dontwarn org.apache.commons.compress.**
+-dontwarn org.tukaani.xz.**
+-dontwarn org.brotli.dec.**
+# Names kept for the same reason as the shell: root-package repackaging makes
+# TypeDescription.<clinit> NPE (Package.getName on null) in GeckoRuntime.create.
+-keep class org.yaml.snakeyaml.** { *; }
+-dontwarn org.yaml.snakeyaml.**
+
+# ============================================================
+# Compose Runtime — 已有 consumer rules，仅压制 warn
+# ============================================================
+-dontwarn androidx.compose.**
+
+# ============================================================
+# Material / AppCompat — 已有 consumer rules，仅兜底
+# ============================================================
+-dontwarn com.google.android.material.**
+
+# Node.js JNI output bridge (R8 may rename onOutput otherwise)
+-keep class com.webtoapp.core.nodejs.NodeBridge { *; }
+-keep class com.webtoapp.core.nodejs.NodeJniOutputBridge {
     <init>(...);
+    public void onOutput(java.lang.String, boolean);
 }
 
-# Singletons and factories registered in Koin modules
--keep class com.webtoapp.data.database.AppDatabase { *; }
--keep class com.webtoapp.data.repository.** { *; }
--keep class com.webtoapp.core.usecase.** { *; }
--keep class com.webtoapp.core.activation.ActivationManager { *; }
--keep class com.webtoapp.core.announcement.AnnouncementManager { *; }
--keep class com.webtoapp.core.adblock.AdBlocker { *; }
--keep class com.webtoapp.core.shell.ShellModeManager { *; }
--keep class com.webtoapp.core.crypto.KeyManager { *; }
--keep class com.webtoapp.core.crypto.NativeCrypto { *; }
--keep class com.webtoapp.core.crypto.NativeCryptoOptimized { *; }
--keep class com.webtoapp.core.perf.NativePerfEngine { *; }
--keep class com.webtoapp.core.perf.NativeSysOptimizer { *; }
--keep class com.webtoapp.core.perf.SystemPerfOptimizer { *; }
--keep class com.webtoapp.core.perf.SystemPerfOptimizer$SystemProfile { *; }
--keep class com.webtoapp.core.kernel.BrowserKernel { *; }
--keep class com.webtoapp.core.extension.ExtensionManager { *; }
--keep class com.webtoapp.core.stats.** { *; }
--keep class com.webtoapp.core.batch.BatchImportService { *; }
--keep class com.webtoapp.di.** { *; }
+# Firebase / FCM
+-keep class com.google.firebase.** { *; }
+-keep class com.google.android.gms.** { *; }
+-dontwarn com.google.firebase.**
+-dontwarn com.google.android.gms.**
 
-# DAO Interfaces (Room generates implementation classes)
--keep class * extends androidx.room.RoomDatabase { *; }
--keep interface com.webtoapp.data.dao.** { *; }
-
-# UI Preview Activities
--keep class com.webtoapp.ui.codepreview.** { *; }
-
-# Billing and Ads Managers
--keep class com.webtoapp.core.billing.** { *; }
--keep class com.webtoapp.core.ads.** { *; }
--keep class com.webtoapp.core.auth.** { *; }
+# ============================================================
+# Cronet (forced HTTP/3 upstream)
+# ============================================================
+# Cronet's native code reaches its Java classes via JNI and ServiceLoader
+# (org.chromium.net.impl.** / org.chromium.base.**); R8 must not rename or
+# strip them. The AAR ships consumer rules, this is the belt-and-braces copy.
+-keep class org.chromium.net.** { *; }
+-keep class org.chromium.base.** { *; }
+-keep class org.chromium.components.** { *; }
+-dontwarn org.chromium.**
+-keepdirectories META-INF/services/**

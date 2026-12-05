@@ -12,10 +12,4 @@ data class WebViewScreenDependencies(
     val announcement: AnnouncementManager,
     val adBlocker: AdBlocker,
     val localHttpServer: LocalHttpServer,
-    val adManager: com.webtoapp.core.ads.AdManager,
 )
-
-
-
-
-

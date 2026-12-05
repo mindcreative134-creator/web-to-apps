@@ -405,3 +405,295 @@ def list_app_reviews(
         })
 
     return ApiResponse(data={"reviews": formatted, "page": page, "size": size})
+
+
+# ── App Owner Management Endpoints (Activation, Announcements, Updates, Analytics) ──
+
+def _require_app_owner(db: Session, app_id: int, user: User) -> StoreModule:
+    app_obj = db.query(StoreModule).filter(StoreModule.id == app_id).first()
+    if not app_obj:
+        raise HTTPException(status_code=404, detail="App not found")
+    if app_obj.author_id != user.id and not user.is_admin:
+        raise HTTPException(status_code=403, detail="Permission denied")
+    return app_obj
+
+
+class CreateAppCodesRequest(BaseModel):
+    codes: List[str]
+    max_uses: int = 1
+
+
+class UpdateActivationSettingsRequest(BaseModel):
+    enabled: bool = False
+    device_binding_enabled: bool = False
+    max_devices_per_code: int = 1
+
+
+class CreateAppAnnouncementRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=200)
+    content: str = Field(..., min_length=1)
+    type: str = "info"
+    is_pinned: bool = False
+
+
+class PushAppUpdateRequest(BaseModel):
+    version_name: str
+    version_code: int
+    title: str = ""
+    content: str = ""
+    source_app_id: Optional[int] = None
+    is_force_update: bool = False
+    min_version_code: int = 0
+    template_id: str = "simple"
+
+
+@router.get("/apps/{app_id}/activation", response_model=ApiResponse)
+def get_app_activation(
+    app_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.models.community import StoreAppActivationCode, StoreAppActivationConfig
+    _require_app_owner(db, app_id, current_user)
+    cfg = db.query(StoreAppActivationConfig).filter(StoreAppActivationConfig.app_id == app_id).first()
+    codes = (
+        db.query(StoreAppActivationCode)
+        .filter(StoreAppActivationCode.app_id == app_id)
+        .order_by(desc(StoreAppActivationCode.created_at))
+        .all()
+    )
+    used_cnt = sum(1 for c in codes if c.is_used)
+    return ApiResponse(data={
+        "enabled": bool(cfg.enabled) if cfg else False,
+        "device_binding_enabled": bool(cfg.device_binding_enabled) if cfg else False,
+        "max_devices_per_code": cfg.max_devices_per_code if cfg else 1,
+        "total_codes": len(codes),
+        "used_codes": used_cnt,
+        "codes": [
+            {
+                "id": c.id,
+                "code": c.code,
+                "is_used": bool(c.is_used),
+                "used_by_device_id": c.used_by_device_id,
+                "used_by_user_id": c.used_by_user_id,
+                "used_at": c.used_at.isoformat() if c.used_at else None,
+                "created_at": c.created_at.isoformat() if c.created_at else None,
+                "expires_at": c.expires_at.isoformat() if c.expires_at else None,
+                "max_uses": c.max_uses or 1,
+                "current_uses": c.current_uses or 0,
+            }
+            for c in codes
+        ],
+    })
+
+
+@router.post("/apps/{app_id}/activation/codes", response_model=ApiResponse)
+def create_app_activation_codes(
+    app_id: int,
+    payload: CreateAppCodesRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.models.community import StoreAppActivationCode
+    _require_app_owner(db, app_id, current_user)
+    created = []
+    for raw in payload.codes:
+        c = raw.strip()
+        if not c:
+            continue
+        row = StoreAppActivationCode(app_id=app_id, code=c, max_uses=payload.max_uses)
+        db.add(row)
+        created.append(row)
+    db.commit()
+    for row in created:
+        db.refresh(row)
+    return ApiResponse(data=[{"id": r.id, "code": r.code} for r in created])
+
+
+@router.delete("/apps/{app_id}/activation/codes/{code_id}", response_model=ApiResponse)
+def delete_app_activation_code(
+    app_id: int,
+    code_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.models.community import StoreAppActivationCode
+    _require_app_owner(db, app_id, current_user)
+    db.query(StoreAppActivationCode).filter(
+        StoreAppActivationCode.id == code_id,
+        StoreAppActivationCode.app_id == app_id,
+    ).delete()
+    db.commit()
+    return ApiResponse(message="Code deleted")
+
+
+@router.put("/apps/{app_id}/activation/settings", response_model=ApiResponse)
+def update_app_activation_settings(
+    app_id: int,
+    payload: UpdateActivationSettingsRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.models.community import StoreAppActivationConfig
+    _require_app_owner(db, app_id, current_user)
+    cfg = db.query(StoreAppActivationConfig).filter(StoreAppActivationConfig.app_id == app_id).first()
+    if not cfg:
+        cfg = StoreAppActivationConfig(app_id=app_id)
+        db.add(cfg)
+    cfg.enabled = payload.enabled
+    cfg.device_binding_enabled = payload.device_binding_enabled
+    cfg.max_devices_per_code = payload.max_devices_per_code
+    db.commit()
+    return ApiResponse(message="Activation settings updated")
+
+
+@router.get("/apps/{app_id}/announcements", response_model=ApiResponse)
+def list_store_app_announcements(
+    app_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.models.community import StoreAppAnnouncement
+    _require_app_owner(db, app_id, current_user)
+    items = (
+        db.query(StoreAppAnnouncement)
+        .filter(StoreAppAnnouncement.app_id == app_id)
+        .order_by(desc(StoreAppAnnouncement.is_pinned), desc(StoreAppAnnouncement.created_at))
+        .all()
+    )
+    return ApiResponse(data=[
+        {
+            "id": a.id,
+            "title": a.title,
+            "content": a.content,
+            "type": a.type,
+            "is_active": bool(a.is_active),
+            "is_pinned": bool(a.is_pinned),
+            "created_at": a.created_at.isoformat() if a.created_at else None,
+            "expires_at": a.expires_at.isoformat() if a.expires_at else None,
+            "view_count": a.view_count or 0,
+        }
+        for a in items
+    ])
+
+
+@router.post("/apps/{app_id}/announcements", response_model=ApiResponse)
+def create_store_app_announcement(
+    app_id: int,
+    payload: CreateAppAnnouncementRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.models.community import StoreAppAnnouncement
+    _require_app_owner(db, app_id, current_user)
+    ann = StoreAppAnnouncement(
+        app_id=app_id,
+        title=payload.title.strip(),
+        content=payload.content.strip(),
+        type=payload.type,
+        is_pinned=payload.is_pinned,
+    )
+    db.add(ann)
+    db.commit()
+    db.refresh(ann)
+    return ApiResponse(data={"id": ann.id, "title": ann.title, "content": ann.content})
+
+
+@router.delete("/apps/{app_id}/announcements/{announcement_id}", response_model=ApiResponse)
+def delete_store_app_announcement(
+    app_id: int,
+    announcement_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.models.community import StoreAppAnnouncement
+    _require_app_owner(db, app_id, current_user)
+    db.query(StoreAppAnnouncement).filter(
+        StoreAppAnnouncement.id == announcement_id,
+        StoreAppAnnouncement.app_id == app_id,
+    ).delete()
+    db.commit()
+    return ApiResponse(message="Announcement deleted")
+
+
+@router.get("/apps/{app_id}/update-config", response_model=ApiResponse)
+def get_store_app_update_config(
+    app_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.models.community import StoreAppUpdateConfig
+    _require_app_owner(db, app_id, current_user)
+    cfg = db.query(StoreAppUpdateConfig).filter(StoreAppUpdateConfig.app_id == app_id).first()
+    if not cfg:
+        return ApiResponse(data={
+            "id": 0,
+            "latest_version_name": "",
+            "latest_version_code": 0,
+            "update_title": "",
+            "update_content": "",
+            "apk_url": None,
+            "is_force_update": False,
+            "min_version_code": 0,
+            "template_id": "simple",
+            "is_active": False,
+        })
+    return ApiResponse(data={
+        "id": cfg.id,
+        "latest_version_name": cfg.latest_version_name,
+        "latest_version_code": cfg.latest_version_code,
+        "update_title": cfg.update_title,
+        "update_content": cfg.update_content,
+        "apk_url": cfg.apk_url,
+        "is_force_update": bool(cfg.is_force_update),
+        "min_version_code": cfg.min_version_code,
+        "template_id": cfg.template_id,
+        "is_active": bool(cfg.is_active),
+    })
+
+
+@router.post("/apps/{app_id}/update-config", response_model=ApiResponse)
+def push_store_app_update_config(
+    app_id: int,
+    payload: PushAppUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.models.community import StoreAppUpdateConfig
+    _require_app_owner(db, app_id, current_user)
+    cfg = db.query(StoreAppUpdateConfig).filter(StoreAppUpdateConfig.app_id == app_id).first()
+    if not cfg:
+        cfg = StoreAppUpdateConfig(app_id=app_id)
+        db.add(cfg)
+    cfg.latest_version_name = payload.version_name
+    cfg.latest_version_code = payload.version_code
+    cfg.update_title = payload.title
+    cfg.update_content = payload.content
+    cfg.is_force_update = payload.is_force_update
+    cfg.min_version_code = payload.min_version_code
+    cfg.template_id = payload.template_id
+    cfg.is_active = True
+    db.commit()
+    return ApiResponse(message="Update configuration saved")
+
+
+@router.get("/apps/{app_id}/users", response_model=ApiResponse)
+def get_store_app_users(
+    app_id: int,
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=200),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_app_owner(db, app_id, current_user)
+    return ApiResponse(data=[])
+
+
+@router.get("/apps/{app_id}/users/geo", response_model=ApiResponse)
+def get_store_app_users_geo(
+    app_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_app_owner(db, app_id, current_user)
+    return ApiResponse(data=[])

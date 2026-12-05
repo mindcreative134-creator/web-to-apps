@@ -364,9 +364,9 @@ internal fun DownloadedAppCard(
                                 val hours = mins / 60
                                 val days = hours / 24
                                 append(when {
-                                    days > 0 -> "\${days} " + AppStringsProvider.current().daysAgo
-                                    hours > 0 -> "\${hours} " + AppStringsProvider.current().hoursAgo
-                                    mins > 1 -> "\${mins} " + AppStringsProvider.current().minutesAgo
+                                    days > 0 -> "${days} " + AppStringsProvider.current().daysAgo
+                                    hours > 0 -> "${hours} " + AppStringsProvider.current().hoursAgo
+                                    mins > 1 -> "${mins} " + AppStringsProvider.current().minutesAgo
                                     else -> AppStringsProvider.current().justNow
                                 })
                             },

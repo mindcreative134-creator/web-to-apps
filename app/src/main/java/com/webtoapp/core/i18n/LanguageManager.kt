@@ -3,116 +3,109 @@ package com.webtoapp.core.i18n
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import com.webtoapp.core.host.previewPreferences
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import java.util.Locale
 
-private val Context.languageDataStore by preferencesDataStore(name = "language_settings")
+enum class AppLanguage(
+    val code: String,
+    val displayName: String,
+    val nativeName: String,
+    val locale: Locale,
+    val isRtl: Boolean = false,
+    val translationInProgress: Boolean = false
+) {
+    CHINESE("zh", "Chinese", "中文", Locale.CHINESE),
+    ENGLISH("en", "English", "English", Locale.ENGLISH),
+    ARABIC("ar", "Arabic", "العربية", Locale("ar"), isRtl = true),
+    PORTUGUESE("pt", "Portuguese", "Português", Locale("pt")),
+    SPANISH("es", "Spanish", "Español", Locale("es")),
+    FRENCH("fr", "French", "Français", Locale("fr")),
+    GERMAN("de", "German", "Deutsch", Locale("de")),
+    RUSSIAN("ru", "Russian", "Русский", Locale("ru")),
+    JAPANESE("ja", "Japanese", "日本語", Locale.JAPANESE),
+    KOREAN("ko", "Korean", "한국어", Locale.KOREAN),
+    HINDI("hi", "Hindi", "हिन्दी", Locale("hi"));
 
-/**
- * Note.
- * Note.
- */
+    companion object {
+        fun fromCode(code: String): AppLanguage {
+            return entries.find { it.code == code } ?: CHINESE
+        }
+    }
+}
+
+private val Context.languageDataStore by previewPreferences(name = "language_settings")
+
 @SuppressLint("StaticFieldLeak")
 class LanguageManager(private val context: Context) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val _currentLanguageState = MutableStateFlow(AppLanguage.fromCode(getSystemLanguageCode()))
-    private val storedLanguageFlow: Flow<AppLanguage> = context.languageDataStore.data.map { prefs ->
-        val code = prefs[LANGUAGE_KEY] ?: getSystemLanguageCode()
-        AppLanguage.fromCode(code)
-    }
-    
+
     companion object {
         private val LANGUAGE_KEY = stringPreferencesKey("app_language")
         private val LANGUAGE_SELECTED_KEY = stringPreferencesKey("language_selected")
-    }
 
-    init {
-        scope.launch {
-            storedLanguageFlow.collect { language ->
-                _currentLanguageState.value = language
+        @Volatile
+        private var instance: LanguageManager? = null
+
+        fun getInstance(context: Context): LanguageManager {
+            return instance ?: synchronized(this) {
+                instance ?: LanguageManager(context.applicationContext).also { instance = it }
             }
         }
     }
-    
-    /**
-     * Flow.
-     */
-    val currentLanguageFlow: StateFlow<AppLanguage> = _currentLanguageState
-    val currentLanguage: AppLanguage get() = _currentLanguageState.value
-    
-    /**
-     * Note.
-     */
+
+    val currentLanguageFlow: Flow<AppLanguage> = context.languageDataStore.data.map { prefs ->
+        prefs.readLanguage()
+    }
+
+    val selectedLanguageFlow: Flow<AppLanguage?> = context.languageDataStore.data.map { prefs ->
+        if (prefs[LANGUAGE_SELECTED_KEY] == "true") prefs.readLanguage() else null
+    }.distinctUntilChanged()
+
+    private fun Preferences.readLanguage(): AppLanguage =
+        AppLanguage.fromCode(this[LANGUAGE_KEY] ?: getSystemLanguageCode())
+
     private fun getSystemLanguageCode(): String {
         val systemLocale = Locale.getDefault()
-        return when {
-            systemLocale.language == "hi" -> "hi"
+        return when (systemLocale.language) {
+            "zh" -> "zh"
+            "ar" -> "ar"
+            "pt" -> "pt"
+            "es" -> "es"
+            "fr" -> "fr"
+            "de" -> "de"
+            "ru" -> "ru"
+            "ja" -> "ja"
+            "ko" -> "ko"
+            "hi" -> "hi"
             else -> "en"
         }
     }
-    
-    /**
-     * Note.
-     */
-    val hasSelectedLanguageFlow: Flow<Boolean> = context.languageDataStore.data.map { prefs ->
-        prefs[LANGUAGE_SELECTED_KEY] == "true"
-    }
-    
-    /**
-     * Note.
-     */
-    suspend fun hasSelectedLanguage(): Boolean {
-        return hasSelectedLanguageFlow.first()
-    }
-    
-    /**
-     * Note.
-     */
+
     suspend fun setLanguage(language: AppLanguage) {
         context.languageDataStore.edit { prefs ->
             prefs[LANGUAGE_KEY] = language.code
             prefs[LANGUAGE_SELECTED_KEY] = "true"
         }
-        _currentLanguageState.value = language
     }
-    
-    /**
-     * Note.
-     */
+
     suspend fun getCurrentLanguage(): AppLanguage {
-        return storedLanguageFlow.first()
+        return currentLanguageFlow.first()
     }
-    
-    /**
-     * Context.
-     */
+
     fun applyLanguage(context: Context, language: AppLanguage): Context {
         val locale = language.locale
         Locale.setDefault(locale)
-        
+
         val config = Configuration(context.resources.configuration)
         config.setLocale(locale)
         config.setLayoutDirection(locale)
-        
+
         return context.createConfigurationContext(config)
-    }
-    
-    /**
-     * AI.
-     */
-    fun getPromptManager(): AiPromptManager {
-        return AiPromptManager
     }
 }

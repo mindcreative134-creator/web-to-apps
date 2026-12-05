@@ -55,46 +55,36 @@ class WebAppModelTest {
     }
 
     @Test
-    fun `getAllActivationCodes merges new and legacy codes`() {
+    fun `getAllActivationCodes returns activation code list`() {
         val webApp = WebApp(
             name = "Demo",
             url = "https://example.com",
             activationCodeList = listOf(
                 ActivationCode(code = "NEW", type = ActivationCodeType.PERMANENT)
-            ),
-            activationCodes = listOf(
-                "OLD",
-                """{"code":"JSON","type":"USAGE_LIMITED","usageLimit":3}"""
             )
         )
 
         val allCodes = webApp.getAllActivationCodes()
 
-        assertThat(allCodes.map { it.code }).containsExactly("NEW", "OLD", "JSON").inOrder()
-        assertThat(allCodes.first { it.code == "OLD" }.type).isEqualTo(ActivationCodeType.PERMANENT)
-        assertThat(allCodes.first { it.code == "JSON" }.type).isEqualTo(ActivationCodeType.USAGE_LIMITED)
+        assertThat(allCodes.map { it.code }).containsExactly("NEW")
+        assertThat(allCodes.first().type).isEqualTo(ActivationCodeType.PERMANENT)
     }
 
     @Test
-    fun `getActivationCodeStrings exports new json and legacy non-json only`() {
+    fun `getActivationCodeStrings serializes activation code list`() {
         val webApp = WebApp(
             name = "Demo",
             url = "https://example.com",
             activationCodeList = listOf(
-                ActivationCode(code = "NEW", type = ActivationCodeType.DEVICE_BOUND)
-            ),
-            activationCodes = listOf(
-                "OLD",
-                """{"code":"SHOULD_SKIP"}"""
+                ActivationCode(code = "NEW", type = ActivationCodeType.COMBINED)
             )
         )
 
         val exported = webApp.getActivationCodeStrings()
 
-        assertThat(exported).hasSize(2)
-        assertThat(exported.any { it.contains("\"code\":\"NEW\"") }).isTrue()
-        assertThat(exported).contains("OLD")
-        assertThat(exported.any { it.contains("SHOULD_SKIP") }).isFalse()
+        assertThat(exported).hasSize(1)
+        assertThat(exported.single()).contains("\"code\":\"NEW\"")
+        assertThat(exported.single()).doesNotContain("SHOULD_SKIP")
     }
 
     @Test
@@ -107,28 +97,14 @@ class WebAppModelTest {
     fun `apk encryption config maps to crypto config correctly`() {
         val config = ApkEncryptionConfig(
             enabled = true,
-            encryptConfig = false,
-            encryptHtml = true,
-            encryptMedia = true,
-            encryptSplash = true,
-            encryptBgm = false,
-            enableIntegrityCheck = false,
-            enableAntiDebug = true,
-            enableAntiTamper = false,
-            encryptionLevel = com.webtoapp.data.model.webapp.config.ApkEncryptionConfig.EncryptionLevel.HIGH
+            customPassword = "vault-key"
         )
 
         val mapped = config.toEncryptionConfig()
 
         assertThat(mapped.enabled).isTrue()
-        assertThat(mapped.encryptConfig).isFalse()
-        assertThat(mapped.encryptHtml).isTrue()
-        assertThat(mapped.encryptMedia).isTrue()
-        assertThat(mapped.encryptSplash).isTrue()
-        assertThat(mapped.encryptBgm).isFalse()
-        assertThat(mapped.enableIntegrityCheck).isFalse()
-        assertThat(mapped.enableAntiDebug).isTrue()
-        assertThat(mapped.enableAntiTamper).isFalse()
-        assertThat(mapped.encryptionLevel).isEqualTo(com.webtoapp.core.crypto.EncryptionLevel.HIGH)
+        assertThat(mapped.customPassword).isEqualTo("vault-key")
+        assertThat(mapped.shouldEncrypt("app_config.json")).isTrue()
+        assertThat(mapped.getKeyDerivationIterations()).isEqualTo(100000)
     }
 }

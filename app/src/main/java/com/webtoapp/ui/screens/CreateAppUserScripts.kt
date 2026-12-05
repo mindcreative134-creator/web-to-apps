@@ -1,6 +1,11 @@
 package com.webtoapp.ui.screens
 
 import android.net.Uri
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaSwitch
+import com.webtoapp.ui.design.WtaSettingCard
+import com.webtoapp.ui.design.WtaSettingRow
+import com.webtoapp.ui.design.WtaSectionDivider
 import com.webtoapp.ui.components.PremiumOutlinedButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,85 +28,48 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.core.script.UserScriptStorage
 import com.webtoapp.data.model.*
 import com.webtoapp.ui.components.*
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/**
- * user configarea
- */
 @Composable
 fun UserScriptsSection(
     scripts: List<UserScript>,
-    onScriptsChange: (List<UserScript>) -> Unit
+    onScriptsChange: (List<UserScript>) -> Unit,
+    useCard: Boolean = true
 ) {
     var showEditorDialog by remember { mutableStateOf(false) }
     var editingScript by remember { mutableStateOf<UserScript?>(null) }
     var editingIndex by remember { mutableIntStateOf(-1) }
-    
-    Column {
-        // Note
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+
+    val listContent: @Composable ColumnScope.() -> Unit = {
+        WtaSettingRow(
+            title = Strings.userScripts,
+            subtitle = if (scripts.isEmpty()) Strings.userScriptsDesc
+            else "${scripts.size} ${Strings.userScriptsDesc}",
+            icon = Icons.Outlined.Code,
+            onClick = {
+                editingScript = null
+                editingIndex = -1
+                showEditorDialog = true
+            }
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Outlined.Code,
-                        null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Column {
-                    Text(
-                        text = AppStringsProvider.current().userScripts,
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        text = AppStringsProvider.current().userScriptsDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            IconButton(
-                onClick = {
-                    editingScript = null
-                    editingIndex = -1
-                    showEditorDialog = true
-                }
-            ) {
-                Icon(
-                    Icons.Default.Add,
-                    AppStringsProvider.current().addScript,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-        
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        // Scriptlist
-        if (scripts.isEmpty()) {
-            Text(
-                text = AppStringsProvider.current().noScripts,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 8.dp)
+            Icon(
+                Icons.Default.Add,
+                Strings.addScript,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
             )
-        } else {
+        }
+
+        if (scripts.isNotEmpty()) {
             scripts.forEachIndexed { index, script ->
+                WtaSectionDivider()
                 UserScriptItem(
                     script = script,
                     onEdit = {
@@ -118,29 +86,26 @@ fun UserScriptsSection(
                         })
                     }
                 )
-                if (index < scripts.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                }
             }
         }
     }
-    
-    // Scripteditdialog
+
+    if (useCard) {
+        WtaSettingCard(content = listContent)
+    } else {
+        Column(modifier = Modifier.fillMaxWidth(), content = listContent)
+    }
+
     if (showEditorDialog) {
         UserScriptEditorDialog(
             script = editingScript,
             onDismiss = { showEditorDialog = false },
             onSave = { script ->
                 if (editingIndex >= 0) {
-                    // edit
                     onScriptsChange(scripts.mapIndexed { i, s ->
                         if (i == editingIndex) script else s
                     })
                 } else {
-                    // Note
                     onScriptsChange(scripts + script)
                 }
                 showEditorDialog = false
@@ -149,9 +114,6 @@ fun UserScriptsSection(
     }
 }
 
-/**
- * Note
- */
 @Composable
 fun UserScriptItem(
     script: UserScript,
@@ -159,58 +121,30 @@ fun UserScriptItem(
     onDelete: () -> Unit,
     onToggle: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onEdit() }
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+    WtaSettingRow(
+        title = script.name.ifBlank { Strings.userScripts },
+        subtitle = when (script.runAt) {
+            ScriptRunTime.DOCUMENT_START -> Strings.runTimeDocStart
+            ScriptRunTime.DOCUMENT_END -> Strings.runTimeDocEnd
+            ScriptRunTime.DOCUMENT_IDLE -> Strings.runTimeDocIdle
+        },
+        onClick = onEdit
     ) {
-        Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-            Text(
-                text = script.name.ifBlank { AppStringsProvider.current().userScripts },
-                style = MaterialTheme.typography.bodyMedium
+        WtaSwitch(
+            checked = script.enabled,
+            onCheckedChange = onToggle
+        )
+        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+            Icon(
+                Icons.Outlined.Delete,
+                Strings.btnDelete,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(18.dp)
             )
-            Text(
-                text = when (script.runAt) {
-                    ScriptRunTime.DOCUMENT_START -> AppStringsProvider.current().runTimeDocStart
-                    ScriptRunTime.DOCUMENT_END -> AppStringsProvider.current().runTimeDocEnd
-                    ScriptRunTime.DOCUMENT_IDLE -> AppStringsProvider.current().runTimeDocIdle
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PremiumSwitch(
-                checked = script.enabled,
-                onCheckedChange = onToggle,
-                modifier = Modifier.padding(end = 4.dp)
-            )
-            IconButton(onClick = onEdit) {
-                Icon(
-                    Icons.Outlined.Edit,
-                    AppStringsProvider.current().btnEdit,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Outlined.Delete,
-                    AppStringsProvider.current().btnDelete,
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
         }
     }
 }
 
-/**
- * editdialog
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UserScriptEditorDialog(
@@ -223,19 +157,34 @@ fun UserScriptEditorDialog(
     var runAt by remember { mutableStateOf(script?.runAt ?: ScriptRunTime.DOCUMENT_END) }
     var enabled by remember { mutableStateOf(script?.enabled ?: true) }
     var runAtExpanded by remember { mutableStateOf(false) }
-    
+
     var nameError by remember { mutableStateOf(false) }
     var codeError by remember { mutableStateOf(false) }
-    
+    var showCodeEditor by remember { mutableStateOf(false) }
+
     val isEdit = script != null
     val scrollState = rememberScrollState()
     val context = LocalContext.current
-    
-    // code: display editinput
+    val scope = rememberCoroutineScope()
+
     val largeCodeThreshold = 5000
     val isLargeCode = code.length > largeCodeThreshold
-    
-    // JS fileimport
+
+    fun openCodeEditor() {
+        if (!UserScriptStorage.isFileReference(code)) {
+            showCodeEditor = true
+            return
+        }
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                UserScriptStorage.loadScriptCode(context, code)
+            }
+            if (loaded.isEmpty()) return@launch
+            code = loaded
+            showCodeEditor = true
+        }
+    }
+
     val jsFilePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -245,7 +194,7 @@ fun UserScriptEditorDialog(
                 if (content.isNotEmpty()) {
                     code = content
                     codeError = false
-                    // file( onlywhen)
+
                     if (name.isBlank()) {
                         val fileName = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: ""
                         if (fileName.isNotBlank()) name = fileName
@@ -254,54 +203,53 @@ fun UserScriptEditorDialog(
             } catch (e: Exception) { android.util.Log.w("CreateApp", "Failed to read script file", e) }
         }
     }
-    
-    AlertDialog(
+
+    WtaAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isEdit) AppStringsProvider.current().editScript else AppStringsProvider.current().addScript) },
-        text = {
+        title = if (isEdit) Strings.editScript else Strings.addScript,
+        content = {
             Column(
                 modifier = Modifier
                     .verticalScroll(scrollState)
                     .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Script
+
                 PremiumTextField(
                     value = name,
-                    onValueChange = { 
+                    onValueChange = {
                         name = it
                         nameError = false
                     },
-                    label = { Text(AppStringsProvider.current().scriptName) },
-                    placeholder = { Text(AppStringsProvider.current().scriptNamePlaceholder) },
+                    label = { Text(Strings.scriptName) },
+                    placeholder = { Text(Strings.scriptNamePlaceholder) },
                     singleLine = true,
                     isError = nameError,
                     supportingText = if (nameError) {
-                        { Text(AppStringsProvider.current().scriptNameRequired, color = MaterialTheme.colorScheme.error) }
+                        { Text(Strings.scriptNameRequired, color = MaterialTheme.colorScheme.error) }
                     } else null,
                     modifier = Modifier.fillMaxWidth()
                 )
-                
-                // run select
+
                 ExposedDropdownMenuBox(
                     expanded = runAtExpanded,
                     onExpandedChange = { runAtExpanded = it }
                 ) {
                     PremiumTextField(
                         value = when (runAt) {
-                            ScriptRunTime.DOCUMENT_START -> AppStringsProvider.current().runTimeDocStart
-                            ScriptRunTime.DOCUMENT_END -> AppStringsProvider.current().runTimeDocEnd
-                            ScriptRunTime.DOCUMENT_IDLE -> AppStringsProvider.current().runTimeDocIdle
+                            ScriptRunTime.DOCUMENT_START -> Strings.runTimeDocStart
+                            ScriptRunTime.DOCUMENT_END -> Strings.runTimeDocEnd
+                            ScriptRunTime.DOCUMENT_IDLE -> Strings.runTimeDocIdle
                         },
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text(AppStringsProvider.current().scriptRunAt) },
+                        label = { Text(Strings.scriptRunAt) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = runAtExpanded) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .menuAnchor()
                     )
-                    
+
                     ExposedDropdownMenu(
                         expanded = runAtExpanded,
                         onDismissRequest = { runAtExpanded = false }
@@ -311,15 +259,15 @@ fun UserScriptEditorDialog(
                                 text = {
                                     Column {
                                         Text(when (time) {
-                                            ScriptRunTime.DOCUMENT_START -> AppStringsProvider.current().runTimeDocStart
-                                            ScriptRunTime.DOCUMENT_END -> AppStringsProvider.current().runTimeDocEnd
-                                            ScriptRunTime.DOCUMENT_IDLE -> AppStringsProvider.current().runTimeDocIdle
+                                            ScriptRunTime.DOCUMENT_START -> Strings.runTimeDocStart
+                                            ScriptRunTime.DOCUMENT_END -> Strings.runTimeDocEnd
+                                            ScriptRunTime.DOCUMENT_IDLE -> Strings.runTimeDocIdle
                                         })
                                         Text(
                                             text = when (time) {
-                                                ScriptRunTime.DOCUMENT_START -> AppStringsProvider.current().runTimeDocStartDesc
-                                                ScriptRunTime.DOCUMENT_END -> AppStringsProvider.current().runTimeDocEndDesc
-                                                ScriptRunTime.DOCUMENT_IDLE -> AppStringsProvider.current().runTimeDocIdleDesc
+                                                ScriptRunTime.DOCUMENT_START -> Strings.runTimeDocStartDesc
+                                                ScriptRunTime.DOCUMENT_END -> Strings.runTimeDocEndDesc
+                                                ScriptRunTime.DOCUMENT_IDLE -> Strings.runTimeDocIdleDesc
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -343,21 +291,19 @@ fun UserScriptEditorDialog(
                         }
                     }
                 }
-                
-                // Enable
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(AppStringsProvider.current().scriptEnabled, style = MaterialTheme.typography.bodyMedium)
-                    PremiumSwitch(
+                    Text(Strings.scriptEnabled, style = MaterialTheme.typography.bodyMedium)
+                    WtaSwitch(
                         checked = enabled,
                         onCheckedChange = { enabled = it }
                     )
                 }
-                
-                // import JS filebutton
+
                 PremiumOutlinedButton(
                     onClick = {
                         jsFilePickerLauncher.launch(arrayOf(
@@ -376,53 +322,41 @@ fun UserScriptEditorDialog(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(AppStringsProvider.current().scriptImportFile)
+                    Text(Strings.scriptImportFile)
                 }
-                
-                // Script code - switch display mode by code size
+
                 if (isLargeCode) {
-                    // Large code: read-only summary card
+
                     val lineCount = code.count { it == '\n' } + 1
                     val sizeText = if (code.length > 1024) "%.1f KB".format(code.length / 1024f) else "${code.length} B"
                     val preview = code.lineSequence().take(6).joinToString("\n")
-                    
+
                     OutlinedCard(
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = AppStringsProvider.current().scriptFileLoaded.format(lineCount, sizeText),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                TextButton(
-                                    onClick = { code = "" },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Delete,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(AppStringsProvider.current().scriptClearCode, style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = Strings.scriptFileLoaded.format(lineCount, sizeText),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Surface(
                                 color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f),
                                 shape = RoundedCornerShape(4.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable(onClickLabel = Strings.scriptViewCode) { openCodeEditor() }
                             ) {
                                 Text(
                                     text = preview + if (lineCount > 6) "\n..." else "",
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                        fontFamily = FontFamily.Monospace,
                                         fontSize = 11.sp
                                     ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -431,26 +365,70 @@ fun UserScriptEditorDialog(
                                     modifier = Modifier.padding(8.dp)
                                 )
                             }
+                            PremiumOutlinedButton(
+                                onClick = { openCodeEditor() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Code,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(Strings.scriptViewCode, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            TextButton(
+                                onClick = { code = "" },
+                                modifier = Modifier.align(Alignment.End),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Delete,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    Strings.scriptClearCode,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 } else {
-                    // Small code: editable input field
+
                     PremiumTextField(
                         value = code,
-                        onValueChange = { 
+                        onValueChange = {
                             code = it
                             codeError = false
                         },
-                        label = { Text(AppStringsProvider.current().scriptCode) },
-                        placeholder = { Text(AppStringsProvider.current().scriptCodePlaceholder) },
+                        label = { Text(Strings.scriptCode) },
+                        placeholder = { Text(Strings.scriptCodePlaceholder) },
                         minLines = 6,
                         maxLines = 12,
                         isError = codeError,
                         supportingText = if (codeError) {
-                            { Text(AppStringsProvider.current().scriptCodeRequired, color = MaterialTheme.colorScheme.error) }
+                            { Text(Strings.scriptCodeRequired, color = MaterialTheme.colorScheme.error) }
                         } else null,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (code.isNotBlank()) {
+                        PremiumOutlinedButton(
+                            onClick = { openCodeEditor() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                Icons.Outlined.Code,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(Strings.scriptViewCode, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
         },
@@ -459,7 +437,7 @@ fun UserScriptEditorDialog(
                 onClick = {
                     nameError = name.isBlank()
                     codeError = code.isBlank()
-                    
+
                     if (!nameError && !codeError) {
                         onSave(UserScript(
                             name = name,
@@ -470,15 +448,27 @@ fun UserScriptEditorDialog(
                     }
                 }
             ) {
-                Text(AppStringsProvider.current().btnSave)
+                Text(Strings.btnSave)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(AppStringsProvider.current().btnCancel)
+                Text(Strings.btnCancel)
             }
         }
     )
+
+    if (showCodeEditor) {
+        WtaCodeEditorDialog(
+            language = "JavaScript",
+            initialContent = code,
+            placeholder = Strings.scriptCodePlaceholder,
+            onSave = { edited ->
+                code = edited
+                codeError = false
+                showCodeEditor = false
+            },
+            onDismiss = { showCodeEditor = false }
+        )
+    }
 }
-
-

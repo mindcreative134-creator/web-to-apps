@@ -1,12 +1,21 @@
 package com.webtoapp.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import com.webtoapp.ui.animation.CardCollapseTransition
+import com.webtoapp.ui.animation.CardExpandTransition
+import com.webtoapp.ui.design.WtaChip
+import com.webtoapp.ui.design.WtaDropdownMenu
+import com.webtoapp.ui.design.WtaDropdownMenuItem
+import com.webtoapp.ui.design.WtaSettingRow
+import com.webtoapp.ui.design.WtaSpacing
+import com.webtoapp.ui.design.WtaSwitch
+import com.webtoapp.ui.design.WtaTextField
+import com.webtoapp.ui.design.WtaToggleRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -15,16 +24,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.webtoapp.core.i18n.AppStringsProvider
-import com.webtoapp.core.isolation.*
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.core.privacy.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import java.util.UUID
 
-/**
- * app / configcard
- * 
- * for appconfig
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun IsolationConfigCard(
@@ -32,22 +39,27 @@ fun IsolationConfigCard(
     onConfigChange: (IsolationConfig) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var expanded by remember { mutableStateOf(false) }
     var showAdvanced by remember { mutableStateOf(false) }
-    
+
+    // 指纹预览：与生成 APK 运行时使用同一种子 → 所见即所得
+    val fingerprint = remember(config.fingerprintConfig.fingerprintId) {
+        FingerprintGenerator.generateFingerprint(config.fingerprintConfig.fingerprintId)
+    }
+
     EnhancedElevatedCard(
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
         ) {
-            // Note
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -73,102 +85,198 @@ fun IsolationConfigCard(
                     }
                     Column {
                         Text(
-                            text = AppStringsProvider.current().isolatedEnvironment,
+                            text = Strings.isolatedEnvironment,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = if (config.enabled) AppStringsProvider.current().antiDetectionEnabled else AppStringsProvider.current().notEnabled,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (config.enabled) {
+                            val levelName = when (config.level()) {
+                                IsolationLevel.BASIC -> Strings.basic
+                                IsolationLevel.STANDARD -> Strings.standard
+                                IsolationLevel.MAXIMUM -> Strings.maximum
+                                null -> Strings.customCombination
+                            }
+                            Text(
+                                text = Strings.antiDetectionEnabled + " · " + levelName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
-                
-                PremiumSwitch(
+
+                WtaSwitch(
                     checked = config.enabled,
                     onCheckedChange = { enabled ->
-                        onConfigChange(if (enabled) IsolationConfig.STANDARD else IsolationConfig.DISABLED)
-                    }
-                )
-            }
-            
-            // Expand config
-            AnimatedVisibility(visible = config.enabled) {
-                Column(
-                    modifier = Modifier.padding(top = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Note
-                    Text(
-                        text = AppStringsProvider.current().isolationLevel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PremiumFilterChip(
-                            selected = isBasicConfig(config),
-                            onClick = { onConfigChange(IsolationConfig.BASIC) },
-                            label = { Text(AppStringsProvider.current().basic) },
-                            leadingIcon = if (isBasicConfig(config)) {
-                                { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                            } else null
-                        )
-                        
-                        PremiumFilterChip(
-                            selected = isStandardConfig(config),
-                            onClick = { onConfigChange(IsolationConfig.STANDARD) },
-                            label = { Text(AppStringsProvider.current().standard) },
-                            leadingIcon = if (isStandardConfig(config)) {
-                                { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                            } else null
-                        )
-                        
-                        PremiumFilterChip(
-                            selected = isMaximumConfig(config),
-                            onClick = { onConfigChange(IsolationConfig.MAXIMUM) },
-                            label = { Text(AppStringsProvider.current().maximum) },
-                            leadingIcon = if (isMaximumConfig(config)) {
-                                { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                            } else null
-                        )
-                        
-                        PremiumFilterChip(
-                            selected = expanded,
-                            onClick = { expanded = !expanded },
-                            label = { Text(AppStringsProvider.current().custom) },
-                            leadingIcon = {
-                                Icon(
-                                    if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    null,
-                                    Modifier.size(18.dp)
-                                )
+                        onConfigChange(
+                            if (enabled) {
+                                config.copy(enabled = true).withLevel(IsolationLevel.STANDARD)
+                            } else {
+                                config.copy(enabled = false)
                             }
                         )
                     }
-                    
-                    // Customconfig
-                    AnimatedVisibility(visible = expanded) {
-                        Column(
-                            modifier = Modifier.padding(top = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = config.enabled,
+                enter = CardExpandTransition,
+                exit = CardCollapseTransition
+            ) {
+                Column(
+                    modifier = Modifier.padding(top = WtaSpacing.ContentGap),
+                    verticalArrangement = Arrangement.spacedBy(WtaSpacing.ContentGap)
+                ) {
+
+                    // ── 防护强度：一键预设 ─────────────────────────────
+                    Text(
+                        text = Strings.isolationLevel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
+                    ) {
+                        WtaChip(
+                            selected = config.level() == IsolationLevel.BASIC,
+                            onClick = { onConfigChange(config.withLevel(IsolationLevel.BASIC)) },
+                            label = Strings.basic
+                        )
+                        WtaChip(
+                            selected = config.level() == IsolationLevel.STANDARD,
+                            onClick = { onConfigChange(config.withLevel(IsolationLevel.STANDARD)) },
+                            label = Strings.standard
+                        )
+                        WtaChip(
+                            selected = config.level() == IsolationLevel.MAXIMUM,
+                            onClick = { onConfigChange(config.withLevel(IsolationLevel.MAXIMUM)) },
+                            label = Strings.maximum
+                        )
+                    }
+
+                    Text(
+                        text = when (config.level()) {
+                            IsolationLevel.BASIC -> Strings.isoLevelBasicSummary
+                            IsolationLevel.STANDARD -> Strings.isoLevelStandardSummary
+                            IsolationLevel.MAXIMUM -> Strings.isoLevelMaximumSummary
+                            null -> Strings.customCombination
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    // ── 当前指纹 ─────────────────────────────────────
+                    Surface(
+                        color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current)
+                            Color.White.copy(alpha = 0.06f)
+                        else
+                            Color.White.copy(alpha = 0.6f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // Note
-                            Text(
-                                text = AppStringsProvider.current().fingerprintProtection,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.padding(vertical = 4.dp)
+                            Icon(
+                                Icons.Outlined.Fingerprint,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(22.dp)
                             )
-                            
-                            IsolationOption(
-                                title = AppStringsProvider.current().randomFingerprint,
-                                description = AppStringsProvider.current().randomFingerprintHint,
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${browserName(fingerprint)} · ${platformName(fingerprint)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${primaryLangOf(fingerprint)} · ${fingerprint.timezone} · ${fingerprint.screenWidth}×${fingerprint.screenHeight}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    onConfigChange(
+                                        config.copy(
+                                            fingerprintConfig = config.fingerprintConfig.copy(
+                                                fingerprintId = UUID.randomUUID().toString()
+                                            )
+                                        )
+                                    )
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    Strings.regenerateFingerprint,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    // ── 环境伪装：三个维度各一个紧凑选择器 ─────────────
+                    Text(
+                        text = Strings.environmentSpoofing,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+
+                    LanguagePicker(config, onConfigChange, fingerprint)
+                    TimezonePicker(config, onConfigChange, fingerprint)
+                    ScreenPicker(config, onConfigChange, fingerprint)
+
+                    // ── 高级：逐项防护开关（折叠） ────────────────────
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = Strings.advancedOptions,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                        TextButton(onClick = { showAdvanced = !showAdvanced }) {
+                            Text(if (showAdvanced) Strings.collapse else Strings.expand)
+                            Icon(
+                                if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = showAdvanced,
+                        enter = CardExpandTransition,
+                        exit = CardCollapseTransition
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            WtaToggleRow(
+                                title = Strings.randomFingerprint,
                                 icon = Icons.Outlined.Fingerprint,
                                 checked = config.fingerprintConfig.randomize,
                                 onCheckedChange = {
@@ -177,243 +285,45 @@ fun IsolationConfigCard(
                                     ))
                                 }
                             )
-                            
-                            IsolationOption(
-                                title = AppStringsProvider.current().canvasProtection,
-                                description = AppStringsProvider.current().canvasProtectionHint,
+                            WtaToggleRow(
+                                title = Strings.canvasProtection,
                                 icon = Icons.Outlined.Palette,
                                 checked = config.protectCanvas,
                                 onCheckedChange = { onConfigChange(config.copy(protectCanvas = it)) }
                             )
-                            
-                            IsolationOption(
-                                title = AppStringsProvider.current().webglProtection,
-                                description = AppStringsProvider.current().webglProtectionHint,
+                            WtaToggleRow(
+                                title = Strings.webglProtection,
                                 icon = Icons.Outlined.Brush,
                                 checked = config.protectWebGL,
                                 onCheckedChange = { onConfigChange(config.copy(protectWebGL = it)) }
                             )
-                            
-                            IsolationOption(
-                                title = AppStringsProvider.current().audioProtection,
-                                description = AppStringsProvider.current().audioProtectionHint,
-                                icon = Icons.AutoMirrored.Outlined.VolumeUp,
+                            WtaToggleRow(
+                                title = Strings.audioProtection,
+                                icon = Icons.Outlined.VolumeUp,
                                 checked = config.protectAudio,
                                 onCheckedChange = { onConfigChange(config.copy(protectAudio = it)) }
                             )
-                            
-                            IsolationOption(
-                                title = AppStringsProvider.current().fontProtection,
-                                description = AppStringsProvider.current().fontProtectionHint,
+                            WtaToggleRow(
+                                title = Strings.fontProtection,
                                 icon = Icons.Outlined.FontDownload,
                                 checked = config.protectFonts,
                                 onCheckedChange = { onConfigChange(config.copy(protectFonts = it)) }
                             )
-                            
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                            
-                            // Network
-                            Text(
-                                text = AppStringsProvider.current().networkProtection,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                            
-                            IsolationOption(
-                                title = AppStringsProvider.current().webrtcProtection,
-                                description = AppStringsProvider.current().webrtcProtectionHint,
+                            WtaToggleRow(
+                                title = Strings.webrtcProtection,
                                 icon = Icons.Outlined.Wifi,
                                 checked = config.blockWebRTC,
                                 onCheckedChange = { onConfigChange(config.copy(blockWebRTC = it)) }
                             )
-                            
-                            IsolationOption(
-                                title = AppStringsProvider.current().headerSpoofing,
-                                description = AppStringsProvider.current().headerSpoofingHint,
-                                icon = Icons.Outlined.Http,
-                                checked = config.headerConfig.enabled,
+                            WtaToggleRow(
+                                title = Strings.regenerateOnLaunch,
+                                icon = Icons.Outlined.Refresh,
+                                checked = config.fingerprintConfig.regenerateOnLaunch,
                                 onCheckedChange = {
                                     onConfigChange(config.copy(
-                                        headerConfig = config.headerConfig.copy(enabled = it)
+                                        fingerprintConfig = config.fingerprintConfig.copy(regenerateOnLaunch = it)
                                     ))
                                 }
-                            )
-                            
-                            IsolationOption(
-                                title = AppStringsProvider.current().ipSpoofing,
-                                description = AppStringsProvider.current().ipSpoofingHint,
-                                icon = Icons.Outlined.VpnKey,
-                                checked = config.ipSpoofConfig.enabled,
-                                onCheckedChange = {
-                                    onConfigChange(config.copy(
-                                        ipSpoofConfig = config.ipSpoofConfig.copy(enabled = it)
-                                    ))
-                                }
-                            )
-                            
-                            // IP select
-                            AnimatedVisibility(visible = config.ipSpoofConfig.enabled) {
-                                Column(
-                                    modifier = Modifier.padding(start = 16.dp, top = 8.dp)
-                                ) {
-                                    Text(
-                                        text = AppStringsProvider.current().ipRegion,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Row(
-                                        modifier = Modifier.padding(top = 4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        IpRange.entries.forEach { range ->
-                                            PremiumFilterChip(
-                                                selected = config.ipSpoofConfig.randomIpRange == range,
-                                                onClick = {
-                                                    onConfigChange(config.copy(
-                                                        ipSpoofConfig = config.ipSpoofConfig.copy(randomIpRange = range)
-                                                    ))
-                                                },
-                                                label = { Text(range.displayName, style = MaterialTheme.typography.labelSmall) },
-                                                modifier = Modifier.height(28.dp)
-                                            )
-                                        }
-                                    }
-                                    
-                                    // Searchinput( only select" "display)
-                                    AnimatedVisibility(visible = config.ipSpoofConfig.randomIpRange == IpRange.SEARCH) {
-                                        Column(
-                                            modifier = Modifier.padding(top = 8.dp)
-                                        ) {
-                                            PremiumTextField(
-                                                value = config.ipSpoofConfig.searchKeyword ?: "",
-                                                onValueChange = { keyword ->
-                                                    onConfigChange(config.copy(
-                                                        ipSpoofConfig = config.ipSpoofConfig.copy(searchKeyword = keyword)
-                                                    ))
-                                                },
-                                                label = { Text(AppStringsProvider.current().countryRegion) },
-                                                placeholder = { Text(AppStringsProvider.current().countryRegionHint) },
-                                                singleLine = true,
-                                                modifier = Modifier.fillMaxWidth(),
-                                                textStyle = MaterialTheme.typography.bodySmall,
-                                                leadingIcon = {
-                                                    Icon(
-                                                        Icons.Outlined.Search,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            )
-                                            Text(
-                                                text = AppStringsProvider.current().supportedCountriesHint,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                                modifier = Modifier.padding(top = 4.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                            
-                            // advanced
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = AppStringsProvider.current().advancedOptions,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.tertiary
-                                )
-                                TextButton(
-                                    onClick = { showAdvanced = !showAdvanced }
-                                ) {
-                                    Text(if (showAdvanced) AppStringsProvider.current().collapse else AppStringsProvider.current().expand)
-                                    Icon(
-                                        if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                            
-                            AnimatedVisibility(visible = showAdvanced) {
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    IsolationOption(
-                                        title = AppStringsProvider.current().storageIsolation,
-                                        description = AppStringsProvider.current().storageIsolationHint,
-                                        icon = Icons.Outlined.Storage,
-                                        checked = config.storageIsolation,
-                                        onCheckedChange = { onConfigChange(config.copy(storageIsolation = it)) }
-                                    )
-                                    
-                                    IsolationOption(
-                                        title = AppStringsProvider.current().timezoneSpoofing,
-                                        description = AppStringsProvider.current().timezoneSpoofingHint,
-                                        icon = Icons.Outlined.Schedule,
-                                        checked = config.spoofTimezone,
-                                        onCheckedChange = { onConfigChange(config.copy(spoofTimezone = it)) }
-                                    )
-                                    
-                                    IsolationOption(
-                                        title = AppStringsProvider.current().languageSpoofing,
-                                        description = AppStringsProvider.current().languageSpoofingHint,
-                                        icon = Icons.Outlined.Language,
-                                        checked = config.spoofLanguage,
-                                        onCheckedChange = { onConfigChange(config.copy(spoofLanguage = it)) }
-                                    )
-                                    
-                                    IsolationOption(
-                                        title = AppStringsProvider.current().resolutionSpoofing,
-                                        description = AppStringsProvider.current().resolutionSpoofingHint,
-                                        icon = Icons.Outlined.AspectRatio,
-                                        checked = config.spoofScreen,
-                                        onCheckedChange = { onConfigChange(config.copy(spoofScreen = it)) }
-                                    )
-                                    
-                                    IsolationOption(
-                                        title = AppStringsProvider.current().regenerateOnLaunch,
-                                        description = AppStringsProvider.current().regenerateOnLaunchHint,
-                                        icon = Icons.Outlined.Refresh,
-                                        checked = config.fingerprintConfig.regenerateOnLaunch,
-                                        onCheckedChange = {
-                                            onConfigChange(config.copy(
-                                                fingerprintConfig = config.fingerprintConfig.copy(regenerateOnLaunch = it)
-                                            ))
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    
-                    // Note
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
-                        ),
-                        modifier = Modifier.padding(top = 8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = AppStringsProvider.current().isolationDescription,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -423,105 +333,406 @@ fun IsolationConfigCard(
     }
 }
 
+// ──────────────────────────── 伪装维度选择器 ────────────────────────────
+
 @Composable
-private fun IsolationOption(
+private fun SpoofChoiceRow(
     title: String,
-    description: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    icon: ImageVector,
+    value: String,
+    active: Boolean,
+    menuContent: @Composable (dismiss: () -> Unit) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            modifier = Modifier.weight(weight = 1f, fill = true),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        WtaSettingRow(
+            title = title,
+            icon = icon,
+            active = active,
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+            onClick = { expanded = true }
         ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (checked) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.1f)
-                        else if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = if (checked)
-                        MaterialTheme.colorScheme.tertiary
-                    else
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                )
-            }
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (active) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                Icons.Filled.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
         }
-        
-        Checkbox(
-            checked = checked,
-            onCheckedChange = onCheckedChange
-        )
+        WtaDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            menuContent { expanded = false }
+        }
     }
 }
 
-// config
-private fun isBasicConfig(config: IsolationConfig): Boolean {
-    return config.enabled &&
-            config.storageIsolation &&
-            config.blockWebRTC &&
-            config.protectCanvas &&
-            !config.protectAudio &&
-            !config.protectWebGL &&
-            !config.protectFonts &&
-            !config.headerConfig.enabled &&
-            !config.ipSpoofConfig.enabled
+@Composable
+private fun LanguagePicker(
+    config: IsolationConfig,
+    onConfigChange: (IsolationConfig) -> Unit,
+    fingerprint: GeneratedFingerprint
+) {
+    val presetLabel = IsolationPresets.locales.firstOrNull { it.tag == config.customLanguage }?.label
+    val customActive = config.spoofLanguage && config.customLanguage != null && presetLabel == null
+    var customMode by remember { mutableStateOf(customActive) }
+    // 伪装被外部关闭（等级切换/选“关闭”）时退出自定义输入态
+    LaunchedEffect(config.spoofLanguage) {
+        if (!config.spoofLanguage) customMode = false
+    }
+    var input by remember(config.customLanguage) { mutableStateOf(config.customLanguage ?: "") }
+    val inputValid = input.isBlank() || IsolationPresets.isValidLanguageTag(input.trim())
+
+    val value = when {
+        customMode -> presetLabel ?: config.customLanguage ?: Strings.customOption
+        !config.spoofLanguage -> Strings.isolationOff
+        config.customLanguage != null -> presetLabel ?: config.customLanguage
+        else -> "${Strings.followFingerprint} · ${primaryLangOf(fingerprint)}"
+    }
+
+    Column {
+        SpoofChoiceRow(
+            title = Strings.languageSpoofing,
+            icon = Icons.Outlined.Language,
+            value = value,
+            active = config.spoofLanguage || customMode
+        ) { dismiss ->
+            WtaDropdownMenuItem(
+                text = Strings.isolationOff,
+                onClick = {
+                    dismiss()
+                    customMode = false
+                    onConfigChange(config.copy(spoofLanguage = false, customLanguage = null))
+                }
+            )
+            WtaDropdownMenuItem(
+                text = Strings.followFingerprint,
+                onClick = {
+                    dismiss()
+                    customMode = false
+                    onConfigChange(config.copy(spoofLanguage = true, customLanguage = null))
+                }
+            )
+            IsolationPresets.locales.forEach { opt ->
+                WtaDropdownMenuItem(
+                    text = opt.label,
+                    onClick = {
+                        dismiss()
+                        customMode = false
+                        onConfigChange(config.copy(spoofLanguage = true, customLanguage = opt.tag))
+                    }
+                )
+            }
+            WtaDropdownMenuItem(
+                text = Strings.customOption,
+                onClick = {
+                    dismiss()
+                    customMode = true
+                    if (config.customLanguage == null) input = ""
+                    onConfigChange(config.copy(spoofLanguage = true))
+                }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = customMode,
+            enter = CardExpandTransition,
+            exit = CardCollapseTransition
+        ) {
+            WtaTextField(
+                value = input,
+                onValueChange = { v ->
+                    input = v
+                    val tag = v.trim()
+                    if (tag.isNotEmpty() && IsolationPresets.isValidLanguageTag(tag)) {
+                        onConfigChange(config.copy(spoofLanguage = true, customLanguage = tag))
+                    }
+                },
+                label = Strings.languageTagLabel,
+                placeholder = "en-US · ja-JP · fr-FR",
+                singleLine = true,
+                isError = !inputValid,
+                supportingText = if (!inputValid) Strings.invalidValue else null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+            )
+        }
+    }
 }
 
-private fun isStandardConfig(config: IsolationConfig): Boolean {
-    return config.enabled &&
-            config.fingerprintConfig.randomize &&
-            config.headerConfig.enabled &&
-            config.storageIsolation &&
-            config.blockWebRTC &&
-            config.protectCanvas &&
-            config.protectAudio &&
-            config.protectWebGL &&
-            !config.protectFonts &&
-            !config.ipSpoofConfig.enabled
+@Composable
+private fun TimezonePicker(
+    config: IsolationConfig,
+    onConfigChange: (IsolationConfig) -> Unit,
+    fingerprint: GeneratedFingerprint
+) {
+    val presetLabel = IsolationPresets.timezones.firstOrNull { it.id == config.customTimezone }?.label
+    val customActive = config.spoofTimezone && config.customTimezone != null && presetLabel == null
+    var customMode by remember { mutableStateOf(customActive) }
+    LaunchedEffect(config.spoofTimezone) {
+        if (!config.spoofTimezone) customMode = false
+    }
+    var input by remember(config.customTimezone) { mutableStateOf(config.customTimezone ?: "") }
+    val inputValid = input.isBlank() || IsolationPresets.isValidTimezoneId(input.trim())
+
+    val value = when {
+        customMode -> presetLabel ?: config.customTimezone ?: Strings.customOption
+        !config.spoofTimezone -> Strings.isolationOff
+        config.customTimezone != null -> presetLabel ?: config.customTimezone
+        else -> "${Strings.followFingerprint} · ${fingerprint.timezone}"
+    }
+
+    Column {
+        SpoofChoiceRow(
+            title = Strings.timezoneSpoofing,
+            icon = Icons.Outlined.Schedule,
+            value = value,
+            active = config.spoofTimezone || customMode
+        ) { dismiss ->
+            WtaDropdownMenuItem(
+                text = Strings.isolationOff,
+                onClick = {
+                    dismiss()
+                    customMode = false
+                    onConfigChange(config.copy(spoofTimezone = false, customTimezone = null))
+                }
+            )
+            WtaDropdownMenuItem(
+                text = Strings.followFingerprint,
+                onClick = {
+                    dismiss()
+                    customMode = false
+                    onConfigChange(config.copy(spoofTimezone = true, customTimezone = null))
+                }
+            )
+            IsolationPresets.timezones.forEach { opt ->
+                WtaDropdownMenuItem(
+                    text = opt.label,
+                    onClick = {
+                        dismiss()
+                        customMode = false
+                        onConfigChange(config.copy(spoofTimezone = true, customTimezone = opt.id))
+                    }
+                )
+            }
+            WtaDropdownMenuItem(
+                text = Strings.customOption,
+                onClick = {
+                    dismiss()
+                    customMode = true
+                    if (config.customTimezone == null) input = ""
+                    onConfigChange(config.copy(spoofTimezone = true))
+                }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = customMode,
+            enter = CardExpandTransition,
+            exit = CardCollapseTransition
+        ) {
+            WtaTextField(
+                value = input,
+                onValueChange = { v ->
+                    input = v
+                    val id = v.trim()
+                    if (id.isNotEmpty() && IsolationPresets.isValidTimezoneId(id)) {
+                        onConfigChange(config.copy(spoofTimezone = true, customTimezone = id))
+                    }
+                },
+                label = Strings.timezoneIdLabel,
+                placeholder = "Europe/Paris · Asia/Dubai",
+                singleLine = true,
+                isError = !inputValid,
+                supportingText = if (!inputValid) Strings.invalidValue else null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+            )
+        }
+    }
 }
 
-private fun isMaximumConfig(config: IsolationConfig): Boolean {
-    return config.enabled &&
-            config.fingerprintConfig.randomize &&
-            config.fingerprintConfig.regenerateOnLaunch &&
-            config.headerConfig.enabled &&
-            config.ipSpoofConfig.enabled &&
-            config.storageIsolation &&
-            config.blockWebRTC &&
-            config.protectCanvas &&
-            config.protectAudio &&
-            config.protectWebGL &&
-            config.protectFonts
+@Composable
+private fun ScreenPicker(
+    config: IsolationConfig,
+    onConfigChange: (IsolationConfig) -> Unit,
+    fingerprint: GeneratedFingerprint
+) {
+    val matchedPreset = IsolationPresets.screens.firstOrNull {
+        it.width == config.customScreenWidth && it.height == config.customScreenHeight &&
+            (config.customDevicePixelRatio == null || it.dpr == config.customDevicePixelRatio)
+    }
+    val customActive = config.spoofScreen && config.customScreenWidth != null && matchedPreset == null
+    var customMode by remember { mutableStateOf(customActive) }
+    LaunchedEffect(config.spoofScreen) {
+        if (!config.spoofScreen) customMode = false
+    }
+    var widthInput by remember(config.customScreenWidth) {
+        mutableStateOf(config.customScreenWidth?.toString() ?: "")
+    }
+    var heightInput by remember(config.customScreenHeight) {
+        mutableStateOf(config.customScreenHeight?.toString() ?: "")
+    }
+    val w = widthInput.toIntOrNull()
+    val h = heightInput.toIntOrNull()
+    val dimsValid = (widthInput.isBlank() || w in 240..7680) && (heightInput.isBlank() || h in 240..7680)
+
+    val value = when {
+        customMode -> matchedPreset?.label
+            ?: if (w != null && h != null) "$w × $h" else Strings.customOption
+        !config.spoofScreen -> Strings.isolationOff
+        config.customScreenWidth == null -> "${Strings.followFingerprint} · ${fingerprint.screenWidth}×${fingerprint.screenHeight}"
+        matchedPreset != null -> matchedPreset.label
+        else -> "${config.customScreenWidth} × ${config.customScreenHeight ?: "?"}"
+    }
+
+    Column {
+        SpoofChoiceRow(
+            title = Strings.resolutionSpoofing,
+            icon = Icons.Outlined.AspectRatio,
+            value = value,
+            active = config.spoofScreen || customMode
+        ) { dismiss ->
+            WtaDropdownMenuItem(
+                text = Strings.isolationOff,
+                onClick = {
+                    dismiss()
+                    customMode = false
+                    onConfigChange(config.copy(
+                        spoofScreen = false,
+                        customScreenWidth = null,
+                        customScreenHeight = null,
+                        customDevicePixelRatio = null
+                    ))
+                }
+            )
+            WtaDropdownMenuItem(
+                text = Strings.followFingerprint,
+                onClick = {
+                    dismiss()
+                    customMode = false
+                    onConfigChange(config.copy(
+                        spoofScreen = true,
+                        customScreenWidth = null,
+                        customScreenHeight = null,
+                        customDevicePixelRatio = null
+                    ))
+                }
+            )
+            IsolationPresets.screens.forEach { opt ->
+                WtaDropdownMenuItem(
+                    text = opt.label + if (opt.dpr != 1.0f) " · DPR ${opt.dpr}" else "",
+                    onClick = {
+                        dismiss()
+                        customMode = false
+                        onConfigChange(config.copy(
+                            spoofScreen = true,
+                            customScreenWidth = opt.width,
+                            customScreenHeight = opt.height,
+                            customDevicePixelRatio = opt.dpr
+                        ))
+                    }
+                )
+            }
+            WtaDropdownMenuItem(
+                text = Strings.customOption,
+                onClick = {
+                    dismiss()
+                    customMode = true
+                    if (config.customScreenWidth == null) {
+                        widthInput = ""
+                        heightInput = ""
+                    }
+                    onConfigChange(config.copy(spoofScreen = true))
+                }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = customMode,
+            enter = CardExpandTransition,
+            exit = CardCollapseTransition
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
+            ) {
+                WtaTextField(
+                    value = widthInput,
+                    onValueChange = { v ->
+                        widthInput = v.filter { it.isDigit() }
+                        val nw = widthInput.toIntOrNull()
+                        if (nw != null && nw in 240..7680) {
+                            onConfigChange(config.copy(
+                                spoofScreen = true,
+                                customScreenWidth = nw,
+                                customDevicePixelRatio = null
+                            ))
+                        }
+                    },
+                    label = Strings.widthLabel,
+                    placeholder = "1920",
+                    singleLine = true,
+                    isError = !dimsValid,
+                    modifier = Modifier.weight(1f)
+                )
+                WtaTextField(
+                    value = heightInput,
+                    onValueChange = { v ->
+                        heightInput = v.filter { it.isDigit() }
+                        val nh = heightInput.toIntOrNull()
+                        if (nh != null && nh in 240..7680) {
+                            onConfigChange(config.copy(
+                                spoofScreen = true,
+                                customScreenHeight = nh,
+                                customDevicePixelRatio = null
+                            ))
+                        }
+                    },
+                    label = Strings.heightLabel,
+                    placeholder = "1080",
+                    singleLine = true,
+                    isError = !dimsValid,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
 }
 
+// ──────────────────────────── 指纹展示辅助 ────────────────────────────
 
+private fun primaryLangOf(fp: GeneratedFingerprint): String =
+    fp.language.split(",").first().split(";").first().trim()
 
+private fun browserName(fp: GeneratedFingerprint): String {
+    fun majorOf(token: String): String =
+        fp.userAgent.substringAfter(token, "").substringBefore(" ").substringBefore('.')
+    return when (fp.browserType) {
+        "FIREFOX" -> "Firefox ${majorOf("Firefox/")}"
+        "SAFARI" -> "Safari ${majorOf("Version/")}"
+        "EDGE" -> "Edge ${majorOf("Edg/")}"
+        else -> "Chrome ${majorOf("Chrome/")}"
+    }
+}
+
+private fun platformName(fp: GeneratedFingerprint): String = when (fp.platform) {
+    "Win32", "Win64" -> "Windows"
+    "MacIntel" -> "macOS"
+    "Linux x86_64", "Linux" -> "Linux"
+    else -> fp.platform
+}

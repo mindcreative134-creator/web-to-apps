@@ -148,7 +148,7 @@ fun ActivationCodeScreen(
                                 Icon(
                                     Icons.Filled.Redeem,
                                     contentDescription = null,
-                                    tint = Color.White,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.size(24.dp)
                                 )
                             }
@@ -240,7 +240,7 @@ fun ActivationCodeScreen(
                                     Icon(Icons.Outlined.Preview, null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                 }
-                                Text(stringResource(R.string.btn_preview), fontWeight = FontWeight.Medium)
+                                Text(AppStringsProvider.current().btnPreview, fontWeight = FontWeight.Medium)
                             }
 
                             PremiumButton(

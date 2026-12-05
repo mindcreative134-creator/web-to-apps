@@ -518,20 +518,14 @@ internal fun AppDetailSheet(
                                         result.onFailure { e ->
                                             scope.launch {
                                                 snackbarHostState.showSnackbar(
-                                                    context.getString(
-                                                        com.webtoapp.R.string.store_get_download_link_failed,
-                                                        (e.message ?: "")
-                                                    )
+                                                    "${AppStringsProvider.current().storeDownloadFailed}: ${e.message ?: ""}"
                                                 )
                                             }
                                         }
                                     } catch (e: Exception) {
                                         scope.launch {
                                             snackbarHostState.showSnackbar(
-                                                context.getString(
-                                                    com.webtoapp.R.string.store_network_error,
-                                                    (e.message ?: "")
-                                                )
+                                                "${AppStringsProvider.current().storeNetworkError}: ${e.message ?: ""}"
                                             )
                                         }
                                     } finally {
@@ -843,10 +837,7 @@ internal fun AppDetailSheet(
                         }
                         is com.webtoapp.core.auth.AuthResult.Error -> {
                             snackbarHostState.showSnackbar(
-                                context.getString(
-                                    com.webtoapp.R.string.store_report_failed,
-                                    result.message
-                                )
+                                AppStringsProvider.current().storeReportFailed.format(result.message)
                             )
                         }
                     }
@@ -961,7 +952,7 @@ internal fun AppDetailSheet(
                                 }
                                 is com.webtoapp.core.auth.AuthResult.Error -> {
                                     isSubmittingReview = false
-                                    snackbarHostState.showSnackbar(AppStringsProvider.current().storeReviewFailed + ": \${result.message}")
+                                    snackbarHostState.showSnackbar(AppStringsProvider.current().storeReviewFailed + ": ${result.message}")
                                 }
                             }
                         }

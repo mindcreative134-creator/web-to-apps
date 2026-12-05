@@ -1,34 +1,25 @@
 package com.webtoapp.core.frontend
 
-/**
- * 
- */
 enum class FrontendFramework {
-    VUE,        // Vue.js 
-    REACT,      // React 
-    NEXT,       // Next.js 
-    NUXT,       // Nuxt.js 
-    ANGULAR,    // Angular 
-    SVELTE,     // Svelte 
-    VITE,       // Vite （）
-    UNKNOWN     // Unknown
+    VUE,
+    REACT,
+    NEXT,
+    NUXT,
+    ANGULAR,
+    SVELTE,
+    VITE,
+    UNKNOWN
 }
 
-/**
- * 
- */
 enum class DatabaseType {
-    SQLITE,     // SQLite
-    MYSQL,      // MySQL
-    POSTGRESQL, // PostgreSQL
-    MONGODB,    // MongoDB
-    REDIS,      // Redis
-    NONE        // None
+    SQLITE,
+    MYSQL,
+    POSTGRESQL,
+    MONGODB,
+    REDIS,
+    NONE
 }
 
-/**
- * 
- */
 data class ProjectDetectionResult(
     val framework: FrontendFramework,
     val frameworkVersion: String?,
@@ -46,10 +37,6 @@ data class ProjectDetectionResult(
     val runtimeRequirement: ProjectRuntimeRequirement = ProjectRuntimeRequirement()
 )
 
-
-/**
- * 
- */
 data class DependencyInfo(
     val name: String,
     val version: String,
@@ -57,24 +44,18 @@ data class DependencyInfo(
     val category: DependencyCategory = DependencyCategory.OTHER
 )
 
-/**
- * 
- */
 enum class DependencyCategory {
-    FRAMEWORK,      // 
-    UI_LIBRARY,     // UI 
-    STATE_MANAGEMENT, // 
-    ROUTER,         // 
-    HTTP_CLIENT,    // HTTP 
-    DATABASE,       // Database
-    BUILD_TOOL,     // Build
-    TESTING,        // 
-    OTHER           // 
+    FRAMEWORK,
+    UI_LIBRARY,
+    STATE_MANAGEMENT,
+    ROUTER,
+    HTTP_CLIENT,
+    DATABASE,
+    BUILD_TOOL,
+    TESTING,
+    OTHER
 }
 
-/**
- * 
- */
 enum class PackageManager {
     NPM,
     YARN,
@@ -82,9 +63,6 @@ enum class PackageManager {
     BUN
 }
 
-/**
- * 
- */
 data class ProjectIssue(
     val severity: IssueSeverity,
     val type: IssueType,
@@ -108,21 +86,15 @@ enum class IssueType {
     NO_DIST_FOLDER
 }
 
-/**
- * 
- */
 enum class BackendFramework {
-    EXPRESS,        // Express.js
-    FASTIFY,        // Fastify
-    KOA,            // Koa.js
-    NESTJS,         // Nest.js
-    HAPI,           // Hapi.js
-    NONE            // None
+    EXPRESS,
+    FASTIFY,
+    KOA,
+    NESTJS,
+    HAPI,
+    NONE
 }
 
-/**
- * 
- */
 data class FrontendProjectConfig(
     val projectPath: String,
     val framework: FrontendFramework,
@@ -130,30 +102,23 @@ data class FrontendProjectConfig(
     val hasDistFolder: Boolean = false
 )
 
-/**
- * 
- */
 data class ProjectRuntimeRequirement(
-    val needsNodeRuntime: Boolean = false,       //  Node.js 
-    val backendFramework: BackendFramework = BackendFramework.NONE,  // 
-    val backendEntryFile: String? = null,         // 
-    val isSSR: Boolean = false,                  //  SSR 
-    val canStaticExport: Boolean = false,         // Export
-    val envVars: Map<String, String> = emptyMap(), // 
-    val envVarHints: Map<String, String> = emptyMap() // Notice（key=, value=）
+    val needsNodeRuntime: Boolean = false,
+    val backendFramework: BackendFramework = BackendFramework.NONE,
+    val backendEntryFile: String? = null,
+    val isSSR: Boolean = false,
+    val canStaticExport: Boolean = false,
+    val envVars: Map<String, String> = emptyMap(),
+    val envVarHints: Map<String, String> = emptyMap()
 )
 
-/**
- * Build
- */
 sealed class BuildState {
     object Idle : BuildState()
     object Scanning : BuildState()
     data class Importing(val progress: Float, val message: String) : BuildState()
     data class Success(val outputPath: String, val fileCount: Int) : BuildState()
     data class Error(val message: String) : BuildState()
-    
-    // Build
+
     object CheckingEnvironment : BuildState()
     object InitializingEnvironment : BuildState()
     data class DownloadingEnvironment(val component: String, val progress: Float) : BuildState()
@@ -163,17 +128,11 @@ sealed class BuildState {
     object ProcessingOutput : BuildState()
 }
 
-/**
- * Build
- */
 enum class BuildMode {
-    IMPORT_DIST,    // ImportBuild dist 
-    FULL_BUILD      // Build（ Linux ）
+    IMPORT_DIST,
+    FULL_BUILD
 }
 
-/**
- * Build
- */
 data class BuildLogEntry(
     val timestamp: Long,
     val level: LogLevel,

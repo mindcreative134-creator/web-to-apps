@@ -2,17 +2,6 @@ package com.webtoapp.core.perf
 
 import com.webtoapp.core.logging.AppLogger
 
-/**
- * C  JNI 
- *
- * :
- * - CPU  (big.LITTLE)
- * -  ()
- * -  (nice, OOM score)
- * - I/O 
- * - 
- * -  profile
- */
 object NativeSysOptimizer {
 
     private const val TAG = "NativeSysOpt"
@@ -27,80 +16,59 @@ object NativeSysOptimizer {
             AppLogger.i(TAG, "Native system optimizer loaded")
         } catch (e: UnsatisfiedLinkError) {
             AppLogger.w(TAG, "System optimizer not available: ${e.message}")
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             AppLogger.e(TAG, "System optimizer init failed", e)
         }
     }
 
     fun isAvailable(): Boolean = available
 
-    /**
-     * 
-     * @return Success
-     */
     fun optimizeSystem(): Int {
         if (!available) return 0
         return try {
             nativeOptimizeSystem()
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             AppLogger.e(TAG, "optimizeSystem failed", e)
             0
         }
     }
 
-    /**
-     * Current
-     */
     fun bindToBigCores(): Boolean {
         if (!available) return false
         return try {
             nativeBindToBigCores()
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             false
         }
     }
 
-    /**
-     * 
-     * @param tid  ID (0=Current)
-     * @param nice  (-20 , 19 )
-     */
     fun boostThread(tid: Int = 0, nice: Int = -8): Boolean {
         if (!available) return false
         return try {
             nativeBoostThread(tid, nice)
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             false
         }
     }
 
-    /**
-     * 
-     */
     fun readaheadFile(path: String) {
         if (!available) return
         try {
             nativeReadaheadFile(path)
-        } catch (e: Throwable) {
-            // ignore
+        } catch (e: Exception) {
+
         }
     }
 
-    /**
-     *  CPU  (°C)
-     */
     fun getMaxThermalTemp(): Int {
         if (!available) return 0
         return try {
             nativeGetMaxThermalTemp()
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             0
         }
     }
 
-    /**
-     *  profile
-     */
     fun getSystemProfile(): SystemPerfOptimizer.SystemProfile? {
         if (!available) return null
         return try {
@@ -117,39 +85,29 @@ object NativeSysOptimizer {
                 fdLimit = arr[7],
                 uptimeSec = arr[8]
             )
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             AppLogger.e(TAG, "getSystemProfile failed", e)
             null
         }
     }
 
-    /**
-     *  CPU 
-     * : "coreId:freqKhz:isBig,..."
-     */
     fun getCpuTopology(): String? {
         if (!available) return null
         return try {
             nativeGetCpuTopology()
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             null
         }
     }
 
-    /**
-     * 
-     * : "zoneId:tempMilliC:type,..."
-     */
     fun getThermalInfo(): String? {
         if (!available) return null
         return try {
             nativeGetThermalInfo()
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             null
         }
     }
-
-    // ==================== Native  ====================
 
     private external fun nativeOptimizeSystem(): Int
     private external fun nativeBindToBigCores(): Boolean
@@ -160,4 +118,3 @@ object NativeSysOptimizer {
     private external fun nativeGetCpuTopology(): String?
     private external fun nativeGetThermalInfo(): String?
 }
-

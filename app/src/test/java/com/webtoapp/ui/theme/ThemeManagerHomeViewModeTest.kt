@@ -1,0 +1,34 @@
+package com.webtoapp.ui.theme
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.LooperMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+@LooperMode(LooperMode.Mode.INSTRUMENTATION_TEST)
+class ThemeManagerHomeViewModeTest {
+
+    @Test
+    fun defaultsToListAndRestoresTheSavedGridSelection() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val manager = ThemeManager(context)
+        withTimeout(5_000) { manager.settingsLoadedFlow.first { it } }
+        assertThat(manager.homeViewModeFlow.value).isEqualTo(ThemeManager.HomeViewMode.LIST)
+
+        manager.setHomeViewMode(ThemeManager.HomeViewMode.GRID)
+        val reloaded = ThemeManager(context)
+        val restored = withTimeout(5_000) {
+            reloaded.homeViewModeFlow.first { it != ThemeManager.HomeViewMode.LIST }
+        }
+        assertThat(restored).isEqualTo(ThemeManager.HomeViewMode.GRID)
+    }
+}

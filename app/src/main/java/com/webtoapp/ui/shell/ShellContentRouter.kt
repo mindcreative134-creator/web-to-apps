@@ -5,359 +5,260 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.webtoapp.core.logging.AppLogger
 import com.webtoapp.core.shell.ShellConfig
 import com.webtoapp.core.webview.WebViewCallbacks
 import com.webtoapp.data.model.WebViewConfig
-import com.webtoapp.ui.components.EdgeSwipeRefreshLayout
 
-/**
- * appType contentdisplay
- *
- * support type: IMAGE, VIDEO, GALLERY, WORDPRESS, NODEJS_APP, PHP_APP,
- * PYTHON_APP, GO_APP, HTML, FRONTEND, anddefault WEB mode
- */
 @Composable
-fun ShellContentRouter(
+internal fun ShellContentRouter(
     appType: String,
     config: ShellConfig,
+    webViewRecreationKey: Int,
     webViewConfig: WebViewConfig,
     webViewCallbacks: WebViewCallbacks,
-    webViewManager: com.webtoapp.core.webview.WebViewManager,
+    webViewManager: Lazy<com.webtoapp.core.webview.WebViewManager>,
     deepLinkUrl: String?,
-    // pull- to- refresh
+
     swipeRefreshEnabled: Boolean,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     onWebViewCreated: (WebView) -> Unit,
+    onBrowserSurfaceCreated: (com.webtoapp.core.engine.BrowserSurface) -> Unit = {},
     onWebViewRefUpdated: (WebView) -> Unit,
-    onActivityFinish: () -> Unit
+    onActivityFinish: () -> Unit,
+    onTopTabColor: (String?) -> Unit = {},
+    webProfileName: String? = null,
+    takeSuspendedPage: (() -> SuspendedTabPage?)? = null
 ) {
     when {
         appType == "IMAGE" || appType == "VIDEO" -> {
-            // appmode
+            val isSiteVideo = appType == "VIDEO"
+            val remoteMediaUrl = config.targetUrl
+                .takeIf { it.startsWith("http://") || it.startsWith("https://") }
             MediaContentDisplay(
-                isVideo = appType == "VIDEO",
-                mediaConfig = config.mediaConfig
+                isVideo = isSiteVideo,
+                mediaConfig = config.mediaConfig,
+                mediaPath = config.previewMediaPath?.takeIf { it.isNotBlank() }
+                    ?: remoteMediaUrl
+                    ?: "multiweb_sites/${config.siteId}/media_content.${if (isSiteVideo) "mp4" else "png"}"
+                        .takeIf { config.siteId.isNotBlank() }
             )
         }
         appType == "GALLERY" -> {
-            // Gallery appmode
-            AppLogger.d("ShellScreen", " GALLERY ， ShellGalleryPlayer")
+
+            AppLogger.d("ShellScreen", "进入 GALLERY 分支，显示 ShellGalleryPlayer")
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val gallery = androidx.compose.runtime.remember(config.galleryConfig, context) {
+                val source = config.galleryConfig
+                if (source.launchCatalogSize > 0) {
+                    source.copy(items = PagedGalleryItems(context, source.launchCatalogSize))
+                } else source
+            }
             ShellGalleryPlayer(
-                galleryConfig = config.galleryConfig,
-                onBack = onActivityFinish
+                galleryConfig = gallery,
+                onBack = onActivityFinish,
+                positionKeySuffix = config.siteId.takeIf { it.isNotBlank() }
             )
         }
         appType == "WORDPRESS" -> {
-            // WordPress appmode- from assets directory, PHP
+
             WordPressShellMode(
                 config = config,
+                webViewRecreationKey = webViewRecreationKey,
                 webViewConfig = webViewConfig,
                 webViewCallbacks = webViewCallbacks,
-                webViewManager = webViewManager,
+                webViewManager = webViewManager.value,
                 onWebViewCreated = onWebViewCreated,
+                onWebViewRefUpdated = onWebViewRefUpdated,
                 swipeRefreshEnabled = swipeRefreshEnabled,
                 isRefreshing = isRefreshing,
-                onRefresh = onRefresh
+                onRefresh = onRefresh,
+                onBrowserSurfaceCreated = onBrowserSurfaceCreated
             )
         }
         appType == "NODEJS_APP" -> {
             val nodejsMode = config.nodejsConfig.mode
             if (nodejsMode == "STATIC") {
-                // mode: load assets in file
-                ShellLocalFileWebView(
+
+                NodeJsStaticShellMode(
                     config = config,
+                    webViewRecreationKey = webViewRecreationKey,
                     webViewConfig = webViewConfig,
                     webViewCallbacks = webViewCallbacks,
-                    webViewManager = webViewManager,
-                    targetUrl = config.targetUrl,
-                    enableJavaScript = true,
-                    enableLocalStorage = true,
+                    webViewManager = webViewManager.value,
+                    onWebViewCreated = onWebViewCreated,
+                    onWebViewRefUpdated = onWebViewRefUpdated,
                     swipeRefreshEnabled = swipeRefreshEnabled,
                     isRefreshing = isRefreshing,
                     onRefresh = onRefresh,
-                    onWebViewCreated = onWebViewCreated,
-                    onWebViewRefUpdated = onWebViewRefUpdated
+                    onBrowserSurfaceCreated = onBrowserSurfaceCreated
                 )
             } else {
-                // / mode: and Node. js
+
                 NodeJsShellMode(
                     config = config,
+                    webViewRecreationKey = webViewRecreationKey,
                     webViewConfig = webViewConfig,
                     webViewCallbacks = webViewCallbacks,
-                    webViewManager = webViewManager,
+                    webViewManager = webViewManager.value,
                     onWebViewCreated = onWebViewCreated,
+                onWebViewRefUpdated = onWebViewRefUpdated,
                     swipeRefreshEnabled = swipeRefreshEnabled,
                     isRefreshing = isRefreshing,
-                    onRefresh = onRefresh
+                    onRefresh = onRefresh,
+                    onBrowserSurfaceCreated = onBrowserSurfaceCreated
                 )
             }
         }
         appType == "PHP_APP" -> {
             PhpAppShellMode(
                 config = config,
+                webViewRecreationKey = webViewRecreationKey,
                 webViewConfig = webViewConfig,
                 webViewCallbacks = webViewCallbacks,
-                webViewManager = webViewManager,
+                webViewManager = webViewManager.value,
                 onWebViewCreated = onWebViewCreated,
+                onWebViewRefUpdated = onWebViewRefUpdated,
                 swipeRefreshEnabled = swipeRefreshEnabled,
                 isRefreshing = isRefreshing,
-                onRefresh = onRefresh
+                onRefresh = onRefresh,
+                onBrowserSurfaceCreated = onBrowserSurfaceCreated
             )
         }
         appType == "PYTHON_APP" -> {
-            AppLogger.i("ShellScreen", " PYTHON_APP ， PythonAppShellMode")
+            AppLogger.i("ShellScreen", "进入 PYTHON_APP 分支，启动 PythonAppShellMode")
             AppLogger.i("ShellScreen", "pythonAppConfig: framework=${config.pythonAppConfig.framework}, entry=${config.pythonAppConfig.entryFile}, module=${config.pythonAppConfig.entryModule}, server=${config.pythonAppConfig.serverType}, port=${config.pythonAppConfig.port}")
             PythonAppShellMode(
                 config = config,
+                webViewRecreationKey = webViewRecreationKey,
                 webViewConfig = webViewConfig,
                 webViewCallbacks = webViewCallbacks,
-                webViewManager = webViewManager,
+                webViewManager = webViewManager.value,
                 onWebViewCreated = onWebViewCreated,
+                onWebViewRefUpdated = onWebViewRefUpdated,
                 swipeRefreshEnabled = swipeRefreshEnabled,
                 isRefreshing = isRefreshing,
-                onRefresh = onRefresh
+                onRefresh = onRefresh,
+                onBrowserSurfaceCreated = onBrowserSurfaceCreated
             )
         }
         appType == "GO_APP" -> {
-            AppLogger.i("ShellScreen", " GO_APP ， GoAppShellMode")
+            AppLogger.i("ShellScreen", "进入 GO_APP 分支，启动 GoAppShellMode")
             GoAppShellMode(
                 config = config,
+                webViewRecreationKey = webViewRecreationKey,
                 webViewConfig = webViewConfig,
                 webViewCallbacks = webViewCallbacks,
-                webViewManager = webViewManager,
+                webViewManager = webViewManager.value,
                 onWebViewCreated = onWebViewCreated,
+                onWebViewRefUpdated = onWebViewRefUpdated,
                 swipeRefreshEnabled = swipeRefreshEnabled,
                 isRefreshing = isRefreshing,
-                onRefresh = onRefresh
+                onRefresh = onRefresh,
+                onBrowserSurfaceCreated = onBrowserSurfaceCreated
             )
         }
         appType == "MULTI_WEB" -> {
-            AppLogger.i("ShellScreen", " MULTI_WEB ， MultiWebShellMode, mode=${config.multiWebConfig.displayMode}, sites=${config.multiWebConfig.sites.size}")
-            MultiWebShellMode(
-                config = config,
-                webViewConfig = webViewConfig,
-                webViewCallbacks = webViewCallbacks,
-                webViewManager = webViewManager,
-                onWebViewCreated = onWebViewCreated,
-                swipeRefreshEnabled = swipeRefreshEnabled,
-                isRefreshing = isRefreshing,
-                onRefresh = onRefresh
-            )
+            if (config.siteId.isNotBlank()) {
+                AppLogger.e("ShellContentRouter", "Recursive MULTI_WEB detected for site ${config.siteId}, aborting")
+            } else {
+                AppLogger.i("ShellScreen", "进入 MULTI_WEB 分支，启动 MultiWebShellMode, mode=${config.multiWebConfig.displayMode}, sites=${config.multiWebConfig.sites.size}")
+                MultiWebShellMode(
+                    config = config,
+                    webViewConfig = webViewConfig,
+                    webViewCallbacks = webViewCallbacks,
+                    webViewManager = webViewManager.value,
+                    onWebViewCreated = onWebViewCreated,
+                    swipeRefreshEnabled = swipeRefreshEnabled,
+                    isRefreshing = isRefreshing,
+                    onRefresh = onRefresh,
+                    onBrowserSurfaceCreated = onBrowserSurfaceCreated,
+                    onTopTabColor = onTopTabColor
+                )
+            }
         }
         appType == "HTML" || appType == "FRONTEND" -> {
-            // HTML/ appmode- load APK assets in HTML file
-            val htmlEntryFile = config.htmlConfig.getValidEntryFile()
-            val htmlUrl = "file:///android_asset/html/$htmlEntryFile"
-            ShellLocalFileWebView(
+            HtmlFrontendShellMode(
                 config = config,
+                webViewRecreationKey = webViewRecreationKey,
                 webViewConfig = webViewConfig,
                 webViewCallbacks = webViewCallbacks,
-                webViewManager = webViewManager,
-                targetUrl = htmlUrl,
-                enableJavaScript = config.htmlConfig.enableJavaScript,
-                enableLocalStorage = config.htmlConfig.enableLocalStorage,
+                webViewManager = webViewManager.value,
+                onWebViewCreated = onWebViewCreated,
+                onWebViewRefUpdated = onWebViewRefUpdated,
+                swipeRefreshEnabled = swipeRefreshEnabled,
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                onBrowserSurfaceCreated = onBrowserSurfaceCreated
+            )
+        }
+        else -> {
+
+            val resolvedUrl = normalizeShellTargetUrlForSecurity(deepLinkUrl ?: config.targetUrl)
+            AppLogger.d("ShellScreen", "进入 WebView 分支 (else)，加载 URL: $resolvedUrl")
+            key(webViewRecreationKey) {
+                ShellBrowserAndroidView(
+                config = config,
+                webViewRecreationKey = webViewRecreationKey,
+                webViewConfig = webViewConfig,
+                webViewCallbacks = webViewCallbacks,
+                webViewManager = webViewManager.value,
                 swipeRefreshEnabled = swipeRefreshEnabled,
                 isRefreshing = isRefreshing,
                 onRefresh = onRefresh,
                 onWebViewCreated = onWebViewCreated,
-                onWebViewRefUpdated = onWebViewRefUpdated
+                onWebViewRefUpdated = onWebViewRefUpdated,
+                initialUrl = resolvedUrl,
+                onSurfaceCreated = onBrowserSurfaceCreated,
+                webProfileName = webProfileName,
+                takeSuspendedPage = takeSuspendedPage
             )
-        }
-        else -> {
-            // WebView( app)
-            val resolvedUrl = normalizeShellTargetUrlForSecurity(deepLinkUrl ?: config.targetUrl)
-            AppLogger.d("ShellScreen", " WebView  (else)， URL: $resolvedUrl")
-            // for setOnChildScrollUpCallback WebView
-            var swipeChildWebView: WebView? = null
-            AndroidView(
-                factory = { ctx ->
-                    EdgeSwipeRefreshLayout(ctx).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                        setColorSchemeColors(
-                            android.graphics.Color.parseColor("#6750A4"),
-                            android.graphics.Color.parseColor("#7F67BE")
-                        )
-                        isEnabled = swipeRefreshEnabled
-                        setOnRefreshListener {
-                            swipeChildWebView?.reload()
-                        }
-                        setOnChildScrollUpCallback { _, child ->
-                            val wv = child as? WebView ?: return@setOnChildScrollUpCallback false
-                            wv.scrollY > 0
-                        }
-                        val createdWebView = WebView(ctx).apply {
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
-                            webViewManager.configureWebView(
-                                this,
-                                webViewConfig,
-                                webViewCallbacks,
-                                config.extensionModuleIds,
-                                config.embeddedExtensionModules,
-                                config.extensionFabIcon, allowGlobalModuleFallback = false)
-
-                            // long- press
-                            // , ensurelong- press
-                            var lastTouchX = 0f
-                            var lastTouchY = 0f
-                            setOnTouchListener { view, event ->
-                                when (event.action) {
-                                    MotionEvent.ACTION_DOWN,
-                                    MotionEvent.ACTION_MOVE -> {
-                                        lastTouchX = event.x
-                                        lastTouchY = event.y
-                                    }
-                                    MotionEvent.ACTION_UP -> view.performClick()
-                                }
-                                false // , WebView handle
-                            }
-                            setOnLongClickListener {
-                                webViewCallbacks.onLongPress(this, lastTouchX, lastTouchY)
-                            }
-
-                            onWebViewCreated(this)
-                            onWebViewRefUpdated(this)
-                            loadUrl(resolvedUrl)
-                        }
-                        swipeChildWebView = createdWebView
-                        addView(createdWebView)
-                    }
-                },
-                update = { swipeLayout ->
-                    swipeLayout.isEnabled = swipeRefreshEnabled
-                    if (swipeLayout.isRefreshing != isRefreshing) {
-                        swipeLayout.isRefreshing = isRefreshing
-                    }
-                    if (!isRefreshing && swipeLayout.isRefreshing) {
-                        swipeLayout.isRefreshing = false
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
+            }
         }
     }
 }
 
-/**
- * localfile WebView- for HTML/ app Node. js mode
- * file config long- press
- */
 @Composable
 fun ShellLocalFileWebView(
     config: ShellConfig,
+    webViewRecreationKey: Int,
     webViewConfig: WebViewConfig,
     webViewCallbacks: WebViewCallbacks,
     webViewManager: com.webtoapp.core.webview.WebViewManager,
     targetUrl: String,
     enableJavaScript: Boolean,
     enableLocalStorage: Boolean,
-    // pull- to- refresh
+    disableDiskCache: Boolean = false,
+
     swipeRefreshEnabled: Boolean,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     onWebViewCreated: (WebView) -> Unit,
+    onBrowserSurfaceCreated: (com.webtoapp.core.engine.BrowserSurface) -> Unit = {},
     onWebViewRefUpdated: (WebView) -> Unit
 ) {
-    // for setOnChildScrollUpCallback WebView
-    var swipeChildWebView: WebView? = null
-    AndroidView(
-        factory = { ctx ->
-            EdgeSwipeRefreshLayout(ctx).apply {
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                setColorSchemeColors(
-                    android.graphics.Color.parseColor("#6750A4"),
-                    android.graphics.Color.parseColor("#7F67BE")
-                )
-                isEnabled = swipeRefreshEnabled
-                setOnRefreshListener {
-                    swipeChildWebView?.reload()
-                }
-                setOnChildScrollUpCallback { _, child ->
-                    val wv = child as? WebView ?: return@setOnChildScrollUpCallback false
-                    wv.scrollY > 0
-                }
-                val createdWebView = WebView(ctx).apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    // call configureWebView config
-                    webViewManager.configureWebView(
-                        this,
-                        webViewConfig,
-                        webViewCallbacks,
-                        config.extensionModuleIds,
-                        config.embeddedExtensionModules,
-                        config.extensionFabIcon, allowGlobalModuleFallback = false)
-                    // localfile settings( configureWebView)
-                    // configureWebView map allowFileAccessFromFileURLs false
-                    settings.apply {
-                        javaScriptEnabled = enableJavaScript
-                        domStorageEnabled = enableLocalStorage
-                        allowFileAccess = true
-                        allowContentAccess = true
-                        // Allowlocalfile( HTMLin path, JS/CSS file)
-                        @Suppress("DEPRECATION")
-                        allowFileAccessFromFileURLs = true
-                        @Suppress("DEPRECATION")
-                        allowUniversalAccessFromFileURLs = true
-                        // Allow content( HTTPS load HTTP, and file: // Page network)
-                        mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                    }
-
-                    // long- press
-                    // , ensurelong- press
-                    var lastTouchX = 0f
-                    var lastTouchY = 0f
-                    setOnTouchListener { view, event ->
-                        when (event.action) {
-                            MotionEvent.ACTION_DOWN,
-                            MotionEvent.ACTION_MOVE -> {
-                                lastTouchX = event.x
-                                lastTouchY = event.y
-                            }
-                            MotionEvent.ACTION_UP -> view.performClick()
-                        }
-                        false
-                    }
-                    setOnLongClickListener {
-                        webViewCallbacks.onLongPress(this, lastTouchX, lastTouchY)
-                    }
-
-                    onWebViewCreated(this)
-                    onWebViewRefUpdated(this)
-                    loadUrl(targetUrl)
-                }
-                swipeChildWebView = createdWebView
-                addView(createdWebView)
-            }
-        },
-        update = { swipeLayout ->
-            swipeLayout.isEnabled = swipeRefreshEnabled
-            if (swipeLayout.isRefreshing != isRefreshing) {
-                swipeLayout.isRefreshing = isRefreshing
-            }
-            if (!isRefreshing && swipeLayout.isRefreshing) {
-                swipeLayout.isRefreshing = false
-            }
-        },
-        modifier = Modifier.fillMaxSize()
+    val localConfig = webViewConfig.copy(
+        javaScriptEnabled = enableJavaScript,
+        domStorageEnabled = enableLocalStorage,
+        cacheEnabled = if (disableDiskCache) false else webViewConfig.cacheEnabled,
+    )
+    ShellBrowserAndroidView(
+        config = config,
+        webViewRecreationKey = webViewRecreationKey,
+        webViewConfig = localConfig,
+        webViewCallbacks = webViewCallbacks,
+        webViewManager = webViewManager,
+        swipeRefreshEnabled = swipeRefreshEnabled,
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        onWebViewCreated = onWebViewCreated,
+        onWebViewRefUpdated = onWebViewRefUpdated,
+        initialUrl = targetUrl,
+        onSurfaceCreated = onBrowserSurfaceCreated
     )
 }
-
-
-
 

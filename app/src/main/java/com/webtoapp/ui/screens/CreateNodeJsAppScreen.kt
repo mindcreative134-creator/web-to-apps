@@ -1,18 +1,19 @@
 package com.webtoapp.ui.screens
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.webtoapp.ui.design.WtaSwitch
 import com.webtoapp.ui.components.PremiumButton
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,41 +27,33 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.theme.LocalShowDescriptions
+import com.webtoapp.ui.theme.ifDescriptionsShown
 import com.webtoapp.core.linux.HtmlProjectOptimizer
 import com.webtoapp.core.linux.NativeNodeEngine
 import com.webtoapp.core.nodejs.NodeDependencyManager
+import com.webtoapp.core.nodejs.NodeRuntime
 import com.webtoapp.core.nodejs.NodeSampleManager
 import com.webtoapp.data.model.NodeJsBuildMode
 import com.webtoapp.data.model.NodeJsConfig
 import com.webtoapp.ui.components.*
 import com.webtoapp.ui.components.TypedSampleProjectsCard
+import com.webtoapp.ui.screens.create.WtaCreateFlowScaffold
+import com.webtoapp.ui.screens.create.WtaCreateFlowSection
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaRadius
+import com.webtoapp.ui.design.WtaSegmentedRow
+import com.webtoapp.ui.design.WtaSelectableRow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import com.webtoapp.ui.components.ThemedBackgroundBox
-import com.webtoapp.ui.screens.create.common.CreateScreenState
-import com.webtoapp.ui.screens.create.common.resolveDocumentTreeDirectory
-import com.webtoapp.ui.screens.create.runtime.NodeJsProjectImportAnalysis
-import com.webtoapp.ui.screens.create.runtime.NodeJsProjectImporter
+import kotlinx.coroutines.withContext
 import java.io.File
 
-/**
- * create Node. js app
- * 
- * Note
- * Hero area( Express=, Fastify=, Koa=, NestJS=, Next. js=, Nuxt=)
- * package. json panel( optional)
- * Note
- * TypeScript indicator
- * manager( npm/yarn/pnpm)
- * with
- * item panel
- * hint
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateNodeJsAppScreen(
-    webAppRepository: com.webtoapp.data.repository.WebAppRepository,
     existingAppId: Long = 0L,
     onBack: () -> Unit,
     onCreated: (
@@ -68,33 +61,29 @@ fun CreateNodeJsAppScreen(
         nodejsConfig: NodeJsConfig,
         iconUri: Uri?,
         themeType: String
-    ) -> Unit
+    ) -> Unit,
+    onOpenLinuxEnv: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val scrollState = rememberScrollState()
+    val nodeRuntime = remember(context) { NodeRuntime(context) }
     val isEdit = existingAppId > 0L
-    val projectImporter = remember(context) { NodeJsProjectImporter(context) }
-    
-    // App
+
     var appName by remember { mutableStateOf("") }
     var appIcon by remember { mutableStateOf<Uri?>(null) }
-    
-    // Node. js config
+
     var buildMode by remember { mutableStateOf(NodeJsBuildMode.API_BACKEND) }
     var entryFile by remember { mutableStateOf("index.js") }
-    var landscapeMode by remember { mutableStateOf(false) }
     var envVars by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var newEnvKey by remember { mutableStateOf("") }
     var newEnvValue by remember { mutableStateOf("") }
-    
-    // item
+    var customNodeExtensions by remember { mutableStateOf<List<com.webtoapp.data.model.CustomNodeExtension>>(emptyList()) }
+
     var selectedProjectDir by remember { mutableStateOf<String?>(null) }
     var detectedFramework by remember { mutableStateOf<String?>(null) }
     var detectedEntryFile by remember { mutableStateOf<String?>(null) }
     var projectId by remember { mutableStateOf<String?>(null) }
-    
-    // package. json
+
     var packageName by remember { mutableStateOf<String?>(null) }
     var packageVersion by remember { mutableStateOf<String?>(null) }
     var packageDescription by remember { mutableStateOf<String?>(null) }
@@ -104,79 +93,42 @@ fun CreateNodeJsAppScreen(
     var devDependencies by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var showAllDeps by remember { mutableStateOf(false) }
     var showAllDevDeps by remember { mutableStateOf(false) }
-    
-    // TypeScript
+
     var hasTypeScript by remember { mutableStateOf(false) }
-    
-    // TypeScript( Linux)
+
     var enableTsPreCompile by remember { mutableStateOf(false) }
     val esbuildAvailable = remember { NativeNodeEngine.isAvailable(context) }
-    
-    // manager
+
     var packageManager by remember { mutableStateOf("npm") }
-    
-    // Note
+
     var detectedPort by remember { mutableStateOf<Int?>(null) }
     var customPort by remember { mutableStateOf("") }
-    
-    // Node version
+    var portConflictMode by remember { mutableStateOf(com.webtoapp.data.model.PortConflictMode.AUTO_KILL) }
+
     var nodeEngineVersion by remember { mutableStateOf<String?>(null) }
-    
-    // state
+
     var isCreating by remember { mutableStateOf(false) }
     var creationPhase by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    val screenState = remember(isCreating, creationPhase, errorMessage) {
-        CreateScreenState(
-            isBusy = isCreating,
-            phase = creationPhase,
-            errorMessage = errorMessage
-        )
-    }
+    var errorThrowable by remember { mutableStateOf<Throwable?>(null) }
 
-    fun applyImportAnalysis(
-        imported: com.webtoapp.ui.screens.create.common.ImportedProject<NodeJsProjectImportAnalysis>,
-        appNameOverride: String? = null,
-    ) {
-        val analysis = imported.analysis
-        selectedProjectDir = analysis.projectDir.absolutePath
-        detectedFramework = analysis.framework
-        detectedEntryFile = analysis.entryFile
-        entryFile = analysis.entryFile ?: entryFile
-        buildMode = analysis.buildMode
-        packageManager = analysis.packageManager
-        packageName = analysis.packageName
-        packageVersion = analysis.packageVersion
-        packageDescription = analysis.packageDescription
-        npmScripts = analysis.scripts
-        selectedStartScript = analysis.selectedStartScript
-        dependencies = analysis.dependencies
-        devDependencies = analysis.devDependencies
-        hasTypeScript = analysis.hasTypeScript
-        detectedPort = analysis.detectedPort
-        customPort = analysis.detectedPort?.toString().orEmpty()
-        envVars = analysis.envVars
-        nodeEngineVersion = analysis.nodeVersion
-        projectId = imported.projectId
-        appName = appNameOverride ?: analysis.suggestedAppName ?: appName
-    }
-    
-    // editmode: load
     LaunchedEffect(existingAppId) {
         if (existingAppId > 0L) {
-            val existingApp = webAppRepository.getWebAppById(existingAppId).first()
+            val existingApp = org.koin.java.KoinJavaComponent.get<com.webtoapp.data.repository.WebAppRepository>(com.webtoapp.data.repository.WebAppRepository::class.java)
+                .getWebAppById(existingAppId).first()
             existingApp?.let { app ->
                 appName = app.name
                 app.iconPath?.let { appIcon = android.net.Uri.parse(it) }
                 app.nodejsConfig?.let { config ->
                     buildMode = config.buildMode
                     entryFile = config.entryFile
-                    landscapeMode = config.landscapeMode
                     envVars = config.envVars.toMutableMap()
+                    customNodeExtensions = config.customNodeExtensions
                     detectedFramework = config.framework
                     projectId = config.projectId
                     selectedProjectDir = config.projectName
                     packageName = config.projectName
+                    portConflictMode = config.portConflictMode
                     if (config.serverPort > 0) {
                         detectedPort = config.serverPort
                         customPort = config.serverPort.toString()
@@ -188,312 +140,498 @@ fun CreateNodeJsAppScreen(
             }
         }
     }
-    
-    // downloadstate
+
     val downloadState by NodeDependencyManager.downloadState.collectAsStateWithLifecycle()
     var showDownloadDialog by remember { mutableStateOf(false) }
-    
-    // Note
-    val frameworkColor = remember(detectedFramework) {
-        when (detectedFramework) {
-            "Express" -> Color(0xFF259D3D) // Express
-            "Fastify" -> Color(0xFF000000) // Fastify
-            "Koa" -> Color(0xFF33333D) // Koa
-            "NestJS" -> Color(0xFFE0234E) // NestJS
-            "Hapi" -> Color(0xFFFF7B00) // Hapi
-            "Next.js" -> Color(0xFF000000) // Next. js
-            "Nuxt.js" -> Color(0xFF00DC82) // Nuxt
-            else -> Color(0xFF339933) // Node. js default
-        }
-    }
-    
-    // fileselect
+    var downloadCancelled by remember { mutableStateOf(false) }
+
+    val accentColor = MaterialTheme.colorScheme.onSurface
+
     val iconPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri -> uri?.let { appIcon = it } }
-    
+
     val folderPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         uri?.let { treeUri ->
             scope.launch {
                 isCreating = true
-                creationPhase = AppStringsProvider.current().njsProjectDetected
+                creationPhase = Strings.njsProjectDetected
                 errorMessage = null
-                
-                try {
-                    val projectDir = resolveDocumentTreeDirectory(treeUri)
-                    if (!projectDir.exists() || !File(projectDir, "package.json").exists()) {
-                        errorMessage = context.getString(com.webtoapp.R.string.njs_package_json_not_found)
-                        return@launch
-                    }
 
-                    creationPhase = AppStringsProvider.current().copyingProjectFiles
-                    val imported = projectImporter.importProject(projectDir) { downloading ->
-                        showDownloadDialog = downloading
+                try {
+                    withContext(Dispatchers.IO) {
+                        val runtime = NodeRuntime(context)
+                        val newProjectId = java.util.UUID.randomUUID().toString()
+
+                        creationPhase = Strings.copyingProjectFiles
+                        val projectDir = runtime.createProjectFromUri(newProjectId, treeUri)
+
+                        if (!File(projectDir, "package.json").exists()) {
+                            errorMessage = Strings.importPackageJsonNotFound
+                            projectDir.deleteRecursively()
+                            isCreating = false
+                            return@withContext
+                        }
+
+                        selectedProjectDir = projectDir.absolutePath
+
+                        val detected = runtime.detectEntryFile(projectDir)
+                        if (detected != null) {
+                            detectedEntryFile = detected
+                            entryFile = detected
+                        }
+
+                        packageManager = when {
+                            File(projectDir, "pnpm-lock.yaml").exists() -> "pnpm"
+                            File(projectDir, "yarn.lock").exists() -> "yarn"
+                            File(projectDir, "bun.lockb").exists() -> "bun"
+                            else -> "npm"
+                        }
+
+                        hasTypeScript = File(projectDir, "tsconfig.json").exists()
+
+                        val packageJson = File(projectDir, "package.json")
+                        if (packageJson.exists()) {
+                            try {
+                                val content = packageJson.readText()
+                                val gson = com.google.gson.Gson()
+                                val json = gson.fromJson(content, com.google.gson.JsonObject::class.java)
+
+                                json.get("name")?.asString?.let { name ->
+                                    packageName = name
+                                    if (appName.isBlank()) appName = name
+                                }
+
+                                json.get("version")?.asString?.let { packageVersion = it }
+
+                                json.get("description")?.asString?.let { packageDescription = it }
+
+                                json.getAsJsonObject("scripts")?.let { scripts ->
+                                    val scriptMap = mutableMapOf<String, String>()
+                                    scripts.keySet().forEach { key ->
+                                        scriptMap[key] = scripts.get(key).asString
+                                    }
+                                    npmScripts = scriptMap
+
+                                    selectedStartScript = when {
+                                        "start" in scriptMap -> "start"
+                                        "dev" in scriptMap -> "dev"
+                                        "serve" in scriptMap -> "serve"
+                                        else -> scriptMap.keys.firstOrNull()
+                                    }
+                                }
+
+                                json.getAsJsonObject("engines")?.get("node")?.asString?.let {
+                                    nodeEngineVersion = it
+                                }
+
+                                val deps = json.getAsJsonObject("dependencies")
+                                val devDeps = json.getAsJsonObject("devDependencies")
+                                val allDeps = mutableSetOf<String>()
+
+                                deps?.let { d ->
+                                    val depMap = mutableMapOf<String, String>()
+                                    d.keySet().forEach { key -> depMap[key] = d.get(key).asString }
+                                    dependencies = depMap
+                                    allDeps.addAll(d.keySet())
+                                }
+                                devDeps?.let { dd ->
+                                    val devDepMap = mutableMapOf<String, String>()
+                                    dd.keySet().forEach { key -> devDepMap[key] = dd.get(key).asString }
+                                    devDependencies = devDepMap
+                                    allDeps.addAll(dd.keySet())
+                                }
+
+                                if (!hasTypeScript && ("typescript" in allDeps || "ts-node" in allDeps)) {
+                                    hasTypeScript = true
+                                }
+
+                                detectedFramework = when {
+                                    "express" in allDeps -> "Express"
+                                    "fastify" in allDeps -> "Fastify"
+                                    "koa" in allDeps -> "Koa"
+                                    "@nestjs/core" in allDeps -> "NestJS"
+                                    "@hapi/hapi" in allDeps -> "Hapi"
+                                    "next" in allDeps -> "Next.js"
+                                    "nuxt" in allDeps -> "Nuxt.js"
+                                    else -> null
+                                }
+
+                                buildMode = when {
+                                    "next" in allDeps || "nuxt" in allDeps -> NodeJsBuildMode.FULLSTACK
+                                    "express" in allDeps || "fastify" in allDeps || "koa" in allDeps ||
+                                    "@nestjs/core" in allDeps || "@hapi/hapi" in allDeps -> NodeJsBuildMode.API_BACKEND
+                                    else -> NodeJsBuildMode.STATIC
+                                }
+
+                                npmScripts["start"]?.let { startScript ->
+                                    val portMatch = Regex("(?:PORT=|--port[= ])(\\d{4,5})").find(startScript)
+                                    portMatch?.groupValues?.get(1)?.toIntOrNull()?.let { detectedPort = it }
+                                }
+                                if (detectedPort == null) {
+
+                                    val envFile = File(projectDir, ".env")
+                                    if (envFile.exists()) {
+                                        envFile.readLines().firstOrNull { it.trimStart().startsWith("PORT=") }
+                                            ?.substringAfter("=")?.trim()?.toIntOrNull()?.let { detectedPort = it }
+                                    }
+                                }
+                                if (detectedPort == null) {
+
+                                    val entryF = File(projectDir, entryFile)
+                                    if (entryF.exists()) {
+                                        val entryContent = entryF.readText()
+                                        val listenMatch = Regex("\\.listen\\((\\d{4,5})").find(entryContent)
+                                        listenMatch?.groupValues?.get(1)?.toIntOrNull()?.let { detectedPort = it }
+                                    }
+                                }
+
+                                val envExample = File(projectDir, ".env.example")
+                                if (envExample.exists()) {
+                                    envExample.readLines().forEach { line ->
+                                        val trimmed = line.trim()
+                                        if (trimmed.isNotEmpty() && !trimmed.startsWith("#") && trimmed.contains("=")) {
+                                            val key = trimmed.substringBefore("=").trim()
+                                            val value = trimmed.substringAfter("=").trim()
+                                            if (key.isNotEmpty()) {
+                                                envVars = envVars.toMutableMap().apply { put(key, value) }
+                                            }
+                                        }
+                                    }
+                                }
+                            } catch (e: Exception) {
+
+                            }
+                        }
+
+                        if (buildMode != NodeJsBuildMode.STATIC && !NodeDependencyManager.isNodeReady(context)) {
+                            showDownloadDialog = true
+                            val success = NodeDependencyManager.downloadNodeRuntime(context)
+                            showDownloadDialog = false
+                            if (!success) {
+                                if (!downloadCancelled) errorMessage = Strings.njsDownloadFailed
+                                downloadCancelled = false
+                                isCreating = false
+                                return@withContext
+                            }
+                        }
+
+                        creationPhase = Strings.copyingProjectFiles
+                        projectId = newProjectId
+                        creationPhase = Strings.njsProjectReady
                     }
-                    applyImportAnalysis(imported)
-                    creationPhase = AppStringsProvider.current().njsProjectReady
                 } catch (e: Exception) {
-                    errorMessage = e.message ?: "ImportFailed"
+                    errorMessage = e.message ?: Strings.projectImportFailed
+                    errorThrowable = e
                 } finally {
                     isCreating = false
                 }
             }
         }
     }
-    
-    // create
+
+    val resolvedProjectName = packageName?.takeIf { it.isNotBlank() }
+        ?: selectedProjectDir?.substringAfterLast("/")
+        ?: appName.ifBlank { Strings.createNodeJsApp }
+
+    val buildNodeJsConfig: (String, Int) -> NodeJsConfig = { pid, finalPort ->
+        val internalProjectPath = nodeRuntime.getProjectDir(pid).absolutePath
+        NodeJsConfig(
+            projectId = pid,
+            projectName = resolvedProjectName,
+            sourceProjectPath = selectedProjectDir?.takeIf { it != internalProjectPath } ?: "",
+            framework = detectedFramework ?: "",
+            buildMode = buildMode,
+            entryFile = entryFile,
+            serverPort = finalPort,
+            portConflictMode = portConflictMode,
+            envVars = envVars,
+            hasNodeModules = dependencies.isNotEmpty(),
+            nodeVersion = nodeEngineVersion ?: "",
+            customNodeExtensions = customNodeExtensions
+        )
+    }
+
     val canCreate = projectId != null
-    
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text(AppStringsProvider.current().njsCreateTitle) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, AppStringsProvider.current().back)
-                    }
-                },
-                actions = {
-                    TextButton(
-                        onClick = {
-                            projectId?.let { pid ->
-                                val finalPort = customPort.toIntOrNull() ?: detectedPort
-                                
+
+    WtaCreateFlowScaffold(
+        title = Strings.njsCreateTitle,
+        onBack = onBack,
+        actions = {
+            TextButton(
+                onClick = {
+                    projectId?.let { pid ->
+                        scope.launch {
+                            isCreating = true
+                            errorMessage = null
+                            try {
+                                val internalProjectPath = nodeRuntime.getProjectDir(pid).absolutePath
+                                selectedProjectDir
+                                    ?.takeIf { it.isNotBlank() && it != internalProjectPath }
+                                    ?.let(::File)
+                                    ?.takeIf { it.exists() && it.isDirectory }
+                                    ?.let { sourceDir ->
+                                        creationPhase = Strings.copyingProjectFiles
+                                        nodeRuntime.syncProjectFromSource(pid, sourceDir)
+                                    }
+
                                 if (enableTsPreCompile && hasTypeScript && esbuildAvailable) {
-                                    // TypeScript create
-                                    isCreating = true
-                                    creationPhase = AppStringsProvider.current().tsPreCompile
-                                    scope.launch {
-                                        val projectDir = File(context.filesDir, "nodejs_projects/$pid")
-                                        if (projectDir.exists()) {
-                                            HtmlProjectOptimizer.optimizeDirectory(
-                                                context = context,
-                                                projectDir = projectDir.absolutePath
-                                            )
-                                        }
-                                        isCreating = false
-                                        onCreated(
-                                            appName.ifBlank { "Node.js App" },
-                                            NodeJsConfig(
-                                                projectId = pid,
-                                                projectName = appName.ifBlank { "Node.js App" },
-                                                framework = detectedFramework ?: "",
-                                                buildMode = buildMode,
-                                                entryFile = entryFile,
-                                                serverPort = finalPort ?: 3000,
-                                                envVars = envVars,
-                                                hasNodeModules = dependencies.isNotEmpty(),
-                                                nodeVersion = nodeEngineVersion ?: "",
-                                                landscapeMode = landscapeMode
-                                            ),
-                                            appIcon,
-                                            "AURORA"
+                                    creationPhase = Strings.tsPreCompile
+                                    val projectDir = File(context.filesDir, "nodejs_projects/$pid")
+                                    if (projectDir.exists()) {
+                                        HtmlProjectOptimizer.optimizeDirectory(
+                                            context = context,
+                                            projectDir = projectDir.absolutePath
                                         )
                                     }
-                                } else {
-                                    onCreated(
-                                        appName.ifBlank { "Node.js App" },
-                                        NodeJsConfig(
-                                            projectId = pid,
-                                            projectName = appName.ifBlank { "Node.js App" },
-                                            framework = detectedFramework ?: "",
-                                            buildMode = buildMode,
-                                            entryFile = entryFile,
-                                            serverPort = finalPort ?: 3000,
-                                            envVars = envVars,
-                                            hasNodeModules = dependencies.isNotEmpty(),
-                                            nodeVersion = nodeEngineVersion ?: "",
-                                            landscapeMode = landscapeMode
-                                        ),
-                                        appIcon,
-                                        "AURORA"
-                                    )
                                 }
+
+                                val finalPort = customPort.toIntOrNull() ?: detectedPort ?: 3000
+                                onCreated(
+                                    appName.ifBlank { Strings.createNodeJsApp },
+                                    buildNodeJsConfig(pid, finalPort),
+                                    appIcon,
+                                    "AURORA"
+                                )
+                            } catch (e: Exception) {
+                                errorMessage = e.message ?: Strings.projectSyncFailed
+                                errorThrowable = e
+                            } finally {
+                                isCreating = false
                             }
-                        },
-                        enabled = canCreate && !isCreating
-                    ) {
-                        Text(if (isEdit) AppStringsProvider.current().btnSave else AppStringsProvider.current().btnCreate)
+                        }
                     }
-                }
-            )
+                },
+                enabled = canCreate && !isCreating
+            ) {
+                Text(if (isEdit) Strings.btnSave else Strings.btnCreate)
+            }
         }
-    ) { padding ->
-        ThemedBackgroundBox(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
+    ) {
         Column(
-            modifier = Modifier.fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ========== 1. Hero area ==========
-            NodeJsHeroSection(
-                detectedFramework = detectedFramework,
-                frameworkColor = frameworkColor,
-                hasTypeScript = hasTypeScript,
-                packageManager = packageManager,
-                nodeEngineVersion = nodeEngineVersion
-            )
-            
-            // ========== 2. config ==========
-            EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Outlined.Settings, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp)) }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(AppStringsProvider.current().njsBasicConfig, style = MaterialTheme.typography.titleMedium)
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    
-                    // app
-                    PremiumTextField(
-                        value = appName,
-                        onValueChange = { appName = it },
-                        label = { Text(AppStringsProvider.current().labelAppName) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    // mode
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(AppStringsProvider.current().njsLandscapeMode)
-                        PremiumSwitch(checked = landscapeMode, onCheckedChange = { landscapeMode = it })
-                    }
-                }
-            }
-            
-            // ========== 3. iconselect ==========
-            RuntimeIconPickerCard(
-                appIcon = appIcon,
-                onSelectIcon = { iconPickerLauncher.launch("image/*") }
-            )
-            
-            // ========== 4. Project Selection ==========
-            EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Outlined.Folder, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp)) }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(AppStringsProvider.current().njsSelectProjectFolder, style = MaterialTheme.typography.titleMedium)
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = AppStringsProvider.current().njsSelectProjectDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    if (selectedProjectDir != null) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = MaterialTheme.shapes.small,
-                            color = frameworkColor.copy(alpha = 0.08f)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Default.CheckCircle, null,
-                                        tint = frameworkColor, modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = AppStringsProvider.current().njsProjectDetected,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = frameworkColor
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = selectedProjectDir!!.substringAfterLast("/"),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                if (detectedFramework != null) {
-                                    Text(
-                                        text = "${AppStringsProvider.current().njsFramework}: $detectedFramework",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                if (detectedEntryFile != null) {
-                                    Text(
-                                        text = "${AppStringsProvider.current().njsEntryFile}: $detectedEntryFile",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                    
-                    PremiumButton(
-                        onClick = { folderPickerLauncher.launch(null) },
-                        enabled = !isCreating,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(AppStringsProvider.current().njsSelectProjectFolder)
-                    }
-                }
-            }
-            
-            // ========== Sample Projects ==========
-            if (selectedProjectDir == null && !isCreating) {
-                TypedSampleProjectsCard(
-                    title = AppStringsProvider.current().sampleProjects,
-                    subtitle = AppStringsProvider.current().sampleNodeSubtitle,
-                    samples = remember { NodeSampleManager.getSampleProjects(context) },
-                    onSelectSample = { sample ->
-                        scope.launch {
-                            val result = NodeSampleManager.extractSampleProject(context, sample.id)
-                            result.onSuccess { path ->
-                                isCreating = true
-                                creationPhase = AppStringsProvider.current().njsProjectDetected
-                                try {
-                                    creationPhase = AppStringsProvider.current().copyingProjectFiles
-                                    val imported = projectImporter.importProject(File(path)) { downloading ->
-                                        showDownloadDialog = downloading
-                                    }
-                                    applyImportAnalysis(imported, appNameOverride = sample.name)
-                                    creationPhase = AppStringsProvider.current().njsProjectReady
-                                } catch (e: Exception) {
-                                    errorMessage = e.message
-                                } finally {
-                                    isCreating = false
-                                }
-                            }
-                        }
-                    }
+
+            WtaCreateFlowSection(title = Strings.importProject) {
+                NodeJsHeroSection(
+                    detectedFramework = detectedFramework,
+                    accentColor = accentColor,
+                    hasTypeScript = hasTypeScript,
+                    packageManager = packageManager,
+                    nodeEngineVersion = nodeEngineVersion
                 )
+
+                if (!isEdit) {
+                EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        RuntimeSectionHeader(
+                            icon = Icons.Outlined.Settings,
+                            title = Strings.njsBasicConfig
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        PremiumTextField(
+                            value = appName,
+                            onValueChange = { appName = it },
+                            label = { Text(Strings.labelAppName) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                    }
+                }
+
+                RuntimeIconPickerCard(
+                    appIcon = appIcon,
+                    onSelectIcon = { iconPickerLauncher.launch("image/*") }
+                )
+                }
+
+                EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        RuntimeSectionHeader(
+                            icon = Icons.Outlined.Folder,
+                            title = Strings.njsSelectProjectFolder
+                        )
+                        if (LocalShowDescriptions.current) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = Strings.njsSelectProjectDesc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        if (selectedProjectDir != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(WtaRadius.Button))
+                                    .background(accentColor.copy(alpha = 0.08f))
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.CheckCircle, null,
+                                            tint = accentColor, modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = Strings.njsProjectDetected,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = accentColor
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = selectedProjectDir!!.substringAfterLast("/"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (detectedFramework != null) {
+                                        Text(
+                                            text = "${Strings.njsFramework}: $detectedFramework",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (detectedEntryFile != null) {
+                                        Text(
+                                            text = "${Strings.njsEntryFile}: $detectedEntryFile",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+
+                        PremiumButton(
+                            onClick = { folderPickerLauncher.launch(null) },
+                            enabled = !isCreating,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(Strings.njsSelectProjectFolder)
+                        }
+                    }
+                }
+
+                if (selectedProjectDir == null && !isCreating) {
+                    TypedSampleProjectsCard(
+                        title = Strings.sampleProjects,
+                        subtitle = Strings.sampleNodeSubtitle.ifDescriptionsShown(),
+                        samples = remember { NodeSampleManager.getSampleProjects() },
+                        onSelectSample = { sample ->
+                            scope.launch {
+                                val result = NodeSampleManager.extractSampleProject(context, sample.id)
+                                result.onSuccess { path ->
+                                    selectedProjectDir = path
+                                    isCreating = true
+                                    creationPhase = Strings.njsProjectDetected
+                                    try {
+                                        withContext(Dispatchers.IO) {
+                                            val projectDir = File(path)
+                                            val runtime = NodeRuntime(context)
+
+                                            val detected = runtime.detectEntryFile(projectDir)
+                                            if (detected != null) {
+                                                detectedEntryFile = detected
+                                                entryFile = detected
+                                            }
+
+                                            packageManager = when {
+                                                File(projectDir, "pnpm-lock.yaml").exists() -> "pnpm"
+                                                File(projectDir, "yarn.lock").exists() -> "yarn"
+                                                else -> "npm"
+                                            }
+
+                                            val packageJson = File(projectDir, "package.json")
+                                            if (packageJson.exists()) {
+                                                try {
+                                                    val content = packageJson.readText()
+                                                    val gson = com.google.gson.Gson()
+                                                    val json = gson.fromJson(content, com.google.gson.JsonObject::class.java)
+
+                                                    json.get("name")?.asString?.let { name ->
+                                                        packageName = name
+                                                    }
+                                                    json.get("version")?.asString?.let { packageVersion = it }
+                                                    json.get("description")?.asString?.let { packageDescription = it }
+
+                                                    json.getAsJsonObject("scripts")?.let { scripts ->
+                                                        val scriptMap = mutableMapOf<String, String>()
+                                                        scripts.keySet().forEach { key ->
+                                                            scriptMap[key] = scripts.get(key).asString
+                                                        }
+                                                        npmScripts = scriptMap
+                                                        selectedStartScript = when {
+                                                            "start" in scriptMap -> "start"
+                                                            "dev" in scriptMap -> "dev"
+                                                            else -> scriptMap.keys.firstOrNull()
+                                                        }
+                                                    }
+
+                                                    val deps = json.getAsJsonObject("dependencies")
+                                                    val allDeps = mutableSetOf<String>()
+                                                    deps?.let { d ->
+                                                        val depMap = mutableMapOf<String, String>()
+                                                        d.keySet().forEach { key -> depMap[key] = d.get(key).asString }
+                                                        dependencies = depMap
+                                                        allDeps.addAll(d.keySet())
+                                                    }
+
+                                                    detectedFramework = when {
+                                                        "express" in allDeps -> "Express"
+                                                        "fastify" in allDeps -> "Fastify"
+                                                        "koa" in allDeps -> "Koa"
+                                                        else -> null
+                                                    }
+
+                                                    buildMode = NodeJsBuildMode.API_BACKEND
+                                                } catch (e: Exception) { android.util.Log.w("CreateNodeJsApp", "Failed to parse package.json", e) }
+                                            }
+
+                                            appName = sample.name
+
+                                            if (!NodeDependencyManager.isNodeReady(context)) {
+                                                showDownloadDialog = true
+                                                val success = NodeDependencyManager.downloadNodeRuntime(context)
+                                                showDownloadDialog = false
+                                                if (!success) {
+                                                    if (!downloadCancelled) errorMessage = Strings.njsDownloadFailed
+                                                    downloadCancelled = false
+                                                    isCreating = false
+                                                    return@withContext
+                                                }
+                                            }
+
+                                            creationPhase = Strings.copyingProjectFiles
+                                            val newProjectId = java.util.UUID.randomUUID().toString()
+                                            runtime.createProject(newProjectId, projectDir)
+                                            projectId = newProjectId
+                                            creationPhase = Strings.njsProjectReady
+                                        }
+                                    } catch (e: Exception) {
+                                        errorMessage = e.message
+                                        errorThrowable = e
+                                    } finally {
+                                        isCreating = false
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
             }
-            
-            // ========== Cards below appear after project selection ==========
+
+            WtaCreateFlowSection(title = Strings.appConfig) {
             if (projectId != null) {
-                
-                // ========== 5. Project Summary ==========
+
                 if (packageName != null) {
                     NodeJsProjectInfoCard(
                         packageName = packageName!!,
@@ -504,96 +642,83 @@ fun CreateNodeJsAppScreen(
                         hasTypeScript = hasTypeScript,
                         packageManager = packageManager,
                         detectedPort = detectedPort,
-                        frameworkColor = frameworkColor
+                        accentColor = accentColor
                     )
                 }
-                
-                // ========== 6. NPM Scripts Panel ==========
+
                 if (npmScripts.isNotEmpty()) {
                     NodeJsScriptsCard(
                         scripts = npmScripts,
                         selectedScript = selectedStartScript,
                         onSelectScript = { selectedStartScript = it },
                         packageManager = packageManager,
-                        frameworkColor = frameworkColor
+                        accentColor = accentColor
                     )
                 }
-                
-                // ========== 7. Build Mode ==========
+
                 EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center
-                            ) { Icon(Icons.Outlined.Build, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp)) }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(AppStringsProvider.current().njsBuildMode, style = MaterialTheme.typography.titleMedium)
-                        }
+                        RuntimeSectionHeader(
+                            icon = Icons.Outlined.Build,
+                            title = Strings.njsBuildMode
+                        )
                         Spacer(modifier = Modifier.height(12.dp))
-                        
-                        listOf(
-                            Triple(NodeJsBuildMode.STATIC, AppStringsProvider.current().njsModeStatic, AppStringsProvider.current().njsModeStaticDesc),
-                            Triple(NodeJsBuildMode.API_BACKEND, AppStringsProvider.current().njsModeBackend, AppStringsProvider.current().njsModeBackendDesc),
-                            Triple(NodeJsBuildMode.FULLSTACK, AppStringsProvider.current().njsModeFullstack, AppStringsProvider.current().njsModeFullstackDesc)
-                        ).forEach { (mode, label, desc) ->
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 2.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (buildMode == mode) frameworkColor.copy(alpha = 0.08f) else Color.Transparent,
-                                onClick = { buildMode = mode }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    RadioButton(
-                                        selected = buildMode == mode,
-                                        onClick = { buildMode = mode },
-                                        colors = RadioButtonDefaults.colors(selectedColor = frameworkColor)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (buildMode == mode) FontWeight.Bold else FontWeight.Normal
-                                        )
-                                        Text(
-                                            text = desc,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+
+                        WtaSegmentedRow(
+                            options = listOf(
+                                Strings.njsModeStatic,
+                                Strings.njsModeBackend,
+                                Strings.njsModeFullstack
+                            ),
+                            selectedIndex = when (buildMode) {
+                                NodeJsBuildMode.API_BACKEND -> 1
+                                NodeJsBuildMode.FULLSTACK -> 2
+                                else -> 0
+                            },
+                            onSelect = { index ->
+                                buildMode = when (index) {
+                                    1 -> NodeJsBuildMode.API_BACKEND
+                                    2 -> NodeJsBuildMode.FULLSTACK
+                                    else -> NodeJsBuildMode.STATIC
                                 }
                             }
+                        )
+                        val buildModeDesc = when (buildMode) {
+                            NodeJsBuildMode.API_BACKEND -> Strings.njsModeBackendDesc
+                            NodeJsBuildMode.FULLSTACK -> Strings.njsModeFullstackDesc
+                            else -> Strings.njsModeStaticDesc
                         }
-                        
-                        // Entry file (non-static mode)
+                        buildModeDesc.ifDescriptionsShown()?.let { desc ->
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = desc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
                         if (buildMode != NodeJsBuildMode.STATIC) {
                             Spacer(modifier = Modifier.height(12.dp))
                             PremiumTextField(
                                 value = entryFile,
                                 onValueChange = { entryFile = it },
-                                label = { Text(AppStringsProvider.current().njsEntryFile) },
-                                placeholder = { Text(AppStringsProvider.current().njsEntryFileHint) },
+                                label = { Text(Strings.njsEntryFile) },
+                                placeholder = { Text(Strings.njsEntryFileHint) },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                                 trailingIcon = {
                                     if (hasTypeScript) {
-                                        Surface(
-                                            shape = RoundedCornerShape(4.dp),
-                                            color = Color(0xFF3178C6).copy(alpha = 0.15f)
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(WtaRadius.Button))
+                                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
                                         ) {
                                             Text(
                                                 "TS",
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = Color(0xFF3178C6),
-                                                fontWeight = FontWeight.Bold
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = FontWeight.SemiBold
                                             )
                                         }
                                     }
@@ -602,48 +727,46 @@ fun CreateNodeJsAppScreen(
                         }
                     }
                 }
-                
-                // ========== 7.5 TypeScript Precompile (Linux) ==========
+
                 if (hasTypeScript && esbuildAvailable) {
                     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            RuntimeSectionHeader(
+                                icon = Icons.Outlined.Speed,
+                                title = Strings.tsPreCompile,
+                                brandColor = MaterialTheme.colorScheme.onSurface
+                            ) {
                                 Box(
-                                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFF3178C6).copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
-                                ) { Icon(Icons.Outlined.Speed, null, tint = Color(0xFF3178C6), modifier = Modifier.size(22.dp)) }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(AppStringsProvider.current().tsPreCompile, style = MaterialTheme.typography.titleMedium)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = Color(0xFF3178C6).copy(alpha = 0.15f)
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(WtaRadius.Button))
+                                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
                                 ) {
                                     Text(
                                         "esbuild",
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFF3178C6),
-                                        fontWeight = FontWeight.Bold
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
                             Spacer(modifier = Modifier.height(12.dp))
-                            
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-                                    Text(
-                                        text = AppStringsProvider.current().tsPreCompileHint,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    if (LocalShowDescriptions.current) {
+                                        Text(
+                                            text = Strings.tsPreCompileHint,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
-                                PremiumSwitch(
+                                WtaSwitch(
                                     checked = enableTsPreCompile,
                                     onCheckedChange = { enableTsPreCompile = it }
                                 )
@@ -651,18 +774,22 @@ fun CreateNodeJsAppScreen(
                         }
                     }
                 }
-                
-                // ========== 8. Port Settings ==========
+
                 if (buildMode != NodeJsBuildMode.STATIC) {
                     NodeJsPortCard(
                         detectedPort = detectedPort,
                         customPort = customPort,
                         onCustomPortChange = { customPort = it },
-                        frameworkColor = frameworkColor
+                        accentColor = accentColor
+                    )
+
+                    com.webtoapp.ui.components.RuntimePortConflictSelector(
+                        portConflictMode = portConflictMode,
+                        onPortConflictModeChange = { portConflictMode = it },
+                        accentColor = accentColor
                     )
                 }
-                
-                // ========== 9. Dependency View ==========
+
                 if (dependencies.isNotEmpty() || devDependencies.isNotEmpty()) {
                     NodeJsDependenciesCard(
                         dependencies = dependencies,
@@ -671,48 +798,55 @@ fun CreateNodeJsAppScreen(
                         onToggleDeps = { showAllDeps = !showAllDeps },
                         showAllDevDeps = showAllDevDeps,
                         onToggleDevDeps = { showAllDevDeps = !showAllDevDeps },
-                        frameworkColor = frameworkColor
+                        accentColor = accentColor
                     )
                 }
-                
-                // ========== 10. Environment Variables ==========
+
+                if (selectedProjectDir != null && File(selectedProjectDir!!, "package.json").exists()) {
+                    InstallProjectDepsCard(
+                        kind = DepsKind.NODE,
+                        projectDir = selectedProjectDir,
+                        accentColor = accentColor,
+                        onOpenBuildEnvScreen = onOpenLinuxEnv,
+                    )
+                }
+
                 if (buildMode != NodeJsBuildMode.STATIC) {
                     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
-                                ) { Icon(Icons.Outlined.Settings, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp)) }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(AppStringsProvider.current().njsEnvVars, style = MaterialTheme.typography.titleMedium)
+                            RuntimeSectionHeader(
+                                icon = Icons.Outlined.Settings,
+                                title = Strings.njsEnvVars,
+                                brandColor = accentColor
+                            ) {
                                 if (envVars.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = frameworkColor.copy(alpha = 0.12f)
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(WtaRadius.Button))
+                                            .background(accentColor.copy(alpha = 0.12f))
                                     ) {
                                         Text(
                                             "${envVars.size}",
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = frameworkColor,
-                                            fontWeight = FontWeight.Bold
+                                            color = accentColor,
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }
                             }
                             Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // Existing environment variables
+
                             envVars.forEach { (key, value) ->
-                                Surface(
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 2.dp),
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
+                                        .padding(vertical = 2.dp)
+                                        .clip(RoundedCornerShape(WtaRadius.Button))
+                                        .background(
+                                            if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f)
+                                            else Color.White.copy(alpha = 0.72f)
+                                        )
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -722,8 +856,8 @@ fun CreateNodeJsAppScreen(
                                             text = key,
                                             style = MaterialTheme.typography.bodySmall,
                                             fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold,
-                                            color = frameworkColor
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = accentColor
                                         )
                                         Text(
                                             text = " = ",
@@ -748,8 +882,7 @@ fun CreateNodeJsAppScreen(
                                     }
                                 }
                             }
-                            
-                            // Add new environment variable
+
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -758,7 +891,7 @@ fun CreateNodeJsAppScreen(
                                 PremiumTextField(
                                     value = newEnvKey,
                                     onValueChange = { newEnvKey = it },
-                                    label = { Text("Key") },
+                                    label = { Text(Strings.njsEnvKey) },
                                     modifier = Modifier.weight(weight = 1f, fill = true),
                                     singleLine = true
                                 )
@@ -766,7 +899,7 @@ fun CreateNodeJsAppScreen(
                                 PremiumTextField(
                                     value = newEnvValue,
                                     onValueChange = { newEnvValue = it },
-                                    label = { Text("Value") },
+                                    label = { Text(Strings.njsEnvValue) },
                                     modifier = Modifier.weight(weight = 1f, fill = true),
                                     singleLine = true
                                 )
@@ -782,50 +915,59 @@ fun CreateNodeJsAppScreen(
                                         }
                                     }
                                 ) {
-                                    Icon(Icons.Default.Add, AppStringsProvider.current().njsAddEnvVar)
+                                    Icon(Icons.Default.Add, Strings.njsAddEnvVar)
                                 }
                             }
                         }
                     }
                 }
-                
-                // ========== 11. Framework-specific Tips ==========
+
+                if (buildMode != NodeJsBuildMode.STATIC) {
+                    NodeExtensionsCard(
+                        customExtensions = customNodeExtensions,
+                        onCustomExtensionsChange = { customNodeExtensions = it }
+                    )
+                }
+
                 if (detectedFramework != null) {
                     NodeJsFrameworkTipsCard(
                         framework = detectedFramework!!,
-                        frameworkColor = frameworkColor
+                        accentColor = accentColor
                     )
                 }
             }
-            
-            // Status message
-            if (screenState.isBusy) {
-                RuntimeLoadingCard(screenState.phase)
             }
-            
-            // Error message
-            screenState.errorMessage?.let { error ->
-                RuntimeErrorCard(error = error, onDismiss = { errorMessage = null })
+
+            if (isCreating || errorMessage != null) {
+                WtaCreateFlowSection(title = Strings.preview) {
+                    if (isCreating) {
+                        RuntimeLoadingCard(creationPhase)
+                    }
+
+                    errorMessage?.let { error ->
+                        RuntimeErrorCard(error = error, onDismiss = { errorMessage = null; errorThrowable = null }, scope = "Node.js app create", throwable = errorThrowable)
+                    }
+                }
             }
-            
+
             Spacer(modifier = Modifier.height(32.dp))
         }
     }
-    
-    // Node.js download dialog
+
     if (showDownloadDialog) {
-        AlertDialog(
+        WtaAlertDialog(
             onDismissRequest = {},
-            title = { Text(AppStringsProvider.current().njsDownloadDeps) },
-            text = {
+            title = Strings.njsDownloadDeps,
+            content = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     when (val state = downloadState) {
                         is NodeDependencyManager.DownloadState.Downloading -> {
-                            Text(AppStringsProvider.current().njsDownloading)
+                            Text(Strings.njsDownloading)
                             Spacer(modifier = Modifier.height(12.dp))
                             LinearProgressIndicator(
                                 progress = { state.progress },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
@@ -834,150 +976,72 @@ fun CreateNodeJsAppScreen(
                             )
                         }
                         is NodeDependencyManager.DownloadState.Extracting -> {
-                            Text(" ${state.fileName}...")
+                            Text(Strings.extracting.format(state.fileName))
                             Spacer(modifier = Modifier.height(12.dp))
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize)
                         }
                         is NodeDependencyManager.DownloadState.Verifying -> {
-                            Text(" ${state.fileName}...")
+                            Text(Strings.verifying.format(state.fileName))
                             Spacer(modifier = Modifier.height(12.dp))
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize)
                         }
                         is NodeDependencyManager.DownloadState.Complete -> {
-                            Text(AppStringsProvider.current().njsDownloadComplete)
+                            Text(Strings.njsDownloadComplete)
                         }
                         is NodeDependencyManager.DownloadState.Error -> {
                             Text(text = state.message, color = MaterialTheme.colorScheme.error)
                         }
                         else -> {
-                            Text(AppStringsProvider.current().njsDownloading)
+                            Text(Strings.njsDownloading)
                             Spacer(modifier = Modifier.height(12.dp))
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize)
                         }
                     }
                 }
             },
-            confirmButton = {}
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        downloadCancelled = true
+                        NodeDependencyManager.cancelDownload()
+                        showDownloadDialog = false
+                        isCreating = false
+                    }
+                ) { Text(Strings.btnCancel) }
+            }
         )
     }
-        }
 }
 
-// ==================== Private Composable Components ====================
-
-/**
- * Node. js Hero area
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NodeJsHeroSection(
     detectedFramework: String?,
-    frameworkColor: Color,
+    accentColor: Color,
     hasTypeScript: Boolean,
     packageManager: String,
     nodeEngineVersion: String?
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color.Transparent
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(frameworkColor.copy(alpha = 0.15f), frameworkColor.copy(alpha = 0.05f))
-                    ),
-                    shape = RoundedCornerShape(16.dp)
-                )
-                .padding(20.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.size(56.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = frameworkColor.copy(alpha = 0.15f)
-                ) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Code, null, modifier = Modifier.size(32.dp), tint = frameworkColor)
-                    }
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-                    Text(
-                        text = if (detectedFramework != null) "$detectedFramework ${AppStringsProvider.current().njsHeroTitle}"
-                        else AppStringsProvider.current().njsHeroTitle,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = frameworkColor
-                    )
-                    Text(
-                        text = AppStringsProvider.current().njsHeroDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        // Node versionlabel
-                        nodeEngineVersion?.let { ver ->
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = frameworkColor.copy(alpha = 0.12f)
-                            ) {
-                                Text(
-                                    text = "Node $ver",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = frameworkColor,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                        }
-                        // TypeScript label
-                        if (hasTypeScript) {
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = Color(0xFF3178C6).copy(alpha = 0.15f)
-                            ) {
-                                Text(
-                                    text = "TypeScript",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF3178C6),
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                        // managerlabel
-                        val pmColor = when (packageManager) {
-                            "yarn" -> Color(0xFF2C8EBB)
-                            "pnpm" -> Color(0xFFF69220)
-                            "bun" -> Color(0xFFF9F1E1)
-                            else -> Color(0xFFCB3837)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = pmColor.copy(alpha = 0.15f)
-                        ) {
-                            Text(
-                                text = packageManager,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (packageManager == "bun") Color(0xFFB89B00) else pmColor,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        }
-                    }
-                }
-            }
-        }
+    val title = if (detectedFramework != null) "$detectedFramework ${Strings.njsHeroTitle}"
+    else Strings.njsHeroTitle
+
+    val pmColor = MaterialTheme.colorScheme.onSurface
+
+    val tags = buildList {
+        nodeEngineVersion?.let { add("Node $it" to accentColor) }
+        if (hasTypeScript) add("TypeScript" to MaterialTheme.colorScheme.onSurface)
+        add(packageManager to pmColor)
     }
+
+    RuntimeHeroSection(
+        icon = Icons.Outlined.Code,
+        title = title,
+        subtitle = Strings.njsHeroDesc.ifDescriptionsShown(),
+        brandColor = accentColor,
+        tags = tags
+    )
 }
 
-/**
- * item card
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NodeJsProjectInfoCard(
@@ -989,28 +1053,25 @@ private fun NodeJsProjectInfoCard(
     hasTypeScript: Boolean,
     packageManager: String,
     detectedPort: Int?,
-    frameworkColor: Color
+    accentColor: Color
 ) {
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(frameworkColor.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Info, null, tint = frameworkColor, modifier = Modifier.size(22.dp)) }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().njsProjectInfo, style = MaterialTheme.typography.titleMedium)
-            }
+            RuntimeSectionHeader(
+                icon = Icons.Outlined.Info,
+                title = Strings.njsProjectInfo,
+                brandColor = accentColor
+            )
             Spacer(modifier = Modifier.height(12.dp))
-            
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
-                color = frameworkColor.copy(alpha = 0.06f)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(WtaRadius.Button))
+                    .background(accentColor.copy(alpha = 0.06f))
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    // item @ version
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -1019,26 +1080,26 @@ private fun NodeJsProjectInfoCard(
                             text = packageName,
                             style = MaterialTheme.typography.bodyMedium,
                             fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = frameworkColor
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentColor
                         )
                         packageVersion?.let {
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = frameworkColor.copy(alpha = 0.12f)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(WtaRadius.Button))
+                                    .background(accentColor.copy(alpha = 0.12f))
                             ) {
                                 Text(
                                     text = "v$it",
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontFamily = FontFamily.Monospace,
-                                    color = frameworkColor
+                                    color = accentColor
                                 )
                             }
                         }
                     }
-                    
-                    // Note
+
                     packageDescription?.let { desc ->
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -1049,71 +1110,68 @@ private fun NodeJsProjectInfoCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    
+
                     Spacer(modifier = Modifier.height(10.dp))
-                    HorizontalDivider(color = frameworkColor.copy(alpha = 0.1f))
+                    HorizontalDivider(color = accentColor.copy(alpha = 0.1f))
                     Spacer(modifier = Modifier.height(10.dp))
-                    
-                    // label
+
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        // Note
+
                         NjsInfoChip(
                             icon = Icons.Outlined.Inventory2,
-                            label = "${AppStringsProvider.current().njsDependencies}: $depCount",
-                            color = frameworkColor
+                            label = "${Strings.njsDependencies}: $depCount",
+                            color = accentColor
                         )
-                        // Note
+
                         if (devDepCount > 0) {
                             NjsInfoChip(
                                 icon = Icons.Outlined.Build,
-                                label = "${AppStringsProvider.current().njsDevDependencies}: $devDepCount",
-                                color = MaterialTheme.colorScheme.tertiary
+                                label = "${Strings.njsDevDependencies}: $devDepCount",
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        // TypeScript
+
                         if (hasTypeScript) {
                             NjsInfoChip(
                                 icon = Icons.Outlined.Code,
                                 label = "TypeScript",
-                                color = Color(0xFF3178C6)
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        // manager
+
                         NjsInfoChip(
                             icon = Icons.Outlined.Archive,
-                            label = "${AppStringsProvider.current().njsPackageManager}: $packageManager",
-                            color = MaterialTheme.colorScheme.secondary
+                            label = "${Strings.njsPackageManager}: $packageManager",
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                        // Note
+
                         detectedPort?.let {
-                            NjsInfoChip(
-                                icon = Icons.Outlined.Lan,
-                                label = "${AppStringsProvider.current().njsDetectedPort}: $it",
-                                color = Color(0xFFFF6B35)
-                            )
-                        }
+                        NjsInfoChip(
+                            icon = Icons.Outlined.Lan,
+                            label = "${Strings.njsDetectedPort}: $it",
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
+                }
                 }
             }
         }
     }
 }
 
-/**
- * label
- */
 @Composable
 private fun NjsInfoChip(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     color: Color
 ) {
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = color.copy(alpha = 0.1f)
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(WtaRadius.Button))
+            .background(color.copy(alpha = 0.1f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1131,140 +1189,96 @@ private fun NjsInfoChip(
     }
 }
 
-/**
- * NPM panel
- */
 @Composable
 private fun NodeJsScriptsCard(
     scripts: Map<String, String>,
     selectedScript: String?,
     onSelectScript: (String) -> Unit,
     packageManager: String,
-    frameworkColor: Color
+    accentColor: Color
 ) {
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            RuntimeSectionHeader(
+                icon = Icons.Outlined.Terminal,
+                title = Strings.njsScripts,
+                brandColor = accentColor
+            ) {
                 Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(frameworkColor.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Terminal, null, tint = frameworkColor, modifier = Modifier.size(22.dp)) }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().njsScripts, style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.width(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = frameworkColor.copy(alpha = 0.12f)
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(WtaRadius.Control))
+                        .background(accentColor.copy(alpha = 0.12f))
                 ) {
                     Text(
                         "${scripts.size}",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        color = frameworkColor,
-                        fontWeight = FontWeight.Bold
+                        color = accentColor,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = AppStringsProvider.current().njsStartupScript,
+                text = Strings.njsStartupScript,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(12.dp))
-            
+
             scripts.forEach { (name, command) ->
-                val isSelected = name == selectedScript
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isSelected) frameworkColor.copy(alpha = 0.1f)
-                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                    onClick = { onSelectScript(name) }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = { onSelectScript(name) },
-                            modifier = Modifier.size(20.dp),
-                            colors = RadioButtonDefaults.colors(selectedColor = frameworkColor)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) frameworkColor else MaterialTheme.colorScheme.onSurface
+                WtaSelectableRow(
+                    title = name,
+                    selected = name == selectedScript,
+                    onClick = { onSelectScript(name) },
+                    subtitle = "$packageManager run $name → $command",
+                    accent = accentColor,
+                    leading = if (name == "start" || name == "dev") {
+                        {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(WtaRadius.Button))
+                                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
+                            ) {
+                                Icon(
+                                    Icons.Default.Star,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp).size(14.dp),
+                                    tint = MaterialTheme.colorScheme.onSurface
                                 )
-                                // label
-                                if (name == "start" || name == "dev") {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = Color(0xFFFFC107).copy(alpha = 0.2f)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Star,
-                                            contentDescription = null,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp).size(14.dp),
-                                            tint = Color(0xFFFF8F00)
-                                        )
-                                    }
-                                }
                             }
-                            Text(
-                                text = "$packageManager run $name → $command",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
+                    } else {
+                        null
                     }
-                }
+                )
             }
         }
     }
 }
 
-/**
- * configcard
- */
 @Composable
 private fun NodeJsPortCard(
     detectedPort: Int?,
     customPort: String,
     onCustomPortChange: (String) -> Unit,
-    frameworkColor: Color
+    accentColor: Color
 ) {
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(frameworkColor.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Lan, null, tint = frameworkColor, modifier = Modifier.size(22.dp)) }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().njsDetectedPort, style = MaterialTheme.typography.titleMedium)
-            }
+            RuntimeSectionHeader(
+                icon = Icons.Outlined.Lan,
+                title = Strings.njsDetectedPort,
+                brandColor = accentColor
+            )
             Spacer(modifier = Modifier.height(12.dp))
-            
-            // Note
+
             if (detectedPort != null) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    color = frameworkColor.copy(alpha = 0.06f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(WtaRadius.Button))
+                        .background(accentColor.copy(alpha = 0.06f))
                 ) {
                     Row(
                         modifier = Modifier.padding(12.dp),
@@ -1272,11 +1286,11 @@ private fun NodeJsPortCard(
                     ) {
                         Icon(
                             Icons.Outlined.CheckCircle, null,
-                            tint = frameworkColor, modifier = Modifier.size(20.dp)
+                            tint = accentColor, modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "${AppStringsProvider.current().njsDetectedPort}: ",
+                            text = "${Strings.njsDetectedPort}: ",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1284,15 +1298,14 @@ private fun NodeJsPortCard(
                             text = "$detectedPort",
                             style = MaterialTheme.typography.bodyMedium,
                             fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = frameworkColor
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentColor
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
             }
-            
-            // Note
+
             PremiumTextField(
                 value = customPort,
                 onValueChange = { newValue ->
@@ -1300,14 +1313,14 @@ private fun NodeJsPortCard(
                         onCustomPortChange(newValue)
                     }
                 },
-                label = { Text(AppStringsProvider.current().njsPortOverride) },
+                label = { Text(Strings.njsPortOverride) },
                 placeholder = { Text(detectedPort?.toString() ?: "3000") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 supportingText = {
                     if (customPort.isBlank() && detectedPort != null) {
                         Text(
-                            "${AppStringsProvider.current().njsDetectedPort}: $detectedPort",
+                            "${Strings.njsDetectedPort}: $detectedPort",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -1317,9 +1330,6 @@ private fun NodeJsPortCard(
     }
 }
 
-/**
- * card
- */
 @Composable
 private fun NodeJsDependenciesCard(
     dependencies: Map<String, String>,
@@ -1328,50 +1338,46 @@ private fun NodeJsDependenciesCard(
     onToggleDeps: () -> Unit,
     showAllDevDeps: Boolean,
     onToggleDevDeps: () -> Unit,
-    frameworkColor: Color
+    accentColor: Color
 ) {
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(frameworkColor.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Inventory2, null, tint = frameworkColor, modifier = Modifier.size(22.dp)) }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().njsDependencies, style = MaterialTheme.typography.titleMedium)
-            }
+            RuntimeSectionHeader(
+                icon = Icons.Outlined.Inventory2,
+                title = Strings.njsDependencies,
+                brandColor = accentColor
+            )
             Spacer(modifier = Modifier.height(12.dp))
-            
-            // Note
+
             if (dependencies.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "dependencies",
                         style = MaterialTheme.typography.labelMedium,
                         fontFamily = FontFamily.Monospace,
-                        color = frameworkColor,
-                        fontWeight = FontWeight.Bold
+                        color = accentColor,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = frameworkColor.copy(alpha = 0.12f)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(WtaRadius.Button))
+                            .background(accentColor.copy(alpha = 0.12f))
                     ) {
                         Text(
                             "${dependencies.size}",
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = frameworkColor,
-                            fontWeight = FontWeight.Bold
+                            color = accentColor,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                
+
                 val visibleDeps = if (showAllDeps) dependencies.entries.toList()
                 else dependencies.entries.take(5).toList()
-                
+
                 visibleDeps.forEach { (name, version) ->
                     Row(
                         modifier = Modifier
@@ -1396,51 +1402,51 @@ private fun NodeJsDependenciesCard(
                         )
                     }
                 }
-                
+
                 if (dependencies.size > 5) {
                     TextButton(onClick = onToggleDeps, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            if (showAllDeps) AppStringsProvider.current().collapse else "${AppStringsProvider.current().expandAll} (${dependencies.size})",
+                            if (showAllDeps) Strings.collapse else "${Strings.expandAll} (${dependencies.size})",
                             style = MaterialTheme.typography.labelSmall,
-                            color = frameworkColor
+                            color = accentColor
                         )
                     }
                 }
             }
-            
-            // Note
+
             if (devDependencies.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Spacer(modifier = Modifier.height(12.dp))
-                
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "devDependencies",
                         style = MaterialTheme.typography.labelMedium,
                         fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        fontWeight = FontWeight.Bold
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(WtaRadius.Button))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
                     ) {
                         Text(
                             "${devDependencies.size}",
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            fontWeight = FontWeight.Bold
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                
+
                 val visibleDevDeps = if (showAllDevDeps) devDependencies.entries.toList()
                 else devDependencies.entries.take(3).toList()
-                
+
                 visibleDevDeps.forEach { (name, version) ->
                     Row(
                         modifier = Modifier
@@ -1466,13 +1472,13 @@ private fun NodeJsDependenciesCard(
                         )
                     }
                 }
-                
+
                 if (devDependencies.size > 3) {
                     TextButton(onClick = onToggleDevDeps, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            if (showAllDevDeps) AppStringsProvider.current().collapse else "${AppStringsProvider.current().expandAll} (${devDependencies.size})",
+                            if (showAllDevDeps) Strings.collapse else "${Strings.expandAll} (${devDependencies.size})",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -1481,81 +1487,29 @@ private fun NodeJsDependenciesCard(
     }
 }
 
-/**
- * hintcard
- */
 @Composable
 private fun NodeJsFrameworkTipsCard(
     framework: String,
-    frameworkColor: Color
+    accentColor: Color
 ) {
-    val tips = when (framework) {
-        "Express" -> listOf(
-            "[Tip]  app.listen()  0.0.0.0  localhost",
-            "[Package]  express.static() ",
-            "[Config] Settings NODE_ENV=production "
-        )
-        "Fastify" -> listOf(
-            "[Tip]  host: '0.0.0.0' ",
-            "[Perf] Fastify  JSON Schema ",
-            "[Note]  @fastify/static "
-        )
-        "Koa" -> listOf(
-            "[Tip] Koa  (koa-router)",
-            "[Config]  koa-static ",
-            "[Package] Koa "
-        )
-        "NestJS" -> listOf(
-            "[Tip] NestJS  dist/main.js",
-            "[Build]  nest build  dist ",
-            "[Config]  main.ts Settings app.listen(port, '0.0.0.0')"
-        )
-        "Next.js" -> listOf(
-            "[Tip] Next.js  next start ",
-            "[Package]  next build  .next ",
-            "[API] API  pages/api  app/api "
-        )
-        "Nuxt.js" -> listOf(
-            "[Tip] Nuxt 3  .output ",
-            "[Config]  nuxi build ",
-            "[API] Nitro  API "
-        )
-        "Hapi" -> listOf(
-            "[Tip] Hapi  server.start() ",
-            "[Config]  host: '0.0.0.0' ",
-            "[Package]  @hapi/inert "
-        )
-        else -> listOf(
-            "[Tip]  0.0.0.0  127.0.0.1",
-            "[Config]  PORT ",
-            "[Package] Settings NODE_ENV=production"
-        )
-    }
-    
+    val tips = Strings.njsFrameworkTips(framework)
+
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFFFC107).copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Lightbulb, null, tint = Color(0xFFFFC107), modifier = Modifier.size(22.dp)) }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = "$framework Tips",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = frameworkColor
-                )
-            }
+            RuntimeSectionHeader(
+                icon = Icons.Outlined.Lightbulb,
+                title = "$framework ${Strings.frameworkTips}",
+                brandColor = MaterialTheme.colorScheme.onSurface
+            )
             Spacer(modifier = Modifier.height(12.dp))
-            
+
             tips.forEach { tip ->
-                Surface(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 3.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    color = frameworkColor.copy(alpha = 0.04f)
+                        .padding(vertical = 3.dp)
+                        .clip(RoundedCornerShape(WtaRadius.Button))
+                        .background(accentColor.copy(alpha = 0.04f))
                 ) {
                     Text(
                         text = tip,
@@ -1568,9 +1522,3 @@ private fun NodeJsFrameworkTipsCard(
         }
     }
 }
-
-
-
-
-
-

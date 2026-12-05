@@ -1,9 +1,16 @@
 package com.webtoapp.core.golang
 
+import com.webtoapp.core.port.ServerStartupRetry
+import com.webtoapp.core.i18n.Strings
+
 import android.content.Context
+import com.webtoapp.core.i18n.PreviewHtmlSupport.escapeText
+import com.webtoapp.core.i18n.PreviewHtmlSupport.htmlLang
+import com.webtoapp.core.linux.LocalDnsBridgeProxy
 import com.webtoapp.core.logging.AppLogger
 import com.webtoapp.core.port.PortManager
 import com.webtoapp.core.shell.ShellLogger
+import com.webtoapp.util.destroyGracefullyCompat
 import com.webtoapp.util.destroyForciblyCompat
 import com.webtoapp.util.isAliveCompat
 import kotlinx.coroutines.Dispatchers
@@ -13,14 +20,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
+import java.net.Proxy
 import java.net.URL
 
-/**
- * Go Web App
- *
- * Go Link ELF ，。
- *  ARM/ARM64 ， ProcessBuilder 。
- */
 class GoRuntime(private val context: Context) {
 
     companion object {
@@ -28,6 +30,13 @@ class GoRuntime(private val context: Context) {
         private const val MAX_HEALTH_CHECK_RETRIES = 30
         private const val HEALTH_CHECK_INTERVAL_MS = 500L
     }
+
+    private fun channelNote(): String =
+        if (!com.webtoapp.core.linux.RuntimeExecPolicy.canExecAppDataBinaries(context) &&
+            !com.webtoapp.core.linux.RuntimeExecPolicy.hasStaticExecBridge(context)
+        ) {
+            com.webtoapp.core.linux.RuntimeExecPolicy.restrictionNote()
+        } else ""
 
     sealed class ServerState {
         object Stopped : ServerState()
@@ -43,76 +52,150 @@ class GoRuntime(private val context: Context) {
     private var currentPort: Int = 0
     private val goOutputBuffer = StringBuffer()
     private val goStderrBuffer = StringBuffer()
-
-    // ====================  API ====================
+    private var dnsProxyStarted: Boolean = false
 
     fun getProjectsDir(): File = File(context.filesDir, "go_projects").also { it.mkdirs() }
 
     fun getProjectDir(projectId: String): File = File(getProjectsDir(), projectId)
 
-    /**
-     *  Go 
-     *
-     * @param projectDir Go 
-     * @param binaryName 
-     * @param port （0=）
-     * @param envVars 
-     * @return ，FailedBack -1
-     */
+    suspend fun ensureBinaryReady(
+        projectDir: File,
+        binaryName: String
+    ): String? = withContext(Dispatchers.IO) {
+        val explicitName = binaryName.trim()
+        if (explicitName.isNotEmpty()) {
+            GoDependencyManager.findBinaryPath(projectDir, explicitName)?.let { return@withContext it }
+        }
+
+        GoDependencyManager.detectAnyCompatibleBinary(projectDir)?.let { return@withContext it.absolutePath }
+
+        if (GoToolchainManager.isGoReady(context) && File(projectDir, "go.mod").exists()) {
+            AppLogger.i(TAG, "${projectDir.name} 没有预编译产物，触发应用内 go build...")
+            val targetName = explicitName.ifBlank { projectDir.name }
+            val produced = GoBuildEnvironment.buildProject(
+                context = context,
+                projectDir = projectDir,
+                binaryName = targetName,
+                onOutput = { line -> AppLogger.d(TAG, "[go build] $line") }
+            )
+            if (produced != null) {
+                AppLogger.i(TAG, "应用内构建成功: ${produced.absolutePath}")
+                return@withContext produced.absolutePath
+            }
+            AppLogger.w(TAG, "应用内构建失败，将报告 binary 不可用")
+        }
+        null
+    }
+
     suspend fun startServer(
         projectDir: String,
         binaryName: String,
         port: Int = 0,
+        portConflictMode: com.webtoapp.data.model.PortConflictMode = com.webtoapp.data.model.PortConflictMode.AUTO_KILL,
         envVars: Map<String, String> = emptyMap()
     ): Int = withContext(Dispatchers.IO) {
         try {
+            val wxRestricted = !com.webtoapp.core.linux.RuntimeExecPolicy.canExecAppDataBinaries(context)
+            if (wxRestricted && !com.webtoapp.core.linux.RuntimeExecPolicy.hasStaticExecBridge(context)) {
+                _serverState.value = ServerState.Error(
+                    com.webtoapp.core.linux.RuntimeExecPolicy.hostPreviewBlockedMessage("Go")
+                )
+                return@withContext -1
+            }
+
             stopServer()
             _serverState.value = ServerState.Starting
 
             val projDir = File(projectDir)
 
-            // Note
-            val binaryPath = GoDependencyManager.prepareBinary(context, projDir, binaryName)
+            val readyBinaryPath = ensureBinaryReady(
+                projectDir = projDir,
+                binaryName = binaryName
+            )
+            val runnableBinaryName = readyBinaryPath?.let { File(it).name } ?: binaryName
+            val binaryPath = GoDependencyManager.prepareBinary(context, projDir, runnableBinaryName)
             if (binaryPath == null) {
-                _serverState.value = ServerState.Error("Go None ABI ")
+                _serverState.value = ServerState.Error(Strings.goBinaryInvalid)
                 return@withContext -1
             }
 
-            // Note
             val projectId = projDir.name
-            val serverPort = PortManager.allocateForGo(projectId, port)
+            val conflictPolicy = if (port > 0) {
+                PortManager.ConflictPolicy.fromName(portConflictMode.name)
+            } else {
+                PortManager.ConflictPolicy.REASSIGN
+            }
+            val serverPort = PortManager.allocateForGo(projectId, port, conflictPolicy = conflictPolicy)
             if (serverPort < 0) {
-                _serverState.value = ServerState.Error("None")
+                _serverState.value = ServerState.Error(Strings.runtimePortAllocFailed)
                 return@withContext -1
             }
             currentPort = serverPort
 
-            val command = listOf(binaryPath)
+            if (!wxRestricted && !GoDependencyManager.isGoExecLoaderReady(context)) {
+                val path = GoDependencyManager.getGoExecLoaderPath(context)
+                PortManager.release(serverPort)
+                currentPort = 0
+                _serverState.value = ServerState.Error(
+                    "Go executable loader 未就绪 ($path)。导出的 GO_APP 需包含 libgo_exec_loader.so；请用含原生 loader 的构建器重新导出。"
+                )
+                return@withContext -1
+            }
 
-            AppLogger.i(TAG, " Go : $binaryPath")
-            AppLogger.i(TAG, ": $projectDir, : $serverPort")
-            ShellLogger.i(TAG, " Go : $binaryPath, : $serverPort")
+            val useStaticExec = wxRestricted
+            val command = if (useStaticExec) {
+                listOf(binaryPath)
+            } else {
+                GoDependencyManager.buildBinaryCommand(context, binaryPath, emptyList())
+            }
 
-            val processBuilder = ProcessBuilder(command)
-            processBuilder.directory(projDir)
+            AppLogger.i(TAG, "启动 Go 服务器: $binaryPath")
+            AppLogger.i(TAG, "工作目录: $projectDir, 端口: $serverPort")
+            ShellLogger.i(TAG, "启动 Go 服务器: ${command.joinToString(" ")}, 端口: $serverPort")
 
-            // Settings
-            val env = processBuilder.environment()
+            val env = mutableMapOf<String, String>()
+            GoDependencyManager.configureGoBinaryEnvironment(
+                context = context,
+                processEnv = env,
+                additionalPathEntries = listOf(File(context.filesDir, "go_bins").absolutePath)
+            )
+            env["GIN_MODE"] = "release"
+
+            envVars.forEach { (k, v) -> env[k] = v }
             env["PORT"] = serverPort.toString()
             env["HOST"] = "127.0.0.1"
             env["ADDR"] = "127.0.0.1:$serverPort"
-            env["GIN_MODE"] = "release"
-            env["HOME"] = context.filesDir.absolutePath
-            env["TMPDIR"] = context.cacheDir.absolutePath
 
-            // Custom
-            envVars.forEach { (k, v) -> env[k] = v }
+            val proxyPort = LocalDnsBridgeProxy.start()
+            if (proxyPort > 0) {
+                LocalDnsBridgeProxy.proxyEnvFor(proxyPort).forEach { (k, v) -> env[k] = v }
+                dnsProxyStarted = true
+                AppLogger.i(TAG, "已启用 DNS 桥接代理 (port=$proxyPort) 供 Go 进程解析外部域名")
+                ShellLogger.i(TAG, "已启用 DNS 桥接代理: 127.0.0.1:$proxyPort")
+            }
 
             goOutputBuffer.setLength(0)
             goStderrBuffer.setLength(0)
-            goProcess = processBuilder.start()
+            val launched = if (useStaticExec) {
+                val lr = com.webtoapp.core.linux.HostProcessLauncher.start(
+                    context, command, env, projDir, "Go"
+                )
+                if (lr.process == null) {
+                    val launchError = lr.error ?: "Go 服务器启动失败"
+                    stopServer()
+                    _serverState.value = ServerState.Error(launchError)
+                    return@withContext -1
+                }
+                lr.process
+            } else {
+                val processBuilder = ProcessBuilder(command)
+                processBuilder.directory(projDir)
+                val processEnv = processBuilder.environment()
+                env.forEach { (k, v) -> processEnv[k] = v }
+                processBuilder.start()
+            }
+            goProcess = launched
 
-            // stdout 
             goProcess?.inputStream?.let { stream ->
                 Thread {
                     try {
@@ -125,7 +208,6 @@ class GoRuntime(private val context: Context) {
                 }.apply { isDaemon = true; start() }
             }
 
-            // stderr 
             goProcess?.errorStream?.let { stream ->
                 Thread {
                     try {
@@ -138,24 +220,38 @@ class GoRuntime(private val context: Context) {
                 }.apply { isDaemon = true; start() }
             }
 
-            // Note
             val ready = waitForServerReady(serverPort)
             if (ready) {
                 val pid = getProcessPid(goProcess)
                 goProcess?.let { PortManager.registerProcess(serverPort, it, pid) }
                 _serverState.value = ServerState.Running(serverPort, pid)
-                AppLogger.i(TAG, "Go : 127.0.0.1:$serverPort (PID: $pid)")
-                ShellLogger.i(TAG, "Go : 127.0.0.1:$serverPort")
+                AppLogger.i(TAG, "Go 服务器已启动: 127.0.0.1:$serverPort (PID: $pid)")
+                ShellLogger.i(TAG, "Go 服务器已启动: 127.0.0.1:$serverPort")
                 serverPort
             } else {
                 stopServer()
-                _serverState.value = ServerState.Error("Go ")
+                _serverState.value = ServerState.Error(Strings.goServerStartTimeout)
                 -1
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, " Go Failed", e)
-            ShellLogger.e(TAG, " Go Failed: ${e.message}")
-            _serverState.value = ServerState.Error("Failed: ${e.message}")
+            AppLogger.e(TAG, "启动 Go 服务器失败", e)
+            ShellLogger.e(TAG, "启动 Go 服务器失败: ${e.message}${channelNote()}")
+            goProcess?.let { process ->
+                try {
+                    process.destroyGracefullyCompat(timeoutMs = 200L)
+                    if (process.isAliveCompat()) process.destroyForciblyCompat()
+                } catch (killError: Exception) { AppLogger.d(TAG, "Force kill Go process failed", killError) }
+            }
+            goProcess = null
+            if (currentPort > 0) {
+                runCatching { PortManager.release(currentPort) }
+                currentPort = 0
+            }
+            if (dnsProxyStarted) {
+                LocalDnsBridgeProxy.stop()
+                dnsProxyStarted = false
+            }
+            _serverState.value = ServerState.Error(Strings.goStartFailedWithChannel("${e.message ?: ""}${channelNote()}"))
             -1
         }
     }
@@ -163,18 +259,21 @@ class GoRuntime(private val context: Context) {
     fun stopServer() {
         try {
             goProcess?.let { process ->
-                process.destroy()
                 try {
-                    Thread.sleep(200)
+                    process.destroyGracefullyCompat(timeoutMs = 200L)
                     if (process.isAliveCompat()) process.destroyForciblyCompat()
                 } catch (e: Exception) { AppLogger.d(TAG, "Force kill Go process failed", e) }
-                AppLogger.i(TAG, "Go ")
-                ShellLogger.i(TAG, "Go ")
+                AppLogger.i(TAG, "Go 服务器已停止")
+                ShellLogger.i(TAG, "Go 服务器已停止")
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, " Go : ${e.message}")
+            AppLogger.w(TAG, "停止 Go 服务器异常: ${e.message}")
         } finally {
             if (currentPort > 0) PortManager.release(currentPort)
+            if (dnsProxyStarted) {
+                LocalDnsBridgeProxy.stop()
+                dnsProxyStarted = false
+            }
             goProcess = null
             currentPort = 0
             _serverState.value = ServerState.Stopped
@@ -191,36 +290,13 @@ class GoRuntime(private val context: Context) {
         return if (isServerRunning() && currentPort > 0) "http://127.0.0.1:$currentPort" else null
     }
 
-    // ====================  ====================
-
-    /**
-     *  Go 
-     * @return ，Back null
-     */
     fun detectBinary(projectDir: File): String? {
-        val searchDirs = listOf(
-            projectDir,
-            File(projectDir, "bin"),
-            File(projectDir, "build")
-        )
-        for (dir in searchDirs) {
-            if (!dir.isDirectory) continue
-            dir.listFiles()?.forEach { file ->
-                if (file.isFile && file.length() > 1000) {
-                    val elfInfo = GoDependencyManager.parseElf(file)
-                    if (elfInfo.isValid && GoDependencyManager.isCompatible(elfInfo)) {
-                        AppLogger.i(TAG, " Go : ${file.name} (${elfInfo.abiName})")
-                        return file.name
-                    }
-                }
-            }
-        }
-        return null
+        val binary = GoDependencyManager.detectAnyCompatibleBinary(projectDir) ?: return null
+        val elfInfo = GoDependencyManager.parseElf(binary)
+        AppLogger.i(TAG, "检测到 Go 二进制: ${binary.name} (${elfInfo.abiName})")
+        return binary.name
     }
 
-    /**
-     *  Go 
-     */
     fun detectFramework(projectDir: File): String {
         val goMod = File(projectDir, "go.mod")
         if (goMod.exists()) {
@@ -251,9 +327,6 @@ class GoRuntime(private val context: Context) {
         return "raw"
     }
 
-    /**
-     * 
-     */
     fun detectStaticDir(projectDir: File): String {
         val candidates = listOf("static", "public", "web", "dist", "assets", "www")
         for (dir in candidates) {
@@ -265,13 +338,11 @@ class GoRuntime(private val context: Context) {
         return ""
     }
 
-    /**
-     * Import Go 
-     */
     fun createProject(projectId: String, sourceDir: File): File {
         val projectDir = File(getProjectsDir(), projectId)
         projectDir.mkdirs()
-        val excludeDirs = setOf(".git", "node_modules", ".idea", "vendor", "tmp", ".cache")
+
+        val excludeDirs = setOf(".git", "node_modules", ".idea", "tmp", ".cache")
         sourceDir.walkTopDown()
             .filter { file ->
                 !excludeDirs.any { excluded ->
@@ -285,25 +356,23 @@ class GoRuntime(private val context: Context) {
                 destFile.parentFile?.mkdirs()
                 file.copyTo(destFile, overwrite = true)
             }
-        AppLogger.i(TAG, "Go Copied: ${projectDir.absolutePath}")
+        AppLogger.i(TAG, "Go 项目文件已复制到: ${projectDir.absolutePath}")
         return projectDir
     }
 
-    /**
-     *  Go  HTML
-     */
     fun generatePreviewHtml(projectDir: File, framework: String, binaryName: String): String {
+        val S = com.webtoapp.core.i18n.Strings
         val goMod = File(projectDir, "go.mod")
         val goModContent = if (goMod.exists()) {
-            try { goMod.readText().take(4000) } catch (_: Exception) { "# None" }
-        } else "# None go.mod"
+            try { goMod.readText().take(4000) } catch (_: Exception) { "# ${S.previewFileUnreadable}" }
+        } else "# ${S.previewGoNoGoMod}"
 
         val mainGo = listOf("main.go", "server.go", "app.go")
             .map { File(projectDir, it) }
             .firstOrNull { it.exists() }
         val sourceCode = if (mainGo != null) {
-            try { mainGo.readText().take(8000) } catch (_: Exception) { "// None" }
-        } else "// "
+            try { mainGo.readText().take(8000) } catch (_: Exception) { "// ${S.previewFileUnreadable}" }
+        } else "// ${S.previewEntryNotFound}"
 
         val fileList = projectDir.walkTopDown()
             .filter { it.isFile }
@@ -317,46 +386,51 @@ class GoRuntime(private val context: Context) {
         val escapedGoMod = goModContent.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         val filesHtml = fileList.joinToString("\n") { "  <li>$it</li>" }
 
-        val statusBadge = if (binaryDetected != null) {
-            """<span class="badge ready">: $binaryDetected</span>"""
-        } else {
-            """<span class="badge warn"></span>"""
+        val statusBadge = buildString {
+            append("""<span class="badge muted">${escapeText(S.previewNotRunningBadge)}</span>""")
+            if (binaryDetected != null) {
+                append("""<span class="badge ready">${escapeText(S.previewGoBinaryReadyBadge.replace("%s", binaryDetected))}</span>""")
+            } else {
+                append("""<span class="badge warn">${escapeText(S.previewGoBinaryMissingBadge)}</span>""")
+            }
         }
 
         val entryFileName = mainGo?.name ?: "main.go"
         val fileCount = "${fileList.size}${if (fileList.size >= 30) "+" else ""}"
-        val tipText = if (binaryDetected != null) {
-            " ($binaryDetected)，。"
-        } else {
-            " ARM/ARM64 。"
-        }
+        val tipText = escapeText(
+            if (binaryDetected != null) S.previewGoTipReady.replace("%s", binaryDetected)
+            else S.previewGoTipNotReady
+        )
+        val backendIntro = escapeText(S.previewBackendAppIntro.replace("%s", "$frameworkLabel Go"))
+        val notRunningNote = escapeText(S.previewNotRunningNote)
+        val projectFilesTitle = "${escapeText(S.previewProjectFilesLabel)} ($fileCount)"
 
         return """<!DOCTYPE html>
-<html lang="zh"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>$frameworkLabel - Go </title>
-<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,system-ui,sans-serif;background:#0d1117;color:#c9d1d9;padding:16px;line-height:1.6}.header{text-align:center;padding:24px 0;border-bottom:1px solid #30363d;margin-bottom:20px}.header h1{font-size:22px;color:#00ADD8;margin-bottom:8px}.badge{display:inline-block;background:#00ADD8;color:#fff;padding:4px 12px;border-radius:12px;font-size:13px;margin:4px}.badge.warn{background:#d29922}.badge.ready{background:#2ea043}.section{background:#161b22;border:1px solid #30363d;border-radius:8px;margin-bottom:16px;overflow:hidden}.section-title{padding:12px 16px;background:#21262d;font-weight:600;font-size:14px;color:#8b949e;border-bottom:1px solid #30363d}pre{padding:16px;overflow-x:auto;font-size:13px;font-family:'SF Mono',Consolas,monospace;white-space:pre-wrap;word-break:break-all;color:#c9d1d9;max-height:400px;overflow-y:auto}ul{padding:12px 16px 12px 32px;font-size:13px}li{padding:2px 0;color:#8b949e}.tip{background:#1a2332;border:1px solid #00ADD8;border-radius:8px;padding:16px;margin-top:16px;font-size:13px;color:#00ADD8}</style></head><body>
-<div class="header"><h1>🔵 $frameworkLabel Go </h1><span class="badge">$frameworkLabel</span>$statusBadge</div>
-<div class="section"><div class="section-title">📄 $entryFileName</div><pre>$escapedSource</pre></div>
-<div class="section"><div class="section-title">📦 go.mod</div><pre>$escapedGoMod</pre></div>
-<div class="section"><div class="section-title">📁  ($fileCount)</div><ul>$filesHtml</ul></div>
-<div class="tip">💡  $frameworkLabel Go App。$tipText</div>
+<html lang="${htmlLang()}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>$frameworkLabel - Go ${escapeText(S.previewProjectSuffix)}</title>
+<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,system-ui,sans-serif;background:#0d1117;color:#c9d1d9;padding:16px;line-height:1.6}.header{text-align:center;padding:24px 0;border-bottom:1px solid #30363d;margin-bottom:20px}.header h1{font-size:22px;color:#00ADD8;margin-bottom:8px}.badge{display:inline-block;background:#00ADD8;color:#fff;padding:4px 12px;border-radius:12px;font-size:13px;margin:4px}.badge.warn{background:#d29922}.badge.ready{background:#2ea043}.badge.muted{background:#6e7681}.section{background:#161b22;border:1px solid #30363d;border-radius:8px;margin-bottom:16px;overflow:hidden}.section-title{padding:12px 16px;background:#21262d;font-weight:600;font-size:14px;color:#8b949e;border-bottom:1px solid #30363d}pre{padding:16px;overflow-x:auto;font-size:13px;font-family:'SF Mono',Consolas,monospace;white-space:pre-wrap;word-break:break-all;color:#c9d1d9;max-height:400px;overflow-y:auto}ul{padding:12px 16px 12px 32px;font-size:13px}li{padding:2px 0;color:#8b949e}.note{background:#21262d;border:1px solid #30363d;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:12px;color:#8b949e}.tip{background:#1a2332;border:1px solid #00ADD8;border-radius:8px;padding:16px;margin-top:16px;font-size:13px;color:#00ADD8}</style></head><body>
+<div class="header"><h1><svg style="display:inline-block;vertical-align:-4px;margin-right:6px" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>$frameworkLabel Go</h1><span class="badge">$frameworkLabel</span>$statusBadge</div>
+<div class="note">$notRunningNote</div>
+<div class="section"><div class="section-title"><svg style="display:inline-block;vertical-align:-3px;margin-right:6px" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>$entryFileName</div><pre>$escapedSource</pre></div>
+<div class="section"><div class="section-title"><svg style="display:inline-block;vertical-align:-3px;margin-right:6px" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8l-9-5-9 5v8l9 5 9-5z"/><path d="M3.3 7.5L12 12l8.7-4.5"/><path d="M12 12v9"/></svg>go.mod</div><pre>$escapedGoMod</pre></div>
+<div class="section"><div class="section-title"><svg style="display:inline-block;vertical-align:-3px;margin-right:6px" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>$projectFilesTitle</div><ul>$filesHtml</ul></div>
+<div class="tip"><svg style="display:inline-block;vertical-align:-3px;margin-right:6px" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9V15h7v-1.1A6 6 0 0012 3z"/></svg>$backendIntro$tipText</div>
 </body></html>"""
     }
 
-    // ====================  ====================
-
-    private suspend fun waitForServerReady(port: Int): Boolean {
-        repeat(MAX_HEALTH_CHECK_RETRIES) { attempt ->
+    internal suspend fun waitForServerReady(port: Int): Boolean {
+        repeat(MAX_HEALTH_CHECK_RETRIES + ServerStartupRetry.EARLY_ATTEMPTS) { attempt ->
             var conn: HttpURLConnection? = null
             try {
                 val url = URL("http://127.0.0.1:$port/")
-                conn = url.openConnection() as HttpURLConnection
+                conn = url.openConnection(Proxy.NO_PROXY) as HttpURLConnection
                 conn.connectTimeout = 500
                 conn.readTimeout = 500
+                conn.instanceFollowRedirects = false
                 conn.requestMethod = "GET"
                 val code = conn.responseCode
-                if (code in 200..499) {
-                    AppLogger.i(TAG, "Go  ( ${attempt + 1})")
+                if (code in 100..599 && goProcess?.isAliveCompat() != false) {
+                    AppLogger.i(TAG, "Go 服务器就绪 (尝试 ${attempt + 1})")
                     return true
                 }
             } catch (e: Exception) {
@@ -368,16 +442,15 @@ class GoRuntime(private val context: Context) {
             goProcess?.let { process ->
                 if (!process.isAliveCompat()) {
                     val exitCode = try { process.exitValue() } catch (_: Exception) { -1 }
-                    Thread.sleep(200)
                     val stdout = goOutputBuffer.toString().trim().ifEmpty { "(no stdout)" }
                     val stderr = goStderrBuffer.toString().trim().ifEmpty { "(no stderr)" }
-                    AppLogger.e(TAG, "Go , exitCode=$exitCode\nstdout: $stdout\nstderr: $stderr")
+                    AppLogger.e(TAG, "Go 进程意外退出, exitCode=$exitCode\nstdout: $stdout\nstderr: $stderr")
                     return false
                 }
             }
-            delay(HEALTH_CHECK_INTERVAL_MS)
+            delay(ServerStartupRetry.delayMs(attempt, HEALTH_CHECK_INTERVAL_MS))
         }
-        AppLogger.e(TAG, "Go  (${MAX_HEALTH_CHECK_RETRIES * HEALTH_CHECK_INTERVAL_MS}ms)")
+        AppLogger.e(TAG, "Go 服务器启动超时 (${MAX_HEALTH_CHECK_RETRIES * HEALTH_CHECK_INTERVAL_MS}ms)")
         return false
     }
 
@@ -390,6 +463,3 @@ class GoRuntime(private val context: Context) {
         } catch (_: Exception) { -1 }
     }
 }
-
-
-

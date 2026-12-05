@@ -1,7 +1,7 @@
 package com.webtoapp.ui.components
 
 import android.media.MediaPlayer
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.core.logging.AppLogger
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
@@ -32,13 +32,8 @@ import com.webtoapp.util.BgmStorage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-// Composable parseTime( ) ,
 private val LRC_PARSE_TIME_REGEX = Regex("""(\d{1,2}):(\d{2})\.(\d{2})""")
 
-/**
- * LRC edit dialog
- * supportedit text, preview
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LrcEditorDialog(
@@ -49,31 +44,24 @@ fun LrcEditorDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    
-    // editin list
-    var editingLines by remember { 
-        mutableStateOf(lrcData.lines.map { EditableLrcLine(it.startTime, it.text) }) 
+
+    var editingLines by remember {
+        mutableStateOf(lrcData.lines.map { EditableLrcLine(it.startTime, it.text) })
     }
-    
-    // current edit
+
     var selectedLineIndex by remember { mutableIntStateOf(-1) }
-    
-    // Play state
+
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var currentPosition by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
-    
-    // current
+
     var currentLineIndex by remember { mutableIntStateOf(-1) }
-    
-    // Liststate
+
     val listState = rememberLazyListState()
-    
-    // Yes save
+
     var hasChanges by remember { mutableStateOf(false) }
-    
-    // Initialize
+
     LaunchedEffect(bgm.path) {
         try {
             mediaPlayer = MediaPlayer().apply {
@@ -89,21 +77,20 @@ fun LrcEditorDialog(
                 duration = this.duration.toLong()
             }
         } catch (e: Exception) {
-            AppLogger.e("LrcEditor", "Failed", e)
+            AppLogger.e("LrcEditor", "初始化播放器失败", e)
         }
     }
-    
-    // Update
+
     LaunchedEffect(isPlaying) {
         while (isPlaying) {
             mediaPlayer?.let { mp ->
                 if (mp.isPlaying) {
                     currentPosition = mp.currentPosition.toLong()
-                    // Update
+
                     val newIndex = editingLines.indexOfLast { it.startTime <= currentPosition }
                     if (newIndex != currentLineIndex && newIndex >= 0) {
                         currentLineIndex = newIndex
-                        // Autoscroll
+
                         scope.launch {
                             listState.animateScrollToItem(maxOf(0, newIndex - 2))
                         }
@@ -113,16 +100,14 @@ fun LrcEditorDialog(
             delay(50)
         }
     }
-    
-    // Cleanup
+
     DisposableEffect(Unit) {
         onDispose {
             mediaPlayer?.release()
             mediaPlayer = null
         }
     }
-    
-    // Note
+
     fun formatTime(ms: Long): String {
         val totalSeconds = ms / 1000
         val minutes = totalSeconds / 60
@@ -130,8 +115,7 @@ fun LrcEditorDialog(
         val millis = (ms % 1000) / 10
         return "%02d:%02d.%02d".format(minutes, seconds, millis)
     }
-    
-    // Parse
+
     fun parseTime(timeStr: String): Long? {
         val match = LRC_PARSE_TIME_REGEX.find(timeStr) ?: return null
         val minutes = match.groupValues[1].toLongOrNull() ?: return null
@@ -139,8 +123,7 @@ fun LrcEditorDialog(
         val millis = match.groupValues[3].toLongOrNull() ?: return null
         return minutes * 60000 + seconds * 1000 + millis * 10
     }
-    
-    // Build LrcData
+
     fun buildLrcData(): LrcData {
         val sortedLines = editingLines.sortedBy { it.startTime }
         val lines = sortedLines.mapIndexed { index, line ->
@@ -149,7 +132,7 @@ fun LrcEditorDialog(
         }
         return LrcData(lines = lines)
     }
-    
+
     Dialog(
         onDismissRequest = {
             mediaPlayer?.release()
@@ -168,9 +151,15 @@ fun LrcEditorDialog(
             tonalElevation = 6.dp
         ) {
             Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
-                // Note
+
                 TopAppBar(
-                    title = { Text("Edit LRC") },
+                    title = { Text(Strings.editLrc) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurface
+                    ),
                     navigationIcon = {
                         IconButton(onClick = {
                             mediaPlayer?.release()
@@ -195,13 +184,12 @@ fun LrcEditorDialog(
                             ) {
                                 Icon(Icons.Default.Save, null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Save")
+                                Text(Strings.lrcSave)
                             }
                         }
                     }
                 )
-                
-                // Note
+
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -223,13 +211,12 @@ fun LrcEditorDialog(
                         Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
                             Text(bgm.name, style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "${editingLines.size} ",
+                                Strings.lrcLineCount.format(editingLines.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        
-                        // button
+
                         FilledTonalIconButton(
                             onClick = {
                                 val newLine = EditableLrcLine(currentPosition, "")
@@ -238,14 +225,13 @@ fun LrcEditorDialog(
                                 selectedLineIndex = editingLines.size - 1
                             }
                         ) {
-                            Icon(Icons.Default.Add, "")
+                            Icon(Icons.Default.Add, Strings.lrcAddLine)
                         }
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(8.dp))
-                
-                // Lyricseditlist
+
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
@@ -257,7 +243,7 @@ fun LrcEditorDialog(
                     itemsIndexed(editingLines) { index, line ->
                         val isCurrentPlaying = index == currentLineIndex && isPlaying
                         val isSelected = index == selectedLineIndex
-                        
+
                         LrcLineEditor(
                             index = index,
                             line = line,
@@ -326,19 +312,17 @@ fun LrcEditorDialog(
                             } else null
                         )
                     }
-                    
-                    // bottom
+
                     item { Spacer(modifier = Modifier.height(100.dp)) }
                 }
-                
-                // Play
+
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shadowElevation = 8.dp,
                     tonalElevation = 2.dp
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        // Note
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -365,14 +349,13 @@ fun LrcEditorDialog(
                                 fontFamily = FontFamily.Monospace
                             )
                         }
-                        
-                        // button
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // 5
+
                             IconButton(onClick = {
                                 mediaPlayer?.let { mp ->
                                     val newPos = maxOf(0, mp.currentPosition - 5000)
@@ -380,12 +363,11 @@ fun LrcEditorDialog(
                                     currentPosition = newPos.toLong()
                                 }
                             }) {
-                                Icon(Icons.Default.Replay5, "5")
+                                Icon(Icons.Default.Replay5, Strings.lrcBackward5s)
                             }
-                            
+
                             Spacer(modifier = Modifier.width(16.dp))
-                            
-                            // Play/
+
                             FilledIconButton(
                                 onClick = {
                                     mediaPlayer?.let { mp ->
@@ -401,14 +383,13 @@ fun LrcEditorDialog(
                             ) {
                                 Icon(
                                     if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = if (isPlaying) AppStringsProvider.current().cdPause else AppStringsProvider.current().cdPlay,
+                                    contentDescription = if (isPlaying) Strings.cdPause else Strings.cdPlay,
                                     modifier = Modifier.size(32.dp)
                                 )
                             }
-                            
+
                             Spacer(modifier = Modifier.width(16.dp))
-                            
-                            // forward5
+
                             IconButton(onClick = {
                                 mediaPlayer?.let { mp ->
                                     val newPos = minOf(mp.duration, mp.currentPosition + 5000)
@@ -416,7 +397,7 @@ fun LrcEditorDialog(
                                     currentPosition = newPos.toLong()
                                 }
                             }) {
-                                Icon(Icons.Default.Forward5, "Forward5")
+                                Icon(Icons.Default.Forward5, Strings.lrcForward5s)
                             }
                         }
                     }
@@ -426,17 +407,11 @@ fun LrcEditorDialog(
     }
 }
 
-/**
- * edit LRC
- */
 data class EditableLrcLine(
     val startTime: Long,
     val text: String
 )
 
-/**
- * LRC edit
- */
 @Composable
 private fun LrcLineEditor(
     index: Int,
@@ -463,7 +438,7 @@ private fun LrcLineEditor(
         },
         label = "bg"
     )
-    
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -472,19 +447,18 @@ private fun LrcLineEditor(
         color = backgroundColor
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            // Note
+
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Note
+
                 Text(
                     "${index + 1}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.width(24.dp)
                 )
-                
-                // Time( )
+
                 Surface(
                     modifier = Modifier.clickable { onSeekTo() },
                     shape = RoundedCornerShape(4.dp),
@@ -498,10 +472,9 @@ private fun LrcLineEditor(
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
-                
+
                 Spacer(modifier = Modifier.width(12.dp))
-                
-                // Lyricstext( expand edit)
+
                 if (isSelected) {
                     OutlinedTextField(
                         value = line.text,
@@ -512,19 +485,18 @@ private fun LrcLineEditor(
                     )
                 } else {
                     Text(
-                        line.text.ifEmpty { "()" },
+                        line.text.ifEmpty { Strings.lrcEmptyLine },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (line.text.isEmpty()) 
+                        color = if (line.text.isEmpty())
                             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        else 
+                        else
                             MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(weight = 1f, fill = true)
                     )
                 }
-                
-                // Play
+
                 if (isCurrentPlaying) {
                     Icon(
                         Icons.Default.GraphicEq,
@@ -534,98 +506,88 @@ private fun LrcLineEditor(
                     )
                 }
             }
-            
-            // Expand edit
+
             if (isSelected) {
                 Spacer(modifier = Modifier.height(12.dp))
-                
-                // Time
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        ":",
+                        Strings.lrcTimeAdjust,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    
-                    // 1
+
                     FilledTonalIconButton(
                         onClick = { onAdjustTime(-1000) },
                         modifier = Modifier.size(32.dp)
                     ) {
                         Text("-1s", style = MaterialTheme.typography.labelSmall)
                     }
-                    
-                    // 0. 1
+
                     FilledTonalIconButton(
                         onClick = { onAdjustTime(-100) },
                         modifier = Modifier.size(32.dp)
                     ) {
                         Text("-.1", style = MaterialTheme.typography.labelSmall)
                     }
-                    
-                    // +0. 1
+
                     FilledTonalIconButton(
                         onClick = { onAdjustTime(100) },
                         modifier = Modifier.size(32.dp)
                     ) {
                         Text("+.1", style = MaterialTheme.typography.labelSmall)
                     }
-                    
-                    // +1
+
                     FilledTonalIconButton(
                         onClick = { onAdjustTime(1000) },
                         modifier = Modifier.size(32.dp)
                     ) {
                         Text("+1s", style = MaterialTheme.typography.labelSmall)
                     }
-                    
+
                     Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
-                    
-                    // current
+
                     TextButton(
                         onClick = onSetCurrentTime,
                         contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
                         Icon(Icons.Default.Timer, null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Current", style = MaterialTheme.typography.labelSmall)
+                        Text(Strings.setAsCurrent, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(8.dp))
-                
-                // button
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Note
+
                     if (onMoveUp != null) {
                         OutlinedIconButton(
                             onClick = onMoveUp,
                             modifier = Modifier.size(32.dp)
                         ) {
-                            Icon(Icons.Default.KeyboardArrowUp, "", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.KeyboardArrowUp, Strings.lrcMoveUp, modifier = Modifier.size(18.dp))
                         }
                     }
-                    
-                    // Note
+
                     if (onMoveDown != null) {
                         OutlinedIconButton(
                             onClick = onMoveDown,
                             modifier = Modifier.size(32.dp)
                         ) {
-                            Icon(Icons.Default.KeyboardArrowDown, "", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.KeyboardArrowDown, Strings.lrcMoveDown, modifier = Modifier.size(18.dp))
                         }
                     }
-                    
+
                     Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
-                    
-                    // Delete
+
                     OutlinedIconButton(
                         onClick = onDelete,
                         modifier = Modifier.size(32.dp),
@@ -640,6 +602,3 @@ private fun LrcLineEditor(
         }
     }
 }
-
-
-

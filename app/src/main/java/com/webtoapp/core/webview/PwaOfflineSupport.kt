@@ -3,38 +3,19 @@ package com.webtoapp.core.webview
 import android.webkit.WebView
 import com.webtoapp.core.logging.AppLogger
 
-/**
- * PWA 
- * 
- * Web Service Worker ，Website App 。
- * 
- * ：
- * 1.  Service Worker Register
- * 2. Service Worker  Cache API （HTML、CSS、JS、）
- * 3. Back，VersionError
- * 4. ：Cache First / Network First / Stale While Revalidate
- * 
- * ：Android WebView  Chrome 40+  Service Worker
- */
 object PwaOfflineSupport {
-    
+
     private const val TAG = "PwaOfflineSupport"
-    
-    /**
-     * 
-     */
+
     enum class CacheStrategy {
-        /** ，None —  */
+
         CACHE_FIRST,
-        /** ，Failed —  */
+
         NETWORK_FIRST,
-        /** Back —  */
+
         STALE_WHILE_REVALIDATE
     }
-    
-    /**
-     * 
-     */
+
     data class OfflineConfig(
         val enabled: Boolean = false,
         val strategy: CacheStrategy = CacheStrategy.NETWORK_FIRST,
@@ -43,49 +24,74 @@ object PwaOfflineSupport {
         val cacheableExtensions: List<String> = DEFAULT_CACHEABLE_EXTENSIONS,
         val excludePatterns: List<String> = emptyList()
     )
-    
+
     private val DEFAULT_CACHEABLE_EXTENSIONS = listOf(
         "html", "htm", "css", "js", "json",
         "png", "jpg", "jpeg", "gif", "webp", "svg", "ico",
         "woff", "woff2", "ttf", "eot",
         "mp3", "mp4", "webm"
     )
-    
-    /**
-     *  Service Worker 
-     *  WebView Register Service Worker
-     */
-    fun generateServiceWorkerScript(config: OfflineConfig): String {
+
+    private const val SW_SCRIPT_PATH = "/__wta_offline_sw__.js"
+
+    private const val SW_SCRIPT_MARKER = "__wta_offline_sw__"
+
+    @Volatile
+    private var currentSwScript: String? = null
+
+    @Volatile
+    private var serviceWorkerControllerInstalled = false
+
+    fun generateSwScriptBody(config: OfflineConfig): String {
         val strategyName = when (config.strategy) {
             CacheStrategy.CACHE_FIRST -> "cache-first"
             CacheStrategy.NETWORK_FIRST -> "network-first"
             CacheStrategy.STALE_WHILE_REVALIDATE -> "stale-while-revalidate"
         }
-        
+
         val extensionsArray = config.cacheableExtensions.joinToString(",") { "'$it'" }
         val excludeArray = config.excludePatterns.joinToString(",") { "'$it'" }
         val maxAgeMs = config.maxAgeHours.toLong() * 3600 * 1000
         val maxCacheBytes = config.maxCacheSizeMb.toLong() * 1024 * 1024
-        
+        val cacheVersion = Integer.toHexString(
+            "$strategyName|$maxAgeMs|$maxCacheBytes|$extensionsArray|$excludeArray".hashCode()
+        )
+
         return """
-            const WTA_SW_SCRIPT = `
-const CACHE_NAME = 'wta-offline-v1';
+const CACHE_NAME = 'wta-offline-${cacheVersion}';
+const CACHE_PREFIX = 'wta-offline-';
 const STRATEGY = '${strategyName}';
 const MAX_AGE_MS = ${maxAgeMs};
 const MAX_CACHE_BYTES = ${maxCacheBytes};
 const CACHEABLE_EXTENSIONS = [${extensionsArray}];
 const EXCLUDE_PATTERNS = [${excludeArray}];
 
-function isCacheable(url) {
+function isNavigation(request) {
+    return request.mode === 'navigate' || request.destination === 'document';
+}
+
+function hasExcludedPattern(url) {
+    return EXCLUDE_PATTERNS.some(function(pattern) {
+        return url.indexOf(pattern) !== -1;
+    });
+}
+
+function mayBeCacheable(request) {
+    const destination = request.destination;
+    if (destination === 'document' || destination === 'script' || destination === 'style' || destination === 'image' || destination === 'font') return true;
     try {
-        const u = new URL(url);
-        if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
-        for (const pattern of EXCLUDE_PATTERNS) {
-            if (url.includes(pattern)) return false;
-        }
-        const ext = u.pathname.split('.').pop().toLowerCase().split('?')[0];
-        if (CACHEABLE_EXTENSIONS.includes(ext)) return true;
-        return false;
+        const ext = new URL(request.url).pathname.split('.').pop().toLowerCase();
+        return CACHEABLE_EXTENSIONS.indexOf(ext) !== -1;
+    } catch (e) { return false; }
+}
+
+function shouldCache(request) {
+    if (hasExcludedPattern(request.url)) return false;
+    if (isNavigation(request)) return true;
+    if (!mayBeCacheable(request)) return false;
+    try {
+        const u = new URL(request.url);
+        return u.protocol === 'https:' || u.protocol === 'http:';
     } catch (e) { return false; }
 }
 
@@ -100,11 +106,10 @@ async function trimCache() {
             if (resp) {
                 const blob = await resp.clone().blob();
                 const ts = resp.headers.get('x-wta-cached-at');
-                entries.push({ req, size: blob.size, ts: ts ? parseInt(ts) : 0 });
+                entries.push({ req: req, size: blob.size, ts: ts ? parseInt(ts) : 0 });
                 totalSize += blob.size;
             }
         }
-        // Remove expired entries
         const now = Date.now();
         for (const e of entries) {
             if (e.ts > 0 && (now - e.ts) > MAX_AGE_MS) {
@@ -112,21 +117,26 @@ async function trimCache() {
                 totalSize -= e.size;
             }
         }
-        // If still over size limit, remove oldest first
         if (totalSize > MAX_CACHE_BYTES) {
-            entries.sort((a, b) => a.ts - b.ts);
+            entries.sort(function(a, b) { return a.ts - b.ts; });
             for (const e of entries) {
                 if (totalSize <= MAX_CACHE_BYTES) break;
                 await cache.delete(e.req);
                 totalSize -= e.size;
             }
         }
-    } catch (e) { /* ignore trim errors */ }
+    } catch (e) { }
 }
+
+let cacheWriteCount = 0;
 
 async function addToCache(request, response) {
     try {
         const cache = await caches.open(CACHE_NAME);
+        if (response.type === 'opaque') {
+            await cache.put(request, response.clone());
+            return;
+        }
         const headers = new Headers(response.headers);
         headers.set('x-wta-cached-at', String(Date.now()));
         const cachedResponse = new Response(await response.clone().blob(), {
@@ -135,74 +145,90 @@ async function addToCache(request, response) {
             headers: headers
         });
         await cache.put(request, cachedResponse);
-    } catch (e) { /* ignore cache write errors */ }
+        cacheWriteCount++;
+        if (cacheWriteCount % 25 === 0) trimCache();
+    } catch (e) { }
+}
+
+async function offlineFallback(request) {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    const ignoredSearch = await caches.match(request, { ignoreSearch: true });
+    if (ignoredSearch) return ignoredSearch;
+    if (isNavigation(request)) {
+        try {
+            const scopeRoot = await caches.match(new URL('./', request.url).href);
+            if (scopeRoot) return scopeRoot;
+        } catch (e) { }
+    }
+    return new Response('Offline', { status: 503, statusText: 'Offline' });
+}
+
+async function freshCached(request) {
+    const cached = await caches.match(request);
+    if (!cached) return null;
+    const ts = cached.headers.get('x-wta-cached-at');
+    if (ts && (Date.now() - parseInt(ts)) > MAX_AGE_MS) {
+        try { await (await caches.open(CACHE_NAME)).delete(request); } catch (e) { }
+        return null;
+    }
+    return cached;
 }
 
 async function cacheFirst(request) {
-    const cached = await caches.match(request);
+    const cached = await freshCached(request);
     if (cached) return cached;
     try {
         const response = await fetch(request);
-        if (response.ok && isCacheable(request.url)) {
-            addToCache(request, response);
-        }
+        if (response && response.ok && shouldCache(request)) await addToCache(request, response);
         return response;
     } catch (e) {
-        return new Response('Offline', { status: 503, statusText: 'Offline' });
+        return offlineFallback(request);
     }
 }
 
 async function networkFirst(request) {
     try {
         const response = await fetch(request);
-        if (response.ok && isCacheable(request.url)) {
-            addToCache(request, response);
-        }
+        if (response && response.ok && shouldCache(request)) await addToCache(request, response);
         return response;
     } catch (e) {
-        const cached = await caches.match(request);
-        if (cached) return cached;
-        return new Response('Offline', { status: 503, statusText: 'Offline' });
+        return offlineFallback(request);
     }
 }
 
 async function staleWhileRevalidate(request) {
-    const cached = await caches.match(request);
-    const fetchPromise = fetch(request).then(response => {
-        if (response.ok && isCacheable(request.url)) {
-            addToCache(request, response);
-        }
+    const cached = await freshCached(request);
+    const fetchPromise = fetch(request).then(function(response) {
+        if (response && response.ok && shouldCache(request)) addToCache(request, response);
         return response;
-    }).catch(() => null);
-    
-    if (cached) {
-        fetchPromise; // fire and forget background update
-        return cached;
-    }
+    }).catch(function() { return null; });
+    if (cached) return cached;
     const response = await fetchPromise;
     if (response) return response;
-    return new Response('Offline', { status: 503, statusText: 'Offline' });
+    return offlineFallback(request);
 }
 
-self.addEventListener('install', event => {
+self.addEventListener('install', function(event) {
     self.skipWaiting();
 });
 
-self.addEventListener('activate', event => {
+self.addEventListener('activate', function(event) {
     event.waitUntil(
-        caches.keys().then(names =>
-            Promise.all(names.filter(n => n !== CACHE_NAME).map(n => caches.delete(n)))
-        ).then(() => self.clients.claim())
+        caches.keys().then(function(names) {
+            return Promise.all(names.filter(function(n) {
+                return n.indexOf(CACHE_PREFIX) === 0 && n !== CACHE_NAME;
+            }).map(function(n) { return caches.delete(n); }));
+        }).then(function() { return self.clients.claim(); })
     );
-    // Trim cache periodically
     trimCache();
 });
 
-self.addEventListener('fetch', event => {
+self.addEventListener('fetch', function(event) {
     const request = event.request;
     if (request.method !== 'GET') return;
-    if (!isCacheable(request.url) && !request.url.endsWith('/')) return;
-    
+    if (hasExcludedPattern(request.url)) return;
+    if (!isNavigation(request) && !mayBeCacheable(request)) return;
     let handler;
     switch (STRATEGY) {
         case 'cache-first': handler = cacheFirst; break;
@@ -211,95 +237,60 @@ self.addEventListener('fetch', event => {
     }
     event.respondWith(handler(request));
 });
-`;
-
-            // Register Service Worker via Blob URL
-            (function() {
-                if (!('serviceWorker' in navigator)) {
-                    console.log('[WTA] Service Worker not supported');
-                    return;
-                }
-                
-                // Check if already registered
-                navigator.serviceWorker.getRegistrations().then(function(regs) {
-                    const existing = regs.find(r => r.active && r.active.scriptURL.includes('blob:'));
-                    if (existing) {
-                        console.log('[WTA] Service Worker already registered');
-                        return;
-                    }
-                    
-                    const blob = new Blob([WTA_SW_SCRIPT], { type: 'application/javascript' });
-                    const swUrl = URL.createObjectURL(blob);
-                    
-                    navigator.serviceWorker.register(swUrl, { scope: '/' })
-                        .then(function(reg) {
-                            console.log('[WTA] Service Worker registered:', reg.scope);
-                            URL.revokeObjectURL(swUrl);
-                        })
-                        .catch(function(err) {
-                            console.warn('[WTA] Service Worker registration failed:', err.message);
-                            URL.revokeObjectURL(swUrl);
-                        });
-                });
-            })();
         """.trimIndent()
     }
-    
-    /**
-     *  Service Worker  WebView
-     *  onPageFinished 
-     */
+
+    internal fun generateRegistrationScript(): String = """
+        (function() {
+            if (window.__WTA_SW_INJECTED__) return;
+            window.__WTA_SW_INJECTED__ = true;
+            if (!('serviceWorker' in navigator)) return;
+            navigator.serviceWorker.getRegistrations().then(function(regs) {
+                var siteWorker = regs.some(function(r) {
+                    var worker = r.active || r.installing || r.waiting;
+                    var script = worker ? worker.scriptURL : '';
+                    return script !== '' && script.indexOf('$SW_SCRIPT_MARKER') === -1;
+                });
+                if (siteWorker) {
+                    console.log('[WTA] Site service worker detected, skipping injected offline worker');
+                    return;
+                }
+                var existing = regs.some(function(r) {
+                    return r.active && r.active.scriptURL.indexOf('$SW_SCRIPT_PATH') !== -1;
+                });
+                if (existing) return;
+                var scope = new URL('./', location.href).pathname;
+                navigator.serviceWorker.register('$SW_SCRIPT_PATH', { scope: scope })
+                    .then(function() { console.log('[WTA] Offline service worker registered at ' + scope); })
+                    .catch(function(err) {
+                        console.warn('[WTA] Offline service worker registration failed:', err.message);
+                    });
+            });
+        })();
+    """.trimIndent()
+
+    private fun installServiceWorkerController() {
+        if (serviceWorkerControllerInstalled) return
+        serviceWorkerControllerInstalled = true
+        ServiceWorkerRequestRouter.addHandler { request ->
+            if (request.url?.path != SW_SCRIPT_PATH) return@addHandler null
+            val script = currentSwScript ?: return@addHandler null
+            android.webkit.WebResourceResponse(
+                "application/javascript",
+                "UTF-8",
+                java.io.ByteArrayInputStream(script.toByteArray(Charsets.UTF_8))
+            )
+        }
+    }
+
     fun injectServiceWorker(webView: WebView, config: OfflineConfig) {
         if (!config.enabled) return
-        
-        val script = generateServiceWorkerScript(config)
-        webView.evaluateJavascript(script) { result ->
-            AppLogger.d(TAG, "Service Worker injection result: $result")
+
+        installServiceWorkerController()
+        currentSwScript = generateSwScriptBody(config)
+        webView.evaluateJavascript(generateRegistrationScript()) { result ->
+            AppLogger.d(TAG, "Service Worker registration script result: $result")
         }
         AppLogger.i(TAG, "PWA offline support injected (strategy: ${config.strategy})")
     }
-    
-    /**
-     * Notice HTML
-     * None
-     */
-    fun generateOfflineFallbackHtml(): String = """
-        <!DOCTYPE html>
-        <html lang="zh">
-        <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title></title>
-            <style>
-                * { margin: 0; padding: 0; box-sizing: border-box; }
-                body {
-                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-                    display: flex; align-items: center; justify-content: center;
-                    min-height: 100vh; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                    color: white; text-align: center; padding: 20px;
-                }
-                .container { max-width: 400px; }
-                .icon { font-size: 64px; margin-bottom: 20px; }
-                h1 { font-size: 24px; margin-bottom: 12px; font-weight: 600; }
-                p { font-size: 16px; opacity: 0.85; line-height: 1.5; margin-bottom: 24px; }
-                button {
-                    background: rgba(255,255,255,0.2); color: white; border: 2px solid rgba(255,255,255,0.4);
-                    padding: 12px 32px; border-radius: 25px; font-size: 16px; cursor: pointer;
-                    transition: all 0.3s; backdrop-filter: blur(10px);
-                }
-                button:hover { background: rgba(255,255,255,0.3); }
-                button:active { transform: scale(0.95); }
-            </style>
-        </head>
-        <body>
-            <div class="container">
-                <div class="icon">📡</div>
-                <h1>Current</h1>
-                <p>Please check your network connection and try again。<br>。</p>
-                <button onclick="location.reload()"></button>
-            </div>
-        </body>
-        </html>
-    """.trimIndent()
 }
-

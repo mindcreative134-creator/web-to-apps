@@ -5,7 +5,9 @@ import com.webtoapp.core.port.PortManager
 import com.webtoapp.core.shell.ShellRuntimeServices
 import com.webtoapp.data.database.AppDatabase
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 class AppStartupManager(
     private val loggingStartup: LoggingStartup,
@@ -20,9 +22,12 @@ class AppStartupManager(
     fun initialize(appScope: CoroutineScope) {
         loggingStartup.initialize()
         shellRuntimeStartup.initialize()
-        securityStartup.initialize(appScope)
+
+        appScope.launch(Dispatchers.Default) {
+            securityStartup.initialize()
+        }
         legacyHttpUrlMigrationStartup.initialize(appScope)
-        runtimeWarmupStartup.initialize()
+        runtimeWarmupStartup.initialize(appScope)
         backgroundServicesStartup.initialize(appScope)
         AppLogger.system("Application", "onCreate completed")
     }
@@ -44,7 +49,7 @@ class AppStartupManager(
         backgroundServicesStartup.shutdown()
         PortManager.releaseAll()
         com.webtoapp.util.OfflineManager.release()
-        com.webtoapp.core.extension.ExtensionManager.release()
+        com.webtoapp.core.plugin.PluginStore.release()
         com.webtoapp.util.DownloadNotificationManager.release()
         com.webtoapp.core.crypto.AesCryptoEngine.clearKeyCache()
         runtimeWarmupStartup.shutdown()
@@ -54,8 +59,3 @@ class AppStartupManager(
         loggingStartup.shutdown()
     }
 }
-
-
-
-
-

@@ -19,34 +19,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.core.logging.AppLogger
 import com.webtoapp.data.model.SplashConfig
 import com.webtoapp.data.model.SplashType
+import com.webtoapp.ui.design.WtaAlertDialog
 import kotlinx.coroutines.delay
 import java.io.File
 
-/**
- * animation
- * support( )
- */
 @Composable
 fun SplashOverlay(
     splashConfig: SplashConfig,
     countdown: Int,
-    onSkip: (() -> Unit)?,           // Note
-    onComplete: (() -> Unit)? = null // Play
+    onSkip: (() -> Unit)?,
+    onComplete: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val mediaPath = splashConfig.mediaPath ?: return
 
-    // Video related
     val videoStartMs = splashConfig.videoStartMs
     val videoEndMs = splashConfig.videoEndMs
     val videoDurationMs = videoEndMs - videoStartMs
     val contentScaleMode = if (splashConfig.fillScreen) ContentScale.Crop else ContentScale.Fit
-    
-    // Video( for display)
+
     var videoRemainingMs by remember { mutableLongStateOf(videoDurationMs) }
 
     Box(
@@ -67,7 +62,7 @@ fun SplashOverlay(
     ) {
         when (splashConfig.type) {
             SplashType.IMAGE -> {
-                // Image animation
+
                 Image(
                     painter = rememberAsyncImagePainter(
                         ImageRequest.Builder(context)
@@ -75,43 +70,44 @@ fun SplashOverlay(
                             .crossfade(true)
                             .build()
                     ),
-                    contentDescription = AppStringsProvider.current().cdSplashScreen,
+                    contentDescription = Strings.cdSplashScreen,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = contentScaleMode
                 )
             }
             SplashType.VIDEO -> {
-                // Video animation- support
+
                 var mediaPlayer by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
                 var isPlayerReady by remember { mutableStateOf(false) }
-                
-                // Note
-                // only
+
                 LaunchedEffect(isPlayerReady) {
                     if (!isPlayerReady) return@LaunchedEffect
-                    mediaPlayer?.let { mp ->
-                        // Note
-                        while (!mp.isPlaying) {
-                            delay(50)
-                            // if
-                            if (mediaPlayer == null) return@LaunchedEffect
-                        }
-                        // andupdate
-                        while (mp.isPlaying) {
+                    while (true) {
+                        // Re-read the live player each iteration: a back press during the
+                        // splash releases it and nulls the state mid-poll.
+                        val mp = mediaPlayer ?: return@LaunchedEffect
+                        try {
+                            if (!mp.isPlaying) {
+                                delay(50)
+                                continue
+                            }
                             val currentPos = mp.currentPosition
-                            // Update for display
+
                             videoRemainingMs = (videoEndMs - currentPos).coerceAtLeast(0L)
                             if (currentPos >= videoEndMs) {
                                 mp.pause()
-                                // onComplete
+
                                 onComplete?.invoke()
                                 break
                             }
-                            delay(100) // 100ms update display
+                        } catch (e: IllegalStateException) {
+                            // Player released between iterations; the splash is going away.
+                            return@LaunchedEffect
                         }
+                        delay(100)
                     }
                 }
-                
+
                 AndroidView(
                     factory = { ctx ->
                         android.view.SurfaceView(ctx).apply {
@@ -121,17 +117,27 @@ fun SplashOverlay(
                                         mediaPlayer = android.media.MediaPlayer().apply {
                                             setDataSource(mediaPath)
                                             setSurface(holder.surface)
-                                            // config
+
                                             val volume = if (splashConfig.enableAudio) 1f else 0f
                                             setVolume(volume, volume)
                                             isLooping = false
-                                            setOnPreparedListener { 
-                                                // Note
-                                                seekTo(videoStartMs.toInt())
-                                                start()
-                                                isPlayerReady = true
+                                            setOnPreparedListener { mp ->
+                                                // prepareAsync may still be in flight when a
+                                                // back press releases the player; skip stale
+                                                // callbacks instead of touching a released
+                                                // instance (issue #612).
+                                                if (mediaPlayer !== mp) return@setOnPreparedListener
+                                                try {
+                                                    seekTo(videoStartMs.toInt())
+                                                    start()
+                                                    isPlayerReady = true
+                                                } catch (e: IllegalStateException) {
+                                                    AppLogger.e("WebViewActivity", "Splash player released before prepared", e)
+                                                }
                                             }
-                                            setOnCompletionListener { onComplete?.invoke() }
+                                            setOnCompletionListener { mp ->
+                                                if (mediaPlayer === mp) onComplete?.invoke()
+                                            }
                                             prepareAsync()
                                         }
                                     } catch (e: Exception) {
@@ -141,6 +147,11 @@ fun SplashOverlay(
                                 }
                                 override fun surfaceChanged(h: android.view.SurfaceHolder, f: Int, w: Int, ht: Int) {}
                                 override fun surfaceDestroyed(h: android.view.SurfaceHolder) {
+                                    // Detach callbacks before releasing so in-flight
+                                    // prepare/completion notifications cannot touch a
+                                    // released player.
+                                    mediaPlayer?.setOnPreparedListener(null)
+                                    mediaPlayer?.setOnCompletionListener(null)
                                     mediaPlayer?.release()
                                     mediaPlayer = null
                                 }
@@ -149,10 +160,11 @@ fun SplashOverlay(
                     },
                     modifier = Modifier.fillMaxSize()
                 )
-                
-                // MediaPlayer
+
                 DisposableEffect(Unit) {
                     onDispose {
+                        mediaPlayer?.setOnPreparedListener(null)
+                        mediaPlayer?.setOnCompletionListener(null)
                         mediaPlayer?.release()
                         mediaPlayer = null
                     }
@@ -160,55 +172,59 @@ fun SplashOverlay(
             }
         }
 
-        // / hint
-        // Video, countdown
         val displayTime = if (splashConfig.type == SplashType.VIDEO) {
             ((videoRemainingMs + 999) / 1000).toInt()
         } else {
             countdown
         }
-        
-        Surface(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(16.dp),
-            shape = MaterialTheme.shapes.small,
-            color = Color.Black.copy(alpha = 0.6f)
+        val showNumber = splashConfig.showCountdown && displayTime > 0
+        val showSkip = onSkip != null
+        if (com.webtoapp.ui.shared.splashCornerChipVisible(
+                splashConfig.showCountdown,
+                displayTime,
+                showSkip,
+            )
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(16.dp),
+                shape = MaterialTheme.shapes.small,
+                color = Color.Black.copy(alpha = 0.6f)
             ) {
-                if (displayTime > 0) {
-                    Text(
-                        text = "${displayTime}s",
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-                if (onSkip != null) {
-                    if (displayTime > 0) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (showNumber) {
                         Text(
-                            text = "|",
-                            color = Color.White.copy(alpha = 0.5f)
+                            text = "${displayTime}s",
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyMedium
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
                     }
-                    Text(
-                        text = "Skip",
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    if (showSkip) {
+                        if (showNumber) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "|",
+                                color = Color.White.copy(alpha = 0.5f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = Strings.skip,
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/**
- * activation codedialog
- */
 @Composable
 fun ActivationDialog(
     onDismiss: () -> Unit,
@@ -217,14 +233,14 @@ fun ActivationDialog(
     var code by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
+    WtaAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(AppStringsProvider.current().activateApp) },
-        text = {
+        title = Strings.activateApp,
+        content = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
-                Text(AppStringsProvider.current().enterCodeToContinue)
+                Text(Strings.enterCodeToContinue)
                 Spacer(modifier = Modifier.height(16.dp))
                 OutlinedTextField(
                     value = code,
@@ -232,7 +248,7 @@ fun ActivationDialog(
                         code = it
                         error = null
                     },
-                    label = { Text(AppStringsProvider.current().activationCode) },
+                    label = { Text(Strings.activationCode) },
                     singleLine = true,
                     isError = error != null,
                     supportingText = error?.let { { Text(it) } }
@@ -243,22 +259,19 @@ fun ActivationDialog(
             PremiumButton(
                 onClick = {
                     if (code.isBlank()) {
-                        error = AppStringsProvider.current().enterActivationCode
+                        error = Strings.enterActivationCode
                     } else {
                         onActivate(code)
                     }
                 }
             ) {
-                Text(AppStringsProvider.current().activate)
+                Text(Strings.activate)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(AppStringsProvider.current().btnCancel)
+                Text(Strings.btnCancel)
             }
         }
     )
 }
-
-
-

@@ -1,6 +1,6 @@
 {
   "name": "demo/laravel-blog",
-  "description": "Laravel ",
+  "description": "Laravel 博客示例",
   "require": {
     "php": "^8.1",
     "laravel/framework": "^10.0",

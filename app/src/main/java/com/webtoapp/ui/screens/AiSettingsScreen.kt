@@ -2,9 +2,8 @@ package com.webtoapp.ui.screens
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-import androidx.compose.foundation.BorderStroke
 import com.webtoapp.ui.components.PremiumButton
-import com.webtoapp.ui.components.PremiumFilterChip
+import com.webtoapp.ui.design.WtaChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.*
@@ -15,12 +14,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,129 +31,186 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.window.Dialog
 import com.webtoapp.core.ai.AiApiClient
 import com.webtoapp.core.ai.AiConfigManager
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.ai.ApiKeyRotation
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.data.model.*
 import com.webtoapp.ui.components.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import com.webtoapp.ui.components.ThemedBackgroundBox
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaCard
+import com.webtoapp.ui.design.WtaLoadingIndicator
+import com.webtoapp.ui.design.WtaScreen
+import com.webtoapp.ui.design.WtaSection
+import com.webtoapp.ui.design.WtaSpacing
+import com.webtoapp.ui.theme.ifDescriptionsShown
 
-/**
- * AI settings
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AiSettingsScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    startAddingModel: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val configManager = remember { AiConfigManager(context) }
     val apiClient = remember { AiApiClient(context) }
-    
-    // state
+
     val apiKeys by configManager.apiKeysFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val savedModels by configManager.savedModelsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-    
-    var showAddApiKeyDialog by remember { mutableStateOf(false) }
-    var showAddModelDialog by remember { mutableStateOf(false) }
+
+    var showAddApiKeyDialog by rememberSaveable { mutableStateOf(false) }
+    var showAddModelDialog by rememberSaveable { mutableStateOf(false) }
     var selectedApiKey by remember { mutableStateOf<ApiKeyConfig?>(null) }
     var editingApiKey by remember { mutableStateOf<ApiKeyConfig?>(null) }
     var editingModel by remember { mutableStateOf<SavedModel?>(null) }
+    var deletingApiKey by remember { mutableStateOf<ApiKeyConfig?>(null) }
+    var deletingModel by remember { mutableStateOf<SavedModel?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
-    
-    Scaffold(
-        containerColor = Color.Transparent,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text(AppStringsProvider.current().settingsEntry) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, AppStringsProvider.current().back)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
-                )
-            )
-        }
-    ) { padding ->
-        ThemedBackgroundBox(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-        LazyColumn(
-            modifier = Modifier
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // API Keys area
-            item {
-                ApiKeysSection(
-                    apiKeys = apiKeys,
-                    onAddClick = { showAddApiKeyDialog = true },
-                    onEditClick = { editingApiKey = it },
-                    onDeleteClick = { key ->
-                        scope.launch { configManager.deleteApiKey(key.id) }
-                    },
-                    onTestClick = { key ->
-                        scope.launch {
-                            val result = apiClient.testConnection(key)
-                            result.onSuccess {
-                                snackbarHostState.showSnackbar(
-                                    message = "[OK] ${key.provider.name} Connection successful",
-                                    duration = SnackbarDuration.Short
-                                )
-                            }.onFailure { error ->
-                                snackbarHostState.showSnackbar(
-                                    message = "[FAIL] Connection failed: ${error.message}",
-                                    duration = SnackbarDuration.Long
-                                )
-                            }
-                        }
-                    }
-                )
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var startModelSetup by rememberSaveable { mutableStateOf(startAddingModel) }
+    var addModelAfterKey by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(startModelSetup) {
+        if (startModelSetup) {
+            val keys = configManager.apiKeysFlow.first()
+            if (keys.isEmpty()) {
+                addModelAfterKey = true
+                showAddApiKeyDialog = true
+            } else {
+                selectedTab = 1
+                showAddModelDialog = true
             }
-            
-            // Saved area
-            item {
-                SavedModelsSection(
-                    models = savedModels,
-                    apiKeys = apiKeys,
-                    onAddClick = { 
-                        if (apiKeys.isNotEmpty()) {
-                            selectedApiKey = null  // user dialog select
-                            showAddModelDialog = true
-                        }
-                    },
-                    onEditClick = { editingModel = it },
-                    onDeleteClick = { model ->
-                        scope.launch { configManager.deleteSavedModel(model.id) }
-                    },
-                    onSetDefaultClick = { model ->
-                        scope.launch { configManager.setDefaultModel(model.id) }
-                    }
-                )
-            }
-            
-            item { Spacer(modifier = Modifier.height(32.dp)) }
+            startModelSetup = false
         }
     }
-    
-    // API Key dialog
+
+    val catalogRepo = remember { com.webtoapp.core.ai.ModelsDevRepository.getInstance(context) }
+    val catalogState by catalogRepo.state.collectAsStateWithLifecycle()
+
+    WtaScreen(
+        title = Strings.aiSettings,
+        snackbarHostState = snackbarHostState,
+        onBack = onBack
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            SecondaryTabRow(selectedTabIndex = selectedTab) {
+                AiSettingsTab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = Icons.Outlined.Key,
+                    label = Strings.apiKeys,
+                    count = apiKeys.size
+                )
+                AiSettingsTab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = Icons.Outlined.SmartToy,
+                    label = Strings.savedModels,
+                    count = savedModels.size
+                )
+                AiSettingsTab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    icon = Icons.Outlined.GridView,
+                    label = Strings.aiModelCatalog,
+                    count = null
+                )
+            }
+            when (selectedTab) {
+                0 -> LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = WtaSpacing.ScreenHorizontal),
+                    contentPadding = PaddingValues(vertical = WtaSpacing.ScreenVertical),
+                    verticalArrangement = Arrangement.spacedBy(WtaSpacing.SectionGap)
+                ) {
+                    item {
+                        ApiKeysSection(
+                            apiKeys = apiKeys,
+                            onAddClick = { showAddApiKeyDialog = true },
+                            onEditClick = { editingApiKey = it },
+                            onDeleteClick = { key -> deletingApiKey = key },
+                            onTestClick = { key ->
+                                scope.launch {
+                                    val result = apiClient.testConnection(key)
+                                    result.onSuccess {
+                                        snackbarHostState.showSnackbar(
+                                            message = Strings.aiConnectionOk.format(key.provider.name),
+                                            duration = SnackbarDuration.Short
+                                        )
+                                    }.onFailure { error ->
+                                        snackbarHostState.showSnackbar(
+                                            message = Strings.aiConnectionFail.format(error.message),
+                                            duration = SnackbarDuration.Long
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+                1 -> LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = WtaSpacing.ScreenHorizontal),
+                    contentPadding = PaddingValues(vertical = WtaSpacing.ScreenVertical),
+                    verticalArrangement = Arrangement.spacedBy(WtaSpacing.SectionGap)
+                ) {
+                    item {
+                        SavedModelsSection(
+                            models = savedModels,
+                            apiKeys = apiKeys,
+                            onAddClick = {
+                                if (apiKeys.isNotEmpty()) {
+                                    selectedApiKey = null
+                                    showAddModelDialog = true
+                                }
+                            },
+                            onEditClick = { editingModel = it },
+                            onDeleteClick = { model -> deletingModel = model },
+                            onSetDefaultClick = { model ->
+                                scope.launch { configManager.setDefaultModel(model.id) }
+                            }
+                        )
+                    }
+                }
+                2 -> ModelCatalogSection(
+                    repo = catalogRepo,
+                    state = catalogState,
+                    apiKeys = apiKeys,
+                    configManager = configManager,
+                    scope = scope,
+                    snackbarHostState = snackbarHostState
+                )
+            }
+        }
+
     if (showAddApiKeyDialog) {
         AddApiKeyDialog(
             onDismiss = { showAddApiKeyDialog = false },
-            onConfirm = { config ->
+            onConfirm = { configs ->
                 scope.launch {
-                    if (configManager.addApiKey(config)) {
+                    var saved = true
+                    for (config in configs) {
+                        if (!configManager.addApiKey(config)) {
+                            saved = false
+                            break
+                        }
+                    }
+                    if (saved) {
                         showAddApiKeyDialog = false
+                        if (addModelAfterKey) {
+                            addModelAfterKey = false
+                            selectedTab = 1
+                            showAddModelDialog = true
+                        }
                     } else {
                         snackbarHostState.showSnackbar(
-                            message = AppStringsProvider.current().saveFailed,
+                            message = Strings.saveFailed,
                             duration = SnackbarDuration.Short
                         )
                     }
@@ -166,19 +221,28 @@ fun AiSettingsScreen(
             }
         )
     }
-    
-    // edit API Key dialog
+
     editingApiKey?.let { key ->
         AddApiKeyDialog(
             initialConfig = key,
             onDismiss = { editingApiKey = null },
-            onConfirm = { config ->
+            onConfirm = { configs ->
                 scope.launch {
-                    if (configManager.updateApiKey(config)) {
+                    val first = configs.firstOrNull()
+                    var saved = first != null && configManager.updateApiKey(first)
+                    if (saved) {
+                        for (extra in configs.drop(1)) {
+                            if (!configManager.addApiKey(extra)) {
+                                saved = false
+                                break
+                            }
+                        }
+                    }
+                    if (saved) {
                         editingApiKey = null
                     } else {
                         snackbarHostState.showSnackbar(
-                            message = AppStringsProvider.current().saveFailed,
+                            message = Strings.saveFailed,
                             duration = SnackbarDuration.Short
                         )
                     }
@@ -189,8 +253,7 @@ fun AiSettingsScreen(
             }
         )
     }
-    
-    // dialog
+
     if (showAddModelDialog && apiKeys.isNotEmpty()) {
         AddModelDialog(
             apiKeys = apiKeys,
@@ -209,7 +272,7 @@ fun AiSettingsScreen(
                         showAddModelDialog = false
                     } else {
                         snackbarHostState.showSnackbar(
-                            message = AppStringsProvider.current().saveFailed,
+                            message = Strings.saveFailed,
                             duration = SnackbarDuration.Short
                         )
                     }
@@ -217,8 +280,7 @@ fun AiSettingsScreen(
             }
         )
     }
-    
-    // edit dialog
+
     editingModel?.let { model ->
         EditModelDialog(
             model = model,
@@ -229,7 +291,7 @@ fun AiSettingsScreen(
                         editingModel = null
                     } else {
                         snackbarHostState.showSnackbar(
-                            message = AppStringsProvider.current().saveFailed,
+                            message = Strings.saveFailed,
                             duration = SnackbarDuration.Short
                         )
                     }
@@ -237,12 +299,120 @@ fun AiSettingsScreen(
             }
         )
     }
-        }
+
+    deletingApiKey?.let { key ->
+        val linkedModels = savedModels.filter { it.apiKeyId == key.id }
+        WtaAlertDialog(
+            onDismissRequest = { deletingApiKey = null },
+            icon = Icons.Outlined.Delete,
+            iconTint = MaterialTheme.colorScheme.error,
+            title = Strings.deleteConfirmTitle,
+            text = if (linkedModels.isEmpty()) Strings.aiDeleteKeyConfirm
+                else Strings.aiDeleteKeyConfirm + "\n" + Strings.aiDeleteKeyCascade.format(linkedModels.size),
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            linkedModels.forEach { configManager.deleteSavedModel(it.id) }
+                            configManager.deleteApiKey(key.id)
+                            deletingApiKey = null
+                        }
+                    }
+                ) {
+                    Text(Strings.btnDelete, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingApiKey = null }) {
+                    Text(Strings.btnCancel)
+                }
+            }
+        )
+    }
+
+    deletingModel?.let { model ->
+        WtaAlertDialog(
+            onDismissRequest = { deletingModel = null },
+            icon = Icons.Outlined.Delete,
+            iconTint = MaterialTheme.colorScheme.error,
+            title = Strings.deleteConfirmTitle,
+            text = Strings.aiDeleteModelConfirm,
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            configManager.deleteSavedModel(model.id)
+                            deletingModel = null
+                        }
+                    }
+                ) {
+                    Text(Strings.btnDelete, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingModel = null }) {
+                    Text(Strings.btnCancel)
+                }
+            }
+        )
+    }
+    }
 }
 
-/**
- * API Keys area
- */
+@Composable
+private fun AiSettingsTab(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector,
+    label: String,
+    count: Int?
+) {
+    Tab(
+        selected = selected,
+        onClick = onClick,
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    if (count != null) "$label ($count)" else label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun AiEmptyCard(icon: ImageVector, text: String) {
+    WtaCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = WtaSpacing.Medium),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+private fun String.stripResultTag(): String =
+    removePrefix("[OK] ").removePrefix("[FAIL] ")
+
 @Composable
 private fun ApiKeysSection(
     apiKeys: List<ApiKeyConfig>,
@@ -251,26 +421,18 @@ private fun ApiKeysSection(
     onDeleteClick: (ApiKeyConfig) -> Unit,
     onTestClick: (ApiKeyConfig) -> Unit
 ) {
-    EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(AppStringsProvider.current().apiKeys, style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = onAddClick) {
-                    Icon(Icons.Default.Add, AppStringsProvider.current().add)
-                }
+    WtaSection(
+        title = Strings.apiKeys,
+        trailing = {
+            IconButton(onClick = onAddClick) {
+                Icon(Icons.Default.Add, Strings.add)
             }
-            
-            if (apiKeys.isEmpty()) {
-                Text(
-                    AppStringsProvider.current().noApiKeysHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
+        }
+    ) {
+        if (apiKeys.isEmpty()) {
+            AiEmptyCard(icon = Icons.Outlined.KeyOff, text = Strings.noApiKeysHint)
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)) {
                 apiKeys.forEach { key ->
                     ApiKeyItem(
                         config = key,
@@ -284,9 +446,6 @@ private fun ApiKeysSection(
     }
 }
 
-/**
- * API Key
- */
 @Composable
 private fun ApiKeyItem(
     config: ApiKeyConfig,
@@ -295,70 +454,108 @@ private fun ApiKeyItem(
     onTest: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    var isTesting by remember { mutableStateOf(false) }
+    var testOk by remember { mutableStateOf<Boolean?>(null) }
     var testResult by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val apiClient = remember { AiApiClient(context) }
-    
-    val isDark = com.webtoapp.ui.theme.LocalIsDarkTheme.current
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f),
-        border = BorderStroke(0.5.dp, if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f))
+
+    WtaCard(
+        onClick = onEdit,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Outlined.Key,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+
             Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
                 Text(
-                    config.provider.displayName,
-                    style = MaterialTheme.typography.bodyMedium
+                    config.displayName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "****${config.apiKey.takeLast(4)}",
+                    buildString {
+                        append(config.provider.displayName)
+                        if (config.apiKey.isNotBlank()) append(" · ****${config.apiKey.takeLast(4)}")
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                testResult?.let {
+                config.baseUrl?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                testResult?.let {
+                    Text(
+                        it.stripResultTag(),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (it.startsWith("[OK]")) MaterialTheme.colorScheme.primary 
+                        color = if (testOk == true) MaterialTheme.colorScheme.primary
                                else MaterialTheme.colorScheme.error
                     )
                 }
             }
-            
-            // button
-            TextButton(onClick = {
-                scope.launch {
-                    testResult = AppStringsProvider.current().testing
-                    val result = apiClient.testConnection(config)
-                    testResult = if (result.isSuccess) AppStringsProvider.current().connectionSuccess else "[FAIL] ${result.exceptionOrNull()?.message}"
+
+            TextButton(
+                onClick = {
+                    scope.launch {
+                        isTesting = true
+                        testOk = null
+                        testResult = null
+                        val result = apiClient.testConnection(config)
+                        testOk = result.isSuccess
+                        testResult = if (result.isSuccess) Strings.connectionSuccess
+                            else Strings.connectionFailed.format(result.exceptionOrNull()?.message ?: "")
+                        isTesting = false
+                    }
+                },
+                enabled = !isTesting
+            ) {
+                if (isTesting) {
+                    WtaLoadingIndicator(size = 14.dp)
+                    Spacer(modifier = Modifier.width(6.dp))
                 }
-            }) {
-                Text(AppStringsProvider.current().test)
+                Text(Strings.test)
             }
-            
+
             Box {
                 IconButton(onClick = { showMenu = true }) {
-                    Icon(Icons.Default.MoreVert, AppStringsProvider.current().more)
+                    Icon(Icons.Default.MoreVert, Strings.more)
                 }
                 DropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text(AppStringsProvider.current().edit) },
+                        text = { Text(Strings.edit) },
                         onClick = { showMenu = false; onEdit() },
                         leadingIcon = { Icon(Icons.Outlined.Edit, null) }
                     )
                     DropdownMenuItem(
-                        text = { Text(AppStringsProvider.current().btnDelete) },
+                        text = { Text(Strings.btnDelete) },
                         onClick = { showMenu = false; onDelete() },
                         leadingIcon = { Icon(Icons.Outlined.Delete, null) }
                     )
@@ -368,9 +565,6 @@ private fun ApiKeyItem(
     }
 }
 
-/**
- * save area
- */
 @Composable
 private fun SavedModelsSection(
     models: List<SavedModel>,
@@ -380,53 +574,32 @@ private fun SavedModelsSection(
     onDeleteClick: (SavedModel) -> Unit,
     onSetDefaultClick: (SavedModel) -> Unit
 ) {
-    EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    WtaSection(
+        title = Strings.savedModels,
+        description = Strings.configModelCapabilities,
+        trailing = {
+            IconButton(
+                onClick = onAddClick,
+                enabled = apiKeys.isNotEmpty()
             ) {
-                Text(AppStringsProvider.current().savedModels, style = MaterialTheme.typography.titleMedium)
-                IconButton(
-                    onClick = onAddClick,
-                    enabled = apiKeys.isNotEmpty()
-                ) {
-                    Icon(Icons.Default.Add, AppStringsProvider.current().add)
-                }
+                Icon(Icons.Default.Add, Strings.add)
             }
-            
-            Text(
-                AppStringsProvider.current().configModelCapabilities,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    ) {
+        if (models.isEmpty()) {
+            AiEmptyCard(
+                icon = if (apiKeys.isEmpty()) Icons.Outlined.KeyOff else Icons.Outlined.SmartToy,
+                text = if (apiKeys.isEmpty()) Strings.pleaseAddApiKeyFirst else Strings.noSavedModelsHint
             )
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            if (models.isEmpty()) {
-                if (apiKeys.isEmpty()) {
-                    Text(
-                        AppStringsProvider.current().pleaseAddApiKeyFirst,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    Text(
-                        AppStringsProvider.current().noSavedModelsHint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                // create API Key ID
-                val apiKeyMap = apiKeys.associateBy { it.id }
-                
+        } else {
+            val apiKeyMap = apiKeys.associateBy { it.id }
+            Column(verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)) {
                 models.forEach { model ->
-                    val apiKeyName = apiKeyMap[model.apiKeyId]?.displayName
+                    val apiKey = apiKeyMap[model.apiKeyId]
                     SavedModelItem(
                         model = model,
-                        apiKeyName = apiKeyName,
+                        apiKey = apiKey,
+                        apiKeyName = apiKey?.displayName,
                         onEdit = { onEditClick(model) },
                         onDelete = { onDeleteClick(model) },
                         onSetDefault = { onSetDefaultClick(model) }
@@ -437,40 +610,73 @@ private fun SavedModelsSection(
     }
 }
 
-/**
- * save
- */
 @Composable
 private fun SavedModelItem(
     model: SavedModel,
+    apiKey: ApiKeyConfig? = null,
     apiKeyName: String? = null,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onSetDefault: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    
-    val isDark = com.webtoapp.ui.theme.LocalIsDarkTheme.current
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .clickable { onEdit() },
-        shape = RoundedCornerShape(12.dp),
-        color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f),
-        border = BorderStroke(0.5.dp, if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f))
+    var isTesting by remember { mutableStateOf(false) }
+    var testOk by remember { mutableStateOf<Boolean?>(null) }
+    var testResult by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val apiClient = remember { AiApiClient(context) }
+
+    val category = model.capabilities.firstOrNull() ?: ModelCapability.TEXT
+    val capIcon = when (category) {
+        ModelCapability.MULTIMODAL -> Icons.Outlined.Visibility
+        ModelCapability.IMAGE_GENERATION -> Icons.Outlined.Image
+        else -> Icons.Outlined.Forum
+    }
+    val capPlateColor = when (category) {
+        ModelCapability.MULTIMODAL -> MaterialTheme.colorScheme.primaryContainer
+        ModelCapability.IMAGE_GENERATION -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> MaterialTheme.colorScheme.secondaryContainer
+    }
+    val capOnPlateColor = when (category) {
+        ModelCapability.MULTIMODAL -> MaterialTheme.colorScheme.onPrimaryContainer
+        ModelCapability.IMAGE_GENERATION -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> MaterialTheme.colorScheme.onSecondaryContainer
+    }
+
+    WtaCard(
+        onClick = onEdit,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = capPlateColor,
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            capIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = capOnPlateColor
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+
                 Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             model.alias ?: model.model.name,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         if (model.isDefault) {
                             Spacer(modifier = Modifier.width(8.dp))
@@ -479,7 +685,7 @@ private fun SavedModelItem(
                                 color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Text(
-                                    AppStringsProvider.current().defaultLabel,
+                                    Strings.defaultLabel,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -487,72 +693,103 @@ private fun SavedModelItem(
                             }
                         }
                     }
-                    // display API Key
+
                     Text(
-                        if (apiKeyName != null) 
-                            "$apiKeyName · ${model.model.id}" 
-                        else 
+                        if (apiKeyName != null)
+                            "$apiKeyName · ${model.model.id}"
+                        else
                             "${model.model.provider.displayName} / ${model.model.id}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    testResult?.let {
+                        Text(
+                            it.stripResultTag(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (testOk == true) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
-                
+
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            isTesting = true
+                            testOk = null
+                            testResult = null
+                            if (apiKey == null) {
+                                testOk = false
+                                testResult = Strings.agentMissingApiKey
+                            } else {
+                                val result = apiClient.testModel(apiKey, model.model)
+                                testOk = result.isSuccess
+                                testResult = if (result.isSuccess) Strings.connectionSuccess
+                                    else Strings.connectionFailed.format(result.exceptionOrNull()?.message ?: "")
+                            }
+                            isTesting = false
+                        }
+                    },
+                    enabled = !isTesting
+                ) {
+                    if (isTesting) {
+                        WtaLoadingIndicator(size = 14.dp)
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text(Strings.test)
+                }
+
                 Box {
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Default.MoreVert, AppStringsProvider.current().more)
+                        Icon(Icons.Default.MoreVert, Strings.more)
                     }
                     DropdownMenu(
                         expanded = showMenu,
                         onDismissRequest = { showMenu = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text(AppStringsProvider.current().edit) },
+                            text = { Text(Strings.edit) },
                             onClick = { showMenu = false; onEdit() },
                             leadingIcon = { Icon(Icons.Outlined.Edit, null) }
                         )
                         if (!model.isDefault) {
                             DropdownMenuItem(
-                                text = { Text(AppStringsProvider.current().setAsDefault) },
+                                text = { Text(Strings.setAsDefault) },
                                 onClick = { showMenu = false; onSetDefault() },
                                 leadingIcon = { Icon(Icons.Outlined.Star, null) }
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text(AppStringsProvider.current().btnDelete) },
+                            text = { Text(Strings.btnDelete) },
                             onClick = { showMenu = false; onDelete() },
                             leadingIcon = { Icon(Icons.Outlined.Delete, null) }
                         )
                     }
                 }
             }
-            
-            // label
-            if (model.capabilities.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(model.capabilities) { capability ->
-                        Surface(
-                            shape = MaterialTheme.shapes.extraSmall,
-                            color = MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            Text(
-                                capability.displayName,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                    }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Surface(
+                shape = MaterialTheme.shapes.extraSmall,
+                color = when (category) {
+                    ModelCapability.MULTIMODAL -> MaterialTheme.colorScheme.primaryContainer
+                    ModelCapability.IMAGE_GENERATION -> MaterialTheme.colorScheme.tertiaryContainer
+                    else -> MaterialTheme.colorScheme.secondaryContainer
                 }
+            ) {
+                Text(
+                    category.displayName,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
             }
-            
-            // Showsupport
+
             val supportedFeatures = model.getSupportedFeatures()
             if (supportedFeatures.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "${AppStringsProvider.current().availableFor}: ${supportedFeatures.joinToString("、") { it.displayName }}",
+                    "${Strings.availableFor}: ${supportedFeatures.joinToString(Strings.chineseSeparator) { it.displayName }}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -563,15 +800,47 @@ private fun SavedModelItem(
     }
 }
 
-/**
- * API Key dialog
- */
+private fun buildApiKeyConfigs(
+    initial: ApiKeyConfig?,
+    provider: AiProvider,
+    rawKey: String,
+    baseUrl: String,
+    modelsEndpoint: String,
+    chatEndpoint: String,
+    format: ApiFormat,
+    alias: String
+): List<ApiKeyConfig> {
+    val secrets = ApiKeyRotation.splitSecrets(rawKey).ifEmpty {
+        if (provider.requiresApiKey) emptyList() else listOf("")
+    }
+    if (secrets.isEmpty()) return emptyList()
+    val baseAlias = alias.trim().ifBlank { null }
+    return secrets.mapIndexed { index, secret ->
+        ApiKeyConfig(
+            id = if (index == 0 && initial != null) initial.id else java.util.UUID.randomUUID().toString(),
+            provider = provider,
+            apiKey = secret,
+            baseUrl = baseUrl.trim().ifBlank { null },
+            customModelsEndpoint = modelsEndpoint.trim().ifBlank { null },
+            customChatEndpoint = chatEndpoint.trim().ifBlank { null },
+            apiFormat = format,
+            alias = when {
+                baseAlias == null -> null
+                secrets.size == 1 || index == 0 -> baseAlias
+                else -> "$baseAlias ${index + 1}"
+            },
+            isActive = if (index == 0) initial?.isActive ?: true else true,
+            createdAt = if (index == 0) initial?.createdAt ?: System.currentTimeMillis() else System.currentTimeMillis()
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddApiKeyDialog(
     initialConfig: ApiKeyConfig? = null,
     onDismiss: () -> Unit,
-    onConfirm: (ApiKeyConfig) -> Unit,
+    onConfirm: (List<ApiKeyConfig>) -> Unit,
     onTest: (ApiKeyConfig) -> Unit
 ) {
     var selectedProvider by remember { mutableStateOf(initialConfig?.provider ?: AiProvider.GOOGLE) }
@@ -580,25 +849,32 @@ private fun AddApiKeyDialog(
     var customModelsEndpoint by remember { mutableStateOf(initialConfig?.customModelsEndpoint ?: "") }
     var customChatEndpoint by remember { mutableStateOf(initialConfig?.customChatEndpoint ?: "") }
     var selectedApiFormat by remember { mutableStateOf(initialConfig?.apiFormat ?: ApiFormat.OPENAI_COMPATIBLE) }
+    val customDefaultChatEndpoint = when (selectedApiFormat) {
+        ApiFormat.ANTHROPIC -> "/v1/messages"
+        ApiFormat.OPENAI_RESPONSES -> "/v1/responses"
+        else -> "/v1/chat/completions"
+    }
     var alias by remember { mutableStateOf(initialConfig?.alias ?: "") }
     var showApiKey by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<String?>(null) }
     var isTesting by remember { mutableStateOf(false) }
     var showAdvancedOptions by remember { mutableStateOf(initialConfig?.customModelsEndpoint != null || initialConfig?.customChatEndpoint != null) }
+    val keyHint = Strings.apiKeyMultiHint.ifDescriptionsShown()
+    val parsedSecrets = ApiKeyRotation.splitSecrets(apiKey)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val apiClient = remember { AiApiClient(context) }
     val uriHandler = LocalUriHandler.current
-    
-    AlertDialog(
+
+    WtaAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initialConfig != null) AppStringsProvider.current().editApiKey else AppStringsProvider.current().addApiKey) },
-        text = {
+        title = if (initialConfig != null) Strings.editApiKey else Strings.addApiKey,
+        content = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // select
+
                 var expanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(
                     expanded = expanded,
@@ -608,11 +884,11 @@ private fun AddApiKeyDialog(
                         value = selectedProvider.displayName,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text(AppStringsProvider.current().provider) },
+                        label = { Text(Strings.provider) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .menuAnchor()
                     )
                     ExposedDropdownMenu(
                         expanded = expanded,
@@ -623,12 +899,13 @@ private fun AddApiKeyDialog(
                             ProviderCategory.RECOMMENDED,
                             ProviderCategory.INTERNATIONAL,
                             ProviderCategory.AGGREGATOR,
+                            ProviderCategory.CHINESE,
                             ProviderCategory.SELF_HOSTED,
                             ProviderCategory.CUSTOM
                         )
                         categoryOrder.forEach { category ->
                             val providers = groupedProviders[category] ?: return@forEach
-                            // Note
+
                             DropdownMenuItem(
                                 text = {
                                     Text(
@@ -657,90 +934,67 @@ private fun AddApiKeyDialog(
                         }
                     }
                 }
-                
-                // card
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.small,
-                    color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+
+                if (selectedProvider.apiKeyUrl.isNotBlank()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.small,
+                        color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
                     ) {
-                        // Description
-                        Text(
-                            selectedProvider.description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        
-                        // Note
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Outlined.Payments,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                selectedProvider.pricing,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        
-                        // Get API Key
-                        if (selectedProvider.apiKeyUrl.isNotBlank()) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             TextButton(
                                 onClick = { uriHandler.openUri(selectedProvider.apiKeyUrl) },
                                 modifier = Modifier.fillMaxWidth(),
                                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
                             ) {
                                 Icon(
-                                    Icons.AutoMirrored.Outlined.OpenInNew,
+                                    Icons.Outlined.OpenInNew,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(AppStringsProvider.current().getApiKey, style = MaterialTheme.typography.labelMedium)
+                                Text(Strings.getApiKey, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
                 }
-                
-                // API Key input( local optional)
+
                 OutlinedTextField(
                     value = apiKey,
                     onValueChange = { apiKey = it },
-                    label = { Text(if (selectedProvider.requiresApiKey) "API Key" else "API Key (${AppStringsProvider.current().optionalLabel})") },
-                    singleLine = true,
-                    visualTransformation = if (showApiKey) VisualTransformation.None 
+                    label = { Text(if (selectedProvider.requiresApiKey) "API Key" else "API Key (${Strings.optionalLabel})") },
+                    singleLine = false,
+                    minLines = 1,
+                    maxLines = 6,
+                    visualTransformation = if (showApiKey) VisualTransformation.None
                                           else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { showApiKey = !showApiKey }) {
                             Icon(
-                                if (showApiKey) Icons.Outlined.VisibilityOff 
+                                if (showApiKey) Icons.Outlined.VisibilityOff
                                 else Icons.Outlined.Visibility,
                                 null
                             )
                         }
                     },
+                    supportingText = if (keyHint != null) {
+                        { Text(keyHint) }
+                    } else null,
                     modifier = Modifier.fillMaxWidth()
                 )
-                
-                // input( for API Key)
+
                 OutlinedTextField(
                     value = alias,
                     onValueChange = { alias = it },
-                    label = { Text(AppStringsProvider.current().aliasOptional) },
-                    placeholder = { Text(AppStringsProvider.current().apiKeyAliasPlaceholder) },
+                    label = { Text(Strings.aliasOptional) },
+                    placeholder = { Text(Strings.apiKeyAliasPlaceholder) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                
-                // Custom Base URL( CUSTOM display)
+
                 if (selectedProvider.allowCustomBaseUrl) {
                     OutlinedTextField(
                         value = customBaseUrl,
@@ -748,11 +1002,10 @@ private fun AddApiKeyDialog(
                         label = { Text("Base URL") },
                         placeholder = { Text("https://api.example.com") },
                         singleLine = true,
-                        supportingText = { Text(AppStringsProvider.current().openAiCompatibleHint) },
+                        supportingText = { Text(Strings.customBaseUrlHint) },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    
-                    // API select
+
                     var formatExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(
                         expanded = formatExpanded,
@@ -762,29 +1015,29 @@ private fun AddApiKeyDialog(
                             value = selectedApiFormat.displayName,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text(AppStringsProvider.current().apiFormat) },
+                            label = { Text(Strings.apiFormat) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(formatExpanded) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                .menuAnchor()
                         )
                         ExposedDropdownMenu(
                             expanded = formatExpanded,
                             onDismissRequest = { formatExpanded = false }
                         ) {
-                            ApiFormat.entries.forEach { format ->
-                                DropdownMenuItem(
-                                    text = { Text(format.displayName) },
-                                    onClick = {
-                                        selectedApiFormat = format
-                                        formatExpanded = false
-                                    }
-                                )
-                            }
+                            listOf(ApiFormat.OPENAI_COMPATIBLE, ApiFormat.ANTHROPIC, ApiFormat.OPENAI_RESPONSES)
+                                .forEach { format ->
+                                    DropdownMenuItem(
+                                        text = { Text(format.displayName) },
+                                        onClick = {
+                                            selectedApiFormat = format
+                                            formatExpanded = false
+                                        }
+                                    )
+                                }
                         }
                     }
-                    
-                    // advanced expand/
+
                     TextButton(
                         onClick = { showAdvancedOptions = !showAdvancedOptions },
                         modifier = Modifier.fillMaxWidth()
@@ -795,41 +1048,39 @@ private fun AddApiKeyDialog(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(AppStringsProvider.current().advancedOptions)
+                        Text(Strings.advancedOptions)
                     }
-                    
-                    // advanced
+
                     AnimatedVisibility(visible = showAdvancedOptions) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedTextField(
                                 value = customModelsEndpoint,
                                 onValueChange = { customModelsEndpoint = it },
-                                label = { Text(AppStringsProvider.current().modelsEndpoint) },
+                                label = { Text(Strings.modelsEndpoint) },
                                 placeholder = { Text("/v1/models") },
                                 singleLine = true,
-                                supportingText = { Text(AppStringsProvider.current().modelsEndpointHint) },
+                                supportingText = { Text(Strings.modelsEndpointHint) },
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            
+
                             OutlinedTextField(
                                 value = customChatEndpoint,
                                 onValueChange = { customChatEndpoint = it },
-                                label = { Text(AppStringsProvider.current().chatEndpoint) },
-                                placeholder = { Text("/v1/chat/completions") },
+                                label = { Text(Strings.chatEndpoint) },
+                                placeholder = { Text(customDefaultChatEndpoint) },
                                 singleLine = true,
-                                supportingText = { Text(AppStringsProvider.current().chatEndpointHint) },
+                                supportingText = { Text(Strings.chatEndpointDefaultHint(customDefaultChatEndpoint)) },
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
                 }
-                
-                // Note
+
                 testResult?.let {
                     Text(
-                        it,
+                        it.stripResultTag(),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (it.startsWith("[OK]")) MaterialTheme.colorScheme.primary 
+                        color = if (it.startsWith("[OK]")) MaterialTheme.colorScheme.primary
                                else MaterialTheme.colorScheme.error
                     )
                 }
@@ -837,80 +1088,66 @@ private fun AddApiKeyDialog(
         },
         confirmButton = {
             Row {
-                // button
+
                 TextButton(
                     onClick = {
-                        val config = ApiKeyConfig(
-                            id = initialConfig?.id ?: java.util.UUID.randomUUID().toString(),
+                        val config = buildApiKeyConfigs(
+                            initial = initialConfig,
                             provider = selectedProvider,
-                            apiKey = apiKey,
-                            baseUrl = if (customBaseUrl.isNotBlank()) customBaseUrl else null,
-                            customModelsEndpoint = if (customModelsEndpoint.isNotBlank()) customModelsEndpoint else null,
-                            customChatEndpoint = if (customChatEndpoint.isNotBlank()) customChatEndpoint else null,
-                            apiFormat = selectedApiFormat,
-                            alias = if (alias.isNotBlank()) alias else null
-                        )
+                            rawKey = parsedSecrets.firstOrNull() ?: apiKey,
+                            baseUrl = customBaseUrl,
+                            modelsEndpoint = customModelsEndpoint,
+                            chatEndpoint = customChatEndpoint,
+                            format = selectedApiFormat,
+                            alias = alias
+                        ).firstOrNull() ?: return@TextButton
                         scope.launch {
                             isTesting = true
-                            testResult = AppStringsProvider.current().testing
+                            testResult = Strings.testing
                             val result = apiClient.testConnection(config)
-                            testResult = if (result.isSuccess) AppStringsProvider.current().connectionSuccess else "[FAIL] ${result.exceptionOrNull()?.message}"
+                            testResult = if (result.isSuccess) Strings.connectionSuccess else Strings.connectionFailed.format(result.exceptionOrNull()?.message ?: "")
                             isTesting = false
                         }
                     },
-                    enabled = (apiKey.isNotBlank() || !selectedProvider.requiresApiKey) && !isTesting
+                    enabled = (parsedSecrets.isNotEmpty() || !selectedProvider.requiresApiKey) && !isTesting
                 ) {
                     if (isTesting) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        WtaLoadingIndicator(size = 16.dp)
                     } else {
-                        Text(AppStringsProvider.current().test)
+                        Text(Strings.test)
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.width(8.dp))
-                
+
                 PremiumButton(
                     onClick = {
-                        val config = ApiKeyConfig(
-                            id = initialConfig?.id ?: java.util.UUID.randomUUID().toString(),
+                        val configs = buildApiKeyConfigs(
+                            initial = initialConfig,
                             provider = selectedProvider,
-                            apiKey = apiKey,
-                            baseUrl = if (customBaseUrl.isNotBlank()) customBaseUrl else null,
-                            customModelsEndpoint = if (customModelsEndpoint.isNotBlank()) customModelsEndpoint else null,
-                            customChatEndpoint = if (customChatEndpoint.isNotBlank()) customChatEndpoint else null,
-                            apiFormat = selectedApiFormat,
-                            alias = if (alias.isNotBlank()) alias else null
+                            rawKey = apiKey,
+                            baseUrl = customBaseUrl,
+                            modelsEndpoint = customModelsEndpoint,
+                            chatEndpoint = customChatEndpoint,
+                            format = selectedApiFormat,
+                            alias = alias
                         )
-                        onConfirm(config)
+                        if (configs.isNotEmpty()) onConfirm(configs)
                     },
-                    enabled = apiKey.isNotBlank() || !selectedProvider.requiresApiKey
+                    enabled = parsedSecrets.isNotEmpty() || !selectedProvider.requiresApiKey
                 ) {
-                    Text(AppStringsProvider.current().btnSave)
+                    Text(Strings.btnSave)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(AppStringsProvider.current().btnCancel)
+                Text(Strings.btnCancel)
             }
         }
     )
 }
 
-/**
- * Note
- */
-private enum class ModelSortType(val displayName: String) {
-    NAME(AppStringsProvider.current().sortByName),
-    CONTEXT(AppStringsProvider.current().sortByContext),
-    PRICE_LOW(AppStringsProvider.current().sortByPriceLow),
-    PRICE_HIGH(AppStringsProvider.current().sortByPriceHigh)
-}
-
-/**
- * dialog
- * supportselect API Key
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun AddModelDialog(
@@ -924,38 +1161,30 @@ private fun AddModelDialog(
     var selectedApiKey by remember { mutableStateOf(initialApiKey) }
     var models by remember { mutableStateOf<List<AiModel>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
-    var selectedModels by remember { mutableStateOf<Set<AiModel>>(emptySet()) }  // support
+    var selectedModels by remember { mutableStateOf<Set<AiModel>>(emptySet()) }
     var customModelId by remember { mutableStateOf("") }
     var alias by remember { mutableStateOf("") }
-    var selectedCapabilities by remember { mutableStateOf<Set<ModelCapability>>(setOf(ModelCapability.TEXT)) }
+    var selectedCategory by remember { mutableStateOf(ModelCapability.TEXT) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var sortType by remember { mutableStateOf(ModelSortType.NAME) }
-    var isBatchMode by remember { mutableStateOf(false) }  // mode
-    var searchQuery by remember { mutableStateOf("") }  // Note
-    
-    // list
-    val filteredAndSortedModels = remember(models, sortType, searchQuery) {
+    var isBatchMode by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredAndSortedModels = remember(models, searchQuery) {
         val filtered = if (searchQuery.isBlank()) {
             models
         } else {
             val query = searchQuery.lowercase()
-            models.filter { 
-                it.name.lowercase().contains(query) || 
-                it.id.lowercase().contains(query) 
+            models.filter {
+                it.name.lowercase().contains(query) ||
+                it.id.lowercase().contains(query)
             }
         }
-        when (sortType) {
-            ModelSortType.NAME -> filtered.sortedBy { it.name }
-            ModelSortType.CONTEXT -> filtered.sortedByDescending { it.contextLength }
-            ModelSortType.PRICE_LOW -> filtered.sortedBy { it.inputPrice }
-            ModelSortType.PRICE_HIGH -> filtered.sortedByDescending { it.inputPrice }
-        }
+        filtered.sortedBy { it.name }
     }
-    
-    // Load list
+
     LaunchedEffect(selectedApiKey) {
         isLoading = true
-        selectedModels = emptySet()  // switch API Key select
+        selectedModels = emptySet()
         val result = apiClient.fetchModels(selectedApiKey)
         if (result.isSuccess) {
             models = result.getOrNull() ?: emptyList()
@@ -966,7 +1195,7 @@ private fun AddModelDialog(
         }
         isLoading = false
     }
-    
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
@@ -978,11 +1207,10 @@ private fun AddModelDialog(
                     .fillMaxWidth()
                     .padding(24.dp)
             ) {
-                Text(AppStringsProvider.current().addModel, style = MaterialTheme.typography.headlineSmall)
-                
+                Text(Strings.addModel, style = MaterialTheme.typography.headlineSmall)
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
-                // API Key select
+
                 var apiKeyExpanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(
                     expanded = apiKeyExpanded,
@@ -992,11 +1220,11 @@ private fun AddModelDialog(
                         value = selectedApiKey.displayName,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text(AppStringsProvider.current().selectApiKey) },
+                        label = { Text(Strings.selectApiKey) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(apiKeyExpanded) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .menuAnchor()
                     )
                     ExposedDropdownMenu(
                         expanded = apiKeyExpanded,
@@ -1004,7 +1232,7 @@ private fun AddModelDialog(
                     ) {
                         apiKeys.forEach { key ->
                             DropdownMenuItem(
-                                text = { 
+                                text = {
                                     Column {
                                         Text(key.displayName)
                                         Text(
@@ -1022,9 +1250,9 @@ private fun AddModelDialog(
                         }
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(12.dp))
-                
+
                 if (isLoading) {
                     Box(
                         modifier = Modifier
@@ -1032,7 +1260,7 @@ private fun AddModelDialog(
                             .height(200.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        WtaLoadingIndicator()
                     }
                 } else if (errorMessage != null) {
                     Box(
@@ -1055,18 +1283,18 @@ private fun AddModelDialog(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // select
+
                         if (models.isNotEmpty()) {
-                            // Note
+
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
-                                placeholder = { Text(AppStringsProvider.current().searchModels) },
+                                placeholder = { Text(Strings.searchModels) },
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                                 trailingIcon = {
                                     if (searchQuery.isNotEmpty()) {
                                         IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(Icons.Default.Clear, contentDescription = AppStringsProvider.current().clear)
+                                            Icon(Icons.Default.Clear, contentDescription = Strings.clear)
                                         }
                                     }
                                 },
@@ -1077,72 +1305,56 @@ private fun AddModelDialog(
                                     focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                                 )
                             )
-                            
-                            // Sort modeswitch
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "${AppStringsProvider.current().selectModel} (${filteredAndSortedModels.size}/${models.size})", 
+                                    "${Strings.selectModel} (${filteredAndSortedModels.size}/${models.size})",
                                     style = MaterialTheme.typography.labelMedium
                                 )
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    // modeswitch
-                                    PremiumFilterChip(
+
+                                    WtaChip(
                                         selected = isBatchMode,
-                                        onClick = { 
+                                        onClick = {
                                             isBatchMode = !isBatchMode
                                             if (!isBatchMode) selectedModels = emptySet()
                                         },
-                                        label = { Text(AppStringsProvider.current().batchSelectModels, style = MaterialTheme.typography.labelSmall) },
-                                        modifier = Modifier.height(28.dp)
+                                        label = Strings.batchSelectModels,
+                                        showSelectedCheck = false
                                     )
                                 }
                             }
-                            
-                            // Note
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                items(ModelSortType.entries.size) { index ->
-                                    val type = ModelSortType.entries[index]
-                                    PremiumFilterChip(
-                                        selected = sortType == type,
-                                        onClick = { sortType = type },
-                                        label = { Text(type.displayName, style = MaterialTheme.typography.labelSmall) },
-                                        modifier = Modifier.height(28.dp)
-                                    )
-                                }
-                            }
-                            
-                            // ( mode)
+
                             if (isBatchMode && selectedModels.isNotEmpty()) {
                                 Text(
-                                    AppStringsProvider.current().selectedModelsCount.format(selectedModels.size),
+                                    Strings.selectedModelsCount.format(selectedModels.size),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            
-                            // hint
+
                             if (filteredAndSortedModels.isEmpty() && searchQuery.isNotEmpty()) {
                                 Text(
-                                    AppStringsProvider.current().noSearchResults,
+                                    Strings.noSearchResults,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(vertical = 16.dp)
                                 )
                             }
-                            
+
                             filteredAndSortedModels.forEach { model ->
                                 val isSelected = if (isBatchMode) model in selectedModels else selectedModels.size == 1 && model in selectedModels
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { 
+                                        .clickable {
                                             if (isBatchMode) {
                                                 selectedModels = if (model in selectedModels) {
                                                     selectedModels - model
@@ -1151,19 +1363,19 @@ private fun AddModelDialog(
                                                 }
                                             } else {
                                                 selectedModels = setOf(model)
-                                                customModelId = ""  // input
+                                                customModelId = ""
                                             }
                                         },
                                     shape = MaterialTheme.shapes.small,
-                                    color = if (isSelected) 
-                                        MaterialTheme.colorScheme.primaryContainer 
+                                    color = if (isSelected)
+                                        MaterialTheme.colorScheme.primaryContainer
                                     else if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        // modedisplay
+
                                         if (isBatchMode) {
                                             Checkbox(
                                                 checked = model in selectedModels,
@@ -1178,189 +1390,137 @@ private fun AddModelDialog(
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
                                         }
-                                        
+
                                         Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(model.name, style = MaterialTheme.typography.bodyMedium)
-                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    if (model.contextLength > 0) {
-                                                        Text(
-                                                            "${model.contextLength / 1000}K",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = MaterialTheme.colorScheme.primary
-                                                        )
-                                                    }
-                                                    if (model.inputPrice > 0) {
-                                                        Text(
-                                                            "$${String.format(java.util.Locale.getDefault(), "%.2f", model.inputPrice)}",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = MaterialTheme.colorScheme.tertiary
-                                                        )
-                                                    } else if (model.inputPrice == 0.0 && model.contextLength > 0) {
-                                                        Text(
-                                                            AppStringsProvider.current().free,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = MaterialTheme.colorScheme.primary
-                                                        )
-                                                    }
-                                                }
-                                            }
+                                            Text(model.name, style = MaterialTheme.typography.bodyMedium)
                                             Text(
                                                 model.id,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
-                                            if (model.capabilities.isNotEmpty()) {
-                                                Row(
-                                                    modifier = Modifier.padding(top = 4.dp),
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    model.capabilities.take(3).forEach { cap ->
-                                                        Surface(
-                                                            shape = MaterialTheme.shapes.extraSmall,
-                                                            color = when (cap) {
-                                                                ModelCapability.AUDIO -> MaterialTheme.colorScheme.primaryContainer
-                                                                ModelCapability.IMAGE -> MaterialTheme.colorScheme.tertiaryContainer
-                                                                else -> MaterialTheme.colorScheme.secondaryContainer
-                                                            }
-                                                        ) {
-                                                            Text(
-                                                                cap.displayName,
-                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                                style = MaterialTheme.typography.labelSmall
-                                                            )
-                                                        }
-                                                    }
+                                            val category = model.capabilities.firstOrNull() ?: ModelCapability.TEXT
+                                            Surface(
+                                                modifier = Modifier.padding(top = 4.dp),
+                                                shape = MaterialTheme.shapes.extraSmall,
+                                                color = when (category) {
+                                                    ModelCapability.MULTIMODAL -> MaterialTheme.colorScheme.primaryContainer
+                                                    ModelCapability.IMAGE_GENERATION -> MaterialTheme.colorScheme.tertiaryContainer
+                                                    else -> MaterialTheme.colorScheme.secondaryContainer
                                                 }
+                                            ) {
+                                                Text(
+                                                    category.displayName,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
                                             }
                                         }
                                     }
                                 }
                             }
                         }
-                        
-                        // input ID( only mode)
+
                         if (!isBatchMode) {
                             HorizontalDivider()
-                            Text(AppStringsProvider.current().orManualInputModelId, style = MaterialTheme.typography.labelMedium)
+                            Text(Strings.orManualInputModelId, style = MaterialTheme.typography.labelMedium)
                             OutlinedTextField(
                                 value = customModelId,
-                                onValueChange = { 
+                                onValueChange = {
                                     customModelId = it
                                     if (it.isNotBlank()) selectedModels = emptySet()
                                 },
-                                label = { Text(AppStringsProvider.current().modelId) },
-                                placeholder = { Text(AppStringsProvider.current().modelIdPlaceholder) },
+                                label = { Text(Strings.modelId) },
+                                placeholder = { Text(Strings.modelIdPlaceholder) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            
-                            // Note
+
                             OutlinedTextField(
                                 value = alias,
                                 onValueChange = { alias = it },
-                                label = { Text(AppStringsProvider.current().aliasOptional) },
+                                label = { Text(Strings.aliasOptional) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            
-                            // labelselect
-                            Text(AppStringsProvider.current().capabilityTags, style = MaterialTheme.typography.labelMedium)
-                            Text(
-                                AppStringsProvider.current().selectCapabilitiesHint,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            
+
+                            Text(Strings.modelCategory, style = MaterialTheme.typography.labelMedium)
+
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small),
+                                verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
                             ) {
                                 ModelCapability.entries.forEach { capability ->
-                                    PremiumFilterChip(
-                                        selected = capability in selectedCapabilities,
-                                        onClick = {
-                                            selectedCapabilities = if (capability in selectedCapabilities) {
-                                                selectedCapabilities - capability
-                                            } else {
-                                                selectedCapabilities + capability
-                                            }
-                                        },
-                                        label = { Text(capability.displayName) }
+                                    WtaChip(
+                                        selected = selectedCategory == capability,
+                                        onClick = { selectedCategory = capability },
+                                        label = capability.displayName,
+                                        showSelectedCheck = false
                                     )
                                 }
                             }
                         }
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text(AppStringsProvider.current().btnCancel)
+                        Text(Strings.btnCancel)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     PremiumButton(
                         onClick = {
                             val modelsToSave = if (isBatchMode && selectedModels.isNotEmpty()) {
-                                // Batch mode: create SavedModel instances
+
                                 selectedModels.map { model ->
-                                    val capabilities = model.capabilities.toSet().ifEmpty { setOf(ModelCapability.TEXT) }
-                                    val defaultMappings = capabilities.associateWith { capability ->
-                                        AiFeature.entries.filter { feature ->
-                                            feature.defaultCapabilities.contains(capability)
-                                        }.toSet()
-                                    }
+                                    val category = model.capabilities.firstOrNull() ?: ModelCapability.TEXT
+                                    val defaultMappings = mapOf(category to AiFeature.entries.filter { feature ->
+                                        feature.defaultCapabilities.contains(category)
+                                    }.toSet())
                                     SavedModel(
                                         model = model,
                                         apiKeyId = selectedApiKey.id,
                                         alias = null,
-                                        capabilities = capabilities.toList(),
+                                        capabilities = listOf(category),
                                         featureMappings = defaultMappings
                                     )
                                 }
                             } else {
-                                // mode
+
                                 val model = selectedModels.firstOrNull() ?: AiModel(
                                     id = customModelId,
                                     name = customModelId,
                                     provider = selectedApiKey.provider,
                                     isCustom = true
                                 )
-                                
-                                val defaultMappings = selectedCapabilities.associateWith { capability ->
-                                    AiFeature.entries.filter { feature ->
-                                        feature.defaultCapabilities.contains(capability)
-                                    }.toSet()
-                                }
-                                
+
+                                val defaultMappings = mapOf(selectedCategory to AiFeature.entries.filter { feature ->
+                                    feature.defaultCapabilities.contains(selectedCategory)
+                                }.toSet())
+
                                 listOf(SavedModel(
                                     model = model,
                                     apiKeyId = selectedApiKey.id,
                                     alias = alias.ifBlank { null },
-                                    capabilities = selectedCapabilities.toList(),
+                                    capabilities = listOf(selectedCategory),
                                     featureMappings = defaultMappings
                                 ))
                             }
-                            
+
                             onConfirm(modelsToSave)
                         },
-                        enabled = (isBatchMode && selectedModels.isNotEmpty()) || 
+                        enabled = (isBatchMode && selectedModels.isNotEmpty()) ||
                                   (!isBatchMode && (selectedModels.isNotEmpty() || customModelId.isNotBlank()))
                     ) {
-                        Text(if (isBatchMode && selectedModels.size > 1) 
-                            AppStringsProvider.current().addSelectedModels 
-                        else 
-                            AppStringsProvider.current().btnSave)
+                        Text(if (isBatchMode && selectedModels.size > 1)
+                            Strings.addSelectedModels
+                        else
+                            Strings.btnSave)
                     }
                 }
             }
@@ -1368,9 +1528,6 @@ private fun AddModelDialog(
     }
 }
 
-/**
- * edit dialog
- */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun EditModelDialog(
@@ -1379,12 +1536,13 @@ private fun EditModelDialog(
     onConfirm: (SavedModel) -> Unit
 ) {
     var alias by remember { mutableStateOf(model.alias ?: "") }
-    var selectedCapabilities by remember { mutableStateOf(model.capabilities.toSet()) }
-    var featureMappings by remember {
-        mutableStateOf(model.featureMappings.mapValues { it.value.toSet() })
+    var selectedCategory by remember {
+        mutableStateOf(model.capabilities.firstOrNull() ?: ModelCapability.TEXT)
     }
-    var expandedCapability by remember { mutableStateOf<ModelCapability?>(null) }
-    
+    var contextLengthText by remember {
+        mutableStateOf(model.userContextLength?.toString() ?: "")
+    }
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
@@ -1396,18 +1554,18 @@ private fun EditModelDialog(
                     .fillMaxWidth()
                     .padding(24.dp)
             ) {
-                Text(AppStringsProvider.current().editModel, style = MaterialTheme.typography.headlineSmall)
-                
+                Text(Strings.editModel, style = MaterialTheme.typography.headlineSmall)
+
                 Spacer(modifier = Modifier.height(8.dp))
-                
+
                 Text(
                     "${model.model.provider.displayName} / ${model.model.id}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1418,87 +1576,74 @@ private fun EditModelDialog(
                     OutlinedTextField(
                         value = alias,
                         onValueChange = { alias = it },
-                        label = { Text(AppStringsProvider.current().alias) },
+                        label = { Text(Strings.alias) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    
-                    // labelselect
-                    Text(AppStringsProvider.current().capabilityTags, style = MaterialTheme.typography.labelMedium)
-                    
+
+                    OutlinedTextField(
+                        value = contextLengthText,
+                        onValueChange = { input ->
+                            contextLengthText = input.filter { it.isDigit() }.take(7)
+                        },
+                        label = { Text(Strings.agentContextCapacity) },
+                        placeholder = { Text(model.model.contextLength.toString()) },
+                        supportingText = {
+                            Text(
+                                Strings.agentContextCapacityHint.format(model.model.contextLength),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text(Strings.modelCategory, style = MaterialTheme.typography.labelMedium)
+
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
                     ) {
                         ModelCapability.entries.forEach { capability ->
-                            PremiumFilterChip(
-                                selected = capability in selectedCapabilities,
-                                onClick = {
-                                    selectedCapabilities = if (capability in selectedCapabilities) {
-                                        selectedCapabilities - capability
-                                    } else {
-                                        selectedCapabilities + capability
-                                    }
-                                },
-                                label = { Text(capability.displayName) }
-                            )
-                        }
-                    }
-                    
-                    // config
-                    if (selectedCapabilities.isNotEmpty()) {
-                        HorizontalDivider()
-                        
-                        Text(
-                            AppStringsProvider.current().featureSceneConfig,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                        Text(
-                            AppStringsProvider.current().selectFeaturesForCapability,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        
-                        selectedCapabilities.forEach { capability ->
-                            CapabilityFeatureCard(
-                                capability = capability,
-                                selectedFeatures = featureMappings[capability] 
-                                    ?: AiFeature.entries.filter { it.defaultCapabilities.contains(capability) }.toSet(),
-                                isExpanded = expandedCapability == capability,
-                                onExpandToggle = {
-                                    expandedCapability = if (expandedCapability == capability) null else capability
-                                },
-                                onFeaturesChanged = { features ->
-                                    featureMappings = featureMappings.toMutableMap().apply {
-                                        this[capability] = features.toSet()
-                                    }
-                                }
+                            WtaChip(
+                                selected = selectedCategory == capability,
+                                onClick = { selectedCategory = capability },
+                                label = capability.displayName,
+                                showSelectedCheck = false
                             )
                         }
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text(AppStringsProvider.current().btnCancel)
+                        Text(Strings.btnCancel)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     PremiumButton(
                         onClick = {
+                            val defaultMappings = mapOf(selectedCategory to AiFeature.entries.filter { feature ->
+                                feature.defaultCapabilities.contains(selectedCategory)
+                            }.toSet())
                             onConfirm(model.copy(
                                 alias = alias.ifBlank { null },
-                                capabilities = selectedCapabilities.toList(),
-                                featureMappings = featureMappings.mapValues { it.value.toSet() }
+                                capabilities = listOf(selectedCategory),
+                                featureMappings = defaultMappings,
+                                userContextLength = contextLengthText.ifBlank { null }?.toIntOrNull()
                             ))
                         }
                     ) {
-                        Text(AppStringsProvider.current().btnSave)
+                        Text(Strings.btnSave)
                     }
                 }
             }
@@ -1506,132 +1651,6 @@ private fun EditModelDialog(
     }
 }
 
-/**
- * label configcard
- */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
-@Composable
-private fun CapabilityFeatureCard(
-    capability: ModelCapability,
-    selectedFeatures: Set<AiFeature>,
-    isExpanded: Boolean,
-    onExpandToggle: () -> Unit,
-    onFeaturesChanged: (Set<AiFeature>) -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onExpandToggle() },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-                    Text(
-                        capability.displayName,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        AppStringsProvider.current().selectedCount.format(selectedFeatures.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Icon(
-                    if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = if (isExpanded) AppStringsProvider.current().collapse else AppStringsProvider.current().expand
-                )
-            }
-            
-            AnimatedVisibility(visible = isExpanded) {
-                Column(modifier = Modifier.padding(top = 12.dp)) {
-                    Text(
-                        AppStringsProvider.current().selectCapabilitiesForFeatures,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    
-                    Spacer(modifier = Modifier.height(8.dp))
-                    
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AiFeature.entries.forEach { feature ->
-                            val isDefault = feature.defaultCapabilities.contains(capability)
-                            PremiumFilterChip(
-                                selected = feature in selectedFeatures,
-                                onClick = {
-                                    val newFeatures = if (feature in selectedFeatures) {
-                                        selectedFeatures - feature
-                                    } else {
-                                        selectedFeatures + feature
-                                    }
-                                    onFeaturesChanged(newFeatures)
-                                },
-                                label = { 
-                                    Text(
-                                        feature.displayName + if (isDefault) " *" else "",
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                },
-                                leadingIcon = if (feature in selectedFeatures) {
-                                    { Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) }
-                                } else null
-                            )
-                        }
-                    }
-                    
-                    // Note
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        TextButton(
-                            onClick = {
-                                // default
-                                val defaults = AiFeature.entries.filter { 
-                                    it.defaultCapabilities.contains(capability) 
-                                }.toSet()
-                                onFeaturesChanged(defaults)
-                            },
-                            modifier = Modifier.height(32.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp)
-                        ) {
-                            Text(AppStringsProvider.current().restoreDefault, style = MaterialTheme.typography.labelSmall)
-                        }
-                        TextButton(
-                            onClick = { onFeaturesChanged(AiFeature.entries.toSet()) },
-                            modifier = Modifier.height(32.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp)
-                        ) {
-                            Text(AppStringsProvider.current().selectAll, style = MaterialTheme.typography.labelSmall)
-                        }
-                        TextButton(
-                            onClick = { onFeaturesChanged(emptySet()) },
-                            modifier = Modifier.height(32.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp)
-                        ) {
-                            Text(AppStringsProvider.current().clearAll, style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * FlowRow( forlabel)
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FlowRow(
@@ -1648,6 +1667,3 @@ private fun FlowRow(
         content()
     }
 }
-
-
-

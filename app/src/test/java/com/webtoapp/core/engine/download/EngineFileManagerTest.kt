@@ -6,6 +6,7 @@ import com.webtoapp.core.engine.EngineType
 import java.io.File
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -15,6 +16,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class EngineFileManagerTest {
+
+    @Rule @JvmField
+    val koinRule = com.webtoapp.util.KoinCleanupRule()
 
     private lateinit var context: Context
     private lateinit var manager: EngineFileManager
@@ -42,8 +46,22 @@ class EngineFileManagerTest {
         val abiDir = manager.getAbiDir(EngineType.GECKOVIEW, abi)
         File(abiDir, "libxul.so").writeBytes(byteArrayOf(1, 2, 3))
 
+        assertThat(manager.isAbiDownloaded(EngineType.GECKOVIEW, abi)).isFalse()
+        assertThat(manager.isEngineDownloaded(EngineType.GECKOVIEW)).isFalse()
+
+        manager.getOmniJaFile(EngineType.GECKOVIEW).writeBytes(byteArrayOf(4, 5, 6))
+
         assertThat(manager.isAbiDownloaded(EngineType.GECKOVIEW, abi)).isTrue()
         assertThat(manager.isEngineDownloaded(EngineType.GECKOVIEW)).isTrue()
+    }
+
+    @Test
+    fun `omni ja presence is tracked independently`() {
+        assertThat(manager.isOmniJaDownloaded(EngineType.GECKOVIEW)).isFalse()
+
+        manager.getOmniJaFile(EngineType.GECKOVIEW).writeBytes(byteArrayOf(1, 2, 3))
+
+        assertThat(manager.isOmniJaDownloaded(EngineType.GECKOVIEW)).isTrue()
     }
 
     @Test

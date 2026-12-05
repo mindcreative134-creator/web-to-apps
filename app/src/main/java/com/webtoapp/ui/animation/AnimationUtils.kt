@@ -1,34 +1,50 @@
 package com.webtoapp.ui.animation
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import com.webtoapp.ui.design.WtaMotion
 import kotlinx.coroutines.delay
 
-// ═══════════════════════════════════════════════════════════
-// Global animation utilities
-// ═══════════════════════════════════════════════════════════
-
-// ==================== 1. Staggered Entrance ====================
-
-/**
- * Staggered enter animation for list items.
- * Slide up + fade in, each item delayed by [staggerDelayMs].
- *
- * Usage: wrap each LazyColumn item with StaggeredAnimatedItem.
- */
 @Composable
 fun StaggeredAnimatedItem(
     index: Int,
     modifier: Modifier = Modifier,
-    staggerDelayMs: Long = 50L,
-    slideOffsetDp: Int = 40,
+    staggerDelayMs: Long = 16L,
+    slideOffsetDp: Int = 8,
     content: @Composable () -> Unit
 ) {
     var visible by remember { mutableStateOf(false) }
@@ -41,41 +57,25 @@ fun StaggeredAnimatedItem(
     val density = LocalDensity.current
     val slideOffsetPx = with(density) { slideOffsetDp.dp.roundToPx() }
 
-    // Use spring instead of tween to keep velocity on interrupt
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(
-            animationSpec = spring(
-                dampingRatio = 0.85f,
-                stiffness = Spring.StiffnessMediumLow
-            )
-        ) + slideInVertically(
+        enter = slideInVertically(
             initialOffsetY = { slideOffsetPx },
-            animationSpec = spring(
-                dampingRatio = 0.7f,
-                stiffness = Spring.StiffnessMediumLow
-            )
-        ),
+            animationSpec = WtaMotion.settleSpring()
+        ) + fadeIn(animationSpec = WtaMotion.enterTween(durationMillis = 180)),
         modifier = modifier
     ) {
         content()
     }
 }
 
-// ==================== 2. Empty-State Breathing Float ====================
-
-/**
- * Breathing float modifier.
- * Slow vertical drift + slight rotation for static elements.
- */
 @Composable
 fun Modifier.breathingFloat(
-    floatAmountDp: Float = 6f,
-    rotationDegrees: Float = 2f,
-    durationMs: Int = 3000
+    floatAmountDp: Float = 3f,
+    @Suppress("UNUSED_PARAMETER") rotationDegrees: Float = 0f,
+    durationMs: Int = 4200
 ): Modifier {
     val infiniteTransition = rememberInfiniteTransition(label = "breathing")
-
     val translationY by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = floatAmountDp,
@@ -85,41 +85,11 @@ fun Modifier.breathingFloat(
         ),
         label = "floatY"
     )
-
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = -rotationDegrees,
-        targetValue = rotationDegrees,
-        animationSpec = infiniteRepeatable(
-            animation = tween((durationMs * 1.3f).toInt(), easing = LinearOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "rotation"
-    )
-
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.03f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMs, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "scale"
-    )
-
     return this.graphicsLayer {
         this.translationY = -translationY * density
-        this.rotationZ = rotation
-        this.scaleX = scale
-        this.scaleY = scale
     }
 }
 
-// ==================== 3. Dialog Spring Scale ====================
-
-/**
- * Dialog enter scale animation.
- * Spring effect: scale 0.85->1.0 + alpha 0->1.
- */
 @Composable
 fun AnimatedDialogContent(
     visible: Boolean,
@@ -127,116 +97,90 @@ fun AnimatedDialogContent(
 ) {
     val scale by animateFloatAsState(
         targetValue = if (visible) 1f else 0.85f,
-        animationSpec = spring(
-            dampingRatio = 0.65f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
+        animationSpec = if (visible) WtaMotion.settleSpring() else WtaMotion.snapSpring(),
         label = "dialogScale"
     )
-
-    val alpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(200, easing = FastOutSlowInEasing),
-        label = "dialogAlpha"
-    )
-
     Box(
         modifier = Modifier.graphicsLayer {
             scaleX = scale
             scaleY = scale
-            this.alpha = alpha
         }
     ) {
         content()
     }
 }
 
-// ==================== 4. Snackbar Spring Slide ====================
-
-/**
- * Snackbar enter/exit animation specs.
- */
 val SnackbarEnterTransition: EnterTransition = slideInVertically(
     initialOffsetY = { it },
-    animationSpec = spring(
-        dampingRatio = 0.7f,
-        stiffness = Spring.StiffnessMediumLow
+    animationSpec = WtaMotion.bouncySpring()
+)
+
+val SnackbarExitTransition: ExitTransition =
+    slideOutHorizontally(
+        targetOffsetX = { it },
+        animationSpec = WtaMotion.settleSpring()
     )
-) + fadeIn(
-    animationSpec = tween(200)
-)
 
-val SnackbarExitTransition: ExitTransition = slideOutHorizontally(
-    targetOffsetX = { it },
-    animationSpec = tween(250, easing = FastOutSlowInEasing)
-) + fadeOut(
-    animationSpec = tween(200)
-)
-
-// ==================== 5. Tab Switch Direction ====================
-
-/**
- * Compute tab transition direction.
- * @return Positive = slide left (target on right), negative = slide right (target on left).
- */
 fun tabSlideDirection(previousTab: Int, currentTab: Int): Int {
     return if (currentTab > previousTab) 1 else -1
 }
 
-/**
- * Enter transition for tab page content.
- */
-fun tabEnterTransition(direction: Int): EnterTransition {
-    return slideInHorizontally(
-        initialOffsetX = { fullWidth -> direction * fullWidth / 4 },
-        animationSpec = tween(300, easing = FastOutSlowInEasing)
-    ) + fadeIn(
-        animationSpec = tween(300, easing = FastOutSlowInEasing)
-    )
-}
+fun tabEnterTransition(direction: Int): EnterTransition =
+    com.webtoapp.ui.design.wtaTabEnterTransition(direction)
 
-/**
- * Exit transition for tab page content.
- */
-fun tabExitTransition(direction: Int): ExitTransition {
-    return slideOutHorizontally(
-        targetOffsetX = { fullWidth -> -direction * fullWidth / 4 },
-        animationSpec = tween(300, easing = FastOutSlowInEasing)
-    ) + fadeOut(
-        animationSpec = tween(250, easing = FastOutSlowInEasing)
-    )
-}
+fun tabExitTransition(direction: Int): ExitTransition =
+    com.webtoapp.ui.design.wtaTabExitTransition(direction)
 
-// ==================== 6. Card Collapse/Expand ====================
-
-/**
- * Expand/collapse specs for collapsible cards (Apple-like physical style).
- * Removes fadeIn/fadeOut and relies on clipping + spring motion only.
- * This gives a physical stretch-like expansion feel.
- */
 val CardExpandTransition: EnterTransition = expandVertically(
-    animationSpec = spring(
-        dampingRatio = 0.85f,
-        stiffness = 700f  // Increased for instant response
-    ),
+    animationSpec = WtaMotion.settleSpring(),
     expandFrom = androidx.compose.ui.Alignment.Top,
     clip = true
-)
+) + fadeIn(animationSpec = WtaMotion.standardTween(WtaMotion.DurationMedium))
 
 val CardCollapseTransition: ExitTransition = shrinkVertically(
-    animationSpec = tween(
-        durationMillis = 180,  // Faster collapse for snappy feel
-        easing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
-    ),
+    animationSpec = WtaMotion.snapSpring(),
     shrinkTowards = androidx.compose.ui.Alignment.Top,
     clip = true
-)
-
-// ==================== 7. Switch Ripple Effect ====================
+) + fadeOut(animationSpec = WtaMotion.exitTween(WtaMotion.DurationQuick))
 
 /**
- * Animation params for ripple effect.
+ * Expand/collapse container that keeps [content] composed while collapsed.
+ *
+ * Unlike [AnimatedVisibility], collapsing never disposes the subtree, so
+ * re-opening is a pure layout animation with zero recomposition cost — and the
+ * first composition happens while the (zero-height) content is still invisible
+ * instead of inside the click frame. Prefer this for large expandable sections
+ * whose cold-open composition is expensive enough to drop frames (#1095).
  */
+@Composable
+fun WtaPersistentExpandedContent(
+    expanded: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val progress by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = if (expanded) WtaMotion.settleSpring() else WtaMotion.snapSpring(),
+        label = "wtaExpandedProgress"
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clipToBounds()
+            .graphicsLayer { alpha = progress }
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout(
+                    placeable.width,
+                    (placeable.height * progress).roundToInt()
+                ) {
+                    placeable.place(0, 0)
+                }
+            },
+        content = content
+    )
+}
+
 data class RippleAnimState(
     val isActive: Boolean = false,
     val progress: Float = 0f
@@ -246,4 +190,3 @@ data class RippleAnimState(
 fun rememberRippleAnimatable(): Animatable<Float, AnimationVector1D> {
     return remember { Animatable(0f) }
 }
-

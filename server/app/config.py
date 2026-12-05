@@ -15,8 +15,11 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./webtoapp.db")
     
-    # Google OAuth (Set via Render Dashboard Environment variables)
-    GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID", "")
+    # Google OAuth (Set via Railway Dashboard Environment variables)
+    GOOGLE_CLIENT_ID: str = os.getenv(
+        "GOOGLE_CLIENT_ID",
+        "581388901609-81oj20ejjdrgsl0vlm5r156ob67c9j6p.apps.googleusercontent.com",
+    )
     GOOGLE_CLIENT_SECRET: str = os.getenv("GOOGLE_CLIENT_SECRET", "")
     
     # SMTP Email (Set via Render Dashboard Environment variables)

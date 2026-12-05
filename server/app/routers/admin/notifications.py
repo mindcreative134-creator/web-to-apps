@@ -1,5 +1,6 @@
 """Admin: Push notifications and in-app messaging."""
 import logging
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session

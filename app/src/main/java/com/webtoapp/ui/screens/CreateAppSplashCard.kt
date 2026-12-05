@@ -1,13 +1,13 @@
 package com.webtoapp.ui.screens
 
 import android.net.Uri
-import com.webtoapp.ui.components.PremiumOutlinedButton
 import androidx.compose.animation.AnimatedVisibility
 import com.webtoapp.ui.animation.CardExpandTransition
 import com.webtoapp.ui.animation.CardCollapseTransition
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -22,21 +22,19 @@ import androidx.compose.ui.res.painterResource
 import com.webtoapp.R
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.theme.ifDescriptionsShown
 import com.webtoapp.data.model.*
 import com.webtoapp.ui.components.*
+import com.webtoapp.ui.design.*
 import com.webtoapp.ui.viewmodel.EditState
 
-
-/**
- * check file
- */
 fun checkMediaExists(context: android.content.Context, uri: android.net.Uri?, savedPath: String?): Boolean {
-    // preferchecksave path
+
     if (!savedPath.isNullOrEmpty()) {
         return java.io.File(savedPath).exists()
     }
-    // Check URI
+
     if (uri != null) {
         return try {
             context.contentResolver.openInputStream(uri)?.close()
@@ -48,9 +46,6 @@ fun checkMediaExists(context: android.content.Context, uri: android.net.Uri?, sa
     return false
 }
 
-/**
- * animation settingscard
- */
 @Composable
 fun SplashScreenCard(
     editState: EditState,
@@ -59,6 +54,44 @@ fun SplashScreenCard(
     onSelectVideo: () -> Unit,
     onDurationChange: (Int) -> Unit,
     onClickToSkipChange: (Boolean) -> Unit,
+    onShowCountdownChange: (Boolean) -> Unit,
+    onOrientationChange: (SplashOrientation) -> Unit,
+    onFillScreenChange: (Boolean) -> Unit,
+    onEnableAudioChange: (Boolean) -> Unit,
+    onVideoTrimChange: (startMs: Long, endMs: Long, totalDurationMs: Long) -> Unit,
+    onClearMedia: () -> Unit
+) {
+    SplashScreenCard(
+        enabled = editState.splashEnabled,
+        splashConfig = editState.splashConfig,
+        splashMediaUri = editState.splashMediaUri,
+        savedSplashPath = editState.savedSplashPath,
+        onEnabledChange = onEnabledChange,
+        onSelectImage = onSelectImage,
+        onSelectVideo = onSelectVideo,
+        onDurationChange = onDurationChange,
+        onClickToSkipChange = onClickToSkipChange,
+        onShowCountdownChange = onShowCountdownChange,
+        onOrientationChange = onOrientationChange,
+        onFillScreenChange = onFillScreenChange,
+        onEnableAudioChange = onEnableAudioChange,
+        onVideoTrimChange = onVideoTrimChange,
+        onClearMedia = onClearMedia
+    )
+}
+
+@Composable
+fun SplashScreenCard(
+    enabled: Boolean,
+    splashConfig: SplashConfig,
+    splashMediaUri: Uri?,
+    savedSplashPath: String?,
+    onEnabledChange: (Boolean) -> Unit,
+    onSelectImage: () -> Unit,
+    onSelectVideo: () -> Unit,
+    onDurationChange: (Int) -> Unit,
+    onClickToSkipChange: (Boolean) -> Unit,
+    onShowCountdownChange: (Boolean) -> Unit,
     onOrientationChange: (SplashOrientation) -> Unit,
     onFillScreenChange: (Boolean) -> Unit,
     onEnableAudioChange: (Boolean) -> Unit,
@@ -66,48 +99,41 @@ fun SplashScreenCard(
     onClearMedia: () -> Unit
 ) {
     val context = LocalContext.current
-    
-    // Check file
-    val mediaExists = remember(editState.splashMediaUri, editState.savedSplashPath) {
-        checkMediaExists(context, editState.splashMediaUri, editState.savedSplashPath)
+
+    val mediaExists = remember(splashMediaUri, savedSplashPath) {
+        checkMediaExists(context, splashMediaUri, savedSplashPath)
     }
-    
-    // if URI, clear
-    LaunchedEffect(mediaExists, editState.splashMediaUri) {
-        if (!mediaExists && editState.splashMediaUri != null) {
+
+    LaunchedEffect(mediaExists, splashMediaUri) {
+        if (!mediaExists && splashMediaUri != null) {
             onClearMedia()
         }
     }
-    
-    EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Note
-            CollapsibleCardHeader(
+
+    WtaSettingCard {
+        Column {
+
+            WtaToggleRow(
                 icon = Icons.Outlined.Wallpaper,
-                title = AppStringsProvider.current().splashScreen,
-                checked = editState.splashEnabled,
+                title = Strings.splashScreen,
+                subtitle = null,
+                checked = enabled,
                 onCheckedChange = onEnabledChange
             )
 
             AnimatedVisibility(
-                visible = editState.splashEnabled,
+                visible = enabled,
                 enter = CardExpandTransition,
                 exit = CardCollapseTransition
             ) {
-              Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = AppStringsProvider.current().splashHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+              Column(
+                  modifier = Modifier.padding(horizontal = WtaSpacing.RowHorizontal),
+                  verticalArrangement = Arrangement.spacedBy(12.dp)
+              ) {
+                Spacer(Modifier.height(WtaSpacing.ContentGap))
+                if (splashMediaUri != null && mediaExists) {
+                    if (splashConfig.type == SplashType.VIDEO) {
 
-                // Mediapreviewarea
-                if (editState.splashMediaUri != null && mediaExists) {
-                    if (editState.splashConfig.type == SplashType.VIDEO) {
-                        // Video
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -115,26 +141,26 @@ fun SplashScreenCard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    AppStringsProvider.current().videoCrop,
+                                    Strings.videoCrop,
                                     style = MaterialTheme.typography.labelMedium
                                 )
                                 TextButton(onClick = onClearMedia) {
                                     Icon(Icons.Default.Close, null, Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text(AppStringsProvider.current().remove, style = MaterialTheme.typography.labelSmall)
+                                    Text(Strings.remove, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
-                            
+
                             VideoTrimmer(
-                                videoPath = editState.savedSplashPath ?: editState.splashMediaUri.toString(),
-                                startMs = editState.splashConfig.videoStartMs,
-                                endMs = editState.splashConfig.videoEndMs,
-                                videoDurationMs = editState.splashConfig.videoDurationMs,
+                                videoPath = savedSplashPath ?: splashMediaUri.toString(),
+                                startMs = splashConfig.videoStartMs,
+                                endMs = splashConfig.videoEndMs,
+                                videoDurationMs = splashConfig.videoDurationMs,
                                 onTrimChange = onVideoTrimChange
                             )
                         }
                     } else {
-                        // Imagepreview
+
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -150,14 +176,14 @@ fun SplashScreenCard(
                             Box(modifier = Modifier.fillMaxSize()) {
                                 AsyncImage(
                                     model = ImageRequest.Builder(context)
-                                        .data(editState.splashMediaUri)
+                                        .data(splashMediaUri)
                                         .crossfade(true)
                                         .build(),
-                                    contentDescription = AppStringsProvider.current().splashPreview,
+                                    contentDescription = Strings.splashPreview,
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop
                                 )
-                                // Deletebutton
+
                                 IconButton(
                                     onClick = onClearMedia,
                                     modifier = Modifier
@@ -166,7 +192,7 @@ fun SplashScreenCard(
                                 ) {
                                     Icon(
                                         Icons.Default.Close,
-                                        AppStringsProvider.current().remove,
+                                        Strings.remove,
                                         tint = MaterialTheme.colorScheme.error
                                     )
                                 }
@@ -174,7 +200,7 @@ fun SplashScreenCard(
                         }
                     }
                 } else {
-                    // Emptystate- select
+
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -200,7 +226,7 @@ fun SplashScreenCard(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = AppStringsProvider.current().clickToSelectImageOrVideo,
+                                text = Strings.clickToSelectImageOrVideo,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -208,132 +234,104 @@ fun SplashScreenCard(
                     }
                 }
 
-                // Selectbutton
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
                 ) {
-                    PremiumOutlinedButton(
+                    WtaButton(
                         onClick = onSelectImage,
+                        variant = WtaButtonVariant.Outlined,
                         modifier = Modifier.weight(weight = 1f, fill = true)
                     ) {
-                        Icon(Icons.Outlined.Image, null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(AppStringsProvider.current().selectImage)
+                        Icon(Icons.Outlined.Image, null, modifier = Modifier.size(WtaSize.IconSmall))
+                        Spacer(modifier = Modifier.width(WtaSpacing.Tiny))
+                        Text(Strings.selectImage)
                     }
-                    PremiumOutlinedButton(
+                    WtaButton(
                         onClick = onSelectVideo,
+                        variant = WtaButtonVariant.Outlined,
                         modifier = Modifier.weight(weight = 1f, fill = true)
                     ) {
-                        Icon(Icons.Outlined.VideoFile, null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(AppStringsProvider.current().selectVideo)
+                        Icon(Icons.Outlined.VideoFile, null, modifier = Modifier.size(WtaSize.IconSmall))
+                        Spacer(modifier = Modifier.width(WtaSpacing.Tiny))
+                        Text(Strings.selectVideo)
                     }
                 }
 
-                // settingsonly upload display
-                if (editState.splashMediaUri != null && mediaExists) {
-                    // Show settings( only display, )
-                    if (editState.splashConfig.type == SplashType.IMAGE) {
-                        Column {
-                            Text(
-                                text = AppStringsProvider.current().displayDurationSeconds.replace("%d", editState.splashConfig.duration.toString()),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Slider(
-                                value = editState.splashConfig.duration.toFloat(),
-                                onValueChange = { onDurationChange(it.toInt()) },
-                                valueRange = 1f..5f,
-                                steps = 3,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                AnimatedVisibility(
+                    visible = splashMediaUri != null && mediaExists,
+                    enter = CardExpandTransition,
+                    exit = CardCollapseTransition
+                ) {
+                    Column {
+                        AnimatedVisibility(
+                            visible = splashConfig.type == SplashType.IMAGE,
+                            enter = CardExpandTransition,
+                            exit = CardCollapseTransition
+                        ) {
+                            Column {
+                                WtaSliderRow(
+                                    title = Strings.displayDuration,
+                                    subtitle = Strings.displayDurationSeconds.replace("%d", splashConfig.duration.toString()),
+                                    value = splashConfig.duration.toFloat(),
+                                    onValueChange = { onDurationChange(it.toInt()) },
+                                    valueLabel = "${splashConfig.duration}s",
+                                    valueRange = 1f..5f
+                                )
+                            }
                         }
-                    }
 
-                    // settings
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(AppStringsProvider.current().allowSkip, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                AppStringsProvider.current().allowSkipHint,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        PremiumSwitch(
-                            checked = editState.splashConfig.clickToSkip,
+                        WtaToggleRow(
+                            title = Strings.allowSkip,
+                            subtitle = Strings.allowSkipHint.ifDescriptionsShown(),
+                            icon = Icons.Outlined.TouchApp,
+                            checked = splashConfig.clickToSkip,
                             onCheckedChange = onClickToSkipChange
                         )
-                    }
-                    
-                    // Show settings
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(AppStringsProvider.current().landscapeDisplay, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                AppStringsProvider.current().landscapeDisplayHint,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        PremiumSwitch(
-                            checked = editState.splashConfig.orientation == SplashOrientation.LANDSCAPE,
+
+                        WtaToggleRow(
+                            title = Strings.splashShowCountdownLabel,
+                            subtitle = Strings.splashShowCountdownHint.ifDescriptionsShown(),
+                            icon = Icons.Outlined.Timer,
+                            checked = splashConfig.showCountdown,
+                            onCheckedChange = onShowCountdownChange
+                        )
+
+                        WtaToggleRow(
+                            title = Strings.landscapeDisplay,
+                            subtitle = Strings.landscapeDisplayHint.ifDescriptionsShown(),
+                            icon = Icons.Outlined.ScreenRotation,
+                            checked = splashConfig.orientation == SplashOrientation.LANDSCAPE,
                             onCheckedChange = { isLandscape ->
                                 onOrientationChange(
-                                    if (isLandscape) SplashOrientation.LANDSCAPE 
+                                    if (isLandscape) SplashOrientation.LANDSCAPE
                                     else SplashOrientation.PORTRAIT
                                 )
                             }
                         )
-                    }
-                    
-                    // settings
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(AppStringsProvider.current().fillScreen, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                AppStringsProvider.current().fillScreenHint,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        PremiumSwitch(
-                            checked = editState.splashConfig.fillScreen,
+
+                        WtaToggleRow(
+                            title = Strings.fillScreen,
+                            subtitle = Strings.fillScreenHint.ifDescriptionsShown(),
+                            icon = Icons.Outlined.AspectRatio,
+                            checked = splashConfig.fillScreen,
                             onCheckedChange = onFillScreenChange
                         )
-                    }
-                    
-                    // Enable settings( only typedisplay)
-                    if (editState.splashConfig.type == SplashType.VIDEO) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+
+                        AnimatedVisibility(
+                            visible = splashConfig.type == SplashType.VIDEO,
+                            enter = CardExpandTransition,
+                            exit = CardCollapseTransition
                         ) {
                             Column {
-                                Text(AppStringsProvider.current().enableAudio, style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    AppStringsProvider.current().enableAudioHint,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                WtaToggleRow(
+                                    title = Strings.enableAudio,
+                                    subtitle = Strings.enableAudioHint.ifDescriptionsShown(),
+                                    icon = Icons.AutoMirrored.Outlined.VolumeUp,
+                                    checked = splashConfig.enableAudio,
+                                    onCheckedChange = onEnableAudioChange
                                 )
                             }
-                            PremiumSwitch(
-                                checked = editState.splashConfig.enableAudio,
-                                onCheckedChange = onEnableAudioChange
-                            )
                         }
                     }
                 }
@@ -342,5 +340,3 @@ fun SplashScreenCard(
         }
     }
 }
-
-

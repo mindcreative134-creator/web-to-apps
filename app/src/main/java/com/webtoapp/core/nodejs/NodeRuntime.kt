@@ -1,378 +1,285 @@
 package com.webtoapp.core.nodejs
 
 import android.content.Context
+import androidx.documentfile.provider.DocumentFile
+import com.webtoapp.core.i18n.PreviewHtmlSupport.escapeText
+import com.webtoapp.core.i18n.PreviewHtmlSupport.htmlLang
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.core.logging.AppLogger
 import com.webtoapp.core.port.PortManager
 import com.webtoapp.core.shell.ShellLogger
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
-/**
- * Node.js 
- * 
- *  JNI （NodeBridge） nodejs-mobile。
- * libnode.so ， dlopen + node::Start() ，。
- *
- * ：
- * - node::Start() （nodejs-mobile ）
- * - Node.js ，Loop
- * - None
- */
 class NodeRuntime(private val context: Context) {
-    
+
     companion object {
         private const val TAG = "NodeRuntime"
-        private const val MAX_HEALTH_CHECK_RETRIES = 60
-        private const val HEALTH_CHECK_INTERVAL_MS = 500L
+        private val PROJECT_EXCLUDE_DIRS = setOf(".git", ".cache")
     }
-    
-    // ====================  ====================
-    
+
     sealed class ServerState {
         object Stopped : ServerState()
         object Starting : ServerState()
         data class Running(val port: Int) : ServerState()
         data class Error(val message: String) : ServerState()
     }
-    
+
     private val _serverState = MutableStateFlow<ServerState>(ServerState.Stopped)
     val serverState: StateFlow<ServerState> = _serverState
-    
-    /** Node.js  */
-    private var nodeThread: Thread? = null
-    
-    /** Current */
-    private var currentPort: Int = 0
-    
-    /** Node.js  */
-    @Volatile
-    private var isRunning = false
-    
-    // ====================  API ====================
-    
-    /**
-     *  Node.js 
-     */
-    fun isNodeAvailable(): Boolean {
-        return NodeDependencyManager.isNodeReady(context)
+
+    @Volatile private var currentPort: Int = 0
+    @Volatile private var isRunning = false
+
+    private val serviceDeathListener: () -> Unit = {
+        if (isRunning) {
+            AppLogger.w(TAG, ":nodejs 子进程已死亡，重置 Node 运行状态")
+            ShellLogger.w(TAG, ":nodejs 子进程已死亡，重置 Node 运行状态")
+            val port = currentPort
+            currentPort = 0
+            isRunning = false
+            _serverState.value = ServerState.Stopped
+            if (port > 0) {
+                runCatching { PortManager.release(port) }
+            }
+        }
     }
-    
-    /**
-     *  Node.js 
-     * 
-     * @param projectDir Node.js 
-     * @param entryFile （ server.js, index.js, app.js）
-     * @param port （0=）
-     * @param envVars 
-     * @return ，FailedBack -1
-     */
+
+    init {
+        NodeServiceClient.addServiceDeathListener(serviceDeathListener)
+    }
+
+    fun isNodeAvailable(): Boolean = NodeDependencyManager.isNodeReady(context)
+
     suspend fun startServer(
         projectDir: String,
         entryFile: String = "index.js",
         port: Int = 0,
-        envVars: Map<String, String> = emptyMap()
+        portConflictMode: com.webtoapp.data.model.PortConflictMode = com.webtoapp.data.model.PortConflictMode.AUTO_KILL,
+        envVars: Map<String, String> = emptyMap(),
+        customNodeExtensions: List<com.webtoapp.data.model.CustomNodeExtension> = emptyList()
     ): Int = withContext(Dispatchers.IO) {
         try {
             if (!isNodeAvailable()) {
-                _serverState.value = ServerState.Error("Node.js ，")
+                _serverState.value = ServerState.Error(Strings.runtimeNotReadyDownloadDeps)
                 return@withContext -1
             }
-            
-            stopServer()
+
             _serverState.value = ServerState.Starting
-            
-            // Note
-            val projectId = File(projectDir).name
-            val serverPort = PortManager.allocateForNodeJs(projectId, port)
-            if (serverPort < 0) {
-                _serverState.value = ServerState.Error("None")
-                return@withContext -1
-            }
-            currentPort = serverPort
-            
-            // Note
-            val entryFilePath = File(projectDir, entryFile).absolutePath
-            val entryFileObj = File(entryFilePath)
-            if (!entryFileObj.exists()) {
-                _serverState.value = ServerState.Error(": $entryFile")
-                cleanupFailedStart()
-                return@withContext -1
-            }
-            
-            //  libnode.so
-            AppLogger.i(TAG, " libnode.so...")
-            ShellLogger.i(TAG, " libnode.so...")
-            if (!NodeBridge.loadNode(context)) {
-                val msg = "libnode.so Failed"
-                AppLogger.e(TAG, msg)
-                ShellLogger.e(TAG, msg)
-                _serverState.value = ServerState.Error(msg)
-                cleanupFailedStart()
-                return@withContext -1
-            }
-            
-            if (NodeBridge.isStarted()) {
-                val msg = "Node.js （），App"
-                AppLogger.w(TAG, msg)
-                ShellLogger.w(TAG, msg)
-                _serverState.value = ServerState.Error(msg)
-                cleanupFailedStart()
-                return@withContext -1
-            }
-            
-            // Settings（ Node.js Settings， node::Start ）
-            setEnvironmentVars(projectDir, serverPort, envVars)
-            
-            // Build Node.js 
-            val args = arrayOf("node", entryFilePath)
-            
-            AppLogger.i(TAG, " Node.js  (JNI): ${args.joinToString(" ")}")
-            AppLogger.i(TAG, ": $projectDir, : $serverPort")
-            ShellLogger.i(TAG, " Node.js  (JNI): ${args.joinToString(" ")}")
-            ShellLogger.i(TAG, ": $projectDir, : $serverPort")
-            
-            //  Node.js（node::Start ）
-            isRunning = true
-            val outputCallback = object : NodeBridge.OutputCallback {
-                override fun onOutput(line: String, isError: Boolean) {
-                    if (isError) {
-                        AppLogger.w(TAG, "[Node stderr] $line")
-                        ShellLogger.w(TAG, "[Node stderr] $line")
-                    } else {
-                        AppLogger.d(TAG, "[Node] $line")
-                        ShellLogger.d(TAG, "[Node] $line")
-                    }
-                }
-            }
-            
-            nodeThread = Thread({
-                try {
-                    val exitCode = NodeBridge.startNode(args, outputCallback)
-                    if (exitCode == -99) {
-                        AppLogger.e(TAG, "Node.js  (SIGABRT ，App)")
-                        ShellLogger.e(TAG, "Node.js : Failed，")
-                        _serverState.value = ServerState.Error("Node.js ，")
-                    } else {
-                        AppLogger.i(TAG, "Node.js , exitCode=$exitCode")
-                        ShellLogger.i(TAG, "Node.js , exitCode=$exitCode")
-                    }
-                } catch (e: Exception) {
-                    AppLogger.e(TAG, "Node.js ", e)
-                    ShellLogger.e(TAG, "Node.js : ${e.message}")
-                } finally {
-                    isRunning = false
-                    if (currentPort > 0) {
-                        PortManager.release(currentPort)
-                        currentPort = 0
-                    }
-                    _serverState.value = ServerState.Stopped
-                }
-            }, "NodeJS-Runtime").apply {
-                isDaemon = true
-                start()
-            }
-            
-            // Note
-            //  Node.js 
-            delay(300)
-            
-            // （，）
-            if (nodeThread?.isAlive != true) {
-                val msg = "Node.js "
-                AppLogger.e(TAG, msg)
-                ShellLogger.e(TAG, msg)
-                _serverState.value = ServerState.Error(msg)
-                cleanupFailedStart()
-                return@withContext -1
-            }
-            
-            val ready = waitForServerReady(serverPort)
-            if (ready) {
-                _serverState.value = ServerState.Running(serverPort)
-                AppLogger.i(TAG, "Node.js : 127.0.0.1:$serverPort")
-                ShellLogger.i(TAG, "Node.js : 127.0.0.1:$serverPort")
-                serverPort
+            NodeServiceClient.addServiceDeathListener(serviceDeathListener)
+
+            val customExtDir = prepareCustomNodeExtensionsDir(projectDir, customNodeExtensions)
+            val effectiveEnvVars = if (customExtDir != null) {
+                val mutableEnv = envVars.toMutableMap()
+                val baseNodePath = envVars["NODE_PATH"] ?: File(projectDir, "node_modules").absolutePath
+                mutableEnv["NODE_PATH"] = "$baseNodePath:${customExtDir.absolutePath}"
+                mutableEnv["LD_LIBRARY_PATH"] = customExtDir.absolutePath
+                mutableEnv
             } else {
-                stopServer()
-                _serverState.value = ServerState.Error("Node.js ")
-                -1
+                envVars
+            }
+
+            val attempt1 = NodeServiceClient.startServer(
+                context = context,
+                projectDir = projectDir,
+                entryFile = entryFile,
+                portPref = port,
+                portConflictMode = portConflictMode.name,
+                envVars = effectiveEnvVars
+            )
+
+            val result = if (attempt1 is NodeServiceClient.StartResult.Failure && attempt1.v8Exhausted) {
+
+                AppLogger.w(TAG, "V8 已耗尽（上次脚本崩了），重启 :nodejs 子进程后重试")
+                ShellLogger.w(TAG, "V8 已耗尽，重启 :nodejs 子进程后重试")
+                NodeServiceClient.restartEngine(context)
+                NodeServiceClient.startServer(
+                    context = context,
+                    projectDir = projectDir,
+                    entryFile = entryFile,
+                    portPref = port,
+                    portConflictMode = portConflictMode.name,
+                    envVars = effectiveEnvVars
+                )
+            } else {
+                attempt1
+            }
+
+            when (result) {
+                is NodeServiceClient.StartResult.Success -> {
+                    currentPort = result.port
+                    isRunning = true
+                    _serverState.value = ServerState.Running(result.port)
+                    val projectId = File(projectDir).name
+                    PortManager.trackExternal(
+                        port = result.port,
+                        owner = "nodejs:$projectId",
+                        range = PortManager.PortRange.NODEJS
+                    )
+                    PortManager.registerStopHandler(result.port) {
+                        isRunning = false
+                        currentPort = 0
+                        _serverState.value = ServerState.Stopped
+                        val stopper = Thread({
+                            try {
+                                kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                                    NodeServiceClient.stopServer(context)
+                                }
+                            } catch (e: Exception) {
+                                AppLogger.w(TAG, "stop handler 停止 Node 失败: ${e.message}")
+                            }
+                        }, "NodePortStop")
+                        stopper.isDaemon = true
+                        stopper.start()
+                        // This stop handler runs on PortManager.release() from the UI's
+                        // onDispose — i.e. the main thread. The IPC stop can stall while
+                        // the :nodejs process is mid-restart; a 5s join would drop frames
+                        // or ANR. The handler thread finishes on its own either way.
+                        try {
+                            stopper.join(500L)
+                        } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                        }
+                    }
+                    AppLogger.i(TAG, "Node.js 服务器已启动 (子进程): ${result.url}")
+                    ShellLogger.i(TAG, "Node.js 服务器已启动 (子进程): ${result.url}")
+                    result.port
+                }
+                is NodeServiceClient.StartResult.Failure -> {
+                    AppLogger.e(TAG, "Node.js 启动失败: ${result.message}")
+                    ShellLogger.e(TAG, "Node.js 启动失败: ${result.message}")
+                    _serverState.value = ServerState.Error(result.message)
+                    isRunning = false
+                    currentPort = 0
+                    -1
+                }
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, " Node.js Failed", e)
-            ShellLogger.e(TAG, " Node.js Failed: ${e.message}")
-            cleanupFailedStart()
-            _serverState.value = ServerState.Error("Failed: ${e.message}")
+            AppLogger.e(TAG, "启动 Node.js 服务器失败", e)
+            ShellLogger.e(TAG, "启动 Node.js 服务器失败: ${e.message}")
+            _serverState.value = ServerState.Error(Strings.runtimeStartFailed(e.message ?: ""))
+            isRunning = false
+            currentPort = 0
             -1
         }
     }
-    
-    private fun cleanupFailedStart() {
-        nodeThread = null
-        isRunning = false
-        if (currentPort > 0) {
-            PortManager.release(currentPort)
-            currentPort = 0
-        }
-    }
-    
-    /**
-     * Settings Node.js 
-     *  Node.js ，Settings
-     */
-    private fun setEnvironmentVars(projectDir: String, port: Int, envVars: Map<String, String>) {
-        // Node.js  process.env 
-        // ， node::Start Settings
-        //  System properties Settings env（ JNI ）
-        // ： Node.js 
-        // Settings
-        
-        // ：Java  System.getenv()
-        //  wrapper Settings
-        //  startServer  args Build
-        
-        //  Node.js  process.env Current
-        //  native Settings —  setenv  Android 
-        try {
-            val envMap = mutableMapOf(
-                "HOME" to context.filesDir.absolutePath,
-                "TMPDIR" to context.cacheDir.absolutePath,
-                "NODE_ENV" to "production",
-                "PORT" to port.toString(),
-                "HOST" to "127.0.0.1",
-                "NODE_PATH" to File(projectDir, "node_modules").absolutePath
-            )
-            envMap.putAll(envVars)
-            
-            //  Os.setenv（Android API）
-            for ((key, value) in envMap) {
-                try {
-                    android.system.Os.setenv(key, value, true)
-                } catch (e: Exception) {
-                    AppLogger.w(TAG, "SettingsFailed: $key=${value}, ${e.message}")
-                }
-            }
-            AppLogger.d(TAG, "Settings: PORT=$port, HOME=${context.filesDir.absolutePath}")
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "Settings", e)
-        }
-    }
-    
-    /**
-     *  Node.js 
-     * ： node::Start ，None。
-     * （Node.js Loop）。
-     */
+
     fun stopServer() {
+        val port = currentPort
         try {
-            nodeThread?.let { thread ->
-                if (thread.isAlive) {
-                    thread.interrupt()
-                    thread.join(2000)
-                    AppLogger.i(TAG, "Node.js ")
+            if (port > 0) {
+                PortManager.release(port)
+            } else {
+                @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+                GlobalScope.launch(Dispatchers.IO) {
+                    NodeServiceClient.stopServer(context)
                 }
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, " Node.js : ${e.message}")
+            AppLogger.w(TAG, "停止 Node.js 服务器异常: ${e.message}")
         } finally {
-            if (currentPort > 0) {
-                PortManager.release(currentPort)
-            }
-            nodeThread = null
+            NodeServiceClient.removeServiceDeathListener(serviceDeathListener)
             currentPort = 0
             isRunning = false
             _serverState.value = ServerState.Stopped
         }
     }
-    
-    /**
-     * 
-     */
-    fun isServerRunning(): Boolean {
-        return isRunning && nodeThread?.isAlive == true
-    }
-    
-    /**
-     * Current
-     */
+
+    fun isServerRunning(): Boolean = isRunning && currentPort > 0
+
     fun getCurrentPort(): Int = currentPort
-    
-    /**
-     *  URL
-     */
+
     fun getServerUrl(): String? {
         return if (isServerRunning() && currentPort > 0) {
             "http://127.0.0.1:$currentPort"
         } else null
     }
-    
-    /**
-     *  HTML  Node.js 
-     */
+
     fun generatePreviewHtml(projectDir: File, framework: String, entryFile: String): String {
+        val S = com.webtoapp.core.i18n.Strings
         val entryFileObj = File(projectDir, entryFile)
         val sourceCode = if (entryFileObj.exists()) {
-            try { entryFileObj.readText().take(8000) } catch (_: Exception) { "// None" }
-        } else { "// : $entryFile" }
-        
+            try { entryFileObj.readText().take(8000) } catch (_: Exception) { "// ${S.previewFileUnreadable}" }
+        } else { "// ${S.previewFileNotFound.replace("%s", entryFile)}" }
+
         val pkgFile = File(projectDir, "package.json")
         val packageJson = if (pkgFile.exists()) {
             try { pkgFile.readText().trim() } catch (_: Exception) { "" }
         } else ""
-        
+
         val fileList = projectDir.walkTopDown()
             .filter { it.isFile }.take(30)
             .map { it.relativeTo(projectDir).path }.toList()
-        
+
         val frameworkLabel = framework.replaceFirstChar { it.uppercase() }
         val escapedSource = sourceCode.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
         val escapedPkg = packageJson.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         val filesHtml = fileList.joinToString("\n") { "  <li>$it</li>" }
-        
+
+        val nodeReady = isNodeAvailable()
+
+        val statusBadge = buildString {
+            append("<span class=\"badge muted\">${escapeText(S.previewNotRunningBadge)}</span>")
+            if (nodeReady) {
+                append("<span class=\"badge\" style=\"background:#238636\">${escapeText(S.previewRuntimeReadyBadge)}</span>")
+            } else {
+                append("<span class=\"badge warn\">${escapeText(S.previewNodeNeedRuntime)}</span>")
+            }
+        }
+        val footerTip = if (nodeReady) {
+            S.previewNodeTipReady
+        } else {
+            S.previewNodeTipNotReady.replace("%s", frameworkLabel)
+        }
+        val notRunningNote = escapeText(S.previewNotRunningNote)
+        val projectFilesTitle = "${escapeText(S.previewProjectFilesLabel)} (${fileList.size}${if (fileList.size >= 30) "+" else ""})"
+        val lang = htmlLang()
+
         return """<!DOCTYPE html>
-<html lang="zh"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>$frameworkLabel - </title>
+<html lang="$lang"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>$frameworkLabel - ${escapeText(S.previewProjectSuffix)}</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}body{font-family:-apple-system,system-ui,sans-serif;background:#0d1117;color:#c9d1d9;padding:16px;line-height:1.6}
 .header{text-align:center;padding:24px 0;border-bottom:1px solid #30363d;margin-bottom:20px}.header h1{font-size:22px;color:#58a6ff;margin-bottom:8px}
-.badge{display:inline-block;background:#1f6feb;color:#fff;padding:4px 12px;border-radius:12px;font-size:13px;margin:4px}.badge.warn{background:#d29922}
+.badge{display:inline-block;background:#1f6feb;color:#fff;padding:4px 12px;border-radius:12px;font-size:13px;margin:4px}.badge.warn{background:#d29922}.badge.muted{background:#6e7681}
 .section{background:#161b22;border:1px solid #30363d;border-radius:8px;margin-bottom:16px;overflow:hidden}
 .section-title{padding:12px 16px;background:#21262d;font-weight:600;font-size:14px;color:#8b949e;border-bottom:1px solid #30363d}
 pre{padding:16px;overflow-x:auto;font-size:13px;font-family:'SF Mono',Consolas,monospace;white-space:pre-wrap;word-break:break-all;color:#c9d1d9;max-height:400px;overflow-y:auto}
 ul{padding:12px 16px 12px 32px;font-size:13px}li{padding:2px 0;color:#8b949e}
 .tip{background:#1a2332;border:1px solid #1f6feb;border-radius:8px;padding:16px;margin-top:16px;font-size:13px;color:#58a6ff}
+.note{background:#21262d;border:1px solid #30363d;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:12px;color:#8b949e}
 </style></head><body>
-<div class="header"><h1>$frameworkLabel Project</h1><span class="badge">$frameworkLabel</span><span class="badge warn">Requires Node.js Runtime</span></div>
+<div class="header"><h1>$frameworkLabel · ${escapeText(S.previewProjectSuffix)}</h1><span class="badge">$frameworkLabel</span>$statusBadge</div>
+<div class="note">$notRunningNote</div>
 <div class="section"><div class="section-title">$entryFile</div><pre>$escapedSource</pre></div>
 ${if (escapedPkg.isNotBlank()) """<div class="section"><div class="section-title">package.json</div><pre>$escapedPkg</pre></div>""" else ""}
-<div class="section"><div class="section-title">Project Files (${fileList.size}${if (fileList.size >= 30) "+" else ""})</div><ul>
+<div class="section"><div class="section-title">$projectFilesTitle</div><ul>
 $filesHtml
 </ul></div>
-<div class="tip">This is a $frameworkLabel backend app. In preview mode, source code is displayed. After building APK with Node.js runtime, it will run normally.</div>
+<div class="tip">${escapeText(footerTip)}</div>
 </body></html>"""
     }
 
-    /**
-     * Create Node.js 
-     */
     suspend fun createProject(
         projectId: String,
-        sourceDir: File
+        sourceDir: File,
+        cleanTarget: Boolean = true
     ): File = withContext(Dispatchers.IO) {
+        require(sourceDir.exists() && sourceDir.isDirectory) { "源项目目录不存在: ${sourceDir.absolutePath}" }
+
         val projectDir = File(NodeDependencyManager.getNodeProjectsDir(context), projectId)
+        if (cleanTarget && projectDir.exists()) {
+            projectDir.deleteRecursively()
+        }
         projectDir.mkdirs()
-        
-        val excludeDirs = setOf(".git", "dist", "build", ".cache", ".next", ".nuxt")
-        
+
         sourceDir.walkTopDown()
-            .filter { file ->
-                !excludeDirs.any { excluded -> file.absolutePath.contains("/$excluded/") }
-            }
+            .onEnter { dir -> dir == sourceDir || dir.name !in PROJECT_EXCLUDE_DIRS }
             .filter { it.isFile }
             .forEach { file ->
                 val relativePath = file.relativeTo(sourceDir).path
@@ -380,21 +287,121 @@ $filesHtml
                 destFile.parentFile?.mkdirs()
                 file.copyTo(destFile, overwrite = true)
             }
-        
-        AppLogger.i(TAG, "Copied: ${projectDir.absolutePath}")
+
+        AppLogger.i(TAG, "项目文件已同步到: ${projectDir.absolutePath}")
         projectDir
     }
-    
-    /**
-     * 
-     */
+
+    suspend fun syncProjectFromSource(
+        projectId: String,
+        sourceDir: File
+    ): File = createProject(projectId = projectId, sourceDir = sourceDir, cleanTarget = true)
+
+    suspend fun createProjectFromUri(
+        projectId: String,
+        treeUri: android.net.Uri,
+        cleanTarget: Boolean = true
+    ): File = withContext(Dispatchers.IO) {
+        val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
+        require(rootDoc != null && rootDoc.exists() && rootDoc.isDirectory) {
+            com.webtoapp.core.i18n.Strings.importNodeDirNotFound
+        }
+
+        val projectDir = File(NodeDependencyManager.getNodeProjectsDir(context), projectId)
+        if (cleanTarget && projectDir.exists()) {
+            projectDir.deleteRecursively()
+        }
+        projectDir.mkdirs()
+
+        var copiedCount = 0
+
+        fun copyDocTree(doc: DocumentFile, relativePath: String) {
+            val name = doc.name ?: return
+            if (doc.isDirectory) {
+                if (name in PROJECT_EXCLUDE_DIRS || name.startsWith("._")) return
+                val nextPath = if (relativePath.isEmpty()) name else "$relativePath/$name"
+                doc.listFiles().forEach { child -> copyDocTree(child, nextPath) }
+            } else if (doc.isFile) {
+                if (name.startsWith("._")) return
+                val destPath = if (relativePath.isEmpty()) name else "$relativePath/$name"
+                val destFile = File(projectDir, destPath)
+                destFile.parentFile?.mkdirs()
+                context.contentResolver.openInputStream(doc.uri)?.use { input ->
+                    destFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                copiedCount++
+            }
+        }
+
+        rootDoc.listFiles().forEach { child -> copyDocTree(child, "") }
+        flattenSingleProjectRoot(projectDir)
+
+        AppLogger.i(TAG, "SAF 项目文件已同步到: ${projectDir.absolutePath} (total $copiedCount files)")
+        projectDir
+    }
+
+    fun resolveSourceProjectDir(sourceProjectPath: String?): File? {
+        val path = sourceProjectPath?.trim().orEmpty()
+        if (path.isEmpty()) return null
+        val file = File(path)
+        return file.takeIf { it.exists() && it.isDirectory }
+    }
+
     fun getProjectDir(projectId: String): File {
         return File(NodeDependencyManager.getNodeProjectsDir(context), projectId)
     }
-    
-    /**
-     *  Node.js 
-     */
+
+    private fun prepareCustomNodeExtensionsDir(
+        projectDir: String,
+        customNodeExtensions: List<com.webtoapp.data.model.CustomNodeExtension>
+    ): File? {
+        if (customNodeExtensions.isEmpty()) return null
+
+        val projectExtDir = File(projectDir, "nodejs_exts")
+        val runtimeExtDir = File(context.filesDir, "nodejs_app_deps/ext/${File(projectDir).name}")
+        runtimeExtDir.deleteRecursively()
+        runtimeExtDir.mkdirs()
+
+        if (projectExtDir.isDirectory) {
+            projectExtDir.listFiles()
+                ?.filter { it.isFile && it.extension == "node" }
+                ?.forEach { nodeFile ->
+                    try {
+                        val dest = File(runtimeExtDir, nodeFile.name)
+                        nodeFile.copyTo(dest, overwrite = true)
+                        dest.setExecutable(true, false)
+                        AppLogger.d("NodeRuntime", "已复制自定义 Node 扩展: ${nodeFile.name}")
+                    } catch (e: Exception) {
+                        AppLogger.w("NodeRuntime", "复制自定义 Node 扩展失败: ${nodeFile.name}", e)
+                    }
+                }
+        }
+
+        return runtimeExtDir.takeIf { it.exists() }
+    }
+
+    private fun flattenSingleProjectRoot(projectDir: File) {
+        if (File(projectDir, "package.json").exists()) return
+        val visibleChildren = projectDir.listFiles().orEmpty().filter { !it.name.startsWith(".") }
+        val nestedDir = visibleChildren.singleOrNull()
+            ?.takeIf { it.isDirectory && File(it, "package.json").exists() }
+            ?: return
+        nestedDir.listFiles().orEmpty().forEach { child ->
+            val target = File(projectDir, child.name)
+            if (!child.renameTo(target)) {
+                if (child.isDirectory) {
+                    child.copyRecursively(target, overwrite = true)
+                } else {
+                    child.copyTo(target, overwrite = true)
+                }
+                child.deleteRecursively()
+            }
+        }
+        nestedDir.deleteRecursively()
+    }
+
     fun detectEntryFile(projectDir: File): String? {
         val packageJson = File(projectDir, "package.json")
         if (packageJson.exists()) {
@@ -402,11 +409,11 @@ $filesHtml
                 val content = packageJson.readText()
                 val gson = com.webtoapp.util.GsonProvider.gson
                 val json = gson.fromJson(content, com.google.gson.JsonObject::class.java)
-                
+
                 json.get("main")?.asString?.let { main ->
                     if (File(projectDir, main).exists()) return main
                 }
-                
+
                 json.getAsJsonObject("scripts")?.get("start")?.asString?.let { startCmd ->
                     val nodeFileRegex = Regex("""node\s+(\S+\.(?:js|mjs|cjs))""")
                     nodeFileRegex.find(startCmd)?.groupValues?.get(1)?.let { entryFile ->
@@ -414,10 +421,10 @@ $filesHtml
                     }
                 }
             } catch (e: Exception) {
-                AppLogger.w(TAG, " package.json Failed", e)
+                AppLogger.w(TAG, "解析 package.json 失败", e)
             }
         }
-        
+
         val candidates = listOf(
             "server.js", "server/index.js", "src/server.js",
             "app.js", "src/app.js",
@@ -425,55 +432,11 @@ $filesHtml
             "main.js", "src/main.js",
             "server.mjs", "index.mjs"
         )
-        
+
         for (candidate in candidates) {
             if (File(projectDir, candidate).exists()) return candidate
         }
-        
+
         return null
     }
-    
-    // ====================  ====================
-    
-    /**
-     *  Node.js 
-     */
-    private suspend fun waitForServerReady(port: Int): Boolean {
-        repeat(MAX_HEALTH_CHECK_RETRIES) { attempt ->
-            var conn: HttpURLConnection? = null
-            try {
-                val url = URL("http://127.0.0.1:$port/")
-                conn = url.openConnection() as HttpURLConnection
-                conn.connectTimeout = 500
-                conn.readTimeout = 500
-                conn.requestMethod = "GET"
-                val code = conn.responseCode
-                
-                if (code in 200..499) {
-                    AppLogger.i(TAG, "Node.js  ( ${attempt + 1})")
-                    return true
-                }
-            } catch (e: Exception) {
-                // Note
-                AppLogger.d(TAG, "Health check attempt failed: ${e.message}")
-            } finally {
-                try { conn?.disconnect() } catch (_: Exception) {}
-            }
-            
-            //  Node.js 
-            if (nodeThread?.isAlive != true) {
-                AppLogger.e(TAG, "Node.js ")
-                ShellLogger.e(TAG, "Node.js ")
-                return false
-            }
-            
-            delay(HEALTH_CHECK_INTERVAL_MS)
-        }
-        
-        AppLogger.e(TAG, "Node.js  (${MAX_HEALTH_CHECK_RETRIES * HEALTH_CHECK_INTERVAL_MS}ms)")
-        return false
-    }
 }
-
-
-

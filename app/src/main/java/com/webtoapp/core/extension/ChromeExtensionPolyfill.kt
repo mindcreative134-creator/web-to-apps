@@ -1,55 +1,96 @@
 package com.webtoapp.core.extension
 
-/**
- * Chrome Extension API Polyfill
- *
- * JavaScript polyfill in WebView in Chrome Extension API.
- * chrome.* browser.* API extension .
- *
- * Supports API.
- * - chrome.runtime.id / getURL / sendMessage / onMessage / onInstalled / getManifest / lastError
- * - chrome.storage.local.get / set / remove / clear + onChanged
- * - chrome.storage.sync.
- * - chrome.tabs.create / query
- * - browser.*.
- */
 object ChromeExtensionPolyfill {
 
-    /**
-     * Chrome Extension API polyfill.
-     *
-     * @param extensionId extension.
-     * @param manifestJson extension manifest.json.
-     * @param isBackground is as background script.
-     * @return JS polyfill.
-     */
     fun generatePolyfill(
         extensionId: String,
         manifestJson: String = "{}",
-        isBackground: Boolean = false
+        isBackground: Boolean = false,
+        token: String = ""
     ): String {
         val safeExtId = extensionId.replace("\\", "\\\\").replace("'", "\\\'")
         val safeManifest = manifestJson.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
-        
+        val safeToken = token.replace("\\", "\\\\").replace("'", "\\'")
+
         return """
 (function() {
     'use strict';
-    
+
     var EXT_ID = '$safeExtId';
-    
+    var EXT_TOKEN = '$safeToken';
+    var STORAGE_PREFIX = '__WTA_EXT_' + EXT_ID + '_';
+
     // ===== Prevent double-init (per extension) =====
     var POLYFILL_KEY = '__WTA_CHROME_POLYFILL_' + EXT_ID + '__';
     if (window[POLYFILL_KEY]) return;
     window[POLYFILL_KEY] = true;
     var IS_BACKGROUND = ${isBackground};
-    var STORAGE_PREFIX = '__wta_ext_' + EXT_ID + '_';
     var MANIFEST = {};
+    if (!window.__WTA_EXT_AUTH__) {
+        window.__WTA_EXT_AUTH__ = { wait: {}, seq: 0 };
+        if (typeof WtaExtAuth !== 'undefined' && WtaExtAuth) {
+            WtaExtAuth.onmessage = function(event) {
+                try {
+                    var msg = JSON.parse(event.data);
+                    var waiter = window.__WTA_EXT_AUTH__.wait[msg.id];
+                    if (waiter) {
+                        delete window.__WTA_EXT_AUTH__.wait[msg.id];
+                        waiter(msg);
+                    }
+                } catch (e) {}
+            };
+        }
+    }
+    function wtaAuthCall(op, extra) {
+        return new Promise(function(resolve) {
+            var gate = window.__WTA_EXT_AUTH__;
+            if (!gate || typeof WtaExtAuth === 'undefined' || !WtaExtAuth || typeof WtaExtAuth.postMessage !== 'function') {
+                resolve(null);
+                return;
+            }
+            var id = ++gate.seq;
+            var timer = setTimeout(function() {
+                if (gate.wait[id]) {
+                    delete gate.wait[id];
+                    resolve(null);
+                }
+            }, 30000);
+            gate.wait[id] = function(msg) {
+                clearTimeout(timer);
+                resolve(msg);
+            };
+            try {
+                var payload = extra || {};
+                payload.id = id;
+                payload.op = op;
+                WtaExtAuth.postMessage(JSON.stringify(payload));
+            } catch (e) {
+                clearTimeout(timer);
+                delete gate.wait[id];
+                resolve(null);
+            }
+        });
+    }
+    var _popupPathOverride = null;
     try { MANIFEST = JSON.parse('$safeManifest'); } catch(e) { MANIFEST = {}; }
-    
+
+    function resolvePopupPath() {
+        if (_popupPathOverride !== null && _popupPathOverride !== undefined) {
+            return _popupPathOverride || '';
+        }
+        try {
+            return (MANIFEST.action && MANIFEST.action.default_popup) ||
+                (MANIFEST.browser_action && MANIFEST.browser_action.default_popup) ||
+                (MANIFEST.page_action && MANIFEST.page_action.default_popup) || '';
+        } catch (e) {
+            return '';
+        }
+    }
+
     // ===== Native Bridge Messaging =====
     var _msgCounter = 0;
     var _pendingResponses = {};
-    
+
     // ===== Event System =====
     function ChromeEvent() {
         this._listeners = [];
@@ -76,63 +117,155 @@ object ChromeExtensionPolyfill {
             try { listeners[i].apply(null, args); } catch(e) { console.error('[ChromePolyfill] Event listener error:', e); }
         }
     };
-    
+
     // ===== Storage Implementation =====
     function StorageArea(areaName) {
         this._area = areaName;
-        this._prefix = STORAGE_PREFIX + areaName + '_';
     }
-    
+
+    StorageArea.prototype._bridgeSupportsSharedArea = function() {
+        return typeof WtaExtBridge !== 'undefined' &&
+            typeof WtaExtBridge.storageGetForExt === 'function' &&
+            typeof WtaExtBridge.storageSetForExt === 'function' &&
+            typeof WtaExtBridge.storageRemoveForExt === 'function' &&
+            typeof WtaExtBridge.storageGetAllForExt === 'function' &&
+            typeof WtaExtBridge.storageClearForExt === 'function';
+    };
+
+    StorageArea.prototype._bridgeGet = function(key) {
+        if (typeof WtaExtBridge === 'undefined') return '';
+        if (this._bridgeSupportsSharedArea()) {
+            return WtaExtBridge.storageGetForExt(EXT_ID, EXT_TOKEN, this._area, key);
+        }
+        if (this._area === 'sync') {
+            return (typeof WtaExtBridge.syncStorageGetForExt === 'function')
+                ? WtaExtBridge.syncStorageGetForExt(EXT_ID, EXT_TOKEN, key)
+                : WtaExtBridge.syncStorageGet(key);
+        }
+        return '';
+    };
+
+    StorageArea.prototype._bridgeSet = function(key, value) {
+        if (typeof WtaExtBridge === 'undefined') return;
+        if (this._bridgeSupportsSharedArea()) {
+            WtaExtBridge.storageSetForExt(EXT_ID, EXT_TOKEN, this._area, key, value);
+            return;
+        }
+        if (this._area === 'sync') {
+            if (typeof WtaExtBridge.syncStorageSetForExt === 'function') {
+                WtaExtBridge.syncStorageSetForExt(EXT_ID, EXT_TOKEN, key, value);
+            } else {
+                WtaExtBridge.syncStorageSet(key, value);
+            }
+        }
+    };
+
+    StorageArea.prototype._bridgeRemove = function(key) {
+        if (typeof WtaExtBridge === 'undefined') return;
+        if (this._bridgeSupportsSharedArea()) {
+            WtaExtBridge.storageRemoveForExt(EXT_ID, EXT_TOKEN, this._area, key);
+            return;
+        }
+        if (this._area === 'sync') {
+            if (typeof WtaExtBridge.syncStorageRemoveForExt === 'function') {
+                WtaExtBridge.syncStorageRemoveForExt(EXT_ID, EXT_TOKEN, key);
+            } else {
+                WtaExtBridge.syncStorageRemove(key);
+            }
+        }
+    };
+
+    StorageArea.prototype._bridgeGetAll = function() {
+        if (typeof WtaExtBridge === 'undefined') return '{}';
+        if (this._bridgeSupportsSharedArea()) {
+            return WtaExtBridge.storageGetAllForExt(EXT_ID, EXT_TOKEN, this._area);
+        }
+        if (this._area === 'sync') {
+            return (typeof WtaExtBridge.syncStorageGetAllForExt === 'function')
+                ? WtaExtBridge.syncStorageGetAllForExt(EXT_ID, EXT_TOKEN)
+                : WtaExtBridge.syncStorageGetAll();
+        }
+        return '{}';
+    };
+
+    StorageArea.prototype._bridgeClear = function() {
+        if (typeof WtaExtBridge === 'undefined') return;
+        if (this._bridgeSupportsSharedArea()) {
+            WtaExtBridge.storageClearForExt(EXT_ID, EXT_TOKEN, this._area);
+            return;
+        }
+        if (this._area === 'sync') {
+            if (typeof WtaExtBridge.syncStorageClearForExt === 'function') {
+                WtaExtBridge.syncStorageClearForExt(EXT_ID, EXT_TOKEN);
+            } else {
+                WtaExtBridge.syncStorageClear();
+            }
+        }
+    }
+
     StorageArea.prototype.get = function(keys, callback) {
         var self = this;
         var result = {};
         try {
-            if (keys === null || keys === undefined) {
-                // Get all
-                for (var i = 0; i < localStorage.length; i++) {
-                    var k = localStorage.key(i);
-                    if (k && k.indexOf(self._prefix) === 0) {
-                        var realKey = k.substring(self._prefix.length);
-                        try { result[realKey] = JSON.parse(localStorage.getItem(k)); } catch(e) { result[realKey] = localStorage.getItem(k); }
+            if (self._area === 'managed') {
+                result = {};
+            } else if (typeof WtaExtBridge !== 'undefined' && (self._bridgeSupportsSharedArea() || self._area === 'sync')) {
+                if (keys === null || keys === undefined) {
+                    var allJson = self._bridgeGetAll();
+                    var allValues = JSON.parse(allJson || '{}');
+                    Object.keys(allValues).forEach(function(key) {
+                        try { result[key] = JSON.parse(allValues[key]); } catch(e) { result[key] = allValues[key]; }
+                    });
+                } else if (typeof keys === 'string') {
+                    var val = self._bridgeGet(keys);
+                    if (val !== null && val !== undefined && val !== '') {
+                        try { result[keys] = JSON.parse(val); } catch(e) { result[keys] = val; }
                     }
+                } else if (Array.isArray(keys)) {
+                    keys.forEach(function(key) {
+                        var val = self._bridgeGet(key);
+                        if (val !== null && val !== undefined && val !== '') {
+                            try { result[key] = JSON.parse(val); } catch(e) { result[key] = val; }
+                        }
+                    });
+                } else if (typeof keys === 'object') {
+                    Object.keys(keys).forEach(function(key) {
+                        var val = self._bridgeGet(key);
+                        if (val !== null && val !== undefined && val !== '') {
+                            try { result[key] = JSON.parse(val); } catch(e) { result[key] = val; }
+                        } else {
+                            result[key] = keys[key];
+                        }
+                    });
                 }
-            } else if (typeof keys === 'string') {
-                var val = localStorage.getItem(self._prefix + keys);
-                if (val !== null) { try { result[keys] = JSON.parse(val); } catch(e) { result[keys] = val; } }
-            } else if (Array.isArray(keys)) {
-                keys.forEach(function(key) {
-                    var val = localStorage.getItem(self._prefix + key);
-                    if (val !== null) { try { result[key] = JSON.parse(val); } catch(e) { result[key] = val; } }
-                });
-            } else if (typeof keys === 'object') {
-                Object.keys(keys).forEach(function(key) {
-                    var val = localStorage.getItem(self._prefix + key);
-                    if (val !== null) { try { result[key] = JSON.parse(val); } catch(e) { result[key] = val; } }
-                    else { result[key] = keys[key]; } // default value
-                });
             }
         } catch(e) {
             console.error('[ChromePolyfill] storage.get error:', e);
         }
-        
+
         chrome.runtime.lastError = null;
         if (typeof callback === 'function') { callback(result); }
         return Promise.resolve(result);
     };
-    
+
     StorageArea.prototype.set = function(items, callback) {
         var self = this;
         var changes = {};
         try {
+            if (self._area === 'managed') {
+                if (typeof callback === 'function') { callback(); }
+                return Promise.resolve();
+            }
             Object.keys(items).forEach(function(key) {
-                var oldVal = localStorage.getItem(self._prefix + key);
+                var oldVal = self._bridgeGet(key);
                 var oldParsed = undefined;
                 if (oldVal !== null) { try { oldParsed = JSON.parse(oldVal); } catch(e) { oldParsed = oldVal; } }
-                
-                localStorage.setItem(self._prefix + key, JSON.stringify(items[key]));
+
+                var storedVal = JSON.stringify(items[key]);
+                self._bridgeSet(key, storedVal);
                 changes[key] = { oldValue: oldParsed, newValue: items[key] };
             });
-            
+
             // Fire onChanged event
             if (Object.keys(changes).length > 0 && chrome.storage.onChanged) {
                 chrome.storage.onChanged._fire(changes, self._area);
@@ -141,74 +274,75 @@ object ChromeExtensionPolyfill {
             console.error('[ChromePolyfill] storage.set error:', e);
             chrome.runtime.lastError = { message: e.message };
         }
-        
+
         if (typeof callback === 'function') { callback(); }
         return Promise.resolve();
     };
-    
+
     StorageArea.prototype.remove = function(keys, callback) {
         var self = this;
         var changes = {};
         try {
+            if (self._area === 'managed') {
+                if (typeof callback === 'function') { callback(); }
+                return Promise.resolve();
+            }
             if (typeof keys === 'string') keys = [keys];
             keys.forEach(function(key) {
-                var oldVal = localStorage.getItem(self._prefix + key);
+                var oldVal = self._bridgeGet(key);
                 if (oldVal !== null) {
                     var oldParsed;
                     try { oldParsed = JSON.parse(oldVal); } catch(e) { oldParsed = oldVal; }
-                    localStorage.removeItem(self._prefix + key);
+                    self._bridgeRemove(key);
                     changes[key] = { oldValue: oldParsed };
                 }
             });
-            
+
             if (Object.keys(changes).length > 0 && chrome.storage.onChanged) {
                 chrome.storage.onChanged._fire(changes, self._area);
             }
         } catch(e) {
             console.error('[ChromePolyfill] storage.remove error:', e);
         }
-        
+
         if (typeof callback === 'function') { callback(); }
         return Promise.resolve();
     };
-    
+
     StorageArea.prototype.clear = function(callback) {
         var self = this;
         try {
-            var keysToRemove = [];
-            for (var i = 0; i < localStorage.length; i++) {
-                var k = localStorage.key(i);
-                if (k && k.indexOf(self._prefix) === 0) keysToRemove.push(k);
+            if (self._area !== 'managed') {
+                self._bridgeClear();
             }
-            keysToRemove.forEach(function(k) { localStorage.removeItem(k); });
         } catch(e) {
             console.error('[ChromePolyfill] storage.clear error:', e);
         }
-        
+
         if (typeof callback === 'function') { callback(); }
         return Promise.resolve();
     };
-    
+
     StorageArea.prototype.getBytesInUse = function(keys, callback) {
         var result = 0;
         if (typeof callback === 'function') { callback(result); }
         return Promise.resolve(result);
     };
-    
+
     // ===== Build chrome.* API =====
     var localArea = new StorageArea('local');
     var syncArea = new StorageArea('sync'); // sync maps to local in WebView
     var sessionArea = new StorageArea('session');
-    
+
     var onMessageEvent = new ChromeEvent();
     var onInstalledEvent = new ChromeEvent();
     var onChangedEvent = new ChromeEvent();
-    
+
     var _chrome = {
         runtime: {
             id: EXT_ID,
             lastError: null,
-            
+
             getURL: function(path) {
                 // Return an HTTPS localhost URL that WebView's shouldInterceptRequest
                 // can reliably intercept for <link>, <img>, fetch(), etc.
@@ -216,11 +350,11 @@ object ChromeExtensionPolyfill {
                 // trigger onload events on DOM elements in Android WebView.
                 return 'https://localhost/__ext__/' + EXT_ID + '/' + (path || '');
             },
-            
+
             getManifest: function() {
                 return MANIFEST;
             },
-            
+
             sendMessage: function(extensionId, message, options, responseCallback) {
                 // Normalize arguments (extensionId is optional)
                 if (typeof extensionId !== 'string' || extensionId === EXT_ID) {
@@ -228,7 +362,7 @@ object ChromeExtensionPolyfill {
                     message = (typeof extensionId === 'string') ? message : extensionId;
                 }
                 if (typeof responseCallback !== 'function') responseCallback = undefined;
-                
+
                 // Handle known message types internally
                 if (message && typeof message === 'object') {
                     var msgType = message.type || message.action;
@@ -241,7 +375,7 @@ object ChromeExtensionPolyfill {
                         return Promise.resolve({ success: true });
                     }
                 }
-                
+
                 // Content mode: route to background WebView via native bridge
                 if (!IS_BACKGROUND && typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.postMessageToBackground === 'function') {
                     var msgId = '__msg_' + (++_msgCounter);
@@ -252,7 +386,7 @@ object ChromeExtensionPolyfill {
                         };
                     });
                     try {
-                        WtaExtBridge.postMessageToBackground(EXT_ID, JSON.stringify({
+                        WtaExtBridge.postMessageToBackground(EXT_ID, EXT_TOKEN, JSON.stringify({
                             msgId: msgId,
                             message: message
                         }));
@@ -264,7 +398,7 @@ object ChromeExtensionPolyfill {
                     }
                     return promise;
                 }
-                
+
                 // Fallback: fire locally (no background runtime available)
                 var responded = false;
                 var sendResponse = function(response) {
@@ -285,10 +419,10 @@ object ChromeExtensionPolyfill {
                     };
                 });
             },
-            
+
             onMessage: onMessageEvent,
             onInstalled: onInstalledEvent,
-            
+
             connect: function() {
                 return {
                     onMessage: new ChromeEvent(),
@@ -298,31 +432,41 @@ object ChromeExtensionPolyfill {
                     name: ''
                 };
             },
-            
+
             onConnect: new ChromeEvent(),
-            
+
             getPlatformInfo: function(callback) {
                 var info = { os: 'android', arch: 'arm' };
                 if (typeof callback === 'function') callback(info);
                 return Promise.resolve(info);
             },
-            
+
             openOptionsPage: function(callback) {
+                try {
+                    var path = '';
+                    if (MANIFEST.options_ui && MANIFEST.options_ui.page) path = MANIFEST.options_ui.page;
+                    else if (MANIFEST.options_page) path = MANIFEST.options_page;
+                    if (path && typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.openOptionsPage === 'function') {
+                        WtaExtBridge.openOptionsPage(EXT_ID, EXT_TOKEN, String(path));
+                    }
+                } catch (e) {
+                    console.warn('[ChromePolyfill] openOptionsPage error:', e);
+                }
                 if (typeof callback === 'function') callback();
                 return Promise.resolve();
             },
-            
+
             setUninstallURL: function(url, callback) {
                 if (typeof callback === 'function') callback();
                 return Promise.resolve();
             },
-            
+
             getBackgroundPage: function(callback) {
                 if (typeof callback === 'function') callback(null);
                 return Promise.resolve(null);
             }
         },
-        
+
         storage: {
             local: localArea,
             sync: syncArea,
@@ -330,7 +474,7 @@ object ChromeExtensionPolyfill {
             managed: new StorageArea('managed'),
             onChanged: onChangedEvent
         },
-        
+
         tabs: {
             create: function(createProperties, callback) {
                 var url = createProperties && createProperties.url;
@@ -341,17 +485,17 @@ object ChromeExtensionPolyfill {
                 if (typeof callback === 'function') callback(tab);
                 return Promise.resolve(tab);
             },
-            
+
             query: function(queryInfo, callback) {
                 var tabs = [{ id: 1, url: location.href, active: true, title: document.title }];
                 if (typeof callback === 'function') callback(tabs);
                 return Promise.resolve(tabs);
             },
-            
+
             sendMessage: function(tabId, message, options, responseCallback) {
                 if (typeof options === 'function') { responseCallback = options; options = undefined; }
                 if (typeof responseCallback !== 'function') responseCallback = undefined;
-                
+
                 // Background mode: route to content script via native bridge
                 if (IS_BACKGROUND && typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.sendMessageToTab === 'function') {
                     var msgId = '__tabmsg_' + (++_msgCounter);
@@ -375,7 +519,7 @@ object ChromeExtensionPolyfill {
                     }
                     return promise;
                 }
-                
+
                 // Content mode fallback: fire onMessage locally
                 var responded = false;
                 var sendResponse = function(response) {
@@ -385,19 +529,19 @@ object ChromeExtensionPolyfill {
                 if (!responded && typeof responseCallback === 'function') responseCallback(undefined);
                 return Promise.resolve();
             },
-            
+
             get: function(tabId, callback) {
                 var tab = { id: tabId, url: location.href, active: true, title: document.title };
                 if (typeof callback === 'function') callback(tab);
                 return Promise.resolve(tab);
             },
-            
+
             getCurrent: function(callback) {
                 var tab = { id: 1, url: location.href, active: true, title: document.title };
                 if (typeof callback === 'function') callback(tab);
                 return Promise.resolve(tab);
             },
-            
+
             update: function(tabId, updateProperties, callback) {
                 if (typeof tabId === 'object') { updateProperties = tabId; tabId = 1; }
                 if (updateProperties && updateProperties.url) {
@@ -407,13 +551,13 @@ object ChromeExtensionPolyfill {
                 if (typeof callback === 'function') callback(tab);
                 return Promise.resolve(tab);
             },
-            
+
             onUpdated: new ChromeEvent(),
             onActivated: new ChromeEvent(),
             onRemoved: new ChromeEvent(),
             onCreated: new ChromeEvent()
         },
-        
+
         i18n: {
             getMessage: function(messageName, substitutions) {
                 return messageName || '';
@@ -427,7 +571,7 @@ object ChromeExtensionPolyfill {
                 return Promise.resolve(result);
             }
         },
-        
+
         notifications: {
             create: function(id, options, callback) {
                 if (typeof id === 'object') { options = id; id = 'notif_' + Date.now(); }
@@ -447,7 +591,7 @@ object ChromeExtensionPolyfill {
             onClicked: new ChromeEvent(),
             onClosed: new ChromeEvent()
         },
-        
+
         permissions: {
             contains: function(perms, callback) {
                 if (typeof callback === 'function') callback(true);
@@ -465,7 +609,7 @@ object ChromeExtensionPolyfill {
             onAdded: new ChromeEvent(),
             onRemoved: new ChromeEvent()
         },
-        
+
         alarms: {
             _alarms: {},
             create: function(name, alarmInfo) {
@@ -503,7 +647,7 @@ object ChromeExtensionPolyfill {
             },
             onAlarm: new ChromeEvent()
         },
-        
+
         webRequest: (function() {
             // Enhanced webRequest with native bridge registration
             var _onBeforeRequest = new ChromeEvent();
@@ -517,6 +661,7 @@ object ChromeExtensionPolyfill {
                     try {
                         WtaExtBridge.registerWebRequestFilter(
                             EXT_ID,
+                            EXT_TOKEN,
                             JSON.stringify(filter.urls),
                             types,
                             isBlocking
@@ -540,13 +685,13 @@ object ChromeExtensionPolyfill {
                 }
             };
         })(),
-        
+
         webNavigation: {
             onCompleted: new ChromeEvent(),
             onCommitted: new ChromeEvent(),
             onBeforeNavigate: new ChromeEvent()
         },
-        
+
         extension: {
             getURL: function(path) {
                 return _chrome.runtime.getURL(path);
@@ -556,7 +701,7 @@ object ChromeExtensionPolyfill {
                 return Promise.resolve(false);
             }
         },
-        
+
         contextMenus: {
             create: function(createProperties, callback) {
                 if (typeof callback === 'function') callback();
@@ -569,7 +714,7 @@ object ChromeExtensionPolyfill {
             },
             onClicked: new ChromeEvent()
         },
-        
+
         commands: {
             getAll: function(callback) {
                 if (typeof callback === 'function') callback([]);
@@ -577,14 +722,49 @@ object ChromeExtensionPolyfill {
             },
             onCommand: new ChromeEvent()
         },
-        
+
+        idle: {
+            queryState: function(detectionIntervalInSeconds, callback) {
+                if (typeof detectionIntervalInSeconds === 'function') { detectionIntervalInSeconds('active'); return; }
+                if (typeof callback === 'function') callback('active');
+                return Promise.resolve('active');
+            },
+            setDetectionInterval: function() {},
+            getAutoLockDelay: function(callback) {
+                if (typeof callback === 'function') callback(0);
+                return Promise.resolve(0);
+            },
+            onStateChanged: new ChromeEvent()
+        },
+
+        tabGroups: {
+            TAB_GROUP_ID_NONE: -1,
+            get: function(groupId, callback) {
+                if (typeof callback === 'function') callback(null);
+                return Promise.resolve(null);
+            },
+            query: function(queryInfo, callback) {
+                if (typeof queryInfo === 'function') { queryInfo([]); return; }
+                if (typeof callback === 'function') callback([]);
+                return Promise.resolve([]);
+            },
+            update: function(groupId, updateProperties, callback) {
+                if (typeof callback === 'function') callback(null);
+                return Promise.resolve(null);
+            },
+            onCreated: new ChromeEvent(),
+            onUpdated: new ChromeEvent(),
+            onRemoved: new ChromeEvent(),
+            onMoved: new ChromeEvent()
+        },
+
         declarativeNetRequest: {
             updateDynamicRules: function(options, callback) {
                 try {
                     if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.updateDnrDynamicRules === 'function') {
                         var addRules = (options && options.addRules) ? JSON.stringify(options.addRules) : '[]';
                         var removeIds = (options && options.removeRuleIds) ? JSON.stringify(options.removeRuleIds) : '[]';
-                        WtaExtBridge.updateDnrDynamicRules(EXT_ID, addRules, removeIds);
+                        WtaExtBridge.updateDnrDynamicRules(EXT_ID, EXT_TOKEN, addRules, removeIds);
                     }
                 } catch(e) { console.error('[ChromePolyfill] updateDynamicRules error:', e); }
                 if (typeof callback === 'function') callback();
@@ -594,7 +774,7 @@ object ChromeExtensionPolyfill {
                 var rules = [];
                 try {
                     if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.getDnrDynamicRules === 'function') {
-                        var json = WtaExtBridge.getDnrDynamicRules(EXT_ID);
+                        var json = WtaExtBridge.getDnrDynamicRules(EXT_ID, EXT_TOKEN);
                         rules = JSON.parse(json || '[]');
                     }
                 } catch(e) { console.warn('[ChromePolyfill] getDynamicRules error:', e); }
@@ -606,15 +786,44 @@ object ChromeExtensionPolyfill {
                     if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.updateDnrSessionRules === 'function') {
                         var addRules = (options && options.addRules) ? JSON.stringify(options.addRules) : '[]';
                         var removeIds = (options && options.removeRuleIds) ? JSON.stringify(options.removeRuleIds) : '[]';
-                        WtaExtBridge.updateDnrSessionRules(EXT_ID, addRules, removeIds);
+                        WtaExtBridge.updateDnrSessionRules(EXT_ID, EXT_TOKEN, addRules, removeIds);
                     }
                 } catch(e) { console.error('[ChromePolyfill] updateSessionRules error:', e); }
                 if (typeof callback === 'function') callback();
                 return Promise.resolve();
             },
             getSessionRules: function(callback) {
-                if (typeof callback === 'function') callback([]);
-                return Promise.resolve([]);
+                var rules = [];
+                try {
+                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.getDnrSessionRules === 'function') {
+                        var json = WtaExtBridge.getDnrSessionRules(EXT_ID, EXT_TOKEN);
+                        rules = JSON.parse(json || '[]');
+                    }
+                } catch(e) { console.warn('[ChromePolyfill] getSessionRules error:', e); }
+                if (typeof callback === 'function') callback(rules);
+                return Promise.resolve(rules);
+            },
+            getEnabledRulesets: function(callback) {
+                var rulesetIds = [];
+                try {
+                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.getEnabledDnrStaticRulesets === 'function') {
+                        var json = WtaExtBridge.getEnabledDnrStaticRulesets(EXT_ID, EXT_TOKEN);
+                        rulesetIds = JSON.parse(json || '[]');
+                    }
+                } catch(e) { console.warn('[ChromePolyfill] getEnabledRulesets error:', e); }
+                if (typeof callback === 'function') callback(rulesetIds);
+                return Promise.resolve(rulesetIds);
+            },
+            updateEnabledRulesets: function(options, callback) {
+                try {
+                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.updateEnabledDnrStaticRulesets === 'function') {
+                        var enableIds = (options && options.enableRulesetIds) ? JSON.stringify(options.enableRulesetIds) : '[]';
+                        var disableIds = (options && options.disableRulesetIds) ? JSON.stringify(options.disableRulesetIds) : '[]';
+                        WtaExtBridge.updateEnabledDnrStaticRulesets(EXT_ID, EXT_TOKEN, enableIds, disableIds);
+                    }
+                } catch(e) { console.error('[ChromePolyfill] updateEnabledRulesets error:', e); }
+                if (typeof callback === 'function') callback();
+                return Promise.resolve();
             },
             getMatchedRules: function(filter, callback) {
                 if (typeof filter === 'function') { callback = filter; }
@@ -628,12 +837,18 @@ object ChromeExtensionPolyfill {
                 return Promise.resolve(result);
             },
             getAvailableStaticRuleCount: function(callback) {
-                if (typeof callback === 'function') callback(30000);
-                return Promise.resolve(30000);
+                var count = 0;
+                try {
+                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.getAvailableDnrStaticRuleCount === 'function') {
+                        count = Number(WtaExtBridge.getAvailableDnrStaticRuleCount(EXT_ID, EXT_TOKEN)) || 0;
+                    }
+                } catch (e) { console.warn('[ChromePolyfill] getAvailableStaticRuleCount error:', e); }
+                if (typeof callback === 'function') callback(count);
+                return Promise.resolve(count);
             },
             onRuleMatchedDebug: new ChromeEvent()
         },
-        
+
         cookies: {
             getAll: function(details, callback) {
                 var domain = (details && details.domain) || '';
@@ -641,42 +856,49 @@ object ChromeExtensionPolyfill {
                 if (!url && domain) {
                     url = 'https://' + domain.replace(/^\./, '') + '/';
                 }
-                
-                var result = [];
-                try {
-                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.getCookies === 'function') {
-                        var cookieStr = WtaExtBridge.getCookies(url);
-                        if (cookieStr) {
-                            cookieStr.split(';').forEach(function(pair) {
-                                pair = pair.trim();
-                                var eqIdx = pair.indexOf('=');
-                                if (eqIdx > 0) {
-                                    var name = pair.substring(0, eqIdx).trim();
-                                    var value = pair.substring(eqIdx + 1);
-                                    if (details && details.name && details.name !== name) return;
-                                    result.push({
-                                        name: name,
-                                        value: value,
-                                        domain: domain || (function(){ try { return new URL(url).hostname; } catch(e) { return ''; } })(),
-                                        path: '/',
-                                        secure: url.indexOf('https') === 0,
-                                        httpOnly: false,
-                                        sameSite: 'unspecified',
-                                        storeId: '0'
-                                    });
-                                }
+
+                function parseCookieStr(cookieStr) {
+                    var parsed = [];
+                    if (!cookieStr) return parsed;
+                    cookieStr.split(';').forEach(function(pair) {
+                        pair = pair.trim();
+                        var eqIdx = pair.indexOf('=');
+                        if (eqIdx > 0) {
+                            var name = pair.substring(0, eqIdx).trim();
+                            var value = pair.substring(eqIdx + 1);
+                            if (details && details.name && details.name !== name) return;
+                            parsed.push({
+                                name: name,
+                                value: value,
+                                domain: domain || (function(){ try { return new URL(url).hostname; } catch(e) { return ''; } })(),
+                                path: '/',
+                                secure: url.indexOf('https') === 0,
+                                httpOnly: false,
+                                sameSite: 'unspecified',
+                                storeId: '0'
                             });
                         }
-                    }
-                } catch(e) {
-                    console.error('[ChromePolyfill] cookies.getAll error:', e);
+                    });
+                    return parsed;
                 }
-                
-                chrome.runtime.lastError = null;
-                if (typeof callback === 'function') callback(result);
-                return Promise.resolve(result);
+                function finish(cookieStr) {
+                    var result = [];
+                    try { result = parseCookieStr(cookieStr); }
+                    catch (e) { console.error('[ChromePolyfill] cookies.getAll error:', e); }
+                    chrome.runtime.lastError = null;
+                    if (typeof callback === 'function') callback(result);
+                    return result;
+                }
+                if (IS_BACKGROUND && typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.getCookies === 'function') {
+                    var syncCookies = '';
+                    try { syncCookies = WtaExtBridge.getCookies(url) || ''; } catch (e) {}
+                    return Promise.resolve(finish(syncCookies));
+                }
+                return wtaAuthCall('getCookies', { url: url }).then(function(msg) {
+                    return finish(msg && msg.ok ? (msg.result || '') : '');
+                });
             },
-            
+
             get: function(details, callback) {
                 return _chrome.cookies.getAll(details).then(function(arr) {
                     var cookie = arr.length > 0 ? arr[0] : null;
@@ -684,78 +906,151 @@ object ChromeExtensionPolyfill {
                     return cookie;
                 });
             },
-            
+
             set: function(details, callback) {
-                try {
-                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.setCookieValue === 'function') {
-                        var url = details.url || 'https://' + (details.domain || '').replace(/^\./, '') + '/';
-                        var cookieStr = details.name + '=' + details.value;
-                        if (details.path) cookieStr += '; path=' + details.path;
-                        if (details.domain) cookieStr += '; domain=' + details.domain;
-                        if (details.secure) cookieStr += '; secure';
-                        if (details.httpOnly) cookieStr += '; httponly';
-                        if (details.expirationDate) {
-                            cookieStr += '; expires=' + new Date(details.expirationDate * 1000).toUTCString();
-                        }
-                        WtaExtBridge.setCookieValue(url, cookieStr);
-                    }
-                } catch(e) {
-                    console.error('[ChromePolyfill] cookies.set error:', e);
+                var url = details.url || 'https://' + (details.domain || '').replace(/^\./, '') + '/';
+                var cookieStr = details.name + '=' + details.value;
+                if (details.path) cookieStr += '; path=' + details.path;
+                if (details.domain) cookieStr += '; domain=' + details.domain;
+                if (details.secure) cookieStr += '; secure';
+                if (details.httpOnly) cookieStr += '; httponly';
+                if (details.expirationDate) {
+                    cookieStr += '; expires=' + new Date(details.expirationDate * 1000).toUTCString();
                 }
-                var cookie = { name: details.name, value: details.value, domain: details.domain || '' };
-                if (typeof callback === 'function') callback(cookie);
-                return Promise.resolve(cookie);
+                function finish() {
+                    var cookie = { name: details.name, value: details.value, domain: details.domain || '' };
+                    if (typeof callback === 'function') callback(cookie);
+                    return cookie;
+                }
+                if (IS_BACKGROUND && typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.setCookieValue === 'function') {
+                    try { WtaExtBridge.setCookieValue(url, cookieStr); }
+                    catch (e) { console.error('[ChromePolyfill] cookies.set error:', e); }
+                    return Promise.resolve(finish());
+                }
+                return wtaAuthCall('setCookie', { url: url, cookie: cookieStr }).then(function() { return finish(); });
             },
-            
+
             remove: function(details, callback) {
-                try {
-                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.setCookieValue === 'function') {
-                        var url = details.url || 'https://' + (details.domain || '').replace(/^\./, '') + '/';
-                        WtaExtBridge.setCookieValue(url, details.name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT');
-                    }
-                } catch(e) { console.warn('[ChromePolyfill] cookies.remove error:', e); }
-                if (typeof callback === 'function') callback(details);
-                return Promise.resolve(details);
+                var url = details.url || 'https://' + (details.domain || '').replace(/^\./, '') + '/';
+                var cookieStr = details.name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+                function finish() {
+                    if (typeof callback === 'function') callback(details);
+                    return details;
+                }
+                if (IS_BACKGROUND && typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.setCookieValue === 'function') {
+                    try { WtaExtBridge.setCookieValue(url, cookieStr); }
+                    catch (e) { console.warn('[ChromePolyfill] cookies.remove error:', e); }
+                    return Promise.resolve(finish());
+                }
+                return wtaAuthCall('setCookie', { url: url, cookie: cookieStr }).then(function() { return finish(); });
             },
-            
+
             getAllCookieStores: function(callback) {
                 var stores = [{ id: '0', tabIds: [1] }];
                 if (typeof callback === 'function') callback(stores);
                 return Promise.resolve(stores);
             },
-            
+
             onChanged: new ChromeEvent()
         },
-        
+
         scripting: {
             executeScript: function(injection, callback) {
-                // Stub: executeScript is handled natively by WebViewManager
                 var results = [{ result: undefined }];
+                try {
+                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.executeScript === 'function') {
+                        var payload = {
+                            target: (injection && injection.target) || { tabId: 1 },
+                            args: (injection && injection.args) || [],
+                            files: (injection && Array.isArray(injection.files)) ? injection.files.slice() : []
+                        };
+                        if (injection && typeof injection.func === 'function') {
+                            payload.functionCode = injection.func.toString();
+                        } else if (injection && typeof injection.function === 'string') {
+                            payload.functionCode = injection.function;
+                        } else if (injection && typeof injection.code === 'string') {
+                            payload.code = injection.code;
+                        }
+                        var json = WtaExtBridge.executeScript(EXT_ID, EXT_TOKEN, JSON.stringify(payload));
+                        results = JSON.parse(json || '[{"result":null}]');
+                    }
+                } catch (e) {
+                    console.error('[ChromePolyfill] executeScript error:', e);
+                }
                 if (typeof callback === 'function') callback(results);
                 return Promise.resolve(results);
             },
             insertCSS: function(injection, callback) {
+                try {
+                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.insertCss === 'function') {
+                        WtaExtBridge.insertCss(EXT_ID, EXT_TOKEN, JSON.stringify({
+                            target: (injection && injection.target) || { tabId: 1 },
+                            files: (injection && Array.isArray(injection.files)) ? injection.files.slice() : [],
+                            css: (injection && injection.css) || '',
+                            origin: (injection && injection.origin) || '',
+                            cssOrigin: (injection && injection.cssOrigin) || ''
+                        }));
+                    }
+                } catch (e) {
+                    console.error('[ChromePolyfill] insertCSS error:', e);
+                }
                 if (typeof callback === 'function') callback();
                 return Promise.resolve();
             },
             removeCSS: function(injection, callback) {
+                try {
+                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.removeCss === 'function') {
+                        WtaExtBridge.removeCss(EXT_ID, EXT_TOKEN, JSON.stringify({
+                            target: (injection && injection.target) || { tabId: 1 },
+                            files: (injection && Array.isArray(injection.files)) ? injection.files.slice() : [],
+                            css: (injection && injection.css) || '',
+                            origin: (injection && injection.origin) || '',
+                            cssOrigin: (injection && injection.cssOrigin) || ''
+                        }));
+                    }
+                } catch (e) {
+                    console.error('[ChromePolyfill] removeCSS error:', e);
+                }
                 if (typeof callback === 'function') callback();
                 return Promise.resolve();
             },
             registerContentScripts: function(scripts, callback) {
+                try {
+                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.registerContentScripts === 'function') {
+                        WtaExtBridge.registerContentScripts(EXT_ID, EXT_TOKEN, JSON.stringify(scripts || []));
+                    }
+                } catch (e) {
+                    console.error('[ChromePolyfill] registerContentScripts error:', e);
+                }
                 if (typeof callback === 'function') callback();
                 return Promise.resolve();
             },
             unregisterContentScripts: function(filter, callback) {
+                try {
+                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.unregisterContentScripts === 'function') {
+                        WtaExtBridge.unregisterContentScripts(EXT_ID, EXT_TOKEN, JSON.stringify(filter || {}));
+                    }
+                } catch (e) {
+                    console.error('[ChromePolyfill] unregisterContentScripts error:', e);
+                }
                 if (typeof callback === 'function') callback();
                 return Promise.resolve();
             },
             getRegisteredContentScripts: function(filter, callback) {
-                if (typeof callback === 'function') callback([]);
-                return Promise.resolve([]);
+                var scripts = [];
+                try {
+                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.getRegisteredContentScripts === 'function') {
+                        var json = WtaExtBridge.getRegisteredContentScripts(EXT_ID, EXT_TOKEN, JSON.stringify(filter || {}));
+                        scripts = JSON.parse(json || '[]');
+                    }
+                } catch (e) {
+                    console.warn('[ChromePolyfill] getRegisteredContentScripts error:', e);
+                }
+                if (typeof callback === 'function') callback(scripts);
+                return Promise.resolve(scripts);
             }
         },
-        
+
         action: {
             setIcon: function(details, callback) {
                 if (typeof callback === 'function') callback();
@@ -774,12 +1069,32 @@ object ChromeExtensionPolyfill {
                 return Promise.resolve();
             },
             setPopup: function(details, callback) {
+                try {
+                    var popup = details && typeof details.popup === 'string' ? details.popup : '';
+                    _popupPathOverride = popup;
+                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.setPopupPath === 'function') {
+                        WtaExtBridge.setPopupPath(EXT_ID, EXT_TOKEN, popup);
+                    }
+                } catch (e) {
+                    console.warn('[ChromePolyfill] action.setPopup error:', e);
+                }
                 if (typeof callback === 'function') callback();
                 return Promise.resolve();
             },
+            getPopup: function(details, callback) {
+                var popup = '';
+                try {
+                    if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.getPopupPath === 'function') {
+                        popup = WtaExtBridge.getPopupPath(EXT_ID, EXT_TOKEN) || '';
+                    }
+                } catch (e) {}
+                if (!popup) popup = resolvePopupPath();
+                if (typeof callback === 'function') callback(popup);
+                return Promise.resolve(popup);
+            },
             onClicked: new ChromeEvent()
         },
-        
+
         sidePanel: {
             setOptions: function(options, callback) {
                 if (typeof callback === 'function') callback();
@@ -790,7 +1105,7 @@ object ChromeExtensionPolyfill {
                 return Promise.resolve();
             }
         },
-        
+
         // ===== Phase J: downloads =====
         downloads: {
             download: function(options, callback) {
@@ -848,7 +1163,7 @@ object ChromeExtensionPolyfill {
             onChanged: new ChromeEvent(),
             onDeterminingFilename: new ChromeEvent()
         },
-        
+
         // ===== Phase J: identity =====
         identity: {
             getAuthToken: function(details, callback) {
@@ -881,7 +1196,7 @@ object ChromeExtensionPolyfill {
             },
             onSignInChanged: new ChromeEvent()
         },
-        
+
         // ===== Phase J: history =====
         history: {
             search: function(query, callback) {
@@ -911,7 +1226,7 @@ object ChromeExtensionPolyfill {
             onVisited: new ChromeEvent(),
             onVisitRemoved: new ChromeEvent()
         },
-        
+
         // ===== Phase J: proxy =====
         proxy: {
             settings: {
@@ -933,7 +1248,7 @@ object ChromeExtensionPolyfill {
             },
             onProxyError: new ChromeEvent()
         },
-        
+
         // ===== Phase J: privacy =====
         privacy: (function() {
             function ChromeSettingType(defaultValue) {
@@ -983,7 +1298,7 @@ object ChromeExtensionPolyfill {
                 }
             };
         })(),
-        
+
         // ===== Phase L: windows =====
         windows: {
             WINDOW_ID_NONE: -1,
@@ -1027,7 +1342,7 @@ object ChromeExtensionPolyfill {
             onFocusChanged: new ChromeEvent(),
             onBoundsChanged: new ChromeEvent()
         },
-        
+
         // ===== Phase L: management =====
         management: {
             getSelf: function(callback) {
@@ -1062,7 +1377,7 @@ object ChromeExtensionPolyfill {
             onInstalled: new ChromeEvent(),
             onUninstalled: new ChromeEvent()
         },
-        
+
         // ===== Phase L: topSites =====
         topSites: {
             get: function(callback) {
@@ -1070,7 +1385,7 @@ object ChromeExtensionPolyfill {
                 return Promise.resolve([]);
             }
         },
-        
+
         // ===== Phase L: fontSettings =====
         fontSettings: {
             getFont: function(details, callback) {
@@ -1100,7 +1415,7 @@ object ChromeExtensionPolyfill {
             onFontChanged: new ChromeEvent(),
             onDefaultFontSizeChanged: new ChromeEvent()
         },
-        
+
         // ===== Phase L: system =====
         system: {
             cpu: {
@@ -1136,7 +1451,7 @@ object ChromeExtensionPolyfill {
                 onDetached: new ChromeEvent()
             }
         },
-        
+
         // ===== Phase L: bookmarks (stub) =====
         bookmarks: {
             get: function(idOrList, callback) {
@@ -1164,7 +1479,7 @@ object ChromeExtensionPolyfill {
             onRemoved: new ChromeEvent(),
             onChanged: new ChromeEvent()
         },
-        
+
         // ===== Phase L: offscreen (MV3) =====
         offscreen: {
             createDocument: function(parameters, callback) {
@@ -1181,7 +1496,7 @@ object ChromeExtensionPolyfill {
             },
             Reason: { TESTING: 'TESTING', AUDIO_PLAYBACK: 'AUDIO_PLAYBACK', DOM_SCRAPING: 'DOM_SCRAPING', BLOBS: 'BLOBS', DOM_PARSER: 'DOM_PARSER', USER_MEDIA: 'USER_MEDIA', DISPLAY_MEDIA: 'DISPLAY_MEDIA', WEB_RTC: 'WEB_RTC', CLIPBOARD: 'CLIPBOARD', LOCAL_STORAGE: 'LOCAL_STORAGE', WORKERS: 'WORKERS', BATTERY_STATUS: 'BATTERY_STATUS', MATCH_MEDIA: 'MATCH_MEDIA', GEOLOCATION: 'GEOLOCATION' }
         },
-        
+
         // ===== Phase L: tts =====
         tts: {
             speak: function(utterance, options, callback) {
@@ -1212,30 +1527,49 @@ object ChromeExtensionPolyfill {
             },
             onEvent: new ChromeEvent()
         },
-        
+
         // ===== Phase L: browserAction (MV2 compat) =====
         browserAction: {
             setIcon: function(details, callback) { if (typeof callback === 'function') callback(); return Promise.resolve(); },
             setBadgeText: function(details, callback) { if (typeof callback === 'function') callback(); return Promise.resolve(); },
             setBadgeBackgroundColor: function(details, callback) { if (typeof callback === 'function') callback(); return Promise.resolve(); },
             setTitle: function(details, callback) { if (typeof callback === 'function') callback(); return Promise.resolve(); },
-            setPopup: function(details, callback) { if (typeof callback === 'function') callback(); return Promise.resolve(); },
-            getPopup: function(details, callback) { if (typeof callback === 'function') callback(''); return Promise.resolve(''); },
+            setPopup: function(details, callback) {
+                return _chrome.action.setPopup(details, callback);
+            },
+            getPopup: function(details, callback) {
+                var popup = '';
+                try {
+                    popup = resolvePopupPath();
+                } catch (e) {}
+                if (typeof callback === 'function') callback(popup);
+                return Promise.resolve(popup);
+            },
             getBadgeText: function(details, callback) { if (typeof callback === 'function') callback(''); return Promise.resolve(''); },
             onClicked: new ChromeEvent()
         },
-        
+
         // ===== Phase L: pageAction (MV2 compat) =====
         pageAction: {
             show: function(tabId, callback) { if (typeof callback === 'function') callback(); return Promise.resolve(); },
             hide: function(tabId, callback) { if (typeof callback === 'function') callback(); return Promise.resolve(); },
             setIcon: function(details, callback) { if (typeof callback === 'function') callback(); return Promise.resolve(); },
             setTitle: function(details, callback) { if (typeof callback === 'function') callback(); return Promise.resolve(); },
-            setPopup: function(details, callback) { if (typeof callback === 'function') callback(); return Promise.resolve(); },
+            setPopup: function(details, callback) {
+                return _chrome.action.setPopup(details, callback);
+            },
+            getPopup: function(details, callback) {
+                var popup = '';
+                try {
+                    popup = resolvePopupPath();
+                } catch (e) {}
+                if (typeof callback === 'function') callback(popup);
+                return Promise.resolve(popup);
+            },
             onClicked: new ChromeEvent()
         }
     };
-    
+
     // ===== Assign to globalThis =====
     // Full overwrite: each extension gets its own chrome.* API with correct EXT_ID closures.
     // In a real browser, each extension has its own isolated world with its own chrome binding.
@@ -1245,7 +1579,7 @@ object ChromeExtensionPolyfill {
     Object.keys(_chrome).forEach(function(key) {
         globalThis.chrome[key] = _chrome[key];
     });
-    
+
     // ===== browser.* alias =====
     // Our chrome.* API implementations already return Promises for async methods
     // (storage.get, sendMessage, tabs.create, etc.) and direct values for sync methods
@@ -1254,7 +1588,7 @@ object ChromeExtensionPolyfill {
     // IMPORTANT: Do NOT wrap chrome with a Proxy that Promise-wraps all functions.
     // A Proxy wrapper causes synchronous APIs like getURL() to return Promise objects
     // instead of strings. This breaks DOM attribute assignments like:
-    // linkEl.setAttribute('href', browser.runtime.getURL('style.css'))
+    //   linkEl.setAttribute('href', browser.runtime.getURL('style.css'))
     // which would set href="[object Promise]" instead of the actual URL.
     //
     // Extensions that bundle webextension-polyfill will create their own proper
@@ -1262,25 +1596,30 @@ object ChromeExtensionPolyfill {
     if (!globalThis.browser) {
         globalThis.browser = globalThis.chrome;
     }
-    
+
     // Ensure browser.runtime.id is set (critical for webextension-polyfill guard check)
     if (globalThis.browser && (!globalThis.browser.runtime || !globalThis.browser.runtime.id)) {
         if (!globalThis.browser.runtime) globalThis.browser.runtime = {};
         globalThis.browser.runtime.id = EXT_ID;
     }
-    
+
     // ===== Fire onInstalled event (once per extension per page) =====
     var installedKey = STORAGE_PREFIX + '__installed__';
-    var isFirstInstall = !localStorage.getItem(installedKey);
-    localStorage.setItem(installedKey, '1');
-    
+    var isFirstInstall = true;
+    try {
+        isFirstInstall = !localStorage.getItem(installedKey);
+        localStorage.setItem(installedKey, '1');
+    } catch (e) {
+        isFirstInstall = true;
+    }
+
     setTimeout(function() {
         onInstalledEvent._fire({
             reason: isFirstInstall ? 'install' : 'update',
             previousVersion: MANIFEST.version || '0.0.0'
         });
     }, 0);
-    
+
     // ===== Native Bridge: Message Delivery Functions =====
     if (IS_BACKGROUND) {
         // Background mode: receive messages from content script via native bridge
@@ -1290,7 +1629,7 @@ object ChromeExtensionPolyfill {
                 var msgId = data.msgId;
                 var message = data.message;
                 var responded = false;
-                
+
                 var sendResponse = function(response) {
                     if (responded) return;
                     responded = true;
@@ -1305,7 +1644,7 @@ object ChromeExtensionPolyfill {
                         console.error('[ChromePolyfill BG] sendResponse error:', e);
                     }
                 };
-                
+
                 var listeners = chrome.runtime.onMessage._listeners.slice();
                 for (var i = 0; i < listeners.length; i++) {
                     try {
@@ -1361,7 +1700,7 @@ object ChromeExtensionPolyfill {
                 console.error('[ChromePolyfill] __WTA_DELIVER_RESPONSE__ error:', e);
             }
         };
-        
+
         // Content mode: receive messages from background via tabs.sendMessage
         window.__WTA_DELIVER_TO_CONTENT__ = function(jsonStr) {
             try {
@@ -1369,20 +1708,20 @@ object ChromeExtensionPolyfill {
                 var msgId = data.msgId;
                 var message = data.message;
                 var responded = false;
-                
+
                 var sendResponse = function(response) {
                     if (responded) return;
                     responded = true;
                     try {
                         if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.postMessageToBackground === 'function') {
-                            WtaExtBridge.postMessageToBackground(EXT_ID, JSON.stringify({
+                            WtaExtBridge.postMessageToBackground(EXT_ID, EXT_TOKEN, JSON.stringify({
                                 msgId: msgId,
                                 response: response
                             }));
                         }
                     } catch(e) { console.warn('[ChromePolyfill] sendResponse to background error:', e); }
                 };
-                
+
                 var listeners = chrome.runtime.onMessage._listeners.slice();
                 for (var i = 0; i < listeners.length; i++) {
                     try {
@@ -1401,35 +1740,35 @@ object ChromeExtensionPolyfill {
             }
         };
     }
-    
+
     // ===== Phase H: Port Long-Lived Connections =====
     var _ports = {}; // portId -> Port object
-    
+
     // Override chrome.runtime.connect to create real Port objects
     _chrome.runtime.connect = function(extensionId, connectInfo) {
         if (typeof extensionId === 'object') { connectInfo = extensionId; extensionId = EXT_ID; }
         if (!extensionId) extensionId = EXT_ID;
         connectInfo = connectInfo || {};
         var name = connectInfo.name || '';
-        
+
         var portId = '';
         try {
             if (typeof WtaExtBridge !== 'undefined' && typeof WtaExtBridge.openPort === 'function') {
-                portId = WtaExtBridge.openPort(extensionId, name);
+                portId = WtaExtBridge.openPort(extensionId, EXT_TOKEN, name);
             }
         } catch(e) { console.warn('[ChromePolyfill] openPort error:', e); }
         if (!portId) portId = 'local_port_' + (++_msgCounter);
-        
+
         var port = _createPort(portId, name, IS_BACKGROUND ? 'toContent' : 'toBackground');
         _ports[portId] = port;
         return port;
     };
-    
+
     function _createPort(portId, name, direction) {
         var _onMessage = new ChromeEvent();
         var _onDisconnect = new ChromeEvent();
         var _disconnected = false;
-        
+
         var port = {
             name: name,
             sender: { id: EXT_ID },
@@ -1463,12 +1802,12 @@ object ChromeExtensionPolyfill {
         };
         return port;
     }
-    
+
     // Receive port messages from native bridge
     window.__WTA_PORT_MESSAGE__ = function(jsonStr) {
         try {
             var data = JSON.parse(jsonStr);
-            
+
             // New port connection (background receives)
             if (data.event === 'connect' && IS_BACKGROUND) {
                 var newPort = _createPort(data.portId, data.name || '', 'toContent');
@@ -1476,7 +1815,7 @@ object ChromeExtensionPolyfill {
                 chrome.runtime.onConnect._fire(newPort);
                 return;
             }
-            
+
             var portId = data.portId;
             var port = _ports[portId];
             if (port && data.message !== undefined) {
@@ -1486,7 +1825,7 @@ object ChromeExtensionPolyfill {
             console.error('[ChromePolyfill] __WTA_PORT_MESSAGE__ error:', e);
         }
     };
-    
+
     window.__WTA_PORT_DISCONNECT__ = function(jsonStr) {
         try {
             var portId = JSON.parse(jsonStr);
@@ -1497,7 +1836,7 @@ object ChromeExtensionPolyfill {
             }
         } catch(e) { console.warn('[ChromePolyfill] __WTA_PORT_DISCONNECT__ error:', e); }
     };
-    
+
     // ===== Phase I: Service Worker Environment Shim (Background mode) =====
     if (IS_BACKGROUND) {
         (function() {
@@ -1505,7 +1844,7 @@ object ChromeExtensionPolyfill {
             if (typeof self === 'undefined' || self !== window) {
                 try { Object.defineProperty(window, 'self', { value: window, writable: true, configurable: true }); } catch(e) { /* expected in some environments */ }
             }
-            
+
             // ExtendableEvent
             function ExtendableEvent(type) {
                 this.type = type;
@@ -1517,7 +1856,7 @@ object ChromeExtensionPolyfill {
             window.ExtendableEvent = ExtendableEvent;
             window.InstallEvent = ExtendableEvent;
             window.ActivateEvent = ExtendableEvent;
-            
+
             // FetchEvent stub
             function FetchEvent(type, init) {
                 ExtendableEvent.call(this, type);
@@ -1527,7 +1866,7 @@ object ChromeExtensionPolyfill {
             FetchEvent.prototype = Object.create(ExtendableEvent.prototype);
             FetchEvent.prototype.respondWith = function(response) { this._responded = true; };
             window.FetchEvent = FetchEvent;
-            
+
             // self.addEventListener shim for SW lifecycle events
             var _swListeners = { install: [], activate: [], fetch: [], message: [] };
             var _origAddEventListener = window.addEventListener;
@@ -1537,10 +1876,10 @@ object ChromeExtensionPolyfill {
                 }
                 return _origAddEventListener.apply(window, arguments);
             };
-            
+
             // self.skipWaiting
             window.skipWaiting = function() { return Promise.resolve(); };
-            
+
             // self.clients
             window.clients = {
                 matchAll: function(options) {
@@ -1568,7 +1907,7 @@ object ChromeExtensionPolyfill {
                     return Promise.resolve(null);
                 }
             };
-            
+
             // self.registration
             window.registration = {
                 scope: location.origin + '/',
@@ -1587,7 +1926,7 @@ object ChromeExtensionPolyfill {
                 unregister: function() { return Promise.resolve(true); },
                 onupdatefound: null
             };
-            
+
             // CacheStorage shim
             if (typeof caches === 'undefined') {
                 var _cacheStore = {};
@@ -1610,22 +1949,22 @@ object ChromeExtensionPolyfill {
                     match: function(req) { return Promise.resolve(undefined); }
                 };
             }
-            
+
             // Fire install + activate events shortly after script loads
             setTimeout(function() {
                 var installEvent = new ExtendableEvent('install');
                 _swListeners.install.forEach(function(fn) { try { fn(installEvent); } catch(e) { console.warn('[ChromePolyfill] SW install listener error:', e); } });
-                
+
                 setTimeout(function() {
                     var activateEvent = new ExtendableEvent('activate');
                     _swListeners.activate.forEach(function(fn) { try { fn(activateEvent); } catch(e) { console.warn('[ChromePolyfill] SW activate listener error:', e); } });
                 }, 10);
             }, 0);
-            
+
             console.log('[WebToApp ChromePolyfill] Service Worker shim initialized');
         })();
     }
-    
+
     // ===== Native Fetch Override (Background mode) =====
     // Override fetch() to use native HttpURLConnection, bypassing CORS entirely.
     // @JavascriptInterface methods block the calling JS thread, which is fine for background scripts.
@@ -1647,18 +1986,18 @@ object ChromeExtensionPolyfill {
                     }
                 } catch(e) { console.warn('[ChromePolyfill] fetch headers parse error:', e); }
                 var body = init.body ? String(init.body) : '';
-                
+
                 try {
                     var resultJson = WtaExtBridge.nativeFetch(url, method, JSON.stringify(headers), body);
                     var result = JSON.parse(resultJson);
-                    
+
                     var respHeaders = new Headers();
                     if (result.headers) {
                         Object.keys(result.headers).forEach(function(k) {
                             try { respHeaders.set(k, result.headers[k]); } catch(e) { /* ignore invalid header */ }
                         });
                     }
-                    
+
                     var response = new Response(result.body || '', {
                         status: result.status || 0,
                         statusText: result.statusText || '',
@@ -1677,7 +2016,7 @@ object ChromeExtensionPolyfill {
             console.log('[WebToApp ChromePolyfill] fetch() overridden with native bridge');
         })();
     }
-    
+
     console.log('[WebToApp ChromePolyfill] Initialized for extension: ' + EXT_ID + (IS_BACKGROUND ? ' (BACKGROUND)' : ' (CONTENT)'));
 })();
 """.trimIndent()

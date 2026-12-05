@@ -42,17 +42,16 @@ import androidx.compose.animation.core.Spring
  */
 @Composable
 fun Modifier.themedBackground(): Modifier {
-    val theme = LocalAppTheme.current
     val isDark = LocalIsDarkTheme.current
     val colorScheme = MaterialTheme.colorScheme
 
     val bgColor = colorScheme.background
-    val glowPrimary = theme.gradients.primary.firstOrNull() ?: colorScheme.primary
-    val glowAccent = theme.gradients.accent.firstOrNull() ?: colorScheme.secondary
+    val glowPrimary = colorScheme.primary
+    val glowAccent = colorScheme.secondary
 
     return this.drawBehind {
         drawRect(color = bgColor)
-        if (theme.effects.enableGlow) {
+        if (isDark) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -134,22 +133,15 @@ fun GradientButton(
 ) {
     val theme = LocalAppTheme.current
     val animSettings = LocalAnimationSettings.current
+    val isDark = LocalIsDarkTheme.current
+    val colorScheme = MaterialTheme.colorScheme
     val view = LocalView.current
     
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     
-    // iOS 26 spring
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && animSettings.enabled) {
-            when (theme.animationStyle) {
-                AnimationStyle.BOUNCY -> 0.93f
-                AnimationStyle.SNAPPY -> 0.96f
-                AnimationStyle.PLAYFUL -> 0.91f
-                AnimationStyle.DRAMATIC -> 0.94f
-                else -> 0.96f
-            }
-        } else 1f,
+        targetValue = if (isPressed && animSettings.enabled) 0.95f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -157,9 +149,8 @@ fun GradientButton(
         label = "buttonScale"
     )
     
-    // animation
     val glowAlpha by animateFloatAsState(
-        targetValue = if (isPressed && animSettings.enabled && theme.effects.enableGlow) 0.5f else 0.3f,
+        targetValue = if (isPressed && animSettings.enabled && isDark) 0.45f else 0.2f,
         animationSpec = tween(150),
         label = "glowAlpha"
     )
@@ -177,11 +168,11 @@ fun GradientButton(
                 scaleY = scale
             }
             .then(
-                if (animSettings.enabled && theme.effects.enableGlow) {
+                if (animSettings.enabled && isDark) {
                     Modifier.drawBehind {
                         drawCircle(
-                            color = theme.effects.glowColor.copy(alpha = glowAlpha),
-                            radius = size.maxDimension / 2 + theme.effects.glowRadius.toPx() * 0.5f,
+                            color = colorScheme.primary.copy(alpha = glowAlpha),
+                            radius = size.maxDimension / 2 + 6.dp.toPx(),
                             center = center
                         )
                     }
@@ -194,17 +185,19 @@ fun GradientButton(
         Box(
             modifier = Modifier
                 .background(
-                    brush = Brush.linearGradient(theme.gradients.primary),
+                    brush = Brush.linearGradient(listOf(colorScheme.primary, colorScheme.secondary)),
                     shape = RoundedCornerShape(theme.shapes.buttonRadius)
                 )
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            Row(
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-                content = content
-            )
+            CompositionLocalProvider(LocalContentColor provides colorScheme.onPrimary) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = content
+                )
+            }
         }
     }
 }
@@ -222,11 +215,12 @@ fun GlowingButton(
 ) {
     val theme = LocalAppTheme.current
     val animSettings = LocalAnimationSettings.current
+    val isDark = LocalIsDarkTheme.current
     
     val infiniteTransition = rememberInfiniteTransition(label = "glow")
     val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 0.6f,
+        initialValue = 0.25f,
+        targetValue = 0.5f,
         animationSpec = infiniteRepeatable(
             animation = tween(1500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
@@ -237,7 +231,7 @@ fun GlowingButton(
     PremiumButton(
         onClick = onClick,
         modifier = modifier.then(
-            if (animSettings.enabled && theme.effects.enableGlow) {
+            if (animSettings.enabled && isDark) {
                 Modifier.drawBehind {
                     drawCircle(
                         color = glowColor.copy(alpha = glowAlpha),
@@ -274,15 +268,11 @@ fun GlassmorphicCard(
     val theme = LocalAppTheme.current
     
     Surface(
-        modifier = modifier.liquidGlass(
-            cornerRadius = theme.shapes.cardRadius,
-            blurRadius = blurRadius,
-            tintAlpha = 0.08f,
-            borderAlpha = 0.18f,
-            shadowElevation = 6.dp
-        ),
+        modifier = modifier,
         shape = RoundedCornerShape(theme.shapes.cardRadius),
-        color = backgroundColor
+        color = backgroundColor,
+        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+        shadowElevation = if (blurRadius > 0.dp) 4.dp else 0.dp
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -302,7 +292,8 @@ fun GradientBorderCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val theme = LocalAppTheme.current
-    val colors = gradientColors ?: theme.gradients.accent
+    val colorScheme = MaterialTheme.colorScheme
+    val colors = gradientColors ?: listOf(colorScheme.primary, colorScheme.secondary)
     
     Box(
         modifier = modifier
@@ -375,10 +366,11 @@ fun FloatingCard(
                 shadowElevation = elevation.dp.toPx()
             }
             .then(
-                if (animSettings.enabled && theme.effects.enableGlow && isPressed) {
+                if (animSettings.enabled && LocalIsDarkTheme.current && isPressed) {
+                    val glowColor = MaterialTheme.colorScheme.primary
                     Modifier.drawBehind {
                         drawRoundRect(
-                            color = theme.effects.glowColor.copy(alpha = 0.12f),
+                            color = glowColor.copy(alpha = 0.12f),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(
                                 theme.shapes.cardRadius.toPx() + 4.dp.toPx()
                             ),
@@ -412,8 +404,11 @@ fun GradientBackground(
     colors: List<Color>? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val theme = LocalAppTheme.current
-    val backgroundColors = colors ?: theme.gradients.background
+    val colorScheme = MaterialTheme.colorScheme
+    val backgroundColors = colors ?: listOf(
+        colorScheme.background,
+        colorScheme.surfaceContainerLow
+    )
     
     Box(
         modifier = modifier
@@ -432,9 +427,12 @@ fun AnimatedGradientBackground(
     colors: List<Color>? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val theme = LocalAppTheme.current
     val animSettings = LocalAnimationSettings.current
-    val backgroundColors = colors ?: theme.gradients.background
+    val colorScheme = MaterialTheme.colorScheme
+    val backgroundColors = colors ?: listOf(
+        colorScheme.background,
+        colorScheme.surfaceContainerLow
+    )
     
     val infiniteTransition = rememberInfiniteTransition(label = "gradientBg")
     val offset by infiniteTransition.animateFloat(
@@ -479,8 +477,9 @@ fun ThemedLoadingIndicator(
     modifier: Modifier = Modifier,
     size: Dp = 48.dp
 ) {
-    val theme = LocalAppTheme.current
     val animSettings = LocalAnimationSettings.current
+    val isDark = LocalIsDarkTheme.current
+    val glowColor = MaterialTheme.colorScheme.primary
     
     val infiniteTransition = rememberInfiniteTransition(label = "loading")
     val rotation by infiniteTransition.animateFloat(
@@ -488,7 +487,7 @@ fun ThemedLoadingIndicator(
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
             animation = tween(
-                durationMillis = (1000 * animSettings.speedMultiplier).toInt(),
+                durationMillis = 1000,
                 easing = LinearEasing
             ),
             repeatMode = RepeatMode.Restart
@@ -500,8 +499,7 @@ fun ThemedLoadingIndicator(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
-        // Note
-        if (theme.effects.enableGlow && animSettings.enabled) {
+        if (isDark && animSettings.enabled) {
             Box(
                 modifier = Modifier
                     .size(size + 16.dp)
@@ -510,9 +508,9 @@ fun ThemedLoadingIndicator(
                         drawCircle(
                             brush = Brush.sweepGradient(
                                 listOf(
-                                    theme.effects.glowColor.copy(alpha = 0f),
-                                    theme.effects.glowColor.copy(alpha = 0.5f),
-                                    theme.effects.glowColor.copy(alpha = 0f)
+                                    glowColor.copy(alpha = 0f),
+                                    glowColor.copy(alpha = 0.5f),
+                                    glowColor.copy(alpha = 0f)
                                 )
                             ),
                             radius = this.size.minDimension / 2
@@ -554,7 +552,7 @@ fun PulsingDotIndicator(
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
                     animation = tween(
-                        durationMillis = (600 * animSettings.speedMultiplier).toInt(),
+                        durationMillis = 600,
                         delayMillis = index * 150,
                         easing = FastOutSlowInEasing
                     ),
@@ -585,11 +583,11 @@ fun GradientDivider(
     colors: List<Color>? = null,
     thickness: Dp = 1.dp
 ) {
-    val theme = LocalAppTheme.current
+    val colorScheme = MaterialTheme.colorScheme
     val dividerColors = colors ?: listOf(
         Color.Transparent,
-        theme.gradients.accent.first(),
-        theme.gradients.accent.last(),
+        colorScheme.primary.copy(alpha = 0.5f),
+        colorScheme.secondary.copy(alpha = 0.5f),
         Color.Transparent
     )
     
@@ -613,7 +611,7 @@ fun GlowingBadge(
     backgroundColor: Color = MaterialTheme.colorScheme.primary,
     contentColor: Color = MaterialTheme.colorScheme.onPrimary
 ) {
-    val theme = LocalAppTheme.current
+    val isDark = LocalIsDarkTheme.current
     val animSettings = LocalAnimationSettings.current
     
     val infiniteTransition = rememberInfiniteTransition(label = "badge")
@@ -629,7 +627,7 @@ fun GlowingBadge(
     
     Surface(
         modifier = modifier.then(
-            if (animSettings.enabled && theme.effects.enableGlow) {
+            if (animSettings.enabled && isDark) {
                 Modifier.drawBehind {
                     drawCircle(
                         color = backgroundColor.copy(alpha = glowAlpha),

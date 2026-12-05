@@ -1,392 +1,615 @@
 package com.webtoapp.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.animation.AnimatedVisibility
-import com.webtoapp.ui.components.PremiumButton
-import com.webtoapp.ui.components.PremiumOutlinedButton
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.OpenInBrowser
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SettingsEthernet
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.SyncDisabled
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.webtoapp.core.i18n.AppStringsProvider
-import com.webtoapp.ui.theme.AppColors
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.theme.ifDescriptionsShown
 import com.webtoapp.core.port.PortManager
 import com.webtoapp.core.port.ProcessPortScanner
 import com.webtoapp.core.port.ProcessPortScanner.RunningService
 import com.webtoapp.core.port.ProcessPortScanner.ServiceType
+import com.webtoapp.core.port.WtaAppPortDiscovery
+import com.webtoapp.core.port.WtaAppPortDiscovery.RemoteAllocation
+import com.webtoapp.core.port.WtaAppPortDiscovery.WtaAppPortReport
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaButton
+import com.webtoapp.ui.design.WtaButtonSize
+import com.webtoapp.ui.design.WtaButtonVariant
+import com.webtoapp.ui.design.WtaCard
+import com.webtoapp.ui.design.WtaCardTone
+import com.webtoapp.ui.design.WtaChip
+import com.webtoapp.ui.design.WtaColors
+import com.webtoapp.ui.design.WtaExpandIn
+import com.webtoapp.ui.design.WtaFullEmptyState
+import com.webtoapp.ui.design.WtaLoadingIndicator
+import com.webtoapp.ui.design.WtaScreen
+import com.webtoapp.ui.design.WtaShrinkOut
+import com.webtoapp.ui.design.WtaTab
+import com.webtoapp.ui.design.WtaTabRow
+import com.webtoapp.ui.design.WtaTextField
 import com.webtoapp.util.openUrl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.webtoapp.ui.components.ThemedBackgroundBox
-import com.webtoapp.ui.components.EnhancedElevatedCard
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 
-/**
- * management
- * 
- * Note
- * anddisplay runin( , run)
- * support /
- * support open
- * Note
- * optional refresh( 5s)
- * with
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PortManagerScreen(
-    onBack: () -> Unit
-) {
+fun PortManagerScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    
+
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
     var isScanning by remember { mutableStateOf(false) }
     var services by remember { mutableStateOf<List<RunningService>>(emptyList()) }
     var showKillAllDialog by remember { mutableStateOf(false) }
     var showKillDialog by remember { mutableStateOf<RunningService?>(null) }
-    var autoRefresh by remember { mutableStateOf(false) }
-    var showRangeStats by remember { mutableStateOf(false) }
-    
-    // Note
+    var autoRefresh by rememberSaveable { mutableStateOf(false) }
+    var showRangeStats by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var typeFilter by rememberSaveable { mutableStateOf("ALL") }
+
+    var isScanningWtaApps by remember { mutableStateOf(false) }
+    var wtaReports by remember { mutableStateOf<List<WtaAppPortReport>>(emptyList()) }
+    var scanErrorThrowable by remember { mutableStateOf<Throwable?>(null) }
+
+    val nowMs by produceState(initialValue = System.currentTimeMillis()) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+
     suspend fun doScan() {
         isScanning = true
         services = ProcessPortScanner.scanAllPorts(context)
         isScanning = false
     }
-    
-    // Note
+
+    suspend fun doScanWtaApps() {
+        isScanningWtaApps = true
+        try {
+            wtaReports = WtaAppPortDiscovery.queryAllApps(context)
+            scanErrorThrowable = null
+        } catch (e: Exception) {
+            scanErrorThrowable = e
+            snackbarHostState.showSnackbar("${Strings.portManagerScanFailed}: ${e.message ?: ""}")
+        } finally {
+            isScanningWtaApps = false
+        }
+    }
+
     LaunchedEffect(Unit) { doScan() }
-    
-    // refresh
-    LaunchedEffect(autoRefresh) {
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 1 && wtaReports.isEmpty() && !isScanningWtaApps) {
+            doScanWtaApps()
+        }
+    }
+
+    LaunchedEffect(autoRefresh, selectedTab) {
         if (autoRefresh) {
             while (true) {
                 delay(5000)
-                doScan()
+                if (selectedTab == 0) doScan() else doScanWtaApps()
             }
         }
     }
-    
-    // refresh
+
     fun refresh() {
-        scope.launch { doScan() }
+        scope.launch {
+            if (selectedTab == 0) doScan() else doScanWtaApps()
+        }
     }
-    
-    // Note
+
     fun killService(service: RunningService) {
         scope.launch {
             val success = ProcessPortScanner.killProcess(service.port)
-            if (success) {
-                snackbarHostState.showSnackbar(
-                    AppStringsProvider.current().portManagerServiceKilled.format(service.port)
-                )
-            } else {
-                snackbarHostState.showSnackbar(AppStringsProvider.current().portManagerKillFailed)
-            }
+            snackbarHostState.showSnackbar(
+                if (success) Strings.portManagerServiceKilled.format(service.port)
+                else Strings.portManagerKillFailed
+            )
             delay(300)
             doScan()
         }
     }
-    
-    // Note
+
     fun killAllServices() {
         scope.launch {
-            val count = ProcessPortScanner.killAllProcesses(context)
-            snackbarHostState.showSnackbar(AppStringsProvider.current().portManagerAllKilled.format(count))
+            val (count, _) = ProcessPortScanner.killAllProcesses(context)
+            snackbarHostState.showSnackbar(Strings.portManagerAllKilled.format(count))
             delay(300)
             doScan()
         }
     }
-    
-    // open
+
+    fun releaseRemote(report: WtaAppPortReport, alloc: RemoteAllocation) {
+        scope.launch {
+            val ok = WtaAppPortDiscovery.releaseRemotePort(context, report.app.packageName, alloc.port)
+            if (ok) {
+                snackbarHostState.showSnackbar(
+                    Strings.portManagerReleaseRemoteSuccess.format(report.app.displayName, alloc.port)
+                )
+                delay(300)
+                doScanWtaApps()
+            } else {
+                snackbarHostState.showSnackbar(Strings.portManagerReleaseRemoteFailed)
+            }
+        }
+    }
+
     fun openInBrowser(url: String) {
         try {
             context.openUrl(url)
         } catch (_: Exception) {
-            scope.launch { snackbarHostState.showSnackbar(AppStringsProvider.current().portManagerKillFailed) }
+            scope.launch { snackbarHostState.showSnackbar(Strings.portManagerKillFailed) }
         }
     }
-    
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text(AppStringsProvider.current().portManagerTitle) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, AppStringsProvider.current().back)
-                    }
-                },
-                actions = {
-                    // refresh
-                    IconButton(onClick = { autoRefresh = !autoRefresh }) {
-                        Icon(
-                            if (autoRefresh) Icons.Default.SyncDisabled else Icons.Default.Sync,
-                            AppStringsProvider.current().portManagerAutoRefresh,
-                            tint = if (autoRefresh) MaterialTheme.colorScheme.primary
-                                   else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    // refreshbutton
-                    IconButton(
-                        onClick = { refresh() },
-                        enabled = !isScanning
-                    ) {
-                        if (isScanning) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(Icons.Default.Refresh, AppStringsProvider.current().portManagerAutoRefresh)
-                        }
-                    }
-                    // button
-                    if (services.isNotEmpty()) {
-                        IconButton(onClick = { showKillAllDialog = true }) {
-                            Icon(
-                                Icons.Default.DeleteSweep,
-                                AppStringsProvider.current().portManagerKillAll,
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
+
+    fun copyPort(port: Int) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("port", port.toString()))
+        scope.launch { snackbarHostState.showSnackbar(Strings.portManagerPortCopied) }
+    }
+
+    val filteredServices = remember(services, query, typeFilter) {
+        val q = query.trim()
+        services.filter { service ->
+            val typeOk = typeFilter == "ALL" || service.type.name == typeFilter
+            val queryOk = q.isEmpty() ||
+                service.port.toString().contains(q) ||
+                service.owner.contains(q, ignoreCase = true) ||
+                service.type.label.contains(q, ignoreCase = true) ||
+                service.url.contains(q, ignoreCase = true) ||
+                service.processName.contains(q, ignoreCase = true)
+            typeOk && queryOk
+        }
+    }
+
+    val filteredReports = remember(wtaReports, query) {
+        val q = query.trim()
+        if (q.isEmpty()) wtaReports
+        else wtaReports.filter { report ->
+            report.app.displayName.contains(q, ignoreCase = true) ||
+                report.app.packageName.contains(q, ignoreCase = true) ||
+                report.allocations.any {
+                    it.port.toString().contains(q) ||
+                        it.owner.contains(q, ignoreCase = true) ||
+                        it.range.contains(q, ignoreCase = true)
                 }
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { padding ->
-        ThemedBackgroundBox(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-        Column(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            // card
-            PortStatsCard(
-                services = services,
-                showRangeStats = showRangeStats,
-                onToggleRangeStats = { showRangeStats = !showRangeStats }
-            )
-            
-            // list
-            if (services.isEmpty() && !isScanning) {
-                EmptyState()
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(services, key = { it.port }) { service ->
-                        ServiceCard(
-                            service = service,
-                            onKill = { showKillDialog = service },
-                            onOpen = { openInBrowser(service.url) }
-                        )
-                    }
+        }
+    }
+
+    WtaScreen(
+        title = Strings.portManagerTitle,
+        subtitle = Strings.portManagerSubtitle.ifDescriptionsShown(),
+        onBack = onBack,
+        snackbarHostState = snackbarHostState,
+        actions = {
+            IconButton(onClick = { autoRefresh = !autoRefresh }) {
+                Icon(
+                    if (autoRefresh) Icons.Outlined.SyncDisabled else Icons.Outlined.Sync,
+                    contentDescription = Strings.portManagerAutoRefresh,
+                    tint = if (autoRefresh) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(
+                onClick = { refresh() },
+                enabled = !isScanning && !isScanningWtaApps
+            ) {
+                if (isScanning || isScanningWtaApps) {
+                    WtaLoadingIndicator(size = 20.dp)
+                } else {
+                    Icon(Icons.Outlined.Refresh, contentDescription = Strings.refresh)
+                }
+            }
+            if (selectedTab == 0 && services.isNotEmpty()) {
+                IconButton(onClick = { showKillAllDialog = true }) {
+                    Icon(
+                        Icons.Outlined.DeleteSweep,
+                        contentDescription = Strings.portManagerKillAll,
+                        tint = MaterialTheme.colorScheme.error
+                    )
                 }
             }
         }
-    }
-    
-    // dialog
-    if (showKillAllDialog) {
-        AlertDialog(
-            onDismissRequest = { showKillAllDialog = false },
-            icon = { Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text(AppStringsProvider.current().portManagerKillAll) },
-            text = { Text(AppStringsProvider.current().portManagerKillAllConfirm) },
-            confirmButton = {
-                PremiumButton(
-                    onClick = {
-                        showKillAllDialog = false
-                        killAllServices()
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
+    ) { _ ->
+        Column(modifier = Modifier.fillMaxSize()) {
+            WtaTabRow(
+                tabs = listOf(
+                    WtaTab(label = Strings.portManagerTabThisApp, count = services.size),
+                    WtaTab(
+                        label = Strings.portManagerTabAllApps,
+                        count = wtaReports.sumOf { it.allocations.size }.takeIf { it > 0 }
                     )
-                ) {
-                    Text(AppStringsProvider.current().portManagerKillAll)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showKillAllDialog = false }) {
-                    Text(AppStringsProvider.current().btnCancel)
+                ),
+                selectedIndex = selectedTab,
+                onTabSelected = { selectedTab = it },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+
+            WtaTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                placeholder = Strings.portManagerSearchHint,
+                leadingIcon = Icons.Outlined.Search,
+                singleLine = true,
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Outlined.Clear, contentDescription = Strings.clear)
+                        }
+                    }
+                } else null
+            )
+
+            when (selectedTab) {
+                0 -> ThisAppTabContent(
+                    services = filteredServices,
+                    allServices = services,
+                    isScanning = isScanning,
+                    showRangeStats = showRangeStats,
+                    onToggleRangeStats = { showRangeStats = !showRangeStats },
+                    typeFilter = typeFilter,
+                    onTypeFilterChange = { typeFilter = it },
+                    hasActiveQuery = query.isNotBlank() || typeFilter != "ALL",
+                    nowMs = nowMs,
+                    onKillRequest = { showKillDialog = it },
+                    onOpenInBrowser = ::openInBrowser,
+                    onCopyPort = ::copyPort
+                )
+                1 -> AllAppsTabContent(
+                    reports = filteredReports,
+                    isScanning = isScanningWtaApps,
+                    hasActiveQuery = query.isNotBlank(),
+                    nowMs = nowMs,
+                    onReleaseRequest = ::releaseRemote
+                )
+            }
+        }
+    }
+
+    scanErrorThrowable?.let { err ->
+        WtaAlertDialog(
+            onDismissRequest = { scanErrorThrowable = null },
+            title = Strings.portManagerScanFailed,
+            text = err.message ?: Strings.portManagerScanFailed,
+            confirmButton = {
+                TextButton(onClick = { scanErrorThrowable = null }) {
+                    Text(Strings.close)
                 }
             }
         )
     }
-    
-    // dialog
+
+    if (showKillAllDialog) {
+        WtaAlertDialog(
+            onDismissRequest = { showKillAllDialog = false },
+            icon = Icons.Outlined.Warning,
+            iconTint = MaterialTheme.colorScheme.error,
+            title = Strings.portManagerKillAll,
+            text = Strings.portManagerKillAllConfirm,
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showKillAllDialog = false
+                        killAllServices()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text(Strings.portManagerKillAll)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showKillAllDialog = false }) {
+                    Text(Strings.btnCancel)
+                }
+            }
+        )
+    }
+
     showKillDialog?.let { service ->
-        AlertDialog(
+        WtaAlertDialog(
             onDismissRequest = { showKillDialog = null },
-            icon = { Icon(Icons.Default.Stop, null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text(AppStringsProvider.current().portManagerKillService) },
-            text = { 
+            icon = Icons.Outlined.Stop,
+            iconTint = MaterialTheme.colorScheme.error,
+            title = Strings.portManagerKillService,
+            content = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    Text(AppStringsProvider.current().portManagerKillConfirmSingle)
+                    Text(Strings.portManagerKillConfirmSingle)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "${AppStringsProvider.current().portManagerPort}: ${service.port}",
+                        "${Strings.portManagerPort}: ${service.port}",
                         style = MaterialTheme.typography.bodyMedium,
                         fontFamily = FontFamily.Monospace
                     )
                     Text(
-                        "${AppStringsProvider.current().portManagerType}: ${service.type.label}",
+                        "${Strings.portManagerType}: ${service.type.label}",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Text(
-                        "${AppStringsProvider.current().portManagerProject}: ${service.owner}",
+                        "${Strings.portManagerProject}: ${service.owner}",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     if (service.allocatedAt > 0) {
                         Text(
-                            "${AppStringsProvider.current().portManagerUptime}: ${PortManager.formatDuration(System.currentTimeMillis() - service.allocatedAt)}",
+                            "${Strings.portManagerUptime}: ${PortManager.formatDuration(System.currentTimeMillis() - service.allocatedAt)}",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
                 }
             },
             confirmButton = {
-                PremiumButton(
+                TextButton(
                     onClick = {
                         val s = service
                         showKillDialog = null
                         killService(s)
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text(AppStringsProvider.current().portManagerKill)
+                    Text(Strings.portManagerKill)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showKillDialog = null }) {
-                    Text(AppStringsProvider.current().btnCancel)
+                    Text(Strings.btnCancel)
                 }
             }
         )
     }
-        }
 }
 
-/**
- * card( expand panel)
- */
+@Composable
+private fun ThisAppTabContent(
+    services: List<RunningService>,
+    allServices: List<RunningService>,
+    isScanning: Boolean,
+    showRangeStats: Boolean,
+    onToggleRangeStats: () -> Unit,
+    typeFilter: String,
+    onTypeFilterChange: (String) -> Unit,
+    hasActiveQuery: Boolean,
+    nowMs: Long,
+    onKillRequest: (RunningService) -> Unit,
+    onOpenInBrowser: (String) -> Unit,
+    onCopyPort: (Int) -> Unit
+) {
+    val typesPresent = remember(allServices) {
+        allServices.map { it.type }.distinct().sortedBy { it.name }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            PortStatsCard(
+                services = allServices,
+                showRangeStats = showRangeStats,
+                onToggleRangeStats = onToggleRangeStats
+            )
+        }
+
+        if (typesPresent.size > 1) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    WtaChip(
+                        selected = typeFilter == "ALL",
+                        onClick = { onTypeFilterChange("ALL") },
+                        label = Strings.portManagerFilterAll,
+                        showSelectedCheck = false
+                    )
+                    typesPresent.forEach { type ->
+                        val count = allServices.count { it.type == type }
+                        WtaChip(
+                            selected = typeFilter == type.name,
+                            onClick = {
+                                onTypeFilterChange(
+                                    if (typeFilter == type.name) "ALL" else type.name
+                                )
+                            },
+                            label = "${type.label} ($count)",
+                            showSelectedCheck = false
+                        )
+                    }
+                }
+            }
+        }
+
+        if (services.isEmpty() && !isScanning) {
+            item {
+                WtaFullEmptyState(
+                    title = if (hasActiveQuery) Strings.portManagerNoMatch else Strings.portManagerNoServices,
+                    message = if (hasActiveQuery) null else Strings.portManagerAllReleased,
+                    icon = if (hasActiveQuery) Icons.Outlined.Search else Icons.Outlined.CheckCircle,
+                    fillMaxSize = false
+                )
+            }
+        } else {
+            items(services, key = { it.port }) { service ->
+                ServiceCard(
+                    service = service,
+                    nowMs = nowMs,
+                    onKill = { onKillRequest(service) },
+                    onOpen = { onOpenInBrowser(service.url) },
+                    onCopy = { onCopyPort(service.port) }
+                )
+            }
+        }
+
+        item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
 @Composable
 private fun PortStatsCard(
     services: List<RunningService>,
     showRangeStats: Boolean,
     onToggleRangeStats: () -> Unit
 ) {
-    EnhancedElevatedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
+    val responding = services.count { it.isResponding }
+    WtaCard(tone = WtaCardTone.Highlighted) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    AppStringsProvider.current().portManagerRunningServices,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        Strings.portManagerRunningServices,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (services.isNotEmpty()) {
+                        Text(
+                            String.format(Strings.portManagerRespondingCount, responding),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "${services.size}",
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (services.isNotEmpty()) 
-                            MaterialTheme.colorScheme.primary 
-                        else 
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (services.isNotEmpty()) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
-                    // expand
-                    IconButton(
-                        onClick = onToggleRangeStats,
-                        modifier = Modifier.size(28.dp)
-                    ) {
+                    IconButton(onClick = onToggleRangeStats, modifier = Modifier.size(32.dp)) {
                         Icon(
-                            Icons.Default.BarChart,
-                            AppStringsProvider.current().portManagerPortRanges,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            Icons.Outlined.BarChart,
+                            contentDescription = Strings.portManagerPortRanges,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
-            
+
             if (services.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(12.dp))
-                
-                // type
-                val grouped = services.groupBy { it.type }
+                Spacer(Modifier.height(12.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    grouped.forEach { (type, list) ->
+                    services.groupBy { it.type }.forEach { (type, list) ->
                         ServiceTypeChip(type = type, count = list.size)
                     }
                 }
             }
-            
-            // Note
-            AnimatedVisibility(visible = showRangeStats) {
+
+            AnimatedVisibility(
+                visible = showRangeStats,
+                enter = WtaExpandIn,
+                exit = WtaShrinkOut
+            ) {
                 Column(modifier = Modifier.padding(top = 12.dp)) {
                     HorizontalDivider()
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        AppStringsProvider.current().portManagerPortRanges,
+                        Strings.portManagerPortRanges,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    
+                    Spacer(Modifier.height(6.dp))
                     val rangeStats = remember(services) { PortManager.getRangeStats() }
+                    val semantic = WtaColors.semantic
                     rangeStats.forEach { stat ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 2.dp),
+                                .padding(vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -394,20 +617,21 @@ private fun PortStatsCard(
                                 stat.range.name,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.width(76.dp)
+                                modifier = Modifier.width(80.dp)
                             )
                             LinearProgressIndicator(
                                 progress = { stat.usagePercent },
                                 modifier = Modifier
-                                    .weight(weight = 1f, fill = true)
+                                    .weight(1f)
                                     .height(6.dp)
                                     .clip(RoundedCornerShape(3.dp)),
                                 color = when {
-                                    stat.usagePercent > 0.8f -> MaterialTheme.colorScheme.error
-                                    stat.usagePercent > 0.5f -> AppColors.Warning
+                                    stat.usagePercent > 0.8f -> semantic.error
+                                    stat.usagePercent > 0.5f -> semantic.warning
                                     else -> MaterialTheme.colorScheme.primary
                                 },
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize
                             )
                             Text(
                                 "${stat.allocated}/${stat.total}",
@@ -424,17 +648,15 @@ private fun PortStatsCard(
     }
 }
 
-/**
- * typelabel
- */
 @Composable
 private fun ServiceTypeChip(type: ServiceType, count: Int) {
+    val color = Color(type.color)
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(type.color).copy(alpha = 0.2f)
+        color = color.copy(alpha = 0.16f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -442,237 +664,161 @@ private fun ServiceTypeChip(type: ServiceType, count: Int) {
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(Color(type.color))
+                    .background(color)
             )
             Text(
                 "${type.label}: $count",
                 style = MaterialTheme.typography.labelMedium,
-                color = Color(type.color)
+                color = color
             )
         }
     }
 }
 
-/**
- * card
- */
 @Composable
 private fun ServiceCard(
     service: RunningService,
+    nowMs: Long,
     onKill: () -> Unit,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    onCopy: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    // updaterun
-    var uptimeText by remember { mutableStateOf("") }
-    LaunchedEffect(service.allocatedAt) {
-        if (service.allocatedAt > 0) {
-            while (true) {
-                uptimeText = PortManager.formatDuration(System.currentTimeMillis() - service.allocatedAt)
-                delay(1000)
-            }
-        }
+    var expanded by rememberSaveable(service.port) { mutableStateOf(false) }
+    val uptimeText = remember(nowMs, service.allocatedAt) {
+        if (service.allocatedAt > 0) PortManager.formatDuration(nowMs - service.allocatedAt) else ""
     }
-    
-    EnhancedElevatedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { expanded = !expanded },
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
+    val semantic = WtaColors.semantic
+    val statusColor = if (service.isResponding) semantic.success else semantic.warning
+
+    WtaCard(tone = WtaCardTone.Surface) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // left: typeindicator +
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(weight = 1f, fill = true)
-                ) {
-                    // typecolorindicator
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(service.type.color).copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
-                    ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(Color(service.type.color))
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            service.type.label.take(2),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(service.type.color)
+                            "${Strings.portManagerPort} ${service.port}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace
                         )
-                    }
-                    
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(service.type.color).copy(alpha = 0.14f)
                         ) {
                             Text(
-                                "${AppStringsProvider.current().portManagerPort} ${service.port}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
+                                service.type.label,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(service.type.color)
                             )
-                            // label
-                            if (service.responseTimeMs >= 0) {
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = when {
-                                        service.responseTimeMs < 100 -> AppColors.Success.copy(alpha = 0.15f)
-                                        service.responseTimeMs < 500 -> AppColors.Warning.copy(alpha = 0.15f)
-                                        else -> MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
-                                    }
-                                ) {
-                                    Text(
-                                        "${service.responseTimeMs}ms",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                        color = when {
-                                            service.responseTimeMs < 100 -> AppColors.Success
-                                            service.responseTimeMs < 500 -> AppColors.Warning
-                                            else -> MaterialTheme.colorScheme.error
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                service.owner,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(weight = 1f, fill = false)
-                            )
-                            if (uptimeText.isNotEmpty()) {
-                                Text(
-                                    "• $uptimeText",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
                         }
                     }
+                    Text(
+                        buildString {
+                            append(service.owner)
+                            if (uptimeText.isNotEmpty()) append(" · $uptimeText")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                
-                // right: stateindicator
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = statusColor.copy(alpha = 0.12f)
                 ) {
-                    // state
-                    val statusColor by animateColorAsState(
-                        if (service.isResponding) AppColors.Success else AppColors.Warning,
-                        label = "statusColor"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(statusColor)
-                    )
-                    
-                    // expand/ icon
-                    val rotation by animateFloatAsState(
-                        if (expanded) 180f else 0f,
-                        label = "rotation"
-                    )
-                    Icon(
-                        Icons.Default.ExpandMore,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(24.dp)
-                            .graphicsLayer { rotationZ = rotation },
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    Text(
+                        text = if (service.isResponding) Strings.portManagerResponding else Strings.portManagerNotResponding,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = statusColor,
+                        maxLines = 1
                     )
                 }
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            
-            // expand
-            AnimatedVisibility(visible = expanded) {
-                Column(
-                    modifier = Modifier.padding(top = 12.dp)
-                ) {
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = WtaExpandIn,
+                exit = WtaShrinkOut
+            ) {
+                Column(modifier = Modifier.padding(top = 12.dp)) {
                     HorizontalDivider()
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    // Note
+                    Spacer(Modifier.height(10.dp))
                     DetailRow("URL", service.url)
-                    DetailRow("PID", if (service.pid > 0) service.pid.toString() else AppStringsProvider.current().portManagerUnknown)
-                    DetailRow(AppStringsProvider.current().portManagerProcess, service.processName.ifEmpty { AppStringsProvider.current().portManagerUnknown })
-                    DetailRow(AppStringsProvider.current().portManagerStatus, if (service.isResponding) AppStringsProvider.current().portManagerResponding else AppStringsProvider.current().portManagerNotResponding)
+                    DetailRow("PID", if (service.pid > 0) service.pid.toString() else Strings.portManagerUnknown)
+                    DetailRow(
+                        Strings.portManagerProcess,
+                        service.processName.ifEmpty { Strings.portManagerUnknown }
+                    )
+                    DetailRow(
+                        Strings.portManagerStatus,
+                        if (service.isResponding) Strings.portManagerResponding else Strings.portManagerNotResponding
+                    )
                     if (service.responseTimeMs >= 0) {
-                        DetailRow(AppStringsProvider.current().portManagerLatency, "${service.responseTimeMs}ms")
+                        DetailRow(Strings.portManagerLatency, "${service.responseTimeMs}ms")
                     }
                     if (uptimeText.isNotEmpty()) {
-                        DetailRow(AppStringsProvider.current().portManagerUptime, uptimeText)
+                        DetailRow(Strings.portManagerUptime, uptimeText)
                     }
-                    
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    // button
+                    Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // openbutton
-                        PremiumOutlinedButton(
+                        WtaButton(
                             onClick = onOpen,
-                            modifier = Modifier.weight(weight = 1f, fill = true),
-                            enabled = service.isResponding
-                        ) {
-                            Icon(
-                                Icons.Default.OpenInBrowser,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(AppStringsProvider.current().portManagerOpen)
-                        }
-                        
-                        // button
-                        PremiumButton(
-                            onClick = onKill,
-                            modifier = Modifier.weight(weight = 1f, fill = true),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error
-                            )
-                        ) {
-                            Icon(
-                                Icons.Default.Stop,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(AppStringsProvider.current().portManagerKill)
-                        }
+                            text = Strings.portManagerOpen,
+                            variant = WtaButtonVariant.Outlined,
+                            size = WtaButtonSize.Small,
+                            enabled = service.isResponding,
+                            leadingIcon = Icons.Outlined.OpenInBrowser,
+                            modifier = Modifier.weight(1f)
+                        )
+                        WtaButton(
+                            onClick = onCopy,
+                            text = Strings.portManagerCopyPort,
+                            variant = WtaButtonVariant.Tonal,
+                            size = WtaButtonSize.Small,
+                            leadingIcon = Icons.Outlined.ContentCopy,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
+                    Spacer(Modifier.height(8.dp))
+                    WtaButton(
+                        onClick = onKill,
+                        text = Strings.portManagerKill,
+                        variant = WtaButtonVariant.Destructive,
+                        size = WtaButtonSize.Small,
+                        leadingIcon = Icons.Outlined.Stop,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
     }
 }
 
-/**
- * Note
- */
 @Composable
 private fun DetailRow(label: String, value: String) {
     Row(
@@ -689,45 +835,231 @@ private fun DetailRow(label: String, value: String) {
         Text(
             value,
             style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 12.dp)
         )
     }
 }
 
-/**
- * state
- */
 @Composable
-private fun EmptyState() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Icon(
-                Icons.Default.CheckCircle,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+private fun AllAppsTabContent(
+    reports: List<WtaAppPortReport>,
+    isScanning: Boolean,
+    hasActiveQuery: Boolean,
+    nowMs: Long,
+    onReleaseRequest: (WtaAppPortReport, RemoteAllocation) -> Unit
+) {
+    when {
+        reports.isEmpty() && isScanning -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                WtaLoadingIndicator()
+            }
+        }
+        reports.isEmpty() -> {
+            WtaFullEmptyState(
+                title = if (hasActiveQuery) Strings.portManagerNoMatch else Strings.portManagerNoWtaApps,
+                message = if (hasActiveQuery) null else Strings.portManagerNoWtaAppsHint,
+                icon = if (hasActiveQuery) Icons.Outlined.Search else Icons.Outlined.Apps
             )
-            Text(
-                AppStringsProvider.current().portManagerNoServices,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                AppStringsProvider.current().portManagerAllReleased,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
+        }
+        else -> {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(reports, key = { it.app.packageName }) { report ->
+                    WtaAppPortReportCard(
+                        report = report,
+                        nowMs = nowMs,
+                        onRelease = { alloc -> onReleaseRequest(report, alloc) }
+                    )
+                }
+                item { Spacer(Modifier.height(24.dp)) }
+            }
         }
     }
 }
 
+@Composable
+private fun WtaAppPortReportCard(
+    report: WtaAppPortReport,
+    nowMs: Long,
+    onRelease: (RemoteAllocation) -> Unit
+) {
+    var expanded by rememberSaveable(report.app.packageName) {
+        mutableStateOf(report.allocations.isNotEmpty())
+    }
+    val semantic = WtaColors.semantic
+    val statusText = when {
+        !report.responded -> Strings.portManagerWtaAppOffline
+        report.allocations.isEmpty() -> Strings.portManagerWtaAppNoPorts
+        else -> Strings.portManagerWtaAppPortsCount.format(report.allocations.size)
+    }
+    val statusColor = when {
+        !report.responded -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        report.allocations.isEmpty() -> semantic.success
+        else -> MaterialTheme.colorScheme.primary
+    }
 
+    val context = LocalContext.current
+    val appIcon = remember(report.app.packageName) {
+        runCatching {
+            context.packageManager.getApplicationIcon(report.app.packageName)
+                .toBitmap(96, 96)
+                .asImageBitmap()
+        }.getOrNull()
+    }
 
+    WtaCard(tone = WtaCardTone.Surface) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (appIcon != null) {
+                    Image(
+                        bitmap = appIcon,
+                        contentDescription = report.app.displayName,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                    )
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.Apps,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        report.app.displayName,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        report.app.packageName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = statusColor.copy(alpha = 0.12f)
+                ) {
+                    Text(
+                        statusText,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = statusColor,
+                        maxLines = 2
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = expanded && report.allocations.isNotEmpty(),
+                enter = WtaExpandIn,
+                exit = WtaShrinkOut
+            ) {
+                Column(
+                    modifier = Modifier.padding(top = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HorizontalDivider()
+                    report.allocations.forEach { alloc ->
+                        RemoteAllocationRow(
+                            allocation = alloc,
+                            nowMs = nowMs,
+                            onRelease = { onRelease(alloc) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemoteAllocationRow(
+    allocation: RemoteAllocation,
+    nowMs: Long,
+    onRelease: () -> Unit
+) {
+    val semantic = WtaColors.semantic
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(if (allocation.alive) semantic.success else semantic.warning)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    allocation.port.toString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace
+                )
+                Text(
+                    allocation.range,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                allocation.owner,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (allocation.allocatedAt > 0) {
+                Text(
+                    PortManager.formatDuration((nowMs - allocation.allocatedAt).coerceAtLeast(0)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        }
+        TextButton(
+            onClick = onRelease,
+            colors = ButtonDefaults.textButtonColors(
+                contentColor = MaterialTheme.colorScheme.error
+            )
+        ) {
+            Icon(Icons.Outlined.Stop, null, Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(Strings.portManagerKill, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}

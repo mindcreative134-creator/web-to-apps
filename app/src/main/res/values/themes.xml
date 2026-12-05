@@ -24,44 +24,39 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <style name="Theme.WebToApp.NoActionBar" parent="Theme.WebToApp">
-        <item name="windowActionBar">false</item>
-        <item name="windowNoTitle">true</item>
-    </style>
-
-    <!-- Fullscreen Immersive Theme - For standalone exported apps (Shell/Media) -->
     <style name="Theme.WebToApp.Fullscreen" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowContentOverlay">@null</item>
-        <!-- Transparent status and navigation bar -->
+        
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <!-- Display cutout support -->
+        
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="p">shortEdges</item>
+        
         <item name="android:windowTranslucentStatus">false</item>
         <item name="android:windowTranslucentNavigation">false</item>
+        
         <item name="android:fitsSystemWindows">false</item>
     </style>
     
-    <!-- Shell Mode Theme - For standalone exported apps with dynamic fullscreen control -->
+    
+    
     <style name="Theme.WebToApp.Shell" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:windowContentOverlay">@null</item>
+        
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="p">shortEdges</item>
+        
         <item name="android:windowTranslucentStatus">false</item>
         <item name="android:windowTranslucentNavigation">false</item>
     </style>
 
-    <style name="Theme.WebToApp.Splash" parent="Theme.SplashScreen">
-        <item name="postSplashScreenTheme">@style/Theme.WebToApp</item>
-    </style>
-
-    <!-- Transparent Theme - For shortcut launcher -->
     <style name="Theme.WebToApp.Transparent" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

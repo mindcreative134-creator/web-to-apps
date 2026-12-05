@@ -6,9 +6,8 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.media.MediaPlayer
 import android.os.Bundle
-import android.view.SurfaceHolder
-import android.view.SurfaceView
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.Image
@@ -23,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -33,53 +31,52 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.host.HostRuntimePrefs
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.data.model.WebApp
+import com.webtoapp.ui.shared.AspectRatioSurface
 import com.webtoapp.ui.theme.WebToAppTheme
 
-/**
- * Media app display Activity.
- * Standalone app for image display and video playback.
- */
 class MediaAppActivity : AppCompatActivity() {
-    
+
     companion object {
         private const val EXTRA_WEB_APP = "extra_web_app"
         private val gson = com.webtoapp.util.GsonProvider.gson
-        
-        /**
-         * Launch preview mode (load from WebApp data).
-         */
+
         fun startForPreview(context: Context, webApp: WebApp) {
             context.startActivity(Intent(context, MediaAppActivity::class.java).apply {
                 putExtra(EXTRA_WEB_APP, gson.toJson(webApp))
             })
         }
     }
-    
+
     private var mediaPlayer: MediaPlayer? = null
     private var currentConfig: MediaAppConfig? = null
-    
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
-        // Try loading WebApp from Intent (preview mode)
+
+        if (!HostRuntimePrefs.getInstance(this).isAdvancedFeaturesEnabledBlocking()) {
+            Toast.makeText(this, Strings.advancedFeaturesOff, Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+
         val webAppJson = intent.getStringExtra(EXTRA_WEB_APP)
         val config = if (webAppJson != null) {
-            // Preview mode: build config from WebApp data
+
             val webApp = gson.fromJson(webAppJson, WebApp::class.java)
             createConfigFromWebApp(webApp)
         } else {
-            // Standalone mode: load config from assets
+
             loadConfig()
         }
-        
+
         if (config == null) {
             finish()
             return
         }
-        
-        // Set app label shown in recents (fix duplicate title issue)
+
         setTaskDescription(
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                 android.app.ActivityManager.TaskDescription.Builder()
@@ -90,19 +87,17 @@ class MediaAppActivity : AppCompatActivity() {
                 android.app.ActivityManager.TaskDescription(config.appName)
             }
         )
-        
+
         currentConfig = config
-        
-        // Set full-screen
+
         setupFullscreen()
-        
-        // Set screen orientation
+
         requestedOrientation = if (config.landscape) {
             ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         } else {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
-        
+
         setContent {
             WebToAppTheme { _ ->
                 MediaAppScreen(
@@ -112,10 +107,7 @@ class MediaAppActivity : AppCompatActivity() {
             }
         }
     }
-    
-    /**
-     * Build MediaAppConfig from WebApp data (preview mode).
-     */
+
     private fun createConfigFromWebApp(webApp: WebApp): MediaAppConfig? {
         val mediaConfig = webApp.mediaConfig ?: return null
         return MediaAppConfig(
@@ -135,7 +127,7 @@ class MediaAppActivity : AppCompatActivity() {
             keepScreenOn = mediaConfig.keepScreenOn
         )
     }
-    
+
     private fun loadConfig(): MediaAppConfig? {
         return try {
             val configJson = assets.open("app_config.json").bufferedReader().readText()
@@ -145,47 +137,37 @@ class MediaAppActivity : AppCompatActivity() {
             null
         }
     }
-    
+
     private fun setupFullscreen() {
-        // Extend content behind system bars
+
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        
-        // Set status and navigation bars fully transparent
-        @Suppress("DEPRECATION")
+
         window.statusBarColor = android.graphics.Color.TRANSPARENT
-        @Suppress("DEPRECATION")
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        
-        // Keep screen on (by config)
+
         if (currentConfig?.keepScreenOn == true) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
-        
-        // Support cutout/punch-hole areas and extend content into them
+
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-            window.attributes.layoutInDisplayCutoutMode = 
+            window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-        
-        // Hide system bars (status + navigation)
+
         WindowInsetsControllerCompat(window, window.decorView).let { controller ->
             controller.hide(WindowInsetsCompat.Type.systemBars())
-            // Temporarily show system bars on edge swipe
+
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
     }
-    
-    /**
-     * Re-apply immersive mode when window gains focus.
-     * Prevent bars from staying visible after edge swipe.
-     */
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             setupFullscreen()
         }
     }
-    
+
     override fun onDestroy() {
         super.onDestroy()
         mediaPlayer?.release()
@@ -193,12 +175,9 @@ class MediaAppActivity : AppCompatActivity() {
     }
 }
 
-/**
- * Media app configuration (loaded from JSON).
- */
 data class MediaAppConfig(
     val appName: String = "",
-    val mediaType: String = "IMAGE",      // "IMAGE" or "VIDEO"
+    val mediaType: String = "IMAGE",
     val mediaPath: String = "",
     val enableAudio: Boolean = true,
     val loop: Boolean = true,
@@ -206,12 +185,9 @@ data class MediaAppConfig(
     val fillScreen: Boolean = true,
     val landscape: Boolean = false,
     val backgroundColor: String = "#000000",
-    val keepScreenOn: Boolean = true       // Comment
+    val keepScreenOn: Boolean = true
 )
 
-/**
- * Media app main screen.
- */
 @Composable
 fun MediaAppScreen(
     config: MediaAppConfig,
@@ -223,7 +199,7 @@ fun MediaAppScreen(
     } catch (e: Exception) {
         Color.Black
     }
-    
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -252,9 +228,6 @@ fun MediaAppScreen(
     }
 }
 
-/**
- * Image display component.
- */
 @Composable
 fun ImageDisplay(
     context: android.content.Context,
@@ -268,18 +241,15 @@ fun ImageDisplay(
             .crossfade(true)
             .build()
     )
-    
+
     Image(
         painter = painter,
-        contentDescription = AppStringsProvider.current().mediaContent,
+        contentDescription = Strings.mediaContent,
         modifier = Modifier.fillMaxSize(),
         contentScale = if (fillScreen) ContentScale.Crop else ContentScale.Fit
     )
 }
 
-/**
- * Video player component.
- */
 @Composable
 fun VideoPlayer(
     context: android.content.Context,
@@ -292,14 +262,16 @@ fun VideoPlayer(
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var showControls by remember { mutableStateOf(true) }
-    
+    var videoWidth by remember { mutableIntStateOf(0) }
+    var videoHeight by remember { mutableIntStateOf(0) }
+
     LaunchedEffect(showControls) {
         if (showControls && isPlaying) {
             kotlinx.coroutines.delay(3000)
             showControls = false
         }
     }
-    
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -310,55 +282,57 @@ fun VideoPlayer(
                 showControls = !showControls
             }
     ) {
-        AndroidView(
-            factory = { ctx ->
-                SurfaceView(ctx).apply {
-                    holder.addCallback(object : SurfaceHolder.Callback {
-                        override fun surfaceCreated(holder: SurfaceHolder) {
-                            try {
-                                val videoPath = mediaPath ?: "media_content.mp4"
-                                mediaPlayer = MediaPlayer().apply {
-                                    if (videoPath.startsWith("asset:///")) {
-                                        val assetPath = videoPath.removePrefix("asset:///")
-                                        val afd = ctx.assets.openFd(assetPath)
-                                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                                        afd.close()
-                                    } else {
-                                        setDataSource(videoPath)
-                                    }
-                                    setSurface(holder.surface)
-                                    
-                                    val volume = if (enableAudio) 1f else 0f
-                                    setVolume(volume, volume)
-                                    
-                                    isLooping = loop
-                                    
-                                    setOnPreparedListener {
-                                        if (autoPlay) {
-                                            start()
-                                            isPlaying = true
-                                        }
-                                    }
-                                    
-                                    prepareAsync()
-                                }
-                            } catch (e: Exception) {
-                                AppLogger.e("MediaAppActivity", "Operation failed", e)
+        AspectRatioSurface(
+            videoWidth = videoWidth,
+            videoHeight = videoHeight,
+            fillScreen = fillScreen,
+            modifier = Modifier.fillMaxSize(),
+            onSurfaceCreated = { holder ->
+                try {
+                    val videoPath = mediaPath ?: "media_content.mp4"
+                    mediaPlayer = MediaPlayer().apply {
+                        if (videoPath.startsWith("asset:///")) {
+                            val assetPath = videoPath.removePrefix("asset:///")
+                            val afd = context.assets.openFd(assetPath)
+                            setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                            afd.close()
+                        } else {
+                            setDataSource(videoPath)
+                        }
+                        setSurface(holder.surface)
+
+                        val volume = if (enableAudio) 1f else 0f
+                        setVolume(volume, volume)
+
+                        isLooping = loop
+
+                        setOnPreparedListener { mp ->
+                            videoWidth = mp.videoWidth
+                            videoHeight = mp.videoHeight
+                            if (autoPlay) {
+                                start()
+                                isPlaying = true
                             }
                         }
-                        
-                        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
-                        
-                        override fun surfaceDestroyed(holder: SurfaceHolder) {
-                            mediaPlayer?.release()
-                            mediaPlayer = null
+                        setOnVideoSizeChangedListener { _, width, height ->
+                            videoWidth = width
+                            videoHeight = height
                         }
-                    })
+
+                        prepareAsync()
+                    }
+                } catch (e: Exception) {
+                    AppLogger.e("MediaAppActivity", "Operation failed", e)
                 }
             },
-            modifier = Modifier.fillMaxSize()
+            onSurfaceDestroyed = {
+                mediaPlayer?.release()
+                mediaPlayer = null
+                videoWidth = 0
+                videoHeight = 0
+            }
         )
-        
+
         if (showControls && !autoPlay) {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -386,7 +360,7 @@ fun VideoPlayer(
             }
         }
     }
-    
+
     DisposableEffect(Unit) {
         onDispose {
             mediaPlayer?.release()
@@ -394,6 +368,3 @@ fun VideoPlayer(
         }
     }
 }
-
-
-

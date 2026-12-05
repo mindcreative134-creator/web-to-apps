@@ -73,7 +73,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.webtoapp.core.extension.ExtensionManager
+import com.webtoapp.core.plugin.PluginStore
 import org.koin.compose.koinInject
 
 // ════════════════════════════════════════════════
@@ -93,9 +93,9 @@ internal fun DownloadManagerSheet(
     val tasks by downloadManager.activeTasks.collectAsState()
     val downloadedApps by downloadManager.downloadedApps.collectAsState()
 
-    // Module installation tracking
-    val extensionManager: ExtensionManager = koinInject()
-    val allUserModules by extensionManager.modules.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pluginStore = remember(context) { PluginStore.getInstance(context) }
+    val allUserModules by pluginStore.plugins.collectAsState()
     val scope = rememberCoroutineScope()
 
     // Tab state: 0 = Apps, 1 = Modules
@@ -524,13 +524,13 @@ internal fun DownloadManagerSheet(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(bottom = 8.dp)
                         ) {
-                            val enabledCount = allUserModules.count { it.enabled }
+                            val enabledCount = allUserModules.size
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = Color(0xFF10B981).copy(alpha = 0.1f)
                             ) {
                                 Text(
-                                    "\$enabledCount " + AppStringsProvider.current().storeModulesEnabled,
+                                    "$enabledCount " + AppStringsProvider.current().storeModulesEnabled,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -577,12 +577,9 @@ internal fun DownloadManagerSheet(
                                                     .fillMaxSize()
                                                     .background(
                                                         Brush.linearGradient(
-                                                            if (module.enabled) listOf(
+                                                            listOf(
                                                                 MaterialTheme.colorScheme.primaryContainer,
                                                                 MaterialTheme.colorScheme.tertiaryContainer
-                                                            ) else listOf(
-                                                                MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                                MaterialTheme.colorScheme.surfaceContainerHighest
                                                             )
                                                         )
                                                     ),
@@ -591,8 +588,7 @@ internal fun DownloadManagerSheet(
                                                 Icon(
                                                     Icons.Outlined.Extension, null,
                                                     modifier = Modifier.size(20.dp),
-                                                    tint = if (module.enabled) MaterialTheme.colorScheme.primary
-                                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                                    tint = MaterialTheme.colorScheme.primary
                                                 )
                                             }
                                         }
@@ -607,19 +603,18 @@ internal fun DownloadManagerSheet(
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
-                                                color = if (module.enabled) MaterialTheme.colorScheme.onSurface
-                                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                                color = MaterialTheme.colorScheme.onSurface
                                             )
                                             Row(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                                // Category pill
+                                                // Category / Kind pill
                                                 Surface(
                                                     shape = RoundedCornerShape(5.dp),
                                                     color = MaterialTheme.colorScheme.surfaceContainerHighest
                                                 ) {
                                                     Text(
-                                                        module.category.getDisplayName(),
+                                                        module.kind.name,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                                         fontSize = 10.sp,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -631,7 +626,7 @@ internal fun DownloadManagerSheet(
                                                     color = MaterialTheme.colorScheme.surfaceContainerHighest
                                                 ) {
                                                     Text(
-                                                        "v${module.version.name}",
+                                                        "v${module.versionName}",
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                                         fontSize = 10.sp,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -640,43 +635,20 @@ internal fun DownloadManagerSheet(
                                                 // Status pill
                                                 Surface(
                                                     shape = RoundedCornerShape(5.dp),
-                                                    color = if (module.enabled) Color(0xFF10B981).copy(alpha = 0.1f)
-                                                    else MaterialTheme.colorScheme.surfaceContainerHighest
+                                                    color = Color(0xFF10B981).copy(alpha = 0.1f)
                                                 ) {
                                                     Text(
-                                                        if (module.enabled) AppStringsProvider.current().storeModuleEnable else AppStringsProvider.current().storeModuleDisable,
+                                                        AppStringsProvider.current().storeModuleEnable,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                                         fontSize = 10.sp,
                                                         fontWeight = FontWeight.SemiBold,
-                                                        color = if (module.enabled) Color(0xFF10B981)
-                                                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                                        color = Color(0xFF10B981)
                                                     )
                                                 }
                                             }
                                         }
-                                        // Toggle + Delete
+                                        // Delete installed plugin
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = if (module.enabled) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                                                else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                modifier = Modifier.size(32.dp)
-                                            ) {
-                                                IconButton(
-                                                    onClick = {
-                                                        scope.launch { extensionManager.toggleModule(module.id) }
-                                                    },
-                                                    modifier = Modifier.fillMaxSize()
-                                                ) {
-                                                    Icon(
-                                                        if (module.enabled) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                                                        null,
-                                                        modifier = Modifier.size(16.dp),
-                                                        tint = if (module.enabled) MaterialTheme.colorScheme.primary
-                                                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                                    )
-                                                }
-                                            }
                                             Surface(
                                                 shape = CircleShape,
                                                 color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
@@ -684,7 +656,7 @@ internal fun DownloadManagerSheet(
                                             ) {
                                                 IconButton(
                                                     onClick = {
-                                                        scope.launch { extensionManager.deleteModule(module.id) }
+                                                        scope.launch { pluginStore.removePlugin(module.id) }
                                                     },
                                                     modifier = Modifier.fillMaxSize()
                                                 ) {

@@ -1,81 +1,127 @@
 package com.webtoapp.core.pwa
 
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.core.logging.AppLogger
+import com.webtoapp.core.network.NetworkModule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Request
+import okhttp3.ResponseBody
 import org.json.JSONObject
-import java.net.HttpURLConnection
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
 
-/**
- * PWA Website
- *
- * Website PWA （manifest.json、meta ），
- * App Name、Icon、Theme Color、， App 。
- *
- * :
- * 1. Website HTML
- * 2.  HTML  <link rel="manifest"> 
- * 3.  manifest.json
- * 4.  manifest， HTML meta （fallback）
- * 5. Back PwaAnalysisResult
- */
 object PwaAnalyzer {
 
     private const val TAG = "PwaAnalyzer"
-    private const val CONNECT_TIMEOUT = 10_000  // 10s
-    private const val READ_TIMEOUT = 15_000     // 15s
-    private const val MAX_HTML_SIZE = 512 * 1024 // 512 KB —  <head> 
+    private const val CONNECT_TIMEOUT_MS = 10_000L
+    private const val READ_TIMEOUT_MS = 15_000L
+    private const val CALL_TIMEOUT_MS = 20_000L
+    private const val MAX_HTML_SIZE = 512 * 1024
+    private const val MAX_JSON_SIZE = 256 * 1024
+    private const val ANALYZER_USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    private const val ACCEPT_LANGUAGE = "en-US,en;q=0.9,zh-CN;q=0.8"
 
-    /**
-     *  URL  PWA 
-     * 
-     * @param url Website URL
-     * @return PwaAnalysisResult 
-     */
+    private enum class RequestKind {
+        DOCUMENT,
+        MANIFEST
+    }
+
+    private sealed interface FetchTextResult {
+        data class Success(
+            val body: String,
+            val finalUrl: String
+        ) : FetchTextResult
+
+        data class Failure(
+            val userMessage: String,
+            val statusCode: Int? = null
+        ) : FetchTextResult
+    }
+
+    private val client by lazy {
+        NetworkModule.defaultClient.newBuilder()
+            .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .readTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .callTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .addInterceptor { chain ->
+                chain.proceed(
+                    chain.request().newBuilder()
+                        .header("User-Agent", ANALYZER_USER_AGENT)
+                        .header("Accept-Language", ACCEPT_LANGUAGE)
+                        .header("Cache-Control", "no-cache")
+                        .header("Pragma", "no-cache")
+                        .build()
+                )
+            }
+            .build()
+    }
+
     suspend fun analyze(url: String): PwaAnalysisResult = withContext(Dispatchers.IO) {
         try {
             val normalizedUrl = normalizeUrl(url)
             AppLogger.i(TAG, "Starting PWA analysis for: $normalizedUrl")
 
-            // Step 1:  HTML
-            val html = downloadHtml(normalizedUrl)
-            if (html.isNullOrBlank()) {
-                AppLogger.w(TAG, "Failed to download HTML from $normalizedUrl")
-                return@withContext PwaAnalysisResult(
-                    errorMessage = "NoneWebsite"
-                )
-            }
-
-            // Step 2:  manifest.json URL
-            val manifestUrl = extractManifestUrl(html, normalizedUrl)
-            AppLogger.d(TAG, "Manifest URL: $manifestUrl")
-
-            // Step 3:  manifest.json
-            if (manifestUrl != null) {
-                val manifestJson = downloadJson(manifestUrl)
-                if (manifestJson != null) {
-                    val manifest = parseManifest(manifestJson, normalizedUrl)
-                    AppLogger.i(TAG, "Manifest parsed: name=${manifest.name}, icons=${manifest.icons.size}")
-                    return@withContext buildResultFromManifest(manifest, normalizedUrl)
+            val htmlResult = when (val response = downloadHtml(normalizedUrl)) {
+                is FetchTextResult.Success -> response
+                is FetchTextResult.Failure -> {
+                    AppLogger.w(TAG, "HTML download failed for $normalizedUrl: ${response.userMessage}")
+                    return@withContext PwaAnalysisResult(errorMessage = response.userMessage)
                 }
             }
 
-            // Step 4: Fallback —  HTML meta 
-            AppLogger.d(TAG, "No manifest found, falling back to meta tags")
-            return@withContext extractFromMetaTags(html, normalizedUrl)
+            val html = htmlResult.body
+            if (html.isBlank()) {
+                AppLogger.w(TAG, "HTML download returned an empty document for ${htmlResult.finalUrl}")
+                return@withContext PwaAnalysisResult(
+                    errorMessage = Strings.pwaAnalyzeEmptyPage
+                )
+            }
 
+            val baseUrl = htmlResult.finalUrl
+            val manifestUrl = extractManifestUrl(html, baseUrl)
+            AppLogger.d(TAG, "Manifest URL: $manifestUrl")
+
+            if (manifestUrl != null) {
+                when (val manifestResponse = downloadJson(manifestUrl)) {
+                    is FetchTextResult.Success -> {
+                        val manifestJson = manifestResponse.body.trim()
+                        if (manifestJson.startsWith("{")) {
+                            val manifest = parseManifest(manifestJson, baseUrl)
+                            AppLogger.i(
+                                TAG,
+                                "Manifest parsed: name=${manifest.name}, icons=${manifest.icons.size}"
+                            )
+                            return@withContext buildResultFromManifest(manifest, baseUrl)
+                        }
+                        AppLogger.w(TAG, "Manifest response is not JSON: $manifestUrl")
+                    }
+
+                    is FetchTextResult.Failure -> {
+                        AppLogger.w(
+                            TAG,
+                            "Manifest download failed for $manifestUrl: ${manifestResponse.userMessage}"
+                        )
+                    }
+                }
+            }
+
+            AppLogger.d(TAG, "No manifest found, falling back to meta tags")
+            return@withContext extractFromMetaTags(html, baseUrl)
         } catch (e: Exception) {
             AppLogger.e(TAG, "PWA analysis failed", e)
             PwaAnalysisResult(
-                errorMessage = "Failed: ${e.message}"
+                errorMessage = Strings.pwaAnalyzeFailed.format(e.message ?: Strings.pwaAnalyzeUnknownError)
             )
         }
     }
-
-    // ═══════════════════════════════════════════
-    //  URL 
-    // ═══════════════════════════════════════════
 
     private fun normalizeUrl(url: String): String {
         val trimmed = url.trim()
@@ -85,17 +131,13 @@ object PwaAnalyzer {
         }
     }
 
-    /**
-     *  URL  URL
-     */
     private fun resolveUrl(base: String, relative: String): String {
         if (relative.startsWith("http://") || relative.startsWith("https://")) {
             return relative
         }
         return try {
             URL(URL(base), relative).toString()
-        } catch (e: Exception) {
-            // Note
+        } catch (_: Exception) {
             val baseUrl = URL(base)
             if (relative.startsWith("/")) {
                 "${baseUrl.protocol}://${baseUrl.host}${if (baseUrl.port > 0 && baseUrl.port != baseUrl.defaultPort) ":${baseUrl.port}" else ""}$relative"
@@ -106,151 +148,172 @@ object PwaAnalyzer {
         }
     }
 
-    /**
-     *  URL 
-     */
     fun extractHost(url: String): String? {
         return try {
             URL(normalizeUrl(url)).host
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
     }
 
-    // ═══════════════════════════════════════════
-    // Note
-    // ═══════════════════════════════════════════
+    private fun downloadHtml(url: String): FetchTextResult {
+        return downloadText(
+            url = url,
+            accept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            maxBytes = MAX_HTML_SIZE,
+            kind = RequestKind.DOCUMENT
+        )
+    }
 
-    private fun downloadHtml(url: String): String? {
+    private fun downloadJson(url: String): FetchTextResult {
+        return downloadText(
+            url = url,
+            accept = "application/manifest+json,application/json,text/plain,*/*",
+            maxBytes = MAX_JSON_SIZE,
+            kind = RequestKind.MANIFEST
+        )
+    }
+
+    private fun downloadText(
+        url: String,
+        accept: String,
+        maxBytes: Int,
+        kind: RequestKind
+    ): FetchTextResult {
         return try {
-            val conn = URL(url).openConnection() as HttpURLConnection
-            conn.requestMethod = "GET"
-            conn.connectTimeout = CONNECT_TIMEOUT
-            conn.readTimeout = READ_TIMEOUT
-            conn.instanceFollowRedirects = true
-            conn.setRequestProperty("User-Agent", 
-                "Mozilla/5.0 (Linux; Android 15; Pixel 9 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
-            conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,*/*")
+            val request = Request.Builder()
+                .url(url)
+                .get()
+                .header("Accept", accept)
+                .header("Sec-Fetch-Dest", if (kind == RequestKind.DOCUMENT) "document" else "empty")
+                .header("Sec-Fetch-Mode", if (kind == RequestKind.DOCUMENT) "navigate" else "cors")
+                .header("Sec-Fetch-Site", "none")
+                .build()
 
-            try {
-                val code = conn.responseCode
-                if (code !in 200..299) {
-                    AppLogger.w(TAG, "HTML download failed: HTTP $code")
-                    return null
+            client.newCall(request).execute().use { response ->
+                val finalUrl = response.request.url.toString()
+                if (!response.isSuccessful) {
+                    val userMessage = buildHttpErrorMessage(response.code, kind)
+                    AppLogger.w(TAG, "${kind.name} request failed: HTTP ${response.code} from $finalUrl")
+                    return FetchTextResult.Failure(userMessage = userMessage, statusCode = response.code)
                 }
 
-                //  MAX_HTML_SIZE （ <head> ）
-                val stream = conn.inputStream
-                val bytes = ByteArray(MAX_HTML_SIZE)
-                var totalRead = 0
-                var read: Int
-                while (totalRead < MAX_HTML_SIZE) {
-                    read = stream.read(bytes, totalRead, MAX_HTML_SIZE - totalRead)
-                    if (read == -1) break
-                    totalRead += read
+                val body = response.body
+                if (body == null) {
+                    AppLogger.w(TAG, "${kind.name} request returned no body: $finalUrl")
+                    return FetchTextResult.Failure(userMessage = "站点响应为空，无法完成分析")
                 }
-                String(bytes, 0, totalRead, Charsets.UTF_8)
-            } finally {
-                conn.disconnect()
+
+                val content = readLimitedText(body, maxBytes)
+                FetchTextResult.Success(body = content, finalUrl = finalUrl)
             }
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to download HTML: ${e.message}")
-            null
+            val userMessage = buildExceptionMessage(e, kind, url)
+            AppLogger.e(TAG, "${kind.name} request failed for $url: $userMessage", e)
+            FetchTextResult.Failure(userMessage = userMessage)
         }
     }
 
-    private fun downloadJson(url: String): String? {
-        return try {
-            val conn = URL(url).openConnection() as HttpURLConnection
-            conn.requestMethod = "GET"
-            conn.connectTimeout = CONNECT_TIMEOUT
-            conn.readTimeout = READ_TIMEOUT
-            conn.instanceFollowRedirects = true
-            conn.setRequestProperty("User-Agent",
-                "Mozilla/5.0 (Linux; Android 15; Pixel 9 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
-            conn.setRequestProperty("Accept", "application/json,application/manifest+json,*/*")
+    private fun readLimitedText(body: ResponseBody, maxBytes: Int): String {
+        val charset = body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+        val output = ByteArrayOutputStream(minOf(maxBytes, 16 * 1024))
+        val buffer = ByteArray(8 * 1024)
+        var remaining = maxBytes
 
-            try {
-                val code = conn.responseCode
-                if (code !in 200..299) {
-                    AppLogger.w(TAG, "JSON download failed: HTTP $code from $url")
-                    return null
-                }
-                conn.inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                conn.disconnect()
+        body.byteStream().use { input ->
+            while (remaining > 0) {
+                val read = input.read(buffer, 0, minOf(buffer.size, remaining))
+                if (read <= 0) break
+                output.write(buffer, 0, read)
+                remaining -= read
             }
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to download JSON from $url: ${e.message}")
-            null
+        }
+
+        return output.toByteArray().toString(charset)
+    }
+
+    private fun buildHttpErrorMessage(code: Int, kind: RequestKind): String {
+        return when (code) {
+            401, 403 -> "站点拒绝了分析请求（HTTP $code）"
+            404 -> if (kind == RequestKind.MANIFEST) "Manifest 地址不存在（HTTP 404）" else "站点返回 HTTP 404"
+            429 -> "站点限制了分析请求频率（HTTP 429）"
+            500, 502, 503, 504 -> "站点返回 HTTP $code，当前可能不可用或拦截了自动分析请求"
+            else -> "站点返回 HTTP $code，无法完成分析"
         }
     }
 
-    // ═══════════════════════════════════════════
-    //  HTML 
-    // ═══════════════════════════════════════════
+    private fun buildExceptionMessage(error: Exception, kind: RequestKind, url: String): String {
+        // LAN denials under the Android 16/17 local-network permission surface as silent
+        // TCP timeouts, so a timing-out private address gets a targeted hint.
+        val lanHint = com.webtoapp.core.webview.LocalNetworkPermission.isPrivateNetworkUrl(url)
+        return when (error) {
+            is UnknownHostException -> "无法解析站点地址"
+            is SocketTimeoutException, is InterruptedIOException ->
+                if (kind == RequestKind.MANIFEST) {
+                    "Manifest 请求超时"
+                } else if (lanHint) {
+                    Strings.siteAnalyzeLanTimeoutHint
+                } else {
+                    "站点连接超时，目标站点可能拦截了自动分析请求"
+                }
+            is SSLException -> "站点 TLS/SSL 握手失败"
+            is IOException ->
+                if (kind == RequestKind.MANIFEST) {
+                    "Manifest 下载失败"
+                } else if (lanHint) {
+                    Strings.siteAnalyzeLanTimeoutHint
+                } else {
+                    "无法访问网站，目标站点可能拒绝了自动分析请求"
+                }
+            else -> "分析请求失败: ${error.message ?: "未知错误"}"
+        }
+    }
 
-    /**
-     *  HTML  manifest.json  URL
-     * : <link rel="manifest" href="/manifest.json">
-     */
     private fun extractManifestUrl(html: String, baseUrl: String): String? {
-        //  <link rel="manifest" href="...">
-        // Note
         val patterns = listOf(
-            // rel  href 
             """<link\s+[^>]*rel\s*=\s*["']manifest["'][^>]*href\s*=\s*["']([^"']+)["'][^>]*/?>""".toRegex(RegexOption.IGNORE_CASE),
-            // href  rel 
             """<link\s+[^>]*href\s*=\s*["']([^"']+)["'][^>]*rel\s*=\s*["']manifest["'][^>]*/?>""".toRegex(RegexOption.IGNORE_CASE)
         )
 
         for (pattern in patterns) {
             val match = pattern.find(html)
             if (match != null) {
-                val href = match.groupValues[1]
-                return resolveUrl(baseUrl, href)
+                return resolveUrl(baseUrl, match.groupValues[1])
             }
         }
 
-        // Note
         val commonPaths = listOf(
             "/manifest.json",
             "/manifest.webmanifest",
             "/site.webmanifest"
         )
         for (path in commonPaths) {
-            val url = resolveUrl(baseUrl, path)
-            val json = downloadJson(url)
-            if (json != null && json.trim().startsWith("{")) {
-                return url
+            val candidateUrl = resolveUrl(baseUrl, path)
+            val json = downloadJson(candidateUrl)
+            if (json is FetchTextResult.Success && json.body.trim().startsWith("{")) {
+                return candidateUrl
             }
         }
 
         return null
     }
 
-    // ═══════════════════════════════════════════
-    //  Manifest 
-    // ═══════════════════════════════════════════
-
-    /**
-     *  manifest.json
-     */
     private fun parseManifest(jsonStr: String, baseUrl: String): PwaManifest {
         val json = JSONObject(jsonStr)
-
         val icons = mutableListOf<PwaIcon>()
         json.optJSONArray("icons")?.let { iconsArray ->
             for (i in 0 until iconsArray.length()) {
                 val iconJson = iconsArray.getJSONObject(i)
                 val src = iconJson.optString("src", "")
                 if (src.isNotBlank()) {
-                    icons.add(PwaIcon(
-                        src = resolveUrl(baseUrl, src),
-                        sizes = iconJson.optStringOrNull("sizes"),
-                        type = iconJson.optStringOrNull("type"),
-                        purpose = iconJson.optStringOrNull("purpose")
-                    ))
+                    icons.add(
+                        PwaIcon(
+                            src = resolveUrl(baseUrl, src),
+                            sizes = iconJson.optString("sizes", null),
+                            type = iconJson.optString("type", null),
+                            purpose = iconJson.optString("purpose", null)
+                        )
+                    )
                 }
             }
         }
@@ -271,14 +334,12 @@ object PwaAnalyzer {
         )
     }
 
-    /**
-     *  manifest Build
-     */
     private fun buildResultFromManifest(manifest: PwaManifest, baseUrl: String): PwaAnalysisResult {
-        // Icon： maskable Icon， any，
         val bestIcon = manifest.icons
-            .sortedWith(compareByDescending<PwaIcon> { it.purpose?.contains("maskable") == true }
-                .thenByDescending { it.maxSizePixels })
+            .sortedWith(
+                compareByDescending<PwaIcon> { it.purpose?.contains("maskable") == true }
+                    .thenByDescending { it.maxSizePixels }
+            )
             .firstOrNull()
 
         return PwaAnalysisResult(
@@ -296,13 +357,6 @@ object PwaAnalyzer {
         )
     }
 
-    // ═══════════════════════════════════════════
-    //  Meta  Fallback
-    // ═══════════════════════════════════════════
-
-    /**
-     *  HTML meta  PWA 
-     */
     private fun extractFromMetaTags(html: String, baseUrl: String): PwaAnalysisResult {
         val themeColor = extractMetaContent(html, "theme-color")
         val title = extractTitle(html)
@@ -310,9 +364,6 @@ object PwaAnalyzer {
         val ogImage = extractMetaProperty(html, "og:image")
         val appleTouchIcon = extractAppleTouchIcon(html, baseUrl)
         val favicon = extractFavicon(html, baseUrl)
-        val description = extractMetaContent(html, "description")
-            ?: extractMetaProperty(html, "og:description")
-
         val hasAnyData = themeColor != null || ogTitle != null || appleTouchIcon != null
 
         return PwaAnalysisResult(
@@ -326,9 +377,6 @@ object PwaAnalyzer {
         )
     }
 
-    /**
-     *  <meta name="xxx" content="xxx">
-     */
     private fun extractMetaContent(html: String, name: String): String? {
         val patterns = listOf(
             """<meta\s+[^>]*name\s*=\s*["']$name["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*/?>""",
@@ -341,9 +389,6 @@ object PwaAnalyzer {
         return null
     }
 
-    /**
-     *  <meta property="xxx" content="xxx">
-     */
     private fun extractMetaProperty(html: String, property: String): String? {
         val patterns = listOf(
             """<meta\s+[^>]*property\s*=\s*["']$property["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*/?>""",
@@ -356,18 +401,11 @@ object PwaAnalyzer {
         return null
     }
 
-    /**
-     *  <title>xxx</title>
-     */
     private fun extractTitle(html: String): String? {
         val match = """<title[^>]*>([^<]+)</title>""".toRegex(RegexOption.IGNORE_CASE).find(html)
         return match?.groupValues?.get(1)?.trim()
     }
 
-    /**
-     *  Apple Touch Icon
-     * <link rel="apple-touch-icon" href="xxx">
-     */
     private fun extractAppleTouchIcon(html: String, baseUrl: String): String? {
         val patterns = listOf(
             """<link\s+[^>]*rel\s*=\s*["']apple-touch-icon[^"']*["'][^>]*href\s*=\s*["']([^"']+)["'][^>]*/?>""",
@@ -382,11 +420,6 @@ object PwaAnalyzer {
         return null
     }
 
-    /**
-     *  favicon
-     * <link rel="icon" href="xxx">
-     * <link rel="shortcut icon" href="xxx">
-     */
     private fun extractFavicon(html: String, baseUrl: String): String? {
         val patterns = listOf(
             """<link\s+[^>]*rel\s*=\s*["'](?:shortcut\s+)?icon["'][^>]*href\s*=\s*["']([^"']+)["'][^>]*/?>""",
@@ -398,31 +431,16 @@ object PwaAnalyzer {
                 return resolveUrl(baseUrl, match.groupValues[1])
             }
         }
-        // Default favicon
+
         return resolveUrl(baseUrl, "/favicon.ico")
     }
 
-    // ═══════════════════════════════════════════
-    // Note
-    // ═══════════════════════════════════════════
-
-    /**
-     *  Deep Link 
-     *  manifest scope、start_url  URL 
-     */
     fun suggestDeepLinkHosts(result: PwaAnalysisResult, originalUrl: String): List<String> {
         val hosts = mutableSetOf<String>()
-        
-        //  URL 
         extractHost(originalUrl)?.let { hosts.add(it) }
-        
-        //  scope 
         result.scope?.let { extractHost(it) }?.let { hosts.add(it) }
-        
-        //  start_url 
         result.startUrl?.let { extractHost(it) }?.let { hosts.add(it) }
 
-        //  www. 
         val normalized = hosts.toMutableSet()
         hosts.forEach { host ->
             if (host.startsWith("www.")) {
@@ -435,41 +453,30 @@ object PwaAnalyzer {
         return normalized.toList().sorted()
     }
 
-    /**
-     * JSONObject ：Back blank ， null
-     */
     private fun JSONObject.optStringOrNull(key: String): String? {
         val value = optString(key, "")
         return value.ifBlank { null }
     }
 
-    /**
-     * 
-     * : #RGB → #RRGGBB, rgb(r,g,b) → #RRGGBB
-     */
     private fun String.normalizeColor(): String? {
         val trimmed = trim()
 
-        //  #RRGGBB 
         if (trimmed.matches("""^#[0-9A-Fa-f]{6}$""".toRegex())) {
             return trimmed.uppercase()
         }
-
-        // #RGB 
         if (trimmed.matches("""^#[0-9A-Fa-f]{3}$""".toRegex())) {
             val r = trimmed[1]
             val g = trimmed[2]
             val b = trimmed[3]
             return "#$r$r$g$g$b$b".uppercase()
         }
-
-        // #RRGGBBAA  — 6
         if (trimmed.matches("""^#[0-9A-Fa-f]{8}$""".toRegex())) {
             return trimmed.substring(0, 7).uppercase()
         }
-        
-        // rgb(r, g, b) 
-        val rgbMatch = """rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)""".toRegex(RegexOption.IGNORE_CASE).find(trimmed)
+
+        val rgbMatch = """rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)"""
+            .toRegex(RegexOption.IGNORE_CASE)
+            .find(trimmed)
         if (rgbMatch != null) {
             val r = rgbMatch.groupValues[1].toInt().coerceIn(0, 255)
             val g = rgbMatch.groupValues[2].toInt().coerceIn(0, 255)
@@ -477,12 +484,18 @@ object PwaAnalyzer {
             return String.format("#%02X%02X%02X", r, g, b)
         }
 
-        // CSS  — 
         val namedColors = mapOf(
-            "white" to "#FFFFFF", "black" to "#000000",
-            "red" to "#FF0000", "green" to "#008000", "blue" to "#0000FF",
-            "yellow" to "#FFFF00", "purple" to "#800080", "orange" to "#FFA500",
-            "pink" to "#FFC0CB", "gray" to "#808080", "grey" to "#808080"
+            "white" to "#FFFFFF",
+            "black" to "#000000",
+            "red" to "#FF0000",
+            "green" to "#008000",
+            "blue" to "#0000FF",
+            "yellow" to "#FFFF00",
+            "purple" to "#800080",
+            "orange" to "#FFA500",
+            "pink" to "#FFC0CB",
+            "gray" to "#808080",
+            "grey" to "#808080"
         )
         namedColors[trimmed.lowercase()]?.let { return it }
 
@@ -490,4 +503,3 @@ object PwaAnalyzer {
         return null
     }
 }
-

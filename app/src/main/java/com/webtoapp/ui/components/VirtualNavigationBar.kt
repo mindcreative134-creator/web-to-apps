@@ -1,6 +1,6 @@
 package com.webtoapp.ui.components
 
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
 import androidx.compose.animation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,10 +25,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.webtoapp.ui.design.WtaFadeIn
+import com.webtoapp.ui.design.WtaFadeOut
 
-/**
- * Virtual navigation barconfig
- */
 data class VirtualNavBarConfig(
     val showBackButton: Boolean = true,
     val showForwardButton: Boolean = true,
@@ -43,11 +42,6 @@ data class VirtualNavBarConfig(
     val bottomPadding: Int = 8
 )
 
-/**
- * Virtual navigation bar- force- runmode app
- * 
- * back, forward, refresh, home button
- */
 @Composable
 fun VirtualNavigationBar(
     visible: Boolean,
@@ -62,8 +56,8 @@ fun VirtualNavigationBar(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        enter = slideInVertically(initialOffsetY = { it }) + WtaFadeIn,
+        exit = slideOutVertically(targetOffsetY = { it }) + WtaFadeOut,
         modifier = modifier
     ) {
         Box(
@@ -88,47 +82,44 @@ fun VirtualNavigationBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // backbutton
+
                     if (config.showBackButton) {
                         NavButton(
                             icon = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = AppStringsProvider.current().cdBack,
+                            contentDescription = Strings.cdBack,
                             enabled = canGoBack,
                             onClick = onBack,
                             iconColor = config.iconColor,
                             disabledIconColor = config.disabledIconColor
                         )
                     }
-                    
-                    // forwardbutton
+
                     if (config.showForwardButton) {
                         NavButton(
                             icon = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = AppStringsProvider.current().cdForward,
+                            contentDescription = Strings.cdForward,
                             enabled = canGoForward,
                             onClick = onForward,
                             iconColor = config.iconColor,
                             disabledIconColor = config.disabledIconColor
                         )
                     }
-                    
-                    // Refreshbutton
+
                     if (config.showRefreshButton) {
                         NavButton(
                             icon = Icons.Filled.Refresh,
-                            contentDescription = AppStringsProvider.current().cdRefresh,
+                            contentDescription = Strings.cdRefresh,
                             enabled = true,
                             onClick = onRefresh,
                             iconColor = config.iconColor,
                             disabledIconColor = config.disabledIconColor
                         )
                     }
-                    
-                    // homebutton
+
                     if (config.showHomeButton) {
                         NavButton(
                             icon = Icons.Filled.Home,
-                            contentDescription = AppStringsProvider.current().cdHome,
+                            contentDescription = Strings.cdHome,
                             enabled = true,
                             onClick = onHome,
                             iconColor = config.iconColor,
@@ -164,9 +155,6 @@ private fun NavButton(
     }
 }
 
-/**
- * Note
- */
 @Composable
 fun FloatingVirtualNavigationBar(
     visible: Boolean,
@@ -179,7 +167,7 @@ fun FloatingVirtualNavigationBar(
     config: VirtualNavBarConfig = VirtualNavBarConfig(),
     modifier: Modifier = Modifier
 ) {
-    // version: bottom
+
     VirtualNavigationBar(
         visible = visible,
         canGoBack = canGoBack,
@@ -192,5 +180,3 @@ fun FloatingVirtualNavigationBar(
         modifier = modifier
     )
 }
-
-

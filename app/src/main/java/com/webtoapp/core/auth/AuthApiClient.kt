@@ -4,6 +4,7 @@ import android.os.Build
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.webtoapp.core.shell.EndpointVault
 import com.webtoapp.core.logging.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,8 +22,9 @@ import java.util.concurrent.TimeUnit
 class AuthApiClient(private val tokenManager: TokenManager) {
 
     companion object {
-        // API URL
-        const val BASE_URL = "https://api-server-production-61044307.up.railway.app"
+        // Dynamically decoded runtime API URL (not stored as plain DEX string)
+        @JvmField
+        val BASE_URL: String = EndpointVault.apiBaseUrl()
         private const val TAG = "AuthApiClient"
     }
 
@@ -33,6 +35,7 @@ class AuthApiClient(private val tokenManager: TokenManager) {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
+        .addInterceptor { chain -> EndpointVault.attachSignedHeaders(chain) }
         .build()
 
     // ─── Auth API ───
@@ -73,7 +76,8 @@ class AuthApiClient(private val tokenManager: TokenManager) {
         email: String,
         username: String,
         password: String,
-        verificationCode: String
+        verificationCode: String,
+        referralCode: String? = null
     ): AuthResult<LoginResponse> = withContext(Dispatchers.IO) {
         try {
             val body = JsonObject().apply {
@@ -81,6 +85,9 @@ class AuthApiClient(private val tokenManager: TokenManager) {
                 addProperty("username", username)
                 addProperty("password", password)
                 addProperty("verification_code", verificationCode)
+                if (!referralCode.isNullOrBlank()) {
+                    addProperty("referral_code", referralCode.trim().uppercase())
+                }
             }
             val request = Request.Builder()
                 .url("$BASE_URL/api/v1/auth/register")
@@ -642,7 +649,11 @@ class AuthApiClient(private val tokenManager: TokenManager) {
             proPlan = json.safeString("pro_plan") ?: "free",
             maxDevices = json.safeInt("max_devices", 2),
             appsCreated = json.safeInt("apps_created"),
-            apksBuilt = json.safeInt("apks_built")
+            apksBuilt = json.safeInt("apks_built"),
+            referralCode = json.safeString("referral_code"),
+            referralCount = json.safeInt("referral_count"),
+            referralRewardDays = json.safeInt("referral_reward_days"),
+            hasClaimedReferral = json.safeBoolean("has_claimed_referral")
         )
     }
 
@@ -679,6 +690,98 @@ class AuthApiClient(private val tokenManager: TokenManager) {
         } catch (_: Exception) {
             // Heartbeat failures are non-critical
         }
+    }
+
+    suspend fun getReferralInfo(): AuthResult<ReferralInfo> = withContext(Dispatchers.IO) {
+        try {
+            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("Please log in first")
+            val request = Request.Builder()
+                .url("$BASE_URL/api/v1/user/referral")
+                .header("Authorization", "Bearer $token")
+                .get()
+                .build()
+            client.newCall(request).execute().use { response ->
+                val responseBody = response.body?.string() ?: ""
+                if (response.isSuccessful) {
+                    val data = JsonParser.parseString(responseBody).asJsonObject.getAsJsonObject("data")
+                    AuthResult.Success(parseReferralInfo(data))
+                } else {
+                    AuthResult.Error(parseErrorMessage(responseBody))
+                }
+            }
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Fetch referral info failed", e)
+            AuthResult.Error(e.localizedMessage ?: "Failed to load referral info")
+        }
+    }
+
+    suspend fun applyReferralCode(code: String): AuthResult<ReferralApplyResult> = withContext(Dispatchers.IO) {
+        try {
+            val token = tokenManager.getAccessToken() ?: return@withContext AuthResult.Error("Please log in first")
+            val body = JsonObject().apply {
+                addProperty("code", code.trim().uppercase())
+            }
+            val request = Request.Builder()
+                .url("$BASE_URL/api/v1/user/referral/apply")
+                .header("Authorization", "Bearer $token")
+                .post(body.toString().toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(request).execute().use { response ->
+                val responseBody = response.body?.string() ?: ""
+                if (response.isSuccessful) {
+                    val json = JsonParser.parseString(responseBody).asJsonObject
+                    val data = json.getAsJsonObject("data")
+                    val user = parseUserProfile(data.getAsJsonObject("user"))
+                    val referral = parseReferralInfo(data.getAsJsonObject("referral"))
+                    val msg = json.safeString("message") ?: "Referral applied!"
+                    AuthResult.Success(ReferralApplyResult(msg, user, referral))
+                } else {
+                    AuthResult.Error(parseErrorMessage(responseBody))
+                }
+            }
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Apply referral failed", e)
+            AuthResult.Error(e.localizedMessage ?: "Failed to apply referral code")
+        }
+    }
+
+    private fun parseReferralInfo(data: JsonObject): ReferralInfo {
+        val tiers = mutableListOf<ReferralTier>()
+        data.getAsJsonArray("tiers")?.forEach { el ->
+            val obj = el.asJsonObject
+            tiers.add(
+                ReferralTier(
+                    invitesRequired = obj.safeInt("invites_required", 1),
+                    title = obj.safeString("title") ?: "",
+                    rewardDays = obj.safeInt("reward_days", 0),
+                    plan = obj.safeString("plan") ?: "pro",
+                    description = obj.safeString("description") ?: ""
+                )
+            )
+        }
+        val history = mutableListOf<ReferralHistoryItem>()
+        data.getAsJsonArray("history")?.forEach { el ->
+            val obj = el.asJsonObject
+            history.add(
+                ReferralHistoryItem(
+                    username = obj.safeString("username") ?: "user",
+                    joinedAt = obj.safeString("joined_at"),
+                    bonusDays = obj.safeInt("bonus_days", 15)
+                )
+            )
+        }
+        return ReferralInfo(
+            referralCode = data.safeString("referral_code") ?: "",
+            referralCount = data.safeInt("referral_count", 0),
+            referralRewardDays = data.safeInt("referral_reward_days", 0),
+            hasClaimedReferral = data.safeBoolean("has_claimed_referral", false),
+            inviteeBonusDays = data.safeInt("invitee_bonus_days", 7),
+            referrerBonusDays = data.safeInt("referrer_bonus_days", 15),
+            nextMilestoneTarget = data.safeInt("next_milestone_target", 3),
+            nextMilestoneReward = data.safeString("next_milestone_reward") ?: "",
+            tiers = tiers,
+            history = history
+        )
     }
 
     /**
@@ -730,7 +833,44 @@ data class UserProfile(
     val proPlan: String = "free",
     val maxDevices: Int = 2,
     val appsCreated: Int = 0,
-    val apksBuilt: Int = 0
+    val apksBuilt: Int = 0,
+    val referralCode: String? = null,
+    val referralCount: Int = 0,
+    val referralRewardDays: Int = 0,
+    val hasClaimedReferral: Boolean = false
+)
+
+data class ReferralTier(
+    val invitesRequired: Int,
+    val title: String,
+    val rewardDays: Int,
+    val plan: String,
+    val description: String
+)
+
+data class ReferralHistoryItem(
+    val username: String,
+    val joinedAt: String?,
+    val bonusDays: Int
+)
+
+data class ReferralInfo(
+    val referralCode: String,
+    val referralCount: Int,
+    val referralRewardDays: Int,
+    val hasClaimedReferral: Boolean,
+    val inviteeBonusDays: Int,
+    val referrerBonusDays: Int,
+    val nextMilestoneTarget: Int,
+    val nextMilestoneReward: String,
+    val tiers: List<ReferralTier>,
+    val history: List<ReferralHistoryItem>
+)
+
+data class ReferralApplyResult(
+    val message: String,
+    val user: UserProfile,
+    val referral: ReferralInfo
 )
 
 data class LoginResponse(

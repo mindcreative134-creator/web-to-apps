@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.webtoapp.core.auth.AuthRepository
 import com.webtoapp.core.auth.AuthResult
 import com.webtoapp.core.auth.ProStatus
+import com.webtoapp.core.auth.ReferralInfo
 import com.webtoapp.core.auth.UserProfile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -62,6 +63,13 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
     // Avatar upload state
     private val _avatarUploadState = MutableStateFlow<FormState>(FormState.Idle)
     val avatarUploadState: StateFlow<FormState> = _avatarUploadState.asStateFlow()
+
+    // Refer & Earn state
+    private val _referralInfo = MutableStateFlow<ReferralInfo?>(null)
+    val referralInfo: StateFlow<ReferralInfo?> = _referralInfo.asStateFlow()
+
+    private val _referralClaimState = MutableStateFlow<FormState>(FormState.Idle)
+    val referralClaimState: StateFlow<FormState> = _referralClaimState.asStateFlow()
 
     private var heartbeatJob: Job? = null
 
@@ -149,7 +157,14 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
     // --- Register ---
 
-    fun register(email: String, username: String, password: String, confirmPassword: String, verificationCode: String = "") {
+    fun register(
+        email: String,
+        username: String,
+        password: String,
+        confirmPassword: String,
+        verificationCode: String = "",
+        referralCode: String = ""
+    ) {
         if (email.isBlank() || username.isBlank() || password.isBlank()) {
             _registerState.value = FormState.Error("Please fill all fields")
             return
@@ -169,7 +184,7 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
         viewModelScope.launch {
             _registerState.value = FormState.Loading
             // No verification code needed — server activates user directly
-            when (val result = authRepository.register(email, username, password, "")) {
+            when (val result = authRepository.register(email, username, password, "", referralCode)) {
                 is AuthResult.Success -> {
                     _authState.value = AuthState.LoggedIn(result.data)
                     _registerState.value = FormState.Success("RegisterSuccess")
@@ -191,6 +206,7 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
             authRepository.logout()
             _authState.value = AuthState.LoggedOut
             _proStatus.value = null
+            _referralInfo.value = null
         }
     }
 
@@ -202,6 +218,7 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
             authRepository.logoutAll()
             _authState.value = AuthState.LoggedOut
             _proStatus.value = null
+            _referralInfo.value = null
         }
     }
 
@@ -476,6 +493,43 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
 
     fun refreshProStatus() {
         loadProStatus()
+    }
+
+    // --- Refer & Earn ---
+
+    fun loadReferralInfo() {
+        viewModelScope.launch {
+            when (val result = authRepository.getReferralInfo()) {
+                is AuthResult.Success -> _referralInfo.value = result.data
+                is AuthResult.Error -> Unit
+            }
+        }
+    }
+
+    fun applyReferralCode(code: String) {
+        val clean = code.trim().uppercase()
+        if (clean.isBlank()) {
+            _referralClaimState.value = FormState.Error("Please enter a referral code")
+            return
+        }
+        viewModelScope.launch {
+            _referralClaimState.value = FormState.Loading
+            when (val result = authRepository.applyReferralCode(clean)) {
+                is AuthResult.Success -> {
+                    _authState.value = AuthState.LoggedIn(result.data.user)
+                    _referralInfo.value = result.data.referral
+                    _referralClaimState.value = FormState.Success(result.data.message)
+                    loadProStatus()
+                }
+                is AuthResult.Error -> {
+                    _referralClaimState.value = FormState.Error(result.message)
+                }
+            }
+        }
+    }
+
+    fun resetReferralClaimState() {
+        _referralClaimState.value = FormState.Idle
     }
 }
 

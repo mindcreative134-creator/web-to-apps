@@ -6,6 +6,7 @@ import com.webtoapp.core.engine.EngineType
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -15,6 +16,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class GeckoEngineDownloaderTest {
+
+    @Rule @JvmField
+    val koinRule = com.webtoapp.util.KoinCleanupRule()
 
     private lateinit var context: Context
     private lateinit var fileManager: EngineFileManager
@@ -58,6 +62,8 @@ class GeckoEngineDownloaderTest {
         val abiDir = fileManager.getAbiDir(EngineType.GECKOVIEW, abi)
         abiDir.mkdirs()
         java.io.File(abiDir, "libxul.so").writeBytes(byteArrayOf(1, 2, 3))
+
+        fileManager.getOmniJaFile(EngineType.GECKOVIEW).writeBytes(byteArrayOf(4, 5, 6))
         fileManager.setDownloadedVersion(EngineType.GECKOVIEW, "cached-version")
 
         val success = downloader.download(abi = abi, version = "cached-version")

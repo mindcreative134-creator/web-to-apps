@@ -1,6 +1,6 @@
 package main
 
-// Fiber  —  Go Web 
+// Fiber 性能分析面板 — 精美的 Go Web 应用示例
 import (
 	"fmt"
 	"math/rand"
@@ -53,16 +53,16 @@ func dashboardHandler(c *fiber.Ctx) error {
 	goroutines := runtime.NumGoroutine()
 
 	bars := ""
-	days := []string{"", "", "", "", "", "", ""}
+	days := []string{"周一", "周二", "周三", "周四", "周五", "周六", "周日"}
 	for i, d := range days {
 		h := 25 + rand.Intn(65)
 		bars += fmt.Sprintf(`<div class="bg"><div class="b" style="height:%d%%;animation-delay:%.2fs"></div><div class="bl">%s</div></div>`, h, 0.3+float64(i)*0.08, d)
 	}
 
 	metrics := []struct{ label, value, icon, color string }{
-		{"", "<1ms", "⚡", "#f59e0b"},
-		{"", fmt.Sprintf("%dMB", memMB), "💾", "#8b5cf6"},
-		{"", fmt.Sprintf("%d", goroutines), "🔄", "#06b6d4"},
+		{"响应时间", "<1ms", "⚡", "#f59e0b"},
+		{"内存使用", fmt.Sprintf("%dMB", memMB), "💾", "#8b5cf6"},
+		{"协程数", fmt.Sprintf("%d", goroutines), "🔄", "#06b6d4"},
 		{"QPS", fmt.Sprintf("%d", 1000+rand.Intn(4000)), "📊", "#ec4899"},
 	}
 	metricHTML := ""
@@ -105,18 +105,18 @@ body::before{content:'';position:fixed;top:-40%%;left:-40%%;width:180%%;height:1
 @keyframes fadeIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}.m,.card{animation:fadeIn .5s ease backwards}
 </style></head><body>
 <div class="c">
-<div class="hdr"><div><h1>🔥 Fiber Dashboard</h1><p> Go Web </p></div><div class="badge"><span class="dot"></span></div></div>
+<div class="hdr"><div><h1>🔥 Fiber Dashboard</h1><p>超快 Go Web 框架</p></div><div class="badge"><span class="dot"></span>运行中</div></div>
 <div class="row">
-<div class="m"><div class="m-val">%s</div><div class="m-label"></div></div>
-<div class="m"><div class="m-val">%dMB</div><div class="m-label"></div></div>
-<div class="m"><div class="m-val">%d</div><div class="m-label"></div></div>
+<div class="m"><div class="m-val">%s</div><div class="m-label">运行时间</div></div>
+<div class="m"><div class="m-val">%dMB</div><div class="m-label">内存</div></div>
+<div class="m"><div class="m-val">%d</div><div class="m-label">协程</div></div>
 </div>
-<div class="card"><div class="card-h"><span class="card-t"></span><span class="card-b">⚡ </span></div>%s</div>
-<div class="card"><div class="card-h"><span class="card-t"></span><span class="card-b">📊 </span></div><div class="chart">%s</div></div>
-<div class="card"><div class="card-h"><span class="card-t"></span><span class="card-b">🧪 </span></div>
-<div style="display:flex;gap:8px"><button class="try" onclick="tryApi('/api/users')">👥 </button><button class="try" onclick="tryApi('/api/health')">💚 </button></div>
+<div class="card"><div class="card-h"><span class="card-t">性能指标</span><span class="card-b">⚡ 实时</span></div>%s</div>
+<div class="card"><div class="card-h"><span class="card-t">吞吐趋势</span><span class="card-b">📊 本周</span></div><div class="chart">%s</div></div>
+<div class="card"><div class="card-h"><span class="card-t">在线测试</span><span class="card-b">🧪 交互</span></div>
+<div style="display:flex;gap:8px"><button class="try" onclick="tryApi('/api/users')">👥 用户列表</button><button class="try" onclick="tryApi('/api/health')">💚 健康检查</button></div>
 <div class="result" id="r"></div></div>
-<div class="ft"><div class="ft-b"><span class="dot" style="width:5px;height:5px;border-radius:50%%;background:#00d4aa;box-shadow:0 0 6px #00d4aa"></span>Fiber v2 · Go %s · </div></div>
+<div class="ft"><div class="ft-b"><span class="dot" style="width:5px;height:5px;border-radius:50%%;background:#00d4aa;box-shadow:0 0 6px #00d4aa"></span>Fiber v2 · Go %s · 运行中</div></div>
 </div>
 <script>function tryApi(u){var r=document.getElementById('r');r.style.display='block';r.textContent='⏳ ...';fetch(u).then(function(x){return x.json()}).then(function(d){r.textContent=JSON.stringify(d,null,2)}).catch(function(e){r.textContent='❌ '+e.message})}</script>
 </body></html>`, uptime, memMB, goroutines, metricHTML, bars, runtime.Version())

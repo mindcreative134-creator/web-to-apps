@@ -19,17 +19,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.design.WtaLoadingIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/**
- * Note
- * preview, VideoView
- * Note
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideoTrimmer(
@@ -41,8 +37,7 @@ fun VideoTrimmer(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    
-    // Check file
+
     val videoExists = remember(videoPath) {
         when {
             videoPath.startsWith("/") -> File(videoPath).exists()
@@ -57,8 +52,7 @@ fun VideoTrimmer(
             else -> false
         }
     }
-    
-    // iffile, displayhint
+
     if (!videoExists) {
         Box(
             modifier = modifier
@@ -69,24 +63,21 @@ fun VideoTrimmer(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = AppStringsProvider.current().videoFileNotExist,
+                text = Strings.videoFileNotExist,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         return
     }
-    
-    // Get
+
     var totalDuration by remember { mutableLongStateOf(videoDurationMs) }
     var thumbnail by remember { mutableStateOf<Bitmap?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var currentPreviewMs by remember { mutableLongStateOf(startMs) }
-    
-    // MediaMetadataRetriever( for preview)
+
     val retriever = remember { MediaMetadataRetriever() }
     var retrieverReady by remember { mutableStateOf(false) }
-    
-    // Initialize retriever load
+
     LaunchedEffect(videoPath) {
         isLoading = true
         withContext(Dispatchers.IO) {
@@ -97,19 +88,16 @@ fun VideoTrimmer(
                     else -> retriever.setDataSource(videoPath)
                 }
                 retrieverReady = true
-                
-                // Get
+
                 val durationStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 val duration = durationStr?.toLongOrNull() ?: 0L
-                
-                // Get
+
                 val frame = retriever.getFrameAtTime(startMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                
+
                 totalDuration = duration
                 thumbnail = frame
                 currentPreviewMs = startMs
-                
-                // Initialize( )
+
                 if (videoDurationMs == 0L && duration > 0) {
                     onTrimChange(0L, duration, duration)
                 } else Unit
@@ -119,23 +107,22 @@ fun VideoTrimmer(
         }
         isLoading = false
     }
-    
-    // when updatepreview( handle, call card)
+
     var previewJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
-    
+
     LaunchedEffect(currentPreviewMs) {
-        // Cancel
+
         previewJob?.cancel()
-        
+
         if (retrieverReady && currentPreviewMs >= 0) {
-            // 150ms
+
             previewJob = scope.launch {
                 kotlinx.coroutines.delay(150)
                 withContext(Dispatchers.IO) {
                     try {
                         val frame = retriever.getFrameAtTime(
-                            currentPreviewMs * 1000, 
+                            currentPreviewMs * 1000,
                             MediaMetadataRetriever.OPTION_CLOSEST_SYNC
                         )
                         if (frame != null) {
@@ -148,8 +135,7 @@ fun VideoTrimmer(
             }
         }
     }
-    
-    // Cleanup retriever
+
     DisposableEffect(Unit) {
         onDispose {
             try {
@@ -159,16 +145,15 @@ fun VideoTrimmer(
             }
         }
     }
-    
-    // currentselect
+
     val selectedDuration = endMs - startMs
     val selectedSeconds = selectedDuration / 1000f
-    
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Video previewarea
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -178,15 +163,15 @@ fun VideoTrimmer(
             contentAlignment = Alignment.Center
         ) {
             if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                WtaLoadingIndicator(size = 32.dp)
             } else if (thumbnail != null) {
                 Image(
                     bitmap = thumbnail!!.asImageBitmap(),
-                    contentDescription = AppStringsProvider.current().videoPreview,
+                    contentDescription = Strings.videoPreview,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
-                // Videoicon
+
                 Surface(
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -210,57 +195,51 @@ fun VideoTrimmer(
                 )
             }
         }
-        
-        // Duration
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = AppStringsProvider.current().selectedDuration.format(selectedSeconds),
+                text = Strings.selectedDuration.format(selectedSeconds),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = AppStringsProvider.current().totalDuration.format(totalDuration / 1000f),
+                text = Strings.totalDuration.format(totalDuration / 1000f),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        
-        // Note
+
         if (totalDuration > 0) {
             Column {
                 Text(
-                    text = AppStringsProvider.current().trimRangeHint,
+                    text = Strings.trimRangeHint,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                
+
                 Spacer(modifier = Modifier.height(4.dp))
-                
-                // RangeSlider select
+
                 RangeSlider(
                     value = startMs.toFloat()..endMs.toFloat(),
                     onValueChange = { range ->
                         val newStart = range.start.toLong()
                         var newEnd = range.endInclusive.toLong()
-                        
-                        // ensure 1
+
                         if (newEnd - newStart < 1000) {
                             newEnd = minOf(newStart + 1000, totalDuration)
                         }
-                        
-                        // Updatepreview( preferdisplay)
+
                         currentPreviewMs = newStart
-                        
+
                         onTrimChange(newStart, newEnd, totalDuration)
                     },
                     valueRange = 0f..totalDuration.toFloat(),
                     modifier = Modifier.fillMaxWidth()
                 )
-                
-                // Timelabel
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -281,9 +260,6 @@ fun VideoTrimmer(
     }
 }
 
-/**
- * display
- */
 private fun formatTime(ms: Long): String {
     val totalSeconds = ms / 1000
     val minutes = totalSeconds / 60
@@ -292,9 +268,6 @@ private fun formatTime(ms: Long): String {
     return if (minutes > 0) {
         "%d:%02d.%d".format(minutes, seconds, millis)
     } else {
-        "%d.%d ".format(seconds, millis)
+        Strings.videoTrimSeconds(seconds.toInt(), millis.toInt())
     }
 }
-
-
-

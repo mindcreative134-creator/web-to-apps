@@ -1,1703 +1,2499 @@
 package com.webtoapp.ui.screens
 
-import android.app.DownloadManager
-import com.webtoapp.ui.components.PremiumButton
-import android.content.BroadcastReceiver
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
+import android.net.Uri
 import android.widget.Toast
-import androidx.compose.animation.core.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FilterNone
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.ForkRight
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.NorthEast
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
+import coil.compose.AsyncImage
 import com.webtoapp.R
-import com.webtoapp.core.i18n.AppStringsProvider
-import com.webtoapp.ui.components.EnhancedElevatedCard
-import com.webtoapp.ui.theme.AppColors
-import com.webtoapp.ui.theme.LocalAppTheme
-import com.webtoapp.util.AppUpdateChecker
-import com.webtoapp.util.openUrl
+import com.webtoapp.core.agent.mcp.HostMcpController
+import com.webtoapp.core.host.HostRuntimePrefs
+import com.webtoapp.core.i18n.AppLanguage
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.webview.WebViewDocumentActivity
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaCard
+import com.webtoapp.ui.design.WtaCardTone
+import com.webtoapp.ui.design.WtaLoadingIndicator
+import com.webtoapp.ui.design.WtaMotion
+import com.webtoapp.ui.design.WtaSectionDivider
+import com.webtoapp.ui.design.WtaSettingCard
+import com.webtoapp.ui.design.WtaSettingRow
+import com.webtoapp.ui.design.WtaSize
+import com.webtoapp.ui.design.WtaToggleRow
+import com.webtoapp.ui.design.WtaRadius
+import com.webtoapp.ui.design.WtaIconPlate
+import com.webtoapp.ui.design.WtaScreen
+import com.webtoapp.ui.design.WtaSection
+import com.webtoapp.ui.design.WtaSectionHeaderStyle
+import com.webtoapp.ui.design.WtaSpacing
+import com.webtoapp.ui.design.rememberHapticClick
+import com.webtoapp.ui.theme.LocalIsDarkTheme
+import com.webtoapp.ui.theme.LocalAnimationSettings
+import com.webtoapp.ui.theme.LocalShowDescriptions
+import com.webtoapp.ui.theme.ifDescriptionsShown
+import com.webtoapp.ui.theme.ThemeManager
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import com.webtoapp.ui.components.ThemedBackgroundBox
+import kotlinx.coroutines.withContext
 
-/**
- * About Screen - Information about the app and developer
- */
-@OptIn(ExperimentalMaterial3Api::class)
+private val inverseContactIconColors = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            -1f, 0f, 0f, 0f, 255f,
+            0f, -1f, 0f, 0f, 255f,
+            0f, 0f, -1f, 0f, 255f,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutScreen(
-    webAppRepository: com.webtoapp.data.repository.WebAppRepository,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenDiagnosticDump: () -> Unit = {}
 ) {
-    val scrollState = rememberScrollState()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    
-    // currentversion
-    val (currentVersionName, currentVersionCode) = remember {
-        AppUpdateChecker.getCurrentVersionInfo(context)
-    }
-    
-    // Checkupdatestate
-    var isCheckingUpdate by remember { mutableStateOf(false) }
-    var updateInfo by remember { mutableStateOf<AppUpdateChecker.UpdateInfo?>(null) }
-    var showUpdateDialog by remember { mutableStateOf(false) }
-    var checkError by remember { mutableStateOf<String?>(null) }
-    
-    // Downloadstate
-    var isDownloading by remember { mutableStateOf(false) }
-    // APK download listener removed for Play Store compliance
+    val appContext = context.applicationContext
+    val snackbarHostState = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+    val version = remember(context) { com.webtoapp.core.host.AppVersionInfo.read(context) }
+    val repoState = remember { AuthorReposState() }
+    val repoScope = androidx.compose.runtime.rememberCoroutineScope()
 
-    // Theme- current gradient
-    val theme = LocalAppTheme.current
-    val primaryGradient = theme.gradients.primary.ifEmpty { listOf(Color(0xFF667eea), Color(0xFF764ba2)) }
-    val accentColor = primaryGradient.first()
-    
-    // animation
-    val infiniteTransition = rememberInfiniteTransition(label = "about")
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 0.6f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow"
-    )
-
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text(AppStringsProvider.current().about, fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, AppStringsProvider.current().back)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
-                )
-            )
+    LaunchedEffect(Unit) {
+        val cached = withContext(Dispatchers.IO) {
+            com.webtoapp.core.update.AuthorReposCache.read(appContext)
         }
-    ) { padding ->
-        ThemedBackgroundBox(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
+        if (cached != null) {
+            repoState.repos = cached
+            repoState.loading = false
+        }
+        repoState.load(appContext)
+    }
+
+    WtaScreen(
+        title = Strings.about,
+        snackbarHostState = snackbarHostState,
+        onBack = onBack
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = PaddingValues(
+                horizontal = WtaSpacing.ScreenHorizontal,
+                vertical = WtaSpacing.ScreenVertical
+            ),
+            verticalArrangement = Arrangement.spacedBy(WtaSpacing.SectionGap)
         ) {
-        Box(
-            modifier = Modifier.fillMaxSize()
+            item(key = "hero") {
+                AboutHeaderCard(
+                    versionName = version.name,
+                    versionCode = version.code,
+                    onOpenDiagnosticDump = onOpenDiagnosticDump
+                )
+            }
+            item(key = "preferences") { AboutPreferences() }
+            item(key = "contact") { ContactGrid() }
+            item(key = "trust") { TrustAndLicensesCard() }
+            item(key = "community") { CommunityCard() }
+            item(key = "onboarding") { FeatureTourCard() }
+            item(key = "legal") { LegalTabContent() }
+            item(key = "other_projects") {
+                OtherProjectsSection(
+                    state = repoState,
+                    onRefresh = { repoScope.launch { repoState.load(appContext) } }
+                )
+            }
+            item(key = "footer") { MadeWithLoveFooter() }
+        }
+    }
+}
+
+@Composable
+private fun AboutPreferences() {
+    WtaSection(
+        title = aboutPreferencesTitle(),
+        headerStyle = WtaSectionHeaderStyle.Quiet
+    ) {
+        WtaSettingCard {
+            DescriptionsToggle()
+            if (!com.webtoapp.BuildConfig.FDROID) {
+                WtaSectionDivider()
+                AutoUpdateToggle()
+            }
+            WtaSectionDivider()
+            SeparateTasksToggle()
+            WtaSectionDivider()
+            AdvancedFeaturesToggle()
+            WtaSectionDivider()
+            LocalMcpSettings()
+        }
+    }
+}
+
+@Composable
+private fun DescriptionsToggle() {
+    val context = LocalContext.current
+    val themeManager = remember { ThemeManager.getInstance(context) }
+    val showDescriptions by themeManager.showDescriptionsFlow.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    WtaToggleRow(
+        title = Strings.showDescriptions,
+        checked = showDescriptions,
+        onCheckedChange = { scope.launch { themeManager.setShowDescriptions(it) } },
+        subtitle = Strings.showDescriptionsHint.ifDescriptionsShown(),
+        icon = Icons.Rounded.Subtitles
+    )
+}
+
+@Composable
+private fun AutoUpdateToggle() {
+    val context = LocalContext.current
+    val updatePrefs = remember { com.webtoapp.core.update.UpdatePrefs.getInstance(context) }
+    val autoCheck by updatePrefs.autoCheckFlow.collectAsState(initial = true)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    WtaToggleRow(
+        title = Strings.autoCheckUpdates,
+        checked = autoCheck,
+        onCheckedChange = { scope.launch { updatePrefs.setAutoCheckEnabled(it) } },
+        subtitle = Strings.autoCheckUpdatesDesc.ifDescriptionsShown(),
+        icon = Icons.Outlined.Sync
+    )
+}
+
+@Composable
+private fun AdvancedFeaturesToggle() {
+    val context = LocalContext.current
+    val hostPrefs = remember { HostRuntimePrefs.getInstance(context) }
+    val enabled by hostPrefs.advancedFeaturesFlow.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    WtaToggleRow(
+        title = Strings.advancedFeatures,
+        checked = enabled,
+        onCheckedChange = { scope.launch { hostPrefs.setAdvancedFeaturesEnabled(it) } },
+        subtitle = Strings.advancedFeaturesDesc.ifDescriptionsShown(),
+        icon = Icons.Rounded.Tune
+    )
+}
+
+@Composable
+private fun SeparateTasksToggle() {
+    val context = LocalContext.current
+    val hostPrefs = remember { HostRuntimePrefs.getInstance(context) }
+    val separateTasks by hostPrefs.separateTasksFlow.collectAsStateWithLifecycle()
+
+    WtaToggleRow(
+        title = Strings.webAppSeparateTasks,
+        checked = separateTasks,
+        onCheckedChange = { enabled ->
+            hostPrefs.setSeparateTasksEnabled(enabled)
+            if (!enabled) {
+                WebViewDocumentActivity.finishAllDocumentTasks()
+            }
+        },
+        subtitle = Strings.webAppSeparateTasksDesc.ifDescriptionsShown(),
+        icon = Icons.Rounded.FilterNone
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LocalMcpSettings() {
+    val context = LocalContext.current
+    val hostPrefs = remember { HostRuntimePrefs.getInstance(context) }
+    val mcp by hostPrefs.mcpFlow.collectAsStateWithLifecycle()
+    val status by HostMcpController.status.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    Column {
+        WtaToggleRow(
+            title = Strings.localMcp,
+            checked = mcp.enabled,
+            onCheckedChange = { enabled ->
+                scope.launch {
+                    hostPrefs.setMcpEnabled(enabled)
+                    HostMcpController.apply(context.applicationContext)
+                }
+            },
+            subtitle = Strings.localMcpDesc.ifDescriptionsShown(),
+            icon = Icons.Rounded.Hub
+        )
+        AnimatedVisibility(
+            visible = mcp.enabled,
+            enter = com.webtoapp.ui.animation.CardExpandTransition,
+            exit = com.webtoapp.ui.animation.CardCollapseTransition
         ) {
-            // Header Background Gradient
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                accentColor.copy(alpha = 0.08f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-            )
-            
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-            ) {
-                // ========== Header Section ==========
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center
+            Column {
+                WtaSectionDivider()
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = WtaSpacing.RowHorizontal,
+                        vertical = WtaSpacing.ContentGap
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(WtaSpacing.ContentGap)
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // Profile Picture Section
-                        Box(
-                            modifier = Modifier
-                                .drawBehind {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(
-                                                Color(0xFF667eea).copy(alpha = glowAlpha),
-                                                Color.Transparent
-                                            )
-                                        ),
-                                        radius = size.minDimension / 2 + 14.dp.toPx()
-                                    )
-                                }
-                        ) {
-                            Image(
-                                painter = coil.compose.rememberAsyncImagePainter(R.mipmap.ic_launcher),
-                                contentDescription = AppStringsProvider.current().authorAvatar,
-                                modifier = Modifier
-                                    .size(100.dp)
-                                    .clip(CircleShape)
-                                    .border(
-                                        width = 2.5.dp,
-                                        brush = Brush.linearGradient(primaryGradient),
-                                        shape = CircleShape
-                                    ),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
-                        
-                        Spacer(modifier = Modifier.height(12.dp))
-                        
-                        // Developer Name
-                        Text(
-                            text = "Creative Mind Studios",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        
-                        Spacer(modifier = Modifier.height(4.dp))
-                        
-                        // Developer Tagline
-                        Text(
-                            text = AppStringsProvider.current().authorTagline,
-                            style = MaterialTheme.typography.bodyMedium,
+                    val port = (status as? HostMcpController.Status.Running)?.port ?: mcp.port
+                    CopyOnLongPressText(
+                        text = "http://127.0.0.1:$port/mcp",
+                        clipLabel = "webtoapp-mcp-url",
+                        toast = Strings.localMcpAddressCopied,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (mcp.token.isNotEmpty()) {
+                        CopyOnLongPressText(
+                            text = mcp.token,
+                            clipLabel = "webtoapp-mcp-token",
+                            toast = Strings.localMcpTokenCopied,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        
-                        Spacer(modifier = Modifier.height(16.dp))
-                        
-                        // App
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Text(
-                                    text = "WebToApp Pro",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.clickable {
-                                    // version checkupdate
-                                    scope.launch {
-                                        isCheckingUpdate = true
-                                        checkError = null
-                                        val result = AppUpdateChecker.checkUpdate(currentVersionName, currentVersionCode)
-                                        isCheckingUpdate = false
-                                        result.onSuccess { info ->
-                                            updateInfo = info
-                                            showUpdateDialog = true
-                                        }.onFailure { e ->
-                                            checkError = e.message
-                                            Toast.makeText(context, "${AppStringsProvider.current().checkUpdateFailed}: ${e.message}", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "v$currentVersionName",
-                                        style = MaterialTheme.typography.labelLarge
-                                    )
-                                    if (isCheckingUpdate) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(14.dp),
-                                            strokeWidth = 2.dp
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
-                }
-                
-                // ========== Check for Updates Section ==========
-                EnhancedElevatedCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .clickable(enabled = !isCheckingUpdate && !isDownloading) {
-                            scope.launch {
-                                isCheckingUpdate = true
-                                checkError = null
-                                val result = AppUpdateChecker.checkUpdate(currentVersionName, currentVersionCode)
-                                isCheckingUpdate = false
-                                result.onSuccess { info ->
-                                    updateInfo = info
-                                    showUpdateDialog = true
-                                }.onFailure { e ->
-                                    checkError = e.message
-                                    Toast.makeText(context, "${AppStringsProvider.current().checkUpdateFailed}: ${e.message}", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        },
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF2196F3).copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Update,
-                                    null,
-                                    tint = Color(0xFF2196F3),
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    AppStringsProvider.current().checkUpdate,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    if (isDownloading) AppStringsProvider.current().downloading 
-                                    else if (isCheckingUpdate) AppStringsProvider.current().checking
-                                    else "${AppStringsProvider.current().currentVersion} v$currentVersionName",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        
-                        if (isCheckingUpdate || isDownloading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(
-                                Icons.Outlined.ChevronRight,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                
-                Spacer(modifier = Modifier.height(8.dp))
-                
-                // ========== Auto-Update Settings Section ==========
-                var autoCheckEnabled by remember {
-                    mutableStateOf(AppUpdateChecker.isAutoCheckEnabled(context))
-                }
-                EnhancedElevatedCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF4CAF50).copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Autorenew,
-                                    null,
-                                    tint = Color(0xFF4CAF50),
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    AppStringsProvider.current().autoCheckUpdate,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    AppStringsProvider.current().autoCheckUpdateDesc,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = autoCheckEnabled,
-                            onCheckedChange = { enabled ->
-                                autoCheckEnabled = enabled
-                                AppUpdateChecker.setAutoCheckEnabled(context, enabled)
-                            }
+                    val failed = status as? HostMcpController.Status.Failed
+                    if (failed != null) {
+                        Text(
+                            text = Strings.localMcpBindFailed(failed.message),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
-                }
-                
-                Spacer(modifier = Modifier.height(12.dp))
-                
-                // ========== Data Management Section ==========
-                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    com.webtoapp.ui.components.DataBackupCard(repository = webAppRepository)
-                }
-                
-                Spacer(modifier = Modifier.height(12.dp))
-                
-                // ========== About Content Section ==========
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    // card
-                    EnhancedElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp)
+                    if (LocalShowDescriptions.current) {
+                        Text(
+                            text = Strings.localMcpAdb(port),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
                     ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFFE91E63).copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Default.Favorite,
-                                        null,
-                                        tint = Color(0xFFE91E63),
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    AppStringsProvider.current().aboutThisApp,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                AppStringsProvider.current().aboutAppDescription,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                lineHeight = 24.sp
+                        TextButton(onClick = {
+                            context.copyToClipboard(
+                                "webtoapp-mcp",
+                                HostMcpController.configSnippet(port, mcp.token)
                             )
+                            Toast.makeText(context, Strings.localMcpCopied, Toast.LENGTH_SHORT).show()
+                        }) {
+                            Text(Strings.localMcpCopyConfig)
+                        }
+                        TextButton(onClick = {
+                            scope.launch { hostPrefs.rotateMcpToken() }
+                        }) {
+                            Text(Strings.localMcpRotateToken)
                         }
                     }
-                    
-                    // ========== Creative Mind Studios Card ==========
-                    EnhancedElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(accentColor.copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Business,
-                                        null,
-                                        tint = accentColor,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    "Creative Mind Studios",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            Text(
-                                "At Creative Mind Studios, we are dedicated to pushing the boundaries of mobile innovation. WebToApp Pro is our flagship utility, crafted to empower creators by turning digital visions into high-performance Android applications. Our focus is on quality, stability, and providing a seamless development experience for our global community of users.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                lineHeight = 22.sp
-                            )
-                        }
-                    }
-                    
-                    // ========== Privacy & Terms Section ==========
-                    EnhancedElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFF2196F3).copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Policy,
-                                        null,
-                                        tint = Color(0xFF2196F3),
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    AppStringsProvider.current().legalInfo,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                // Privacy Policy Button
-                                OutlinedButton(
-                                    onClick = { context.openUrl("https://creativemindstudios.in/privacy") },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(vertical = 12.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Shield, null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(AppStringsProvider.current().privacyPolicy)
-                                }
-                                
-                                // Terms of Service Button
-                                OutlinedButton(
-                                    onClick = { context.openUrl("https://creativemindstudios.in/terms") },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(vertical = 12.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Description, null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(AppStringsProvider.current().termsOfService)
-                                }
-                            }
-                        }
-                    }
-                    
-                    // ========== Release Notes Section ==========
-                    EnhancedElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(AppColors.Success.copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.History,
-                                        null,
-                                        tint = AppColors.Success,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    AppStringsProvider.current().changelog,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // v1.9.5
-                            VersionSection(
-                                version = "v1.9.5",
-                                isLatest = true
-                            ) {
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().cookiesPersistenceFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().multiApiKeyManagement)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().modelNameSearchFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().hideUrlPreviewFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().popupBlockerFeature)
-                                ChangeItem(emoji = "improve", text = AppStringsProvider.current().optimizeCustomApiEndpoint)
-                                ChangeItem(emoji = "improve", text = AppStringsProvider.current().optimizeModelNameDisplay)
-                                ChangeItem(emoji = "improve", text = AppStringsProvider.current().optimizeMultiLanguageAdaptation)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixGalleryBuildPath)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixMicrophonePermission)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixZoomPropertyNotWorking)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixActivationCodeLanguage)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixFrontendGalleryFilename)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixCoreConfigEditAppType)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixKeyboardInitIssue)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.9.0
-                            VersionSection(
-                                version = "v1.9.0"
-                            ) {
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().browserEngineFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().browserSpoofingFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().hostsBlockFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().longPressMenuFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().apkArchitectureFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().mediaGalleryFeature)
-                                ChangeItem(emoji = "improve", text = AppStringsProvider.current().optimizeExtensionModule)
-                                ChangeItem(emoji = "improve", text = AppStringsProvider.current().optimizeEnglishArabicTranslation)
-                                ChangeItem(emoji = "improve", text = AppStringsProvider.current().optimizeThemeInteraction)
-                                ChangeItem(emoji = "improve", text = AppStringsProvider.current().optimizeApiConfigTest)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixAppNameSpaces)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixAnnouncementJump)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixExternalBrowserCrash)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixDownloadError)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixModuleEditCrash)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixAiImageInvalid)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixDownloaderPlayerCooperation)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.8.5
-                            VersionSection(
-                                version = "v1.8.5"
-                            ) {
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().appCategoryFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().faviconFetchFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().randomAppNameFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().multiAppIconFeature)
-                                ChangeItem(emoji = "improve", text = AppStringsProvider.current().optimizeDataBackup)
-                                ChangeItem(emoji = "improve", text = AppStringsProvider.current().optimizeBlackTech)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixElementBlocker)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixBackgroundRunCrash)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixI18nStringAdaptation)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.8.0
-                            VersionSection(
-                                version = "v1.8.0"
-                            ) {
-                                ChangeItem(emoji = "i18n", text = AppStringsProvider.current().multiLanguageSupport)
-                                ChangeItem(emoji = "upload", text = AppStringsProvider.current().shareApkFeature)
-                                ChangeItem(emoji = "module", text = AppStringsProvider.current().elementBlockerModule)
-                                ChangeItem(emoji = "lock", text = AppStringsProvider.current().forcedRunFeature)
-                                ChangeItem(emoji = "linux", text = AppStringsProvider.current().linuxOneClickBuild)
-                                ChangeItem(emoji = "framework", text = AppStringsProvider.current().frontendFrameworkToApk)
-                                ChangeItem(emoji = "design", text = AppStringsProvider.current().optimizeThemeFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().optimizeAboutPageUi)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixFullscreenStatusBarIssue)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixDeviceCrashIssue)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.8.0
-                            VersionSection(
-                                version = "v1.8.0"
-                            ) {
-                                ChangeItem(emoji = "web", text = AppStringsProvider.current().isolatedBrowserEnvironment)
-                                ChangeItem(emoji = "play", text = AppStringsProvider.current().backgroundRunFeature)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.7.7
-                            VersionSection(
-                                version = "v1.7.7"
-                            ) {
-                                ChangeItem(emoji = "design", text = AppStringsProvider.current().statusBarStyleConfig)
-                                ChangeItem(emoji = "security", text = AppStringsProvider.current().apkEncryptionProtection)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.7.6
-                            VersionSection(
-                                version = "v1.7.6"
-                            ) {
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().bootAutoStartAndScheduled)
-                                ChangeItem(emoji = "save", text = AppStringsProvider.current().dataBackupExportImport)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().fullscreenStatusBarOverlay)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.7.5
-                            VersionSection(
-                                version = "v1.7.5"
-                            ) {
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().fullscreenShowStatusBar)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixHtmlLongPressCopy)
-                                ChangeItem(emoji = "mobile", text = AppStringsProvider.current().supportAndroid6)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.7.4
-                            VersionSection(
-                                version = "v1.7.4"
-                            ) {
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixHtmlStatusBar)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixEmptyAppName)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixAiModuleCodeOverlay)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixAiHtmlToolCallFailed)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().optimizeAiHtmlPrompt)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.7.3
-                            VersionSection(
-                                version = "v1.7.3"
-                            ) {
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().statusBarFollowTheme)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().customStatusBarBgColor)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixStatusBarTextVisibility)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.7.2
-                            VersionSection(version = "v1.7.2") {
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixJsFileSelectorCompat)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixVideoFullscreenRotation)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.7.1
-                            VersionSection(version = "v1.7.1") {
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixXhsImageSave)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().newXhsImageDownloader)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixBlobExportFailed)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixHtmlCssJsNotWorking)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixTaskListDuplicateName)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.7.0
-                            VersionSection(version = "v1.7.0") {
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixKnownIssues)
-                                ChangeItem(emoji = "ai", text = AppStringsProvider.current().optimizeAiAgentArch)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.6.0
-                            VersionSection(version = "v1.6.0") {
-                                ChangeItem(emoji = "extension", text = AppStringsProvider.current().extensionModuleSystem)
-                                ChangeItem(emoji = "ai", text = AppStringsProvider.current().aiModuleDeveloperAgent)
-                                ChangeItem(emoji = "design", text = AppStringsProvider.current().aiIconGeneration)
-                                ChangeItem(emoji = "library", text = AppStringsProvider.current().iconLibrary)
-                                ChangeItem(emoji = "music", text = AppStringsProvider.current().onlineMusicSearch)
-                                ChangeItem(emoji = "announce", text = AppStringsProvider.current().announcementTemplates)
-                                ChangeItem(emoji = "web", text = AppStringsProvider.current().webAutoTranslate)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.5.0
-                            VersionSection(version = "v1.5.0") {
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().aiHtmlCodingFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().htmlAppFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().themeSystemFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().bgmLrcFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().aiSettingsFeature)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.3.0
-                            VersionSection(version = "v1.3.0") {
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().mediaAppFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().userScriptInjection)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().splashScreenFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().videoTrimFeature)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixShortcutIconError)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.2.x
-                            VersionSection(version = "v1.2.x") {
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().fullscreenModeFeature)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixApkIconCrop)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixReleaseIconNotWorking)
-                                ChangeItem(emoji = "bugfix", text = AppStringsProvider.current().fixApkPackageConflict)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.1.0
-                            VersionSection(version = "v1.1.0") {
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().oneClickBuildApk)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().appModifierFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().cloneInstallFeature)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().desktopModeFeature)
-                                ChangeItem(emoji = "design", text = AppStringsProvider.current().materialDesign3UI)
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // v1.0.0
-                            VersionSection(version = "v1.0.0") {
-                                ChangeItem(emoji = "celebrate", text = AppStringsProvider.current().initialVersionRelease)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().urlToShortcutBasic)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().activationCodeAnnouncementAdBlock)
-                                ChangeItem(emoji = "feature", text = AppStringsProvider.current().projectTemplateExport)
-                            }
-                        }
-                    }
-                    
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    // ========== Legal Section ==========
-                    EnhancedElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFFFF5722).copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Gavel,
-                                        null,
-                                        tint = Color(0xFFFF5722),
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    AppStringsProvider.current().legalDisclaimer,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // Disclaimer Warning Hint
-                            Surface(
-                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Warning,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        AppStringsProvider.current().disclaimerWarningText,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            }
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // 1. Purpose
-                            LegalSection(
-                                title = AppStringsProvider.current().legalDisclaimerTitle1,
-                                content = "WebToApp Pro is a premium utility developed by Creative Mind Studios for technical research and professional application development. It allows users to create high-performance Android applications using standard web technologies."
-                            )
-                            
-                            // 2. Permitted Use
-                            LegalSection(
-                                title = AppStringsProvider.current().legalDisclaimerTitle2,
-                                content = "Users are responsible for ensuring that the applications they create comply with all local laws and platform policies. Creative Mind Studios provides the tools, but the content and use of the resulting apps are the sole responsibility of the user."
-                            )
-                            
-                            // 3. Terms
-                            LegalSection(
-                                title = AppStringsProvider.current().legalDisclaimerTitle3,
-                                content = "This software is provided to simplify mobile development. Users should not use this tool for creating applications that infringe on intellectual property or privacy rights."
-                            )
-                            
-                            // 4. Liability
-                            LegalSection(
-                                title = AppStringsProvider.current().legalDisclaimerTitle4,
-                                content = "Creative Mind Studios is not liable for any damages or legal issues arising from the use of this software or the apps generated by it. By using WebToApp Pro, you agree to these terms."
-                            )
-                            
-                            // 5. Compliance Recommendations
-                            LegalSection(
-                                title = AppStringsProvider.current().legalDisclaimerTitle5,
-                                content = "To ensure lawful and compliant use, it is recommended that users:\n" +
-                                        "• Obtain written or electronic consent from the actual device user before use\n" +
-                                        "• Establish appropriate usage policies and management procedures in enterprise scenarios\n" +
-                                        "• Ensure compliance with relevant education laws and regulations in educational scenarios\n" +
-                                        "• Regularly review and comply with the latest applicable local laws and regulations"
-                            )
-                            
-                            // 6. License
-                            LegalSection(
-                                title = AppStringsProvider.current().legalDisclaimerTitle6,
-                                content = "This software is released under The Unlicense and dedicated to the public domain. Anyone may use, modify, distribute, or sell it for any purpose. " +
-                                    "The software is provided \"as is\", without warranty of any kind."
-                            )
-                            
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // Note
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(
-                                        AppStringsProvider.current().finalUserAgreementConfirmation,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        "By continuing to use this software, you acknowledge that:\n" +
-                                        "• You are at least 18 years old or have obtained consent from your legal guardian\n" +
-                                        "• You have fully read and understood all terms above\n" +
-                                        "• You agree to comply with all terms of use and applicable local laws and regulations\n" +
-                                        "• You voluntarily assume all risks and liabilities that may arise from using this software",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        lineHeight = 20.sp
-                                    )
-                                }
-                            }
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            Text(
-                                "This statement takes effect on the date of publication. Creative Mind Studios reserves the right to modify this statement at any time.\nLast updated: Apr 2026",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                    
-                    // bottom
-                    Spacer(modifier = Modifier.height(32.dp))
-                    
-                    // bottom
-                    Text(
-                        text = AppStringsProvider.current().madeWithLove,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center
-                    )
-                    
-                    Spacer(modifier = Modifier.height(24.dp))
                 }
             }
         }
     }
-    
-    // ========== updatedialog ==========
-    if (showUpdateDialog && updateInfo != null) {
-        UpdateDialog(
-            updateInfo = updateInfo!!,
-            currentVersion = currentVersionName,
-            isDownloading = isDownloading,
-            onDismiss = { showUpdateDialog = false },
-            onDownload = {
-                AppUpdateChecker.openPlayStore(context)
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CopyOnLongPressText(
+    text: String,
+    clipLabel: String,
+    toast: String,
+    style: TextStyle,
+    color: Color,
+) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    Text(
+        text = text,
+        style = style,
+        color = color,
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = {},
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    context.copyToClipboard(clipLabel, text)
+                    Toast.makeText(context, toast, Toast.LENGTH_SHORT).show()
+                }
+            )
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AboutHeaderCard(
+    versionName: String,
+    versionCode: Long,
+    onOpenDiagnosticDump: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val byLine = aboutAuthorByLine()
+    val versionCopied = versionCopiedToast()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    var updateResult by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf<com.webtoapp.core.update.UpdateChecker.Result?>(null)
+    }
+    var isCheckingUpdate by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showUpdateDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var downloadState by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf<com.webtoapp.core.update.UpdateDownloadState>(
+            com.webtoapp.core.update.UpdateDownloadState.Idle
+        )
+    }
+    var showInstallPermissionDialog by remember { mutableStateOf(false) }
+
+    if (showInstallPermissionDialog) {
+        com.webtoapp.ui.components.InstallPermissionDialog(
+            onDismiss = { showInstallPermissionDialog = false }
+        )
+    }
+    var showHistorySheet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var historyLoading by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var historyError by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var historyReleases by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf<List<com.webtoapp.core.update.UpdateChecker.ReleaseSummary>>(emptyList())
+    }
+    val historyDownloadStates = androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateMapOf<String, com.webtoapp.core.update.UpdateDownloadState>()
+    }
+
+    if (showUpdateDialog && !com.webtoapp.BuildConfig.FDROID) {
+        UpdateCheckDialog(
+            isChecking = isCheckingUpdate,
+            result = updateResult,
+            currentVersionName = versionName,
+            downloadState = downloadState,
+            onDownload = { info ->
+                com.webtoapp.core.update.ApkUpdateInstaller.download(
+                    context = context,
+                    url = info.downloadUrl,
+                    version = info.version,
+                    expectedSha256 = info.sha256,
+                    onState = { state -> downloadState = state }
+                )
+            },
+            onCancelDownload = {
+                com.webtoapp.core.update.ApkUpdateInstaller.cancel()
+                downloadState = com.webtoapp.core.update.UpdateDownloadState.Idle
+            },
+            onInstall = { file ->
+                if (!com.webtoapp.core.apkbuilder.ApkInstaller.canInstallFromThisApp(context)) {
+                    showInstallPermissionDialog = true
+                } else {
+                    val started = com.webtoapp.core.apkbuilder.ApkInstaller.install(context.applicationContext, file)
+                    if (!started) {
+                        Toast.makeText(context, Strings.fileManagerInstallFailed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            onDismiss = {
+                com.webtoapp.core.update.ApkUpdateInstaller.cancel()
+                showUpdateDialog = false
+                downloadState = com.webtoapp.core.update.UpdateDownloadState.Idle
+            },
+            onSkipVersion = { version ->
+                scope.launch {
+                    com.webtoapp.core.update.UpdatePrefs.getInstance(context).setSkippedVersion(version)
+                }
                 showUpdateDialog = false
             }
         )
     }
+
+    if (showHistorySheet) {
+        VersionHistorySheet(
+            releases = historyReleases,
+            loading = historyLoading,
+            error = historyError,
+            currentVersion = versionName,
+            downloadStates = historyDownloadStates,
+            onDownload = { release ->
+                val url = release.downloadUrl ?: return@VersionHistorySheet
+                com.webtoapp.core.update.ApkUpdateInstaller.download(
+                    context = context,
+                    url = url,
+                    version = release.version,
+                    expectedSha256 = release.sha256,
+                    onState = { state -> historyDownloadStates[release.tag] = state }
+                )
+            },
+            onCancelDownload = { tag ->
+                com.webtoapp.core.update.ApkUpdateInstaller.cancel()
+                historyDownloadStates.remove(tag)
+            },
+            onInstall = { file ->
+                if (!com.webtoapp.core.apkbuilder.ApkInstaller.canInstallFromThisApp(context)) {
+                    showInstallPermissionDialog = true
+                } else {
+                    val started = com.webtoapp.core.apkbuilder.ApkInstaller.install(context.applicationContext, file)
+                    if (!started) {
+                        Toast.makeText(context, Strings.fileManagerInstallFailed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            onDismiss = {
+                com.webtoapp.core.update.ApkUpdateInstaller.cancel()
+                showHistorySheet = false
+            }
+        )
+    }
+
+    WtaCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = WtaCardTone.Elevated,
+        contentPadding = PaddingValues(0.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = WtaSpacing.RowHorizontal,
+                    vertical = WtaSpacing.Medium
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(WtaSpacing.Tiny)
+        ) {
+            Image(
+                painter = painterResource(R.drawable.about_avatar),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(WtaRadius.Card)),
+                contentScale = ContentScale.Crop
+            )
+            Text(
+                text = "WebToApp",
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            AnimatedVisibility(visible = LocalShowDescriptions.current) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(WtaSpacing.Tiny)
+                ) {
+                    Text(
+                        text = byLine,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = Strings.aboutAppDescription,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
         }
+
+        WtaSectionDivider()
+        VersionActions(
+            versionName = versionName,
+            versionCode = versionCode,
+            updateCheckEnabled = !com.webtoapp.BuildConfig.FDROID,
+            onOpenDiagnosticDump = onOpenDiagnosticDump,
+            onCheckForUpdates = {
+                showUpdateDialog = true
+                if (!isCheckingUpdate) {
+                    isCheckingUpdate = true
+                    updateResult = null
+                    scope.launch {
+                        val result = com.webtoapp.core.update.UpdateChecker.check(versionName)
+                        updateResult = result
+                        isCheckingUpdate = false
+                    }
+                }
+            },
+            onCopy = {
+                val label = "WebToApp version"
+                val text = "WebToApp v$versionName ($versionCode)"
+                context.copyToClipboard(label, text)
+                Toast.makeText(
+                    context,
+                    versionCopied,
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onHistory = {
+                showHistorySheet = true
+                if (historyReleases.isEmpty() && !historyLoading) {
+                    historyLoading = true
+                    historyError = null
+                    scope.launch {
+                        try {
+                            historyReleases = com.webtoapp.core.update.UpdateChecker.fetchAllReleases()
+                        } catch (e: Exception) {
+                            historyError = e.message ?: e.javaClass.simpleName
+                        } finally {
+                            historyLoading = false
+                        }
+                    }
+                }
+            }
+        )
+    }
 }
 
-/**
- * updatedialog
- */
 @Composable
-private fun UpdateDialog(
-    updateInfo: AppUpdateChecker.UpdateInfo,
-    currentVersion: String,
-    isDownloading: Boolean,
-    onDismiss: () -> Unit,
-    onDownload: () -> Unit
+private fun VersionActions(
+    versionName: String,
+    versionCode: Long,
+    updateCheckEnabled: Boolean,
+    onOpenDiagnosticDump: () -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onCopy: () -> Unit,
+    onHistory: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                if (updateInfo.hasUpdate) Icons.Outlined.SystemUpdate else Icons.Outlined.CheckCircle,
-                null,
-                tint = if (updateInfo.hasUpdate) Color(0xFF2196F3) else AppColors.Success,
-                modifier = Modifier.size(48.dp)
-            )
-        },
-        title = {
-            Text(
-                if (updateInfo.hasUpdate) AppStringsProvider.current().newVersionFound else AppStringsProvider.current().latestVersion,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (updateInfo.hasUpdate) {
-                    // Version
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Text(
-                                "v$currentVersion",
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        }
-                        Icon(
-                            Icons.AutoMirrored.Outlined.ArrowForward,
-                            null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+    val checkForUpdates = rememberHapticClick(onCheckForUpdates)
+    val copyVersion = rememberHapticClick(onCopy)
+    val openDump = rememberHapticClick(onOpenDiagnosticDump)
+    val showHistory = rememberHapticClick(onHistory)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(WtaRadius.Control))
+                .heightIn(min = WtaSize.TouchTarget)
+                .then(
+                    if (updateCheckEnabled) {
+                        Modifier.clickable(
+                            onClickLabel = Strings.updateCheckTitle,
+                            onClick = checkForUpdates
                         )
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = AppColors.Success
-                        ) {
-                            Text(
-                                updateInfo.versionName,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontFamily = FontFamily.Monospace,
-                                color = Color.White
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(horizontal = WtaSpacing.RowHorizontal),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "v$versionName · $versionCode",
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(WtaSpacing.ContentGap),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (updateCheckEnabled) {
+                IconButton(
+                    onClick = checkForUpdates,
+                    modifier = Modifier.size(WtaSize.TouchTarget)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Sync,
+                        contentDescription = Strings.updateCheckTitle,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            IconButton(
+                onClick = copyVersion,
+                modifier = Modifier.size(WtaSize.TouchTarget)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ContentCopy,
+                    contentDescription = Strings.copy
+                )
+            }
+            IconButton(
+                onClick = openDump,
+                modifier = Modifier.size(WtaSize.TouchTarget)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.BugReport,
+                    contentDescription = if (Strings.lang == AppLanguage.HINDI) "डायग्नोस्टिक डंप लॉग" else "Diagnostic Dump Log",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContactGrid() {
+    val context = LocalContext.current
+    val authorLabel = authorLabel()
+    val contactTitle = contactSectionTitle()
+    val docsLabel = docsLabel()
+
+    val isHindi = Strings.lang == AppLanguage.HINDI
+    val entries = remember(authorLabel, docsLabel, isHindi) {
+        listOf(
+            ContactEntry(
+                iconAsset = "docs",
+                label = docsLabel,
+                value = "README & Docs",
+                action = ContactAction.OpenUrl("https://github.com/mindcreative134-creator/web-to-apps#readme")
+            ),
+            ContactEntry(
+                iconAsset = "projects",
+                label = authorLabel,
+                value = "CreativeMind",
+                action = ContactAction.OpenUrl("https://github.com/mindcreative134-creator")
+            ),
+            ContactEntry(
+                iconAsset = "telegram",
+                label = if (isHindi) "ईमेल सपोर्ट" else "Support Email",
+                value = "mindcreative134@gmail.com",
+                action = ContactAction.CopyText(
+                    label = "Support Email",
+                    text = "mindcreative134@gmail.com",
+                    toast = if (isHindi) "ईमेल कॉपी हो गया" else "Email copied"
+                )
+            ),
+            ContactEntry(
+                iconAsset = "docs",
+                label = if (isHindi) "रिलीज़ और APK" else "Releases & APK",
+                value = "v2.9.8 Releases",
+                action = ContactAction.OpenUrl("https://github.com/mindcreative134-creator/web-to-apps/releases")
+            )
+        )
+    }
+
+    val onContactAction: (ContactAction) -> Unit = remember(context) {
+        { action ->
+            when (action) {
+                is ContactAction.OpenUrl -> context.openUrl(action.url)
+                is ContactAction.CopyText -> {
+                    context.copyToClipboard(action.label, action.text)
+                    Toast.makeText(context, action.toast, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    WtaSection(
+        title = contactTitle,
+        headerStyle = WtaSectionHeaderStyle.Quiet
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val minTileWidth = 168.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val columns = if (maxWidth >= minTileWidth * 2 + WtaSpacing.CardGap) 2 else 1
+
+            Column(verticalArrangement = Arrangement.spacedBy(WtaSpacing.CardGap)) {
+                GitHubRepoCard(onClick = { context.openUrl("https://github.com/mindcreative134-creator/web-to-apps") })
+                entries.chunked(columns).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(WtaSpacing.CardGap)) {
+                        row.forEach { entry ->
+                            ContactTile(
+                                entry = entry,
+                                modifier = Modifier.weight(1f),
+                                onAction = onContactAction
                             )
                         }
                     }
-                    
-                    Spacer(modifier = Modifier.height(16.dp))
-                    
-                    // Update
-                    if (updateInfo.releaseNotes.isNotEmpty()) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
+                }
+            }
+        }
+    }
+}
+
+private data class ContactEntry(
+    val iconAsset: String,
+    val label: String,
+    val value: String,
+    val action: ContactAction,
+    val invertInLightTheme: Boolean = false
+)
+
+private sealed interface ContactAction {
+    data class OpenUrl(val url: String) : ContactAction
+    data class CopyText(
+        val label: String,
+        val text: String,
+        val toast: String
+    ) : ContactAction
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun GitHubRepoCard(onClick: () -> Unit) {
+    val isDark = LocalIsDarkTheme.current
+    val badgeColor = if (isDark) Color(0xFFE6EDF3) else Color(0xFF24292F)
+    val markColor = if (isDark) Color(0xFF24292F) else Color.White
+
+    WtaCard(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        tone = WtaCardTone.Elevated,
+        contentPadding = PaddingValues(
+            horizontal = WtaSpacing.RowHorizontal,
+            vertical = WtaSpacing.ContentGap
+        )
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(WtaSize.IconPlate)
+                    .clip(RoundedCornerShape(WtaRadius.IconPlate))
+                    .background(badgeColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_github_mark),
+                    contentDescription = null,
+                    modifier = Modifier.size(WtaSize.Icon),
+                    tint = markColor
+                )
+            }
+            Spacer(Modifier.width(WtaSpacing.IconTextGap))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "mindcreative134-creator / web-to-apps",
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                AnimatedVisibility(visible = LocalShowDescriptions.current) {
+                    Text(
+                        text = "github.com/mindcreative134-creator/web-to-apps",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.width(WtaSpacing.Small))
+            Icon(
+                imageVector = Icons.Rounded.NorthEast,
+                contentDescription = null,
+                modifier = Modifier.size(WtaSize.IconSmall),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun ContactTile(
+    entry: ContactEntry,
+    modifier: Modifier = Modifier,
+    onAction: (ContactAction) -> Unit
+) {
+    WtaCard(
+        onClick = { onAction(entry.action) },
+        modifier = modifier,
+        tone = WtaCardTone.Surface,
+        contentPadding = PaddingValues(
+            horizontal = WtaSpacing.Medium,
+            vertical = WtaSpacing.Small
+        )
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AsyncImage(
+                model = "file:///android_asset/contact_icons/${entry.iconAsset}.png",
+                contentDescription = null,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(WtaRadius.IconPlate)),
+                colorFilter = if (entry.invertInLightTheme && !LocalIsDarkTheme.current) {
+                    inverseContactIconColors
+                } else {
+                    null
+                }
+            )
+            Spacer(Modifier.width(WtaSpacing.Small))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Text(
+                    text = entry.label,
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = entry.value,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (entry.action is ContactAction.CopyText) {
+                Spacer(Modifier.width(WtaSpacing.Tiny))
+                Icon(
+                    imageVector = Icons.Outlined.ContentCopy,
+                    contentDescription = Strings.copy,
+                    modifier = Modifier.size(WtaSize.IconSmall),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrustAndLicensesCard() {
+    var showLicenses by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
+
+    WtaCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = WtaCardTone.Elevated,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+    ) {
+        WtaSettingRow(
+            iconContent = { AboutTonalIcon(icon = Icons.Rounded.FilterNone, shapeIndex = 5, plateSize = 40.dp, iconSize = 20.dp) },
+            showIconPlate = false,
+            title = Strings.privacyStatement,
+            subtitle = Strings.privacyStatementDesc.ifDescriptionsShown(),
+            onClick = { showPrivacy = true }
+        )
+        WtaSectionDivider()
+        WtaSettingRow(
+            iconContent = { AboutTonalIcon(icon = Icons.Rounded.Description, shapeIndex = 4, plateSize = 40.dp, iconSize = 20.dp) },
+            showIconPlate = false,
+            title = Strings.thirdPartyLicenses,
+            subtitle = Strings.thirdPartyLicensesDesc.ifDescriptionsShown(),
+            onClick = { showLicenses = true }
+        )
+    }
+
+    if (showLicenses) {
+        ThirdPartyLicensesSheet(onDismiss = { showLicenses = false })
+    }
+    if (showPrivacy) {
+        PrivacyStatementSheet(onDismiss = { showPrivacy = false })
+    }
+}
+
+@Composable
+private fun FeatureTourCard() {
+    var showTour by remember { mutableStateOf(false) }
+    var showGuideHub by remember { mutableStateOf(false) }
+    val isHindi = Strings.lang == AppLanguage.HINDI
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val onboardingPrefs = remember(context) { com.webtoapp.core.onboarding.OnboardingPrefs.getInstance(context) }
+
+    WtaCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = WtaCardTone.Elevated,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+    ) {
+        WtaSettingRow(
+            iconContent = { AboutTonalIcon(icon = Icons.Rounded.MenuBook, shapeIndex = 3, plateSize = 40.dp, iconSize = 20.dp) },
+            showIconPlate = false,
+            title = if (isHindi) "इंटरैक्टिव डेमो और आर्टिकल" else "Interactive Demo & Feature Articles",
+            subtitle = if (isHindi) "सभी फ़ीचर्स के स्टेप-बाय-स्टेप गाइड और लाइव डेमो देखें" else "Step-by-step guides, interactive simulator & articles",
+            onClick = { showGuideHub = true }
+        )
+        WtaSectionDivider()
+        WtaSettingRow(
+            iconContent = { AboutTonalIcon(icon = Icons.Rounded.History, shapeIndex = 1, plateSize = 40.dp, iconSize = 20.dp) },
+            showIconPlate = false,
+            title = Strings.featureTourTitle,
+            subtitle = Strings.featureTourDesc.ifDescriptionsShown(),
+            onClick = { showTour = true }
+        )
+    }
+
+    if (showGuideHub) {
+        com.webtoapp.ui.components.FeatureGuideHubDialog(
+            onResetRouteHints = {
+                scope.launch { onboardingPrefs.resetAllHints() }
+            },
+            onDismiss = { showGuideHub = false }
+        )
+    }
+
+    if (showTour) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showTour = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            com.webtoapp.ui.components.OnboardingScreen(onFinished = { showTour = false })
+        }
+    }
+}
+
+@Composable
+private fun CommunityCard() {
+    val context = LocalContext.current
+
+    WtaCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = WtaCardTone.Elevated,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+    ) {
+        WtaSettingRow(
+            iconContent = { AboutTonalIcon(icon = Icons.Rounded.Forum, shapeIndex = 2, plateSize = 40.dp, iconSize = 20.dp) },
+            showIconPlate = false,
+            title = Strings.feedbackTitle,
+            subtitle = Strings.feedbackDesc.ifDescriptionsShown(),
+            onClick = { context.openUrl("https://github.com/mindcreative134-creator/web-to-apps/issues/new/choose") }
+        )
+        WtaSectionDivider()
+        WtaSettingRow(
+            iconContent = { AboutTonalIcon(icon = Icons.Outlined.ForkRight, shapeIndex = 0, plateSize = 40.dp, iconSize = 20.dp) },
+            showIconPlate = false,
+            title = Strings.contributeTitle,
+            subtitle = Strings.contributeDesc.ifDescriptionsShown(),
+            onClick = { context.openUrl("https://github.com/mindcreative134-creator/web-to-apps/blob/main/CONTRIBUTING.md") }
+        )
+        WtaSectionDivider()
+        WtaSettingRow(
+            iconContent = { AboutTonalIcon(icon = Icons.Rounded.Groups, shapeIndex = 1, plateSize = 40.dp, iconSize = 20.dp) },
+            showIconPlate = false,
+            title = Strings.contributorsTitle,
+            subtitle = Strings.contributorsDesc.ifDescriptionsShown(),
+            onClick = { context.openUrl("https://github.com/mindcreative134-creator/web-to-apps/graphs/contributors") }
+        )
+    }
+}
+
+@Composable
+private fun LegalTabContent() {
+    WtaSection(
+        title = Strings.legalDisclaimer,
+        headerStyle = WtaSectionHeaderStyle.Quiet,
+        collapsible = true,
+        initiallyExpanded = false
+    ) {
+        WtaCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                LegalSection(Strings.legalDisclaimerTitle1, Strings.legalDisclaimerContent1, 0)
+                LegalSection(Strings.legalDisclaimerTitle2, Strings.legalDisclaimerContent2, 1)
+                LegalSection(Strings.legalDisclaimerTitle3, Strings.legalDisclaimerContent3, 2)
+                LegalSection(Strings.legalDisclaimerTitle4, Strings.legalDisclaimerContent4, 3)
+                LegalSection(Strings.legalDisclaimerTitle5, Strings.legalDisclaimerContent5, 4)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LegalSection(title: String, content: String, shapeIndex: Int) {
+    val colors = MaterialTheme.colorScheme
+    val markerColor = when (shapeIndex % 3) {
+        0 -> colors.primary
+        1 -> colors.secondary
+        else -> colors.tertiary
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(markerColor)
+            )
+            Spacer(Modifier.width(7.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Text(
+            text = content,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 18.dp)
+        )
+    }
+}
+
+@Composable
+private fun UpdateCheckDialog(
+    isChecking: Boolean,
+    result: com.webtoapp.core.update.UpdateChecker.Result?,
+    currentVersionName: String,
+    downloadState: com.webtoapp.core.update.UpdateDownloadState,
+    onDownload: (com.webtoapp.core.update.UpdateChecker.ReleaseInfo) -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstall: (java.io.File) -> Unit,
+    onDismiss: () -> Unit,
+    onSkipVersion: ((String) -> Unit)? = null
+) {
+    val available = result as? com.webtoapp.core.update.UpdateChecker.Result.UpdateAvailable
+    val downloading = downloadState is com.webtoapp.core.update.UpdateDownloadState.Downloading ||
+        downloadState is com.webtoapp.core.update.UpdateDownloadState.Verifying
+    val hasActionButton = available != null ||
+        downloadState is com.webtoapp.core.update.UpdateDownloadState.Done
+
+    WtaAlertDialog(
+        onDismissRequest = {
+            if (!downloading) onDismiss()
+        },
+        icon = Icons.Outlined.Sync,
+        iconTint = MaterialTheme.colorScheme.primary,
+        title = Strings.updateCheckTitle,
+        content = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                when {
+                    isChecking || result == null -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            WtaLoadingIndicator(size = 18.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(Strings.updateChecking, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    available != null -> {
+                        UpdateAvailableContent(
+                            info = available.info,
+                            currentVersion = available.currentVersion,
+                            downloadState = downloadState
+                        )
+                        if (onSkipVersion != null &&
+                            downloadState is com.webtoapp.core.update.UpdateDownloadState.Idle
+                        ) {
+                            Spacer(Modifier.height(8.dp))
+                            androidx.compose.material3.TextButton(onClick = { onSkipVersion(available.info.version) }) {
+                                Text(Strings.updateSkipVersion)
+                            }
+                        }
+                    }
+                    result is com.webtoapp.core.update.UpdateChecker.Result.UpToDate -> {
+                        Text(Strings.updateUpToDate, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "v${result.version}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    result is com.webtoapp.core.update.UpdateChecker.Result.Failed -> {
+                        com.webtoapp.ui.components.WtaErrorDetailsSection(
+                            report = com.webtoapp.ui.components.buildErrorReport(
+                                scope = "Update check",
+                                message = result.message,
+                                throwable = result.throwable,
+                                contextLines = listOf("currentVersion=$currentVersionName")
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            when {
+                downloadState is com.webtoapp.core.update.UpdateDownloadState.Done -> {
+                    androidx.compose.material3.TextButton(onClick = {
+                        onInstall(downloadState.file)
+                    }) {
+                        Text(Strings.install)
+                    }
+                }
+                downloadState is com.webtoapp.core.update.UpdateDownloadState.Failed && available != null -> {
+                    androidx.compose.material3.TextButton(onClick = { onDownload(available.info) }) {
+                        Text(Strings.updateRetry)
+                    }
+                }
+                downloading -> {
+                    androidx.compose.material3.TextButton(onClick = onCancelDownload) {
+                        Text(Strings.updateCancelDownload)
+                    }
+                }
+                available != null -> {
+                    androidx.compose.material3.TextButton(onClick = { onDownload(available.info) }) {
+                        Text(Strings.updateDownloadButton)
+                    }
+                }
+                else -> {
+                    androidx.compose.material3.TextButton(onClick = onDismiss) {
+                        Text(Strings.close)
+                    }
+                }
+            }
+        },
+        dismissButton = if (hasActionButton) {
+            {
+                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                    Text(Strings.close)
+                }
+            }
+        } else null
+    )
+}
+
+@Composable
+private fun UpdateAvailableContent(
+    info: com.webtoapp.core.update.UpdateChecker.ReleaseInfo,
+    currentVersion: String,
+    downloadState: com.webtoapp.core.update.UpdateDownloadState
+) {
+    Text(
+        Strings.updateAvailableTitle,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+        "${Strings.updateNewVersionLabel}: v${info.version}",
+        style = MaterialTheme.typography.bodyMedium
+    )
+    Text(
+        "${Strings.updateCurrentVersionLabel}: v$currentVersion",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    if (info.sizeBytes > 0) {
+        Text(
+            "${Strings.updateSizeLabel}: ${formatBytes(info.sizeBytes)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    Spacer(Modifier.height(12.dp))
+
+    when (downloadState) {
+        is com.webtoapp.core.update.UpdateDownloadState.Downloading -> {
+            DownloadProgressRow(
+                downloaded = downloadState.downloadedBytes,
+                total = downloadState.totalBytes,
+                speed = downloadState.speedBytesPerSec
+            )
+        }
+        com.webtoapp.core.update.UpdateDownloadState.Verifying -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                WtaLoadingIndicator(size = 16.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(Strings.updateVerifying, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        is com.webtoapp.core.update.UpdateDownloadState.Done -> {
+            Text(
+                Strings.updateInstallReady,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                Strings.updateReadyHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        is com.webtoapp.core.update.UpdateDownloadState.Failed -> {
+            Text(
+                Strings.updateDownloadFailed,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.error
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                downloadState.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        com.webtoapp.core.update.UpdateDownloadState.Idle -> {
+            if (info.releaseNotes.isNotBlank()) {
+                Text(
+                    Strings.updateReleaseNotesLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                com.webtoapp.ui.components.ReleaseNotesMarkdown(text = info.releaseNotes)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VersionHistorySheet(
+    releases: List<com.webtoapp.core.update.UpdateChecker.ReleaseSummary>,
+    loading: Boolean,
+    error: String?,
+    currentVersion: String,
+    downloadStates: androidx.compose.runtime.snapshots.SnapshotStateMap<String, com.webtoapp.core.update.UpdateDownloadState>,
+    onDownload: (com.webtoapp.core.update.UpdateChecker.ReleaseSummary) -> Unit,
+    onCancelDownload: (String) -> Unit,
+    onInstall: (java.io.File) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AboutTonalIcon(
+                    icon = Icons.Rounded.History,
+                    shapeIndex = 7,
+                    plateSize = 34.dp,
+                    iconSize = 18.dp
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    Strings.versionHistoryTitle,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            when {
+                loading && releases.isEmpty() -> {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            WtaLoadingIndicator(size = 28.dp)
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                Strings.versionHistoryLoading,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                error != null && releases.isEmpty() -> {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            Strings.versionHistoryLoadFailed,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            error,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                releases.isEmpty() -> {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            Strings.versionHistoryEmpty,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                else -> {
+                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                        items(releases, key = { it.tag }) { release ->
+                            VersionHistoryItem(
+                                release = release,
+                                isCurrent = release.version == currentVersion,
+                                downloadState = downloadStates[release.tag]
+                                    ?: com.webtoapp.core.update.UpdateDownloadState.Idle,
+                                onDownload = { onDownload(release) },
+                                onCancelDownload = { onCancelDownload(release.tag) },
+                                onInstall = onInstall
+                            )
+                        }
+                        item { Spacer(Modifier.height(8.dp)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VersionHistoryItem(
+    release: com.webtoapp.core.update.UpdateChecker.ReleaseSummary,
+    isCurrent: Boolean,
+    downloadState: com.webtoapp.core.update.UpdateDownloadState,
+    onDownload: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstall: (java.io.File) -> Unit
+) {
+    var expanded by remember(release.tag) { androidx.compose.runtime.mutableStateOf(false) }
+    val date = remember(release.publishedAt) { release.publishedAt.substringBefore('T').ifBlank { release.publishedAt } }
+    val hasNotes = release.body.isNotBlank()
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = hasNotes) { expanded = !expanded }
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "v${release.version}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (isCurrent) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                    if (isCurrent) {
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                updateInfo.releaseNotes,
-                                modifier = Modifier.padding(12.dp),
+                                Strings.versionHistoryCurrentVersion,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (date.isNotBlank()) {
+                        Text(
+                            date,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (date.isNotBlank() && release.sizeBytes > 0) {
+                        Text(
+                            " · ",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                    if (release.sizeBytes > 0) {
+                        Text(
+                            formatBytes(release.sizeBytes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            if (hasNotes) {
+                Icon(
+                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                if (hasNotes) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        Strings.updateReleaseNotesLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    com.webtoapp.ui.components.ReleaseNotesMarkdown(text = release.body)
+                }
+                Spacer(Modifier.height(10.dp))
+                if (com.webtoapp.BuildConfig.FDROID) {
+                    Text(
+                        Strings.fdroidUpdatesManaged,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    VersionHistoryDownloadRow(
+                        release = release,
+                        isCurrent = isCurrent,
+                        downloadState = downloadState,
+                        onDownload = onDownload,
+                        onCancelDownload = onCancelDownload,
+                        onInstall = onInstall
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+        )
+    }
+}
+
+@Composable
+private fun VersionHistoryDownloadRow(
+    release: com.webtoapp.core.update.UpdateChecker.ReleaseSummary,
+    isCurrent: Boolean,
+    downloadState: com.webtoapp.core.update.UpdateDownloadState,
+    onDownload: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstall: (java.io.File) -> Unit
+) {
+    when (downloadState) {
+        is com.webtoapp.core.update.UpdateDownloadState.Downloading -> {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        Strings.updateDownloading,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onCancelDownload) {
+                        Text(Strings.updateCancelDownload)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                DownloadProgressRow(
+                    downloaded = downloadState.downloadedBytes,
+                    total = downloadState.totalBytes,
+                    speed = downloadState.speedBytesPerSec
+                )
+            }
+        }
+        com.webtoapp.core.update.UpdateDownloadState.Verifying -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                WtaLoadingIndicator(size = 16.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(Strings.updateVerifying, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        is com.webtoapp.core.update.UpdateDownloadState.Done -> {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    Strings.updateInstallReady,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(4.dp))
+                Row {
+                    TextButton(onClick = { onInstall(downloadState.file) }) {
+                        Text(Strings.versionHistoryInstall)
+                    }
+                }
+            }
+        }
+        is com.webtoapp.core.update.UpdateDownloadState.Failed -> {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    Strings.updateDownloadFailed,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    downloadState.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                if (release.downloadUrl != null) {
+                    TextButton(onClick = onDownload) {
+                        Text(Strings.updateRetry)
+                    }
+                }
+            }
+        }
+        com.webtoapp.core.update.UpdateDownloadState.Idle -> {
+            if (release.downloadUrl == null) {
+                Text(
+                    Strings.versionHistoryNoApk,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (isCurrent) {
+            } else {
+                TextButton(onClick = onDownload) {
+                    Icon(
+                        Icons.Outlined.Download,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(Strings.versionHistoryDownload)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadProgressRow(downloaded: Long, total: Long, speed: Long) {
+    val percent = if (total > 0) {
+        (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+    } else {
+        -1f
+    }
+    Text(Strings.updateDownloading, style = MaterialTheme.typography.labelMedium)
+    Spacer(Modifier.height(6.dp))
+    if (percent >= 0f) {
+        androidx.compose.material3.LinearProgressIndicator(
+            progress = { percent },
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize
+        )
+    } else {
+        androidx.compose.material3.LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth(),
+            gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize
+        )
+    }
+    Spacer(Modifier.height(6.dp))
+    val percentText = if (percent >= 0f) "${(percent * 100).toInt()}% · " else ""
+    val totalText = if (total > 0) "${formatBytes(downloaded)} / ${formatBytes(total)}" else formatBytes(downloaded)
+    Text(
+        "$percentText$totalText · ${formatBytes(speed)}${Strings.updatePerSec}",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes <= 0) return "0 B"
+    val units = arrayOf("B", "KB", "MB", "GB")
+    var value = bytes.toDouble()
+    var unit = 0
+    while (value >= 1024 && unit < units.size - 1) {
+        value /= 1024
+        unit++
+    }
+    return if (unit == 0) "${bytes} B" else "%.1f %s".format(value, units[unit])
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MadeWithLoveFooter() {
+    val colors = MaterialTheme.colorScheme
+    val motionEnabled = LocalAnimationSettings.current.enabled && WtaMotion.motionEnabled
+    val transition = rememberInfiniteTransition(label = "madeWithLove")
+    val pulse by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.16f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "heartPulse"
+    )
+    val heartScale = if (motionEnabled) pulse else 1f
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Favorite,
+            contentDescription = null,
+            modifier = Modifier
+                .size(28.dp)
+                .graphicsLayer {
+                    scaleX = heartScale
+                    scaleY = heartScale
+                },
+            tint = colors.primary
+        )
+        Text(
+            text = Strings.madeWithLove,
+            style = MaterialTheme.typography.labelLargeEmphasized,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+internal fun AboutTonalIcon(
+    icon: ImageVector,
+    shapeIndex: Int,
+    modifier: Modifier = Modifier,
+    plateSize: androidx.compose.ui.unit.Dp = 36.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 18.dp
+) {
+    val colors = MaterialTheme.colorScheme
+    val onContainer = when (shapeIndex % 3) {
+        0 -> colors.onPrimaryContainer
+        1 -> colors.onSecondaryContainer
+        else -> colors.onTertiaryContainer
+    }
+    WtaIconPlate(
+        modifier = modifier.size(plateSize),
+        toneIndex = shapeIndex
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(iconSize),
+            tint = onContainer
+        )
+    }
+}
+
+private fun Context.copyToClipboard(label: String, text: String) {
+    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    cm.setPrimaryClip(ClipData.newPlainText(label, text))
+}
+
+internal fun Context.openUrl(url: String) {
+    try {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, Strings.cannotOpenLink, Toast.LENGTH_SHORT).show()
+    } catch (_: Exception) {
+        Toast.makeText(this, Strings.cannotOpenLink, Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+private fun aboutAuthorByLine(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "开发者 CreativeMind"
+    AppLanguage.ENGLISH -> "by CreativeMind"
+    AppLanguage.ARABIC -> "بواسطة CreativeMind"
+    AppLanguage.PORTUGUESE -> "by CreativeMind"
+    AppLanguage.SPANISH -> "by CreativeMind"
+    AppLanguage.FRENCH -> "by CreativeMind"
+    AppLanguage.GERMAN -> "by CreativeMind"
+    AppLanguage.RUSSIAN -> "by CreativeMind"
+    AppLanguage.JAPANESE -> "by CreativeMind"
+    AppLanguage.KOREAN -> "by CreativeMind"
+    AppLanguage.HINDI -> "CreativeMind द्वारा"
+}
+
+@Composable
+private fun aboutPreferencesTitle(): String = when (Strings.lang) {
+    AppLanguage.CHINESE -> "应用设置"
+    AppLanguage.ENGLISH -> "App settings"
+    AppLanguage.ARABIC -> "إعدادات التطبيق"
+    AppLanguage.PORTUGUESE -> "Configurações do app"
+    AppLanguage.SPANISH -> "Ajustes de la aplicación"
+    AppLanguage.FRENCH -> "Paramètres de l’application"
+    AppLanguage.GERMAN -> "App-Einstellungen"
+    AppLanguage.RUSSIAN -> "Настройки приложения"
+    AppLanguage.JAPANESE -> "アプリ設定"
+    AppLanguage.KOREAN -> "앱 설정"
+    AppLanguage.HINDI -> "ऐप सेटिंग्स"
+}
+
+@Composable
+private fun contactSectionTitle(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "联系作者"
+    AppLanguage.ENGLISH -> "Get in touch"
+    AppLanguage.ARABIC -> "تواصل مع المؤلف"
+    AppLanguage.PORTUGUESE -> "Get in touch"
+    AppLanguage.SPANISH -> "Get in touch"
+    AppLanguage.FRENCH -> "Get in touch"
+    AppLanguage.GERMAN -> "Get in touch"
+    AppLanguage.RUSSIAN -> "Get in touch"
+    AppLanguage.JAPANESE -> "Get in touch"
+    AppLanguage.KOREAN -> "Get in touch"
+    AppLanguage.HINDI -> "संपर्क करें"
+}
+
+@Composable
+private fun docsLabel(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "官方文档"
+    AppLanguage.ENGLISH -> "Docs"
+    AppLanguage.ARABIC -> "الوثائق"
+    AppLanguage.PORTUGUESE -> "Docs"
+    AppLanguage.SPANISH -> "Docs"
+    AppLanguage.FRENCH -> "Docs"
+    AppLanguage.GERMAN -> "Doku"
+    AppLanguage.RUSSIAN -> "Документация"
+    AppLanguage.JAPANESE -> "ドキュメント"
+    AppLanguage.KOREAN -> "문서"
+    AppLanguage.HINDI -> "दस्तावेज़"
+}
+
+@Composable
+private fun authorLabel(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "其他项目"
+    AppLanguage.ENGLISH -> "More projects"
+    AppLanguage.ARABIC -> "مشاريع أخرى"
+    AppLanguage.PORTUGUESE -> "More projects"
+    AppLanguage.SPANISH -> "More projects"
+    AppLanguage.FRENCH -> "More projects"
+    AppLanguage.GERMAN -> "More projects"
+    AppLanguage.RUSSIAN -> "More projects"
+    AppLanguage.JAPANESE -> "More projects"
+    AppLanguage.KOREAN -> "More projects"
+    AppLanguage.HINDI -> "अन्य प्रोजेक्ट्स"
+}
+
+@Composable
+private fun groupWord(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "群"
+    AppLanguage.ENGLISH -> "Group"
+    AppLanguage.ARABIC -> "مجموعة"
+    AppLanguage.PORTUGUESE -> "Group"
+    AppLanguage.SPANISH -> "Group"
+    AppLanguage.FRENCH -> "Group"
+    AppLanguage.GERMAN -> "Group"
+    AppLanguage.RUSSIAN -> "Group"
+    AppLanguage.JAPANESE -> "Group"
+    AppLanguage.KOREAN -> "Group"
+    AppLanguage.HINDI -> "Group"
+}
+
+@Composable
+private fun qqCopiedToast(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "QQ 群号已复制"
+    AppLanguage.ENGLISH -> "QQ group number copied"
+    AppLanguage.ARABIC -> "تم نسخ رقم مجموعة QQ"
+    AppLanguage.PORTUGUESE -> "QQ group number copied"
+    AppLanguage.SPANISH -> "QQ group number copied"
+    AppLanguage.FRENCH -> "QQ group number copied"
+    AppLanguage.GERMAN -> "QQ group number copied"
+    AppLanguage.RUSSIAN -> "QQ group number copied"
+    AppLanguage.JAPANESE -> "QQ group number copied"
+    AppLanguage.KOREAN -> "QQ group number copied"
+    AppLanguage.HINDI -> "QQ group number copied"
+}
+
+@Composable
+private fun versionCopiedToast(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "版本号已复制"
+    AppLanguage.ENGLISH -> "Version copied"
+    AppLanguage.ARABIC -> "تم نسخ الإصدار"
+    AppLanguage.PORTUGUESE -> "Version copied"
+    AppLanguage.SPANISH -> "Version copied"
+    AppLanguage.FRENCH -> "Version copied"
+    AppLanguage.GERMAN -> "Version copied"
+    AppLanguage.RUSSIAN -> "Version copied"
+    AppLanguage.JAPANESE -> "Version copied"
+    AppLanguage.KOREAN -> "Version copied"
+    AppLanguage.HINDI -> "Version copied"
+}
+
+private enum class RepoSortMode { STARS, RECENT }
+
+private class AuthorReposState {
+    var repos by androidx.compose.runtime.mutableStateOf<List<com.webtoapp.core.update.UpdateChecker.RepoSummary>>(emptyList())
+    var loading by androidx.compose.runtime.mutableStateOf(true)
+    var refreshing by androidx.compose.runtime.mutableStateOf(false)
+    var error by androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    suspend fun load(context: android.content.Context) {
+        refreshing = true
+        error = null
+        try {
+            repos = withContext(Dispatchers.IO) {
+                com.webtoapp.core.update.UpdateChecker.fetchAuthorRepos(context)
+            }
+        } catch (e: Exception) {
+            error = e.message ?: e.javaClass.simpleName
+        } finally {
+            loading = false
+            refreshing = false
+        }
+    }
+}
+
+private const val COLLAPSED_REPO_COUNT = 5
+
+@Composable
+private fun OtherProjectsSection(
+    state: AuthorReposState,
+    onRefresh: () -> Unit
+) {
+    val context = LocalContext.current
+
+    var sortMode by remember { mutableStateOf(RepoSortMode.STARS) }
+    var showAllRepos by remember { mutableStateOf(false) }
+
+    val repos = state.repos
+    val loading = state.loading
+    val refreshing = state.refreshing
+    val error = state.error
+
+    val sorted = remember(repos, sortMode) {
+        when (sortMode) {
+            RepoSortMode.STARS -> repos.sortedByDescending { it.stars }
+            RepoSortMode.RECENT -> repos.sortedByDescending { it.pushedAt }
+        }
+    }
+
+    WtaSection(
+        title = otherProjectsTitle(),
+        headerStyle = WtaSectionHeaderStyle.Quiet,
+        trailing = {
+            RepoSortToggle(
+                sortMode = sortMode,
+                onSortMode = { sortMode = it }
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(enabled = !refreshing) { onRefresh() },
+                contentAlignment = Alignment.Center
+            ) {
+                if (refreshing) {
+                    WtaLoadingIndicator(size = 14.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Icon(
+                        Icons.Outlined.RestartAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(WtaSpacing.CardGap)) {
+            when {
+                loading && repos.isEmpty() -> {
+                    repeat(3) { RepoCardSkeleton() }
+                }
+                error != null && repos.isEmpty() -> {
+                    RepoLoadErrorCard(message = error, onRetry = onRefresh)
+                }
+                sorted.isEmpty() -> {
+                    WtaCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 24.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                otherProjectsEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                    
-                    Spacer(modifier = Modifier.height(8.dp))
-                    
-                    Text(
-                        AppStringsProvider.current().updateRecommendation,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                } else {
-                    Text(
-                        AppStringsProvider.current().currentVersionIs.replace("%s", currentVersion),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
                 }
-            }
-        },
-        confirmButton = {
-            if (updateInfo.hasUpdate) {
-                PremiumButton(
-                    onClick = onDownload,
-                    enabled = !isDownloading
-                ) {
-                    if (isDownloading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                else -> {
+                    val visibleRepos = if (showAllRepos) sorted else sorted.take(COLLAPSED_REPO_COUNT)
+                    visibleRepos.forEachIndexed { index, repo ->
+                        RepoCard(repo = repo, shapeIndex = index, onClick = { context.openUrl(repo.url) })
                     }
-                    Text(if (isDownloading) AppStringsProvider.current().downloading else AppStringsProvider.current().updateNow)
-                }
-            } else {
-                TextButton(onClick = onDismiss) {
-                    Text(AppStringsProvider.current().btnOk)
-                }
-            }
-        },
-        dismissButton = {
-            if (updateInfo.hasUpdate) {
-                TextButton(onClick = onDismiss) {
-                    Text(AppStringsProvider.current().updateLater)
-                }
-            }
-        }
-    )
-}
-
-/**
- * Note
- */
-@Composable
-private fun ContactItem(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    description: String,
-    onCopy: () -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(weight = 1f, fill = true)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        icon,
-                        null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            value,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
-                    Text(
-                        description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
-            }
-            
-            FilledTonalIconButton(onClick = onCopy) {
-                Icon(
-                    Icons.Default.ContentCopy,
-                    AppStringsProvider.current().copy,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
-}
-
-/**
- * Note
- */
-@Composable
-private fun ContactItemWithLink(
-    context: Context,
-    icon: ImageVector,
-    label: String,
-    value: String,
-    description: String,
-    link: String,
-    onCopy: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                // open
-                try {
-                    context.openUrl(link)
-                } catch (e: Exception) {
-                    Toast.makeText(context, AppStringsProvider.current().cannotOpenLink, Toast.LENGTH_SHORT).show()
-                }
-            },
-        shape = RoundedCornerShape(12.dp),
-        color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(weight = 1f, fill = true)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        icon,
-                        null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            value,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Text(
-                        description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
-            }
-            
-            Row {
-                // Copybutton
-                FilledTonalIconButton(onClick = onCopy) {
-                    Icon(
-                        Icons.Default.ContentCopy,
-                        AppStringsProvider.current().copy,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-                // open button
-                FilledTonalIconButton(
-                    onClick = {
-                        try {
-                            context.openUrl(link)
-                        } catch (e: Exception) {
-                            Toast.makeText(context, AppStringsProvider.current().cannotOpenLink, Toast.LENGTH_SHORT).show()
+                    if (sorted.size > COLLAPSED_REPO_COUNT) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(WtaRadius.Control))
+                                .clickable { showAllRepos = !showAllRepos }
+                                .padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (showAllRepos) {
+                                    showLessProjectsLabel()
+                                } else {
+                                    showMoreProjectsLabel(sorted.size - COLLAPSED_REPO_COUNT)
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                if (showAllRepos) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                modifier = Modifier.size(13.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.OpenInNew,
-                        AppStringsProvider.current().openAction,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(WtaRadius.Control))
+                            .clickable { context.openUrl("https://github.com/mindcreative134-creator?tab=repositories") }
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            viewAllOnGitHub(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            Icons.Outlined.NorthEast,
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/**
- * version
- */
 @Composable
-private fun VersionSection(
-    version: String,
-    isLatest: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit
+private fun RepoSortToggle(
+    sortMode: RepoSortMode,
+    onSortMode: (RepoSortMode) -> Unit
 ) {
-    Column {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(bottom = 8.dp)
-        ) {
-            Text(
-                version,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace
-            )
-            if (isLatest) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = AppColors.Success
-                ) {
-                    Text(
-                        AppStringsProvider.current().latestTag,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-            }
-        }
-        content()
-    }
-}
-
-/**
- * update- emoji, Material Icon
- */
-@Composable
-private fun ChangeItem(emoji: String, text: String) {
-    val iconMap = mapOf(
-        "feature" to Icons.Outlined.AutoAwesome,
-        "improve" to Icons.Outlined.FitnessCenter,
-        "bugfix" to Icons.Outlined.BugReport,
-        "design" to Icons.Outlined.Palette,
-        "security" to Icons.Outlined.Lock,
-        "save" to Icons.Outlined.Save,
-        "mobile" to Icons.Outlined.PhoneAndroid,
-        "celebrate" to Icons.Outlined.Celebration,
-        "i18n" to Icons.Outlined.Language,
-        "upload" to Icons.Outlined.Upload,
-        "module" to Icons.Outlined.ViewModule,
-        "lock" to Icons.Outlined.Lock,
-        "linux" to Icons.Outlined.Terminal,
-        "framework" to Icons.Outlined.Code,
-        "web" to Icons.Outlined.Language,
-        "play" to Icons.Filled.PlayArrow,
-        "extension" to Icons.Outlined.Extension,
-        "ai" to Icons.Outlined.SmartToy,
-        "library" to Icons.AutoMirrored.Outlined.MenuBook,
-        "music" to Icons.Outlined.MusicNote,
-        "announce" to Icons.Outlined.Campaign,
-    )
-    val icon = iconMap[emoji] ?: Icons.Outlined.Circle
     Row(
-        modifier = Modifier.padding(vertical = 4.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-/**
- * Note
- */
-private fun copyToClipboard(context: Context, label: String, text: String) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val clip = ClipData.newPlainText(label, text)
-    clipboard.setPrimaryClip(clip)
-    Toast.makeText(context, "${label} ${AppStringsProvider.current().copied}", Toast.LENGTH_SHORT).show()
-}
-
-/**
- * button- card button( iconversion)
- */
-@Composable
-private fun SocialMediaButton(
-    modifier: Modifier = Modifier,
-    label: String,
-    subtitle: String,
-    backgroundColor: Color,
-    iconText: String,
-    link: String,
-    context: Context
-) {
-    Surface(
-        modifier = modifier
-            .height(80.dp)
-            .clickable {
-                try {
-                    context.openUrl(link)
-                } catch (e: Exception) {
-                    Toast.makeText(context, AppStringsProvider.current().cannotOpenLink, Toast.LENGTH_SHORT).show()
-                }
-            },
-        shape = RoundedCornerShape(16.dp),
-        color = backgroundColor
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Icon
+        RepoSortMode.entries.forEach { mode ->
+            val selected = sortMode == mode
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .clip(RoundedCornerShape(999.dp))
                     .background(
-                        color = Color.White.copy(alpha = 0.2f),
-                        shape = RoundedCornerShape(10.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = iconText,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            }
-            
-            Spacer(modifier = Modifier.width(12.dp))
-            
-            Column {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.8f)
-                )
-            }
-        }
-    }
-}
-
-/**
- * button- card button( AIiconversion)
- */
-@Composable
-private fun SocialMediaButton(
-    modifier: Modifier = Modifier,
-    label: String,
-    subtitle: String,
-    backgroundColor: Color,
-    iconRes: Int,
-    link: String,
-    context: Context
-) {
-    Surface(
-        modifier = modifier
-            .height(80.dp)
-            .clickable {
-                try {
-                    context.openUrl(link)
-                } catch (e: Exception) {
-                    Toast.makeText(context, AppStringsProvider.current().cannotOpenLink, Toast.LENGTH_SHORT).show()
-                }
-            },
-        shape = RoundedCornerShape(16.dp),
-        color = backgroundColor
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Icon
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(
-                        color = Color.White.copy(alpha = 0.2f),
-                        shape = RoundedCornerShape(10.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = coil.compose.rememberAsyncImagePainter(iconRes),
-                    contentDescription = label,
-                    modifier = Modifier.size(24.dp),
-                    tint = Color.White
-                )
-            }
-            
-            Spacer(modifier = Modifier.width(12.dp))
-            
-            Column {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.8f)
-                )
-            }
-        }
-    }
-}
-
-/**
- * Contact Card Component
- */
-@Composable
-private fun ContactCardCompact(
-    context: Context,
-    iconText: String,
-    iconColor: Color,
-    iconBgColor: Color,
-    label: String,
-    value: String,
-    description: String,
-    link: String,
-    copyValue: String
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                try {
-                    context.openUrl(link)
-                } catch (e: Exception) {
-                    Toast.makeText(context, AppStringsProvider.current().cannotOpenLink, Toast.LENGTH_SHORT).show()
-                }
-            },
-        shape = RoundedCornerShape(14.dp),
-        color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(weight = 1f, fill = true)
-            ) {
-                // Customicon
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .background(
-                            color = iconBgColor,
-                            shape = RoundedCornerShape(10.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = iconText,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = iconColor
+                        if (selected) MaterialTheme.colorScheme.surface
+                        else Color.Transparent
                     )
-                }
-                
-                Spacer(modifier = Modifier.width(12.dp))
-                
-                Column {
+                    .clickable { onSortMode(mode) }
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = if (mode == RepoSortMode.STARS) sortByStarsLabel() else sortByUpdatedLabel(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (selected) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RepoCard(
+    repo: com.webtoapp.core.update.UpdateChecker.RepoSummary,
+    shapeIndex: Int,
+    onClick: () -> Unit
+) {
+    val pushedDate = remember(repo.pushedAt) {
+        repo.pushedAt.substringBefore('T').ifBlank { repo.pushedAt }
+    }
+
+    WtaCard(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        tone = WtaCardTone.Surface,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AboutTonalIcon(
+                    icon = Icons.Rounded.Book,
+                    shapeIndex = shapeIndex,
+                    plateSize = 36.dp,
+                    iconSize = 18.dp
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = repo.name,
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    Icons.Outlined.NorthEast,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.outline
+                )
+            }
+
+            AnimatedVisibility(visible = LocalShowDescriptions.current) {
+                Text(
+                    text = repo.description.ifBlank { repoNoDescription() },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (repo.description.isBlank()) MaterialTheme.colorScheme.outline
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 44.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier.padding(start = 44.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                repo.language?.let { lang ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(languageColor(lang))
+                        )
+                        Spacer(Modifier.width(5.dp))
                         Text(
-                            label,
-                            style = MaterialTheme.typography.labelMedium,
+                            lang,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Text(
-                        value,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Outlined.Star,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp),
+                        tint = Color(0xFFE8A33D)
                     )
+                    Spacer(Modifier.width(4.dp))
                     Text(
-                        description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        repo.stars.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-            
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                // Copybutton
-                FilledTonalIconButton(
-                    onClick = { copyToClipboard(context, label, copyValue) },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        Icons.Default.ContentCopy,
-                        AppStringsProvider.current().copy,
-                        modifier = Modifier.size(16.dp)
-                    )
+                if (repo.forks > 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Outlined.ForkRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp),
+                            tint = MaterialTheme.colorScheme.outline
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            repo.forks.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-                // open button
-                FilledTonalIconButton(
-                    onClick = {
-                        try {
-                            context.openUrl(link)
-                        } catch (e: Exception) {
-                            Toast.makeText(context, AppStringsProvider.current().cannotOpenLink, Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.OpenInNew,
-                        AppStringsProvider.current().openAction,
-                        modifier = Modifier.size(16.dp)
-                    )
+                if (pushedDate.isNotBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Outlined.Schedule,
+                            contentDescription = null,
+                            modifier = Modifier.size(12.dp),
+                            tint = MaterialTheme.colorScheme.outline
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            pushedDate,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/**
- * Note
- */
 @Composable
-private fun LegalSection(
-    title: String,
-    content: String
-) {
-    Column(modifier = Modifier.padding(bottom = 12.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = content,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            lineHeight = 18.sp
-        )
+private fun RepoCardSkeleton() {
+    WtaCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = WtaCardTone.Surface,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)
+    ) {
+        com.webtoapp.ui.components.ShimmerBrush { brush ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(brush)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(120.dp)
+                            .height(15.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(brush)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .padding(start = 44.dp)
+                        .fillMaxWidth(0.85f)
+                        .height(11.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(brush)
+                )
+                Row(
+                    modifier = Modifier.padding(start = 44.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(Modifier.width(48.dp).height(9.dp).clip(RoundedCornerShape(4.dp)).background(brush))
+                    Box(Modifier.width(30.dp).height(9.dp).clip(RoundedCornerShape(4.dp)).background(brush))
+                    Box(Modifier.width(64.dp).height(9.dp).clip(RoundedCornerShape(4.dp)).background(brush))
+                }
+            }
+        }
     }
 }
 
+@Composable
+private fun RepoLoadErrorCard(message: String?, onRetry: () -> Unit) {
+    WtaCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                otherProjectsFailed(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.error
+            )
+            if (!message.isNullOrBlank()) {
+                Text(
+                    message,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            androidx.compose.material3.FilledTonalButton(
+                onClick = onRetry,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                    horizontal = 14.dp, vertical = 6.dp
+                )
+            ) {
+                Icon(Icons.Outlined.RestartAlt, null, Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(Strings.updateRetry, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
 
+private fun languageColor(name: String): Color = when (name) {
+    "Kotlin" -> Color(0xFFA97BFF)
+    "Java" -> Color(0xFFB07219)
+    "Python" -> Color(0xFF3572A5)
+    "JavaScript" -> Color(0xFFF1E05A)
+    "TypeScript" -> Color(0xFF3178C6)
+    "Go" -> Color(0xFF00ADD8)
+    "C++" -> Color(0xFFF34B7D)
+    "C" -> Color(0xFF555555)
+    "C#" -> Color(0xFF178600)
+    "HTML" -> Color(0xFFE34C26)
+    "CSS" -> Color(0xFF563D7C)
+    "Shell" -> Color(0xFF89E051)
+    "Swift" -> Color(0xFFF05138)
+    "Rust" -> Color(0xFFDEA584)
+    "Dart" -> Color(0xFF00B4AB)
+    "Ruby" -> Color(0xFF701516)
+    "PHP" -> Color(0xFF4F5D95)
+    "Vue" -> Color(0xFF41B883)
+    "Objective-C" -> Color(0xFF438EFF)
+    "Scala" -> Color(0xFFC22D40)
+    "Lua" -> Color(0xFF000080)
+    "R" -> Color(0xFF198CE7)
+    "Dockerfile" -> Color(0xFF384D54)
+    "Makefile" -> Color(0xFF427819)
+    "Jupyter Notebook" -> Color(0xFFDA5B0B)
+    else -> Color(0xFF8B949E)
+}
+
+@Composable
+private fun otherProjectsTitle(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "作者的其他项目"
+    AppLanguage.ENGLISH -> "More projects"
+    AppLanguage.ARABIC -> "مشاريع أخرى"
+    AppLanguage.PORTUGUESE -> "Mais projetos"
+    AppLanguage.SPANISH -> "Más proyectos"
+    AppLanguage.FRENCH -> "Plus de projets"
+    AppLanguage.GERMAN -> "Weitere Projekte"
+    AppLanguage.RUSSIAN -> "Другие проекты"
+    AppLanguage.JAPANESE -> "その他のプロジェクト"
+    AppLanguage.KOREAN -> "다른 프로젝트"
+    AppLanguage.HINDI -> "अन्य प्रोजेक्ट्स"
+}
+
+@Composable
+private fun sortByStarsLabel(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "按星标"
+    AppLanguage.ENGLISH -> "Stars"
+    AppLanguage.ARABIC -> "بالنجوم"
+    AppLanguage.PORTUGUESE -> "Estrelas"
+    AppLanguage.SPANISH -> "Estrellas"
+    AppLanguage.FRENCH -> "Étoiles"
+    AppLanguage.GERMAN -> "Sterne"
+    AppLanguage.RUSSIAN -> "По звёздам"
+    AppLanguage.JAPANESE -> "スター順"
+    AppLanguage.KOREAN -> "별점순"
+    AppLanguage.HINDI -> "स्टार्स"
+}
+
+@Composable
+private fun sortByUpdatedLabel(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "按更新"
+    AppLanguage.ENGLISH -> "Latest"
+    AppLanguage.ARABIC -> "الأحدث"
+    AppLanguage.PORTUGUESE -> "Recentes"
+    AppLanguage.SPANISH -> "Recientes"
+    AppLanguage.FRENCH -> "Récents"
+    AppLanguage.GERMAN -> "Neueste"
+    AppLanguage.RUSSIAN -> "Сначала новые"
+    AppLanguage.JAPANESE -> "更新順"
+    AppLanguage.KOREAN -> "최신순"
+    AppLanguage.HINDI -> "नवीनतम"
+}
+
+@Composable
+private fun otherProjectsLoading(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "正在加载项目…"
+    AppLanguage.ENGLISH -> "Loading projects…"
+    AppLanguage.ARABIC -> "جارٍ تحميل المشاريع…"
+    AppLanguage.PORTUGUESE -> "Carregando projetos…"
+    AppLanguage.SPANISH -> "Cargando proyectos…"
+    AppLanguage.FRENCH -> "Chargement des projets…"
+    AppLanguage.GERMAN -> "Projekte werden geladen…"
+    AppLanguage.RUSSIAN -> "Загрузка проектов…"
+    AppLanguage.JAPANESE -> "プロジェクトを読み込み中…"
+    AppLanguage.KOREAN -> "프로젝트 불러오는 중…"
+    AppLanguage.HINDI -> "प्रोजेक्ट लोड हो रहे हैं…"
+}
+
+@Composable
+private fun otherProjectsFailed(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "项目加载失败"
+    AppLanguage.ENGLISH -> "Failed to load projects"
+    AppLanguage.ARABIC -> "فشل تحميل المشاريع"
+    AppLanguage.PORTUGUESE -> "Falha ao carregar projetos"
+    AppLanguage.SPANISH -> "Error al cargar proyectos"
+    AppLanguage.FRENCH -> "Échec du chargement des projets"
+    AppLanguage.GERMAN -> "Projekte konnten nicht geladen werden"
+    AppLanguage.RUSSIAN -> "Не удалось загрузить проекты"
+    AppLanguage.JAPANESE -> "プロジェクトの読み込みに失敗しました"
+    AppLanguage.KOREAN -> "프로젝트를 불러오지 못했습니다"
+    AppLanguage.HINDI -> "प्रोजेक्ट लोड करने में विफल"
+}
+
+@Composable
+private fun otherProjectsEmpty(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "暂无其他公开项目"
+    AppLanguage.ENGLISH -> "No other public projects"
+    AppLanguage.ARABIC -> "لا توجد مشاريع عامة أخرى"
+    AppLanguage.PORTUGUESE -> "Nenhum outro projeto público"
+    AppLanguage.SPANISH -> "No hay otros proyectos públicos"
+    AppLanguage.FRENCH -> "Aucun autre projet public"
+    AppLanguage.GERMAN -> "Keine weiteren öffentlichen Projekte"
+    AppLanguage.RUSSIAN -> "Других публичных проектов нет"
+    AppLanguage.JAPANESE -> "他の公開プロジェクトはありません"
+    AppLanguage.KOREAN -> "다른 공개 프로젝트가 없습니다"
+    AppLanguage.HINDI -> "कोई अन्य पब्लिक प्रोजेक्ट नहीं"
+}
+
+@Composable
+private fun repoNoDescription(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "暂无简介"
+    AppLanguage.ENGLISH -> "No description"
+    AppLanguage.ARABIC -> "بدون وصف"
+    AppLanguage.PORTUGUESE -> "Sem descrição"
+    AppLanguage.SPANISH -> "Sin descripción"
+    AppLanguage.FRENCH -> "Pas de description"
+    AppLanguage.GERMAN -> "Keine Beschreibung"
+    AppLanguage.RUSSIAN -> "Без описания"
+    AppLanguage.JAPANESE -> "説明なし"
+    AppLanguage.KOREAN -> "설명 없음"
+    AppLanguage.HINDI -> "कोई विवरण नहीं"
+}
+
+@Composable
+private fun viewAllOnGitHub(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "在 GitHub 查看全部"
+    AppLanguage.ENGLISH -> "View all on GitHub"
+    AppLanguage.ARABIC -> "عرض الكل على GitHub"
+    AppLanguage.PORTUGUESE -> "Ver tudo no GitHub"
+    AppLanguage.SPANISH -> "Ver todo en GitHub"
+    AppLanguage.FRENCH -> "Tout voir sur GitHub"
+    AppLanguage.GERMAN -> "Alle auf GitHub ansehen"
+    AppLanguage.RUSSIAN -> "Смотреть все на GitHub"
+    AppLanguage.JAPANESE -> "GitHub ですべて見る"
+    AppLanguage.KOREAN -> "GitHub에서 모두 보기"
+    AppLanguage.HINDI -> "GitHub पर सभी देखें"
+}
+
+@Composable
+private fun showMoreProjectsLabel(count: Int): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "展开其余 $count 个项目"
+    AppLanguage.ENGLISH -> "Show $count more"
+    AppLanguage.ARABIC -> "عرض $count إضافية"
+    AppLanguage.PORTUGUESE -> "Mostrar mais $count"
+    AppLanguage.SPANISH -> "Mostrar $count más"
+    AppLanguage.FRENCH -> "Afficher $count de plus"
+    AppLanguage.GERMAN -> "$count weitere anzeigen"
+    AppLanguage.RUSSIAN -> "Показать ещё $count"
+    AppLanguage.JAPANESE -> "あと $count 件を表示"
+    AppLanguage.KOREAN -> "${count}개 더 보기"
+    AppLanguage.HINDI -> "Show $count more"
+}
+
+@Composable
+private fun showLessProjectsLabel(): String = when (Strings.currentLanguage.value) {
+    AppLanguage.CHINESE -> "收起"
+    AppLanguage.ENGLISH -> "Show less"
+    AppLanguage.ARABIC -> "عرض أقل"
+    AppLanguage.PORTUGUESE -> "Mostrar menos"
+    AppLanguage.SPANISH -> "Mostrar menos"
+    AppLanguage.FRENCH -> "Afficher moins"
+    AppLanguage.GERMAN -> "Weniger anzeigen"
+    AppLanguage.RUSSIAN -> "Свернуть"
+    AppLanguage.JAPANESE -> "折りたたむ"
+    AppLanguage.KOREAN -> "접기"
+    AppLanguage.HINDI -> "कम दिखाएँ"
+}

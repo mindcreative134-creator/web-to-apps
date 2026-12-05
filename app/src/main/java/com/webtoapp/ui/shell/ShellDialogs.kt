@@ -4,102 +4,148 @@ import android.content.Intent
 import android.net.Uri
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
+import com.webtoapp.WebToAppApplication
 import com.webtoapp.core.activation.ActivationResult
-import com.webtoapp.core.logging.AppLogger
+import com.webtoapp.core.activation.ActivationStatus
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.core.shell.ShellConfig
-import com.webtoapp.core.shell.ShellRuntimeServices
-
 import com.webtoapp.data.model.Announcement
-
-import com.webtoapp.ui.splash.ActivationDialog
+import com.webtoapp.ui.components.announcement.toUiTemplate
 import kotlinx.coroutines.launch
 
-/**
- * Shell modeactivation codedialog
- */
 @Composable
 fun ShellActivationDialog(
     config: ShellConfig,
     onDismiss: () -> Unit,
-    onActivated: () -> Unit
+    onActivated: (String?) -> Unit
 ) {
-    val context = LocalContext.current
-    val activation = ShellRuntimeServices.activation
+    val activation = WebToAppApplication.activation
 
-    ActivationDialog(
+    val activationStatus by produceState<ActivationStatus?>(initialValue = null) {
+        value = try {
+            activation.getActivationStatus(-1L)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    com.webtoapp.ui.components.EnhancedActivationDialog(
         onDismiss = onDismiss,
-        customTitle = config.activationDialogTitle,
-        customSubtitle = config.activationDialogSubtitle,
-        customInputLabel = config.activationDialogInputLabel,
-        customButtonText = config.activationDialogButtonText,
         onActivate = { code ->
-            val scope = (context as? AppCompatActivity)?.lifecycleScope
-            scope?.launch {
-                val result = activation.verifyActivationCode(
+            val result = if (config.activationRemoteEnabled) {
+                activation.verifyRemoteActivation(
+                    -1L,
+                    code,
+                    activation.buildRemoteRequest(
+                        verifyUrl = config.activationRemoteVerifyUrl,
+                        publicKeyBase64 = config.activationRemotePublicKey,
+                        offlinePolicy = parseOfflinePolicy(config.activationRemoteOfflinePolicy),
+                        deliverUrl = config.activationRemoteDeliverUrl,
+                        encryptUrl = config.activationRemoteEncryptUrl,
+                        aesKeyBase64 = config.activationRemoteAesKey,
+                        deviceBound = config.activationRemoteDeviceBound,
+                        trustMode = com.webtoapp.data.model.parseRemoteActivationTrustMode(
+                            config.activationRemoteTrustMode
+                        ),
+                        pinnedCertificate = config.activationRemotePinnedCertificate,
+                        pinnedCertHost = config.activationRemotePinnedCertHost
+                    )
+                )
+            } else {
+                activation.verifyActivationCode(
                     -1L,
                     code,
                     config.activationCodes
                 )
-                when (result) {
-                    is ActivationResult.Success -> {
-                        onActivated()
-                    }
-                    else -> {}
-                }
             }
-        }
+            // AlreadyActivated counts too: re-entering the card that already backs
+            // the grant must still let the user in, not trap them on the dialog.
+            when (result) {
+                is ActivationResult.Success -> onActivated(result.url)
+                is ActivationResult.AlreadyActivated -> onActivated(null)
+                else -> {}
+            }
+            result
+        },
+        activationStatus = activationStatus,
+        customTitle = config.activationDialogTitle,
+        customSubtitle = config.activationDialogSubtitle,
+        customInputLabel = config.activationDialogInputLabel,
+        customButtonText = config.activationDialogButtonText
     )
 }
 
-/**
- * Shell modeannouncementdialog
- */
+internal fun parseOfflinePolicy(
+    raw: String
+): com.webtoapp.data.model.RemoteActivationOfflinePolicy {
+    return try {
+        com.webtoapp.data.model.RemoteActivationOfflinePolicy.valueOf(raw)
+    } catch (e: Exception) {
+        com.webtoapp.data.model.RemoteActivationOfflinePolicy.ALLOW_CACHED
+    }
+}
+
 @Composable
 fun ShellAnnouncementDialog(
     config: ShellConfig,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val announcement = ShellRuntimeServices.announcement
+    val announcement = WebToAppApplication.announcement
 
-    // Build Announcement
     val shellAnnouncement = Announcement(
         title = config.announcementTitle,
         content = config.announcementContent,
+        contentIsHtml = config.announcementContentIsHtml,
         linkUrl = config.announcementLink.ifEmpty { null },
         linkText = config.announcementLinkText.ifEmpty { null },
         template = try {
-            com.webtoapp.data.model.AnnouncementTemplateType.valueOf(config.announcementTemplate)
+            com.webtoapp.data.model.AnnouncementTemplateType.valueOf(config.announcementTemplate).toUiTemplate().type
         } catch (e: Exception) {
-            com.webtoapp.data.model.AnnouncementTemplateType.XIAOHONGSHU
+            com.webtoapp.data.model.AnnouncementTemplateType.MINIMAL
         },
-        showEmoji = config.announcementShowEmoji,
-        animationEnabled = config.announcementAnimationEnabled,
         requireConfirmation = config.announcementRequireConfirmation,
-        allowNeverShow = config.announcementAllowNeverShow
+        allowNeverShow = config.announcementAllowNeverShow,
+        showIcon = config.announcementShowIcon
     )
+
+    val customIconBitmap = if (config.announcementHasCustomIcon) {
+        try {
+            val bytes = com.webtoapp.core.crypto.AssetDecryptor(context).loadAsset("announcement_icon.png")
+            com.webtoapp.util.BoundedBitmaps.decodeBoundedBitmapBytes(bytes)
+        } catch (e: Exception) { null }
+    } else null
 
     com.webtoapp.ui.components.announcement.AnnouncementDialog(
         config = com.webtoapp.ui.components.announcement.AnnouncementConfig(
             announcement = shellAnnouncement,
-            template = com.webtoapp.ui.components.announcement.AnnouncementTemplate.valueOf(
-                shellAnnouncement.template.name
-            ),
-            showEmoji = shellAnnouncement.showEmoji,
-            animationEnabled = shellAnnouncement.animationEnabled
+            template = shellAnnouncement.template.toUiTemplate(),
+            customIconBitmap = customIconBitmap
         ),
         onDismiss = {
             onDismiss()
             val scope = (context as? AppCompatActivity)?.lifecycleScope
             scope?.launch {
-                announcement.markAnnouncementShown(-1L, 1)
+                announcement.markAnnouncementShown(-1L, config.announcementVersion)
             }
         },
         onLinkClick = { url ->
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(normalizeExternalUrlForIntent(url)))
-            context.startActivity(intent)
+            // Guarded like the preview's announcement dialog: normalize, reject blank targets,
+            // and survive a missing browser app instead of crashing inside composition.
+            try {
+                val safeUrl = normalizeExternalUrlForIntent(url)
+                if (safeUrl.isBlank()) {
+                    android.widget.Toast.makeText(context, Strings.cannotOpenLink, android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)))
+                }
+            } catch (e: Exception) {
+                android.widget.Toast.makeText(context, Strings.cannotOpenLink, android.widget.Toast.LENGTH_SHORT).show()
+            }
         },
         onNeverShowChecked = { checked ->
             if (checked) {
@@ -111,11 +157,3 @@ fun ShellAnnouncementDialog(
         }
     )
 }
-
-
-
-
-
-
-
-

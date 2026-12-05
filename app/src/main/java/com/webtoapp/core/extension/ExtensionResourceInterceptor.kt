@@ -2,24 +2,26 @@ package com.webtoapp.core.extension
 
 import android.content.Context
 import android.webkit.WebResourceResponse
+import com.webtoapp.core.crypto.AssetDecryptor
+import com.webtoapp.core.crypto.CryptoConstants
 import com.webtoapp.core.logging.AppLogger
 import java.io.ByteArrayInputStream
+import java.io.InputStream
 
-/**
- * Chrome Extension intercept.
- *
- * intercept chrome-extension://{extId}/{path} URL request.
- * from Android assets/extensions/{extId}/ and .
- *
- * Supports resource type CSSJSJSONSVG etc .
- */
 object ExtensionResourceInterceptor {
 
     private const val TAG = "ExtResInterceptor"
     private const val SCHEME = "chrome-extension"
+    private const val LOCALHOST_EXT_PREFIX = "https://localhost/__ext__/"
     private const val ASSETS_BASE = "extensions"
 
-    // MIME type.
+    private val decryptors = java.util.concurrent.ConcurrentHashMap<Context, AssetDecryptor>()
+
+    private fun decryptorFor(context: Context): AssetDecryptor {
+        val appContext = context.applicationContext
+        return decryptors.getOrPut(appContext) { AssetDecryptor(appContext) }
+    }
+
     private val MIME_TYPES = mapOf(
         "html" to "text/html",
         "htm" to "text/html",
@@ -47,32 +49,39 @@ object ExtensionResourceInterceptor {
         "webm" to "video/webm"
     )
 
-    // MIME.
     private val TEXT_MIME_TYPES = setOf(
         "text/html", "text/css", "text/plain",
         "application/javascript", "application/json",
         "application/xml", "image/svg+xml"
     )
 
-    /**
-     * URL is as chrome-extension://.
-     */
     fun isChromeExtensionUrl(url: String): Boolean {
         return url.startsWith("$SCHEME://")
     }
 
-    /**
-     * chrome-extension:// URL request.
-     *
-     * @param context Android Context
-     * @param url chrome-extension:// URL.
-     * @return WebResourceResponse or null.
-     */
+    fun isExtensionResourceUrl(url: String): Boolean {
+        return isChromeExtensionUrl(url) || url.startsWith(LOCALHOST_EXT_PREFIX)
+    }
+
+    fun normalizeExtensionResourceUrl(url: String): String? {
+        return when {
+            isChromeExtensionUrl(url) -> url
+            url.startsWith(LOCALHOST_EXT_PREFIX) ->
+                "$SCHEME://${url.removePrefix(LOCALHOST_EXT_PREFIX)}"
+            else -> null
+        }
+    }
+
+    fun interceptAny(context: Context, url: String): WebResourceResponse? {
+        val normalizedUrl = normalizeExtensionResourceUrl(url) ?: return null
+        return intercept(context, normalizedUrl)
+    }
+
     fun intercept(context: Context, url: String): WebResourceResponse? {
         if (!isChromeExtensionUrl(url)) return null
 
         try {
-            // URL: chrome-extension://{extId}/{path}.
+
             val withoutScheme = url.removePrefix("$SCHEME://")
             val slashIndex = withoutScheme.indexOf('/')
             if (slashIndex == -1) {
@@ -83,9 +92,8 @@ object ExtensionResourceInterceptor {
             val extId = withoutScheme.substring(0, slashIndex)
             var resourcePath = withoutScheme.substring(slashIndex + 1)
 
-            // query string fragment.
             resourcePath = resourcePath.split("?")[0].split("#")[0]
-            // before.
+
             resourcePath = resourcePath.trimStart('/')
 
             if (extId.isBlank() || resourcePath.isBlank()) {
@@ -93,20 +101,16 @@ object ExtensionResourceInterceptor {
                 return createEmptyResponse()
             }
 
-            // Check.
             if (resourcePath.contains("..")) {
                 AppLogger.w(TAG, "Path traversal attempt blocked: $url")
                 return createEmptyResponse()
             }
 
-            // asset: extensions/{extId}/{resourcePath}.
             val assetPath = "$ASSETS_BASE/$extId/$resourcePath"
 
-            // from assets/.
             val assetResponse = loadAssetResource(context, assetPath, url)
             if (assetResponse != null) return assetResponse
-            
-            // Fallback: from filesDir/extensions/.
+
             return loadFileResource(context, extId, resourcePath, url)
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error intercepting chrome-extension URL: $url", e)
@@ -114,18 +118,38 @@ object ExtensionResourceInterceptor {
         }
     }
 
-    /**
-     * from assets and WebResourceResponse.
-     */
+    internal fun readAssetText(context: Context, assetPath: String): String? {
+        val stream = openAssetStream(context, assetPath) ?: return null
+        return try {
+            stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "Error reading extension asset: $assetPath", e)
+            null
+        }
+    }
+
+    private fun openAssetStream(context: Context, assetPath: String): InputStream? {
+        return try {
+            val decryptor = decryptorFor(context)
+            if (decryptor.isEncrypted(assetPath)) {
+                decryptor.openEncryptedAsset(assetPath + CryptoConstants.ENCRYPTED_EXTENSION)?.stream
+            } else {
+                context.assets.open(assetPath)
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private fun loadAssetResource(context: Context, assetPath: String, originalUrl: String): WebResourceResponse? {
         return try {
-            val inputStream = context.assets.open(assetPath)
+            val inputStream = openAssetStream(context, assetPath) ?: return null
             val mimeType = getMimeType(assetPath)
             val encoding = if (mimeType in TEXT_MIME_TYPES) "UTF-8" else null
 
             val headers = mutableMapOf<String, String>()
             headers["Access-Control-Allow-Origin"] = "*"
-            headers["Cache-Control"] = "max-age=86400" // Note.
+            headers["Cache-Control"] = "max-age=86400"
 
             AppLogger.d(TAG, "Serving extension resource (assets): $assetPath (MIME: $mimeType)")
 
@@ -138,31 +162,30 @@ object ExtensionResourceInterceptor {
                 inputStream
             )
         } catch (e: java.io.FileNotFoundException) {
-            // Return null to allow fallback to filesDir
+
             null
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error loading extension resource: $assetPath", e)
             null
         }
     }
-    
-    /**
-     * from filesDir/extensions/.
-     *
-     * use extension to filesDir/extensions/{extId}/.
-     * extension ZIP manifest.json can in in .
-     * when Check level .
-     */
+
     private fun loadFileResource(context: Context, extId: String, resourcePath: String, originalUrl: String): WebResourceResponse? {
         val extensionsDir = java.io.File(context.filesDir, ASSETS_BASE)
-        
-        // 1.: filesDir/extensions/{extId}/{resourcePath}.
+
+        val root = ExtensionFileManager(context).findChromeExtensionRoot(extId)
+        if (root != null) {
+            val rootedFile = java.io.File(root, resourcePath)
+            if (rootedFile.exists() && rootedFile.isFile) {
+                return createFileResponse(rootedFile, originalUrl)
+            }
+        }
+
         val directFile = java.io.File(extensionsDir, "$extId/$resourcePath")
         if (directFile.exists() && directFile.isFile) {
             return createFileResponse(directFile, originalUrl)
         }
-        
-        // 2. Check extId level.
+
         val extDir = java.io.File(extensionsDir, extId)
         if (extDir.exists() && extDir.isDirectory) {
             extDir.listFiles()?.filter { it.isDirectory }?.forEach { subDir ->
@@ -172,9 +195,7 @@ object ExtensionResourceInterceptor {
                 }
             }
         }
-        
-        // 3. extension extId.
-        // use chromeExtId as.
+
         if (extensionsDir.exists()) {
             extensionsDir.listFiles()?.filter { it.isDirectory }?.forEach { parentDir ->
                 val subDir = java.io.File(parentDir, extId)
@@ -184,26 +205,23 @@ object ExtensionResourceInterceptor {
                         return createFileResponse(file, originalUrl)
                     }
                 }
-                // Check parentDir is extId.
+
             }
         }
-        
+
         AppLogger.w(TAG, "Extension resource not found in assets or filesDir: $extId/$resourcePath (URL: $originalUrl)")
         return createEmptyResponse()
     }
-    
-    /**
-     * from WebResourceResponse.
-     */
+
     private fun createFileResponse(file: java.io.File, originalUrl: String): WebResourceResponse {
         val mimeType = getMimeType(file.name)
         val encoding = if (mimeType in TEXT_MIME_TYPES) "UTF-8" else null
         val headers = mutableMapOf<String, String>()
         headers["Access-Control-Allow-Origin"] = "*"
         headers["Cache-Control"] = "max-age=86400"
-        
+
         AppLogger.d(TAG, "Serving extension resource (filesDir): ${file.absolutePath} (MIME: $mimeType)")
-        
+
         return WebResourceResponse(
             mimeType,
             encoding,
@@ -214,17 +232,11 @@ object ExtensionResourceInterceptor {
         )
     }
 
-    /**
-     * extension Get MIME type.
-     */
     private fun getMimeType(path: String): String {
         val extension = path.substringAfterLast('.', "").lowercase()
         return MIME_TYPES[extension] ?: "application/octet-stream"
     }
 
-    /**
-     * WebResourceResponse.
-     */
     private fun createEmptyResponse(): WebResourceResponse {
         return WebResourceResponse(
             "text/plain",
@@ -236,4 +248,3 @@ object ExtensionResourceInterceptor {
         )
     }
 }
-

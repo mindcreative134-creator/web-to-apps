@@ -270,6 +270,11 @@ from app.routers.user import router as user_router
 from app.routers.client import router as client_router
 from app.routers.app_store import router as app_store_router
 from app.routers.distill import router as distill_router
+from app.routers.modules import router as modules_router
+from app.routers.community import router as community_router
+from app.routers.teams import router as teams_router
+from app.routers.notifications import router as notifications_router
+from app.routers.telemetry import router as telemetry_router
 
 # Include routers
 app.include_router(distill_router)
@@ -277,6 +282,11 @@ app.include_router(auth_router, prefix="/api/v1")
 app.include_router(user_router, prefix="/api/v1")
 app.include_router(client_router, prefix="/api/v1")
 app.include_router(app_store_router, prefix="/api/v1")
+app.include_router(modules_router, prefix="/api/v1")
+app.include_router(community_router, prefix="/api/v1")
+app.include_router(teams_router, prefix="/api/v1")
+app.include_router(notifications_router, prefix="/api/v1")
+app.include_router(telemetry_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
 app.include_router(projects_router, prefix="/api/v1")
 app.include_router(sdk_router, prefix="/api/v1")

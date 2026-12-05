@@ -26,56 +26,30 @@ import kotlinx.coroutines.launch
 import kotlin.math.hypot
 import kotlin.math.max
 
-// ==================== Circular Reveal State ====================
-
-/**
- * Manages circular reveal state for light/dark mode switching.
- * 
- * Fully interruptible design.
- * - Tap again during animation: cancel current run, resnapshot, restart from new position.
- * - Spring physics keeps velocity on interrupt for natural continuity.
- * - Handles rapid repeated taps reliably.
- */
 class ThemeRevealState {
-    /** Whether an animation is currently running. */
+
     var isAnimating by mutableStateOf(false)
         internal set
-    
-    /** Screen snapshot captured before theme switch. */
+
     var snapshot: ImageBitmap? by mutableStateOf(null)
         internal set
 
-    /** Animation progress 0f -> 1f. */
     val animationProgress = Animatable(0f)
 
-    /** Reveal center in screen coordinates. */
     var revealCenter by mutableStateOf(Offset.Zero)
         internal set
 
-    /** Whether switching to dark mode (controls clip direction). */
     var toDark by mutableStateOf(false)
         internal set
 
-    /** Screen diagonal length (max reveal radius). */
     var maxRadius by mutableFloatStateOf(0f)
         internal set
 
-    /** Current animation Job, used for cancellation. */
     internal var currentAnimationJob: Job? = null
 
-    /** Interrupt generation counter; incremented every trigger. */
     var revealGeneration by mutableIntStateOf(0)
         internal set
 
-    /**
-     * Trigger circular reveal animation with interrupt support.
-     *
-     * If an animation is already running:
-     * 1. Cancel current animation Job.
-     * 2. Run immediate cleanup (except isAnimating flag).
-     * 3. Capture a fresh snapshot of the current partial result.
-     * 4. Start a new animation from the new tap position.
-     */
     fun triggerReveal(
         center: Offset,
         switchToDark: Boolean,
@@ -83,14 +57,13 @@ class ThemeRevealState {
         window: Window?,
         onCaptureDone: () -> Unit
     ) {
-        // Interrupt: cancel current animation
+
         currentAnimationJob?.cancel()
         currentAnimationJob = null
 
         revealCenter = center
         toDark = switchToDark
 
-        // Compute max radius as the farthest corner distance from center
         val w = view.width.toFloat()
         val h = view.height.toFloat()
         maxRadius = max(
@@ -98,10 +71,8 @@ class ThemeRevealState {
             max(hypot(center.x, h - center.y), hypot(w - center.x, h - center.y))
         )
 
-        // Increment generation to invalidate previous LaunchedEffect
         revealGeneration++
 
-        // Snapshot current screen (including interrupted partial state)
         captureScreen(view, window) { bitmap ->
             snapshot = bitmap.asImageBitmap()
             isAnimating = true
@@ -109,9 +80,6 @@ class ThemeRevealState {
         }
     }
 
-    /**
-     * Capture current screen.
-     */
     private fun captureScreen(view: View, window: Window?, onCaptured: (Bitmap) -> Unit) {
         val width = view.width
         val height = view.height
@@ -155,9 +123,6 @@ class ThemeRevealState {
         }
     }
 
-    /**
-     * Clean up resources.
-     */
     internal fun cleanup() {
         isAnimating = false
         snapshot = null
@@ -165,52 +130,38 @@ class ThemeRevealState {
     }
 }
 
-/**
- * Remember and manage ThemeRevealState.
- */
 @Composable
 fun rememberThemeRevealState(): ThemeRevealState {
     return remember { ThemeRevealState() }
 }
 
-// Global CompositionLocal for reveal state
 val LocalThemeRevealState = staticCompositionLocalOf<ThemeRevealState?> { null }
 
-// ==================== Circular Reveal Overlay ====================
-
-/**
- * Circular reveal overlay - fully interruptible version.
- *
- * Interrupt mechanism:
- * - LaunchedEffect uses revealGeneration as key.
- * - New tap changes generation -> old coroutine cancels -> new coroutine starts.
- * - Animation restarts from snapTo(0f) with a fresh partial-state snapshot.
- * - Spring physics gives natural velocity continuity after interruption.
- */
 @Composable
 fun CircularRevealOverlay(
     revealState: ThemeRevealState,
-    durationMs: Int = 600
+    durationMs: Int = 480
 ) {
     if (!revealState.isAnimating) return
 
     val snap = revealState.snapshot ?: return
     val coroutineScope = rememberCoroutineScope()
 
-    // key = revealGeneration: each interrupt cancels old effect and starts new one
     LaunchedEffect(revealState.revealGeneration) {
         revealState.animationProgress.snapTo(0f)
 
-        // Keep Job reference for external cancellation
         val job = coroutineScope.launch {
+
             revealState.animationProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
                     durationMillis = durationMs,
-                    easing = FastOutSlowInEasing
+                    easing = androidx.compose.animation.core.CubicBezierEasing(
+                        0.22f, 1.0f, 0.36f, 1.0f
+                    )
                 )
             )
-            // Clean up only on normal completion (not interrupted)
+
             revealState.cleanup()
         }
         revealState.currentAnimationJob = job
@@ -221,7 +172,6 @@ fun CircularRevealOverlay(
     val center = revealState.revealCenter
     val maxR = revealState.maxRadius
 
-    // Current reveal radius
     val currentRadius = maxR * progress
 
     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -236,10 +186,8 @@ fun CircularRevealOverlay(
             )
         }
 
-        // Difference mode: draw full snapshot and carve out circular area
         clipPath(circlePath, clipOp = ClipOp.Difference) {
             drawImage(snap)
         }
     }
 }
-

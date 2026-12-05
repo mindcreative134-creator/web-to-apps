@@ -1,11 +1,13 @@
 package com.webtoapp.util
 
+import android.os.Build
+import android.os.SystemClock
 import java.util.concurrent.TimeUnit
 
 fun Process.isAliveCompat(): Boolean {
-    return try {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         isAlive
-    } catch (_: Throwable) {
+    } else {
         try {
             exitValue()
             false
@@ -16,31 +18,46 @@ fun Process.isAliveCompat(): Boolean {
 }
 
 fun Process.destroyForciblyCompat() {
-    try {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         destroyForcibly()
-    } catch (_: Throwable) {
+    } else {
         destroy()
     }
 }
 
 fun Process.waitForCompat(timeoutMs: Long): Boolean {
-    return try {
-        waitFor(timeoutMs, TimeUnit.MILLISECONDS)
-    } catch (_: Throwable) {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        return waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+    }
+
+    val deadline = SystemClock.elapsedRealtime() + timeoutMs
+    while (SystemClock.elapsedRealtime() < deadline) {
+        try {
+            exitValue()
+            return true
+        } catch (_: IllegalThreadStateException) {
             try {
-                exitValue()
-                return true
-            } catch (_: IllegalThreadStateException) {
-                try {
-                    Thread.sleep(50)
-                } catch (_: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    return false
-                }
+                Thread.sleep(50)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return false
             }
         }
+    }
+    return false
+}
+
+fun Process.destroyGracefullyCompat(timeoutMs: Long = 200L): Boolean {
+    destroy()
+    return try {
+        if (waitForCompat(timeoutMs)) {
+            true
+        } else {
+            destroyForciblyCompat()
+            waitForCompat(timeoutMs)
+            false
+        }
+    } catch (_: Exception) {
         false
     }
 }

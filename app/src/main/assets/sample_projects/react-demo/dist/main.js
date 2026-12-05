@@ -9,9 +9,9 @@
     
     function App() {
         const [todos, setTodos] = React.useState([
-            { id: 1, text: ' React Hooks', done: true },
-            { id: 2, text: ' Todo ', done: false },
-            { id: 3, text: '', done: false }
+            { id: 1, text: '学习 React Hooks', done: true },
+            { id: 2, text: '构建 Todo 应用', done: false },
+            { id: 3, text: '部署到生产环境', done: false }
         ]);
         const [input, setInput] = React.useState('');
 
@@ -46,7 +46,7 @@
                 )
             ),
             React.createElement('h1', null, 'React Todo'),
-            React.createElement('p', null, ' React 18 '),
+            React.createElement('p', null, '一个使用 React 18 构建的待办事项应用'),
             React.createElement('div', { className: 'todo-app' },
                 React.createElement('div', { className: 'todo-input' },
                     React.createElement('input', {
@@ -54,12 +54,12 @@
                         value: input,
                         onChange: (e) => setInput(e.target.value),
                         onKeyPress: handleKeyPress,
-                        placeholder: '...'
+                        placeholder: '添加新任务...'
                     }),
-                    React.createElement('button', { onClick: addTodo }, '')
+                    React.createElement('button', { onClick: addTodo }, '添加')
                 ),
                 todos.length === 0 
-                    ? React.createElement('div', { className: 'empty-state' }, '🎉 ')
+                    ? React.createElement('div', { className: 'empty-state' }, '🎉 没有待办事项')
                     : React.createElement('ul', { className: 'todo-list' },
                         todos.map(todo => 
                             React.createElement('li', { 
@@ -74,7 +74,7 @@
                                 React.createElement('span', null, todo.text),
                                 React.createElement('button', { 
                                     onClick: () => deleteTodo(todo.id) 
-                                }, '')
+                                }, '删除')
                             )
                         )
                     )

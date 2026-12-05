@@ -1,6 +1,6 @@
 """
-Django Admin Dashboard — 
- Django  MTV 
+Django Admin Dashboard — 精美的管理后台仪表盘
+展示 Django 的 MTV 架构和模板渲染能力
 """
 import os
 import random
@@ -8,7 +8,7 @@ from datetime import datetime
 from django.http import HttpResponse, JsonResponse
 
 def dashboard(request):
-    """"""
+    """主仪表盘视图"""
     stats = {
         'users': f'{random.randint(8000,15000):,}',
         'posts': f'{random.randint(2000,5000):,}',
@@ -24,16 +24,16 @@ def dashboard(request):
         {'name': 'Media', 'count': random.randint(100, 400), 'icon': '🖼️', 'color': '#06b6d4'},
     ]
     logs = [
-        {'action': '', 'user': '', 'time': f'{random.randint(2,30)}', 'icon': '📝', 'color': '#3b82f6'},
-        {'action': '', 'user': '', 'time': f'{random.randint(1,5)}', 'icon': '🔐', 'color': '#7c3aed'},
-        {'action': ' 3 ', 'user': '', 'time': f'{random.randint(1,3)}', 'icon': '💬', 'color': '#10b981'},
-        {'action': ' 5 ', 'user': '', 'time': f'{random.randint(2,6)}', 'icon': '🖼️', 'color': '#06b6d4'},
-        {'action': '', 'user': '', 'time': ' 08:00', 'icon': '💾', 'color': '#f59e0b'},
+        {'action': '创建了新文章', 'user': '管理员', 'time': f'{random.randint(2,30)}分钟前', 'icon': '📝', 'color': '#3b82f6'},
+        {'action': '更新了用户权限', 'user': '系统', 'time': f'{random.randint(1,5)}小时前', 'icon': '🔐', 'color': '#7c3aed'},
+        {'action': '发布了 3 条评论', 'user': '张伟', 'time': f'{random.randint(1,3)}小时前', 'icon': '💬', 'color': '#10b981'},
+        {'action': '上传了 5 张图片', 'user': '李娜', 'time': f'{random.randint(2,6)}小时前', 'icon': '🖼️', 'color': '#06b6d4'},
+        {'action': '备份了数据库', 'user': '系统', 'time': '今天 08:00', 'icon': '💾', 'color': '#f59e0b'},
     ]
     weekly = [random.randint(40, 100) for _ in range(7)]
     max_w = max(weekly) or 1
     week_pct = [int(v / max_w * 85) + 15 for v in weekly]
-    days = ['', '', '', '', '', '', '']
+    days = ['一', '二', '三', '四', '五', '六', '日']
     import django
     html = f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -97,27 +97,27 @@ body::before{{content:'';position:fixed;top:-40%;left:-40%;width:180%;height:180
 <body>
 <div class="c">
 <div class="hdr">
-    <div><h1>🦄 Django Admin</h1><p></p></div>
-    <div class="badge"><span class="dot"></span></div>
+    <div><h1>🦄 Django Admin</h1><p>管理后台仪表盘</p></div>
+    <div class="badge"><span class="dot"></span>运行中</div>
 </div>
 <div class="row4">
-    <div class="s"><div class="s-h"><span class="s-label"></span><span class="s-icon">👥</span></div><div class="s-val">{stats['users']}</div><span class="s-tag">↑ 12.3%</span></div>
-    <div class="s"><div class="s-h"><span class="s-label"></span><span class="s-icon">📝</span></div><div class="s-val">{stats['posts']}</div><span class="s-tag">↑ 8.7%</span></div>
-    <div class="s"><div class="s-h"><span class="s-label"></span><span class="s-icon">💬</span></div><div class="s-val">{stats['comments']}</div><span class="s-tag">↑ 15.1%</span></div>
-    <div class="s"><div class="s-h"><span class="s-label"></span><span class="s-icon">👁️</span></div><div class="s-val">{stats['pageviews']}</div><span class="s-tag">↑ 22.4%</span></div>
+    <div class="s"><div class="s-h"><span class="s-label">用户</span><span class="s-icon">👥</span></div><div class="s-val">{stats['users']}</div><span class="s-tag">↑ 12.3%</span></div>
+    <div class="s"><div class="s-h"><span class="s-label">文章</span><span class="s-icon">📝</span></div><div class="s-val">{stats['posts']}</div><span class="s-tag">↑ 8.7%</span></div>
+    <div class="s"><div class="s-h"><span class="s-label">评论</span><span class="s-icon">💬</span></div><div class="s-val">{stats['comments']}</div><span class="s-tag">↑ 15.1%</span></div>
+    <div class="s"><div class="s-h"><span class="s-label">浏览</span><span class="s-icon">👁️</span></div><div class="s-val">{stats['pageviews']}</div><span class="s-tag">↑ 22.4%</span></div>
 </div>
 <div class="card">
-    <div class="card-h"><span class="card-t"></span><span class="card-b">📊 </span></div>
+    <div class="card-h"><span class="card-t">本周活跃</span><span class="card-b">📊 趋势</span></div>
     <div class="chart">
-        {''.join(f'<div class="bar-g"><div class="bar" style="height:{week_pct[i]}%;animation-delay:{0.25+i*0.07}s"></div><div class="bar-l">{days[i]}</div></div>' for i in range(7))}
+        {''.join(f'<div class="bar-g"><div class="bar" style="height:{week_pct[i]}%;animation-delay:{0.25+i*0.07}s"></div><div class="bar-l">周{days[i]}</div></div>' for i in range(7))}
     </div>
 </div>
 <div class="card">
-    <div class="card-h"><span class="card-t"></span><span class="card-b">📦 {len(models)} </span></div>
-    {''.join(f'<div class="model"><div class="model-icon" style="background:{m["color"]}18">{m["icon"]}</div><div class="model-info"><div class="model-name">{m["name"]}</div><div class="model-count">{m["count"]} </div></div></div>' for m in models)}
+    <div class="card-h"><span class="card-t">数据模型</span><span class="card-b">📦 {len(models)} 个</span></div>
+    {''.join(f'<div class="model"><div class="model-icon" style="background:{m["color"]}18">{m["icon"]}</div><div class="model-info"><div class="model-name">{m["name"]}</div><div class="model-count">{m["count"]} 条记录</div></div></div>' for m in models)}
 </div>
 <div class="card">
-    <div class="card-h"><span class="card-t"></span><span class="card-b">🔔 </span></div>
+    <div class="card-h"><span class="card-t">操作日志</span><span class="card-b">🔔 最近</span></div>
     {''.join(f'<div class="log"><div class="log-icon" style="background:{l["color"]}18">{l["icon"]}</div><div class="log-info"><div class="log-action">{l["action"]}</div><div class="log-user">{l["user"]}</div></div><div class="log-time">{l["time"]}</div></div>' for l in logs)}
 </div>
 <div class="ft"><div class="ft-b"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:var(--django2);box-shadow:0 0 6px var(--django2)"></span>Django {django.get_version()} · Python · {datetime.now().strftime('%Y-%m-%d')}</div></div>

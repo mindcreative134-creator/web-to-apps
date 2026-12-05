@@ -3,77 +3,60 @@ package com.webtoapp.core.frontend
 import android.content.Context
 import com.webtoapp.core.logging.AppLogger
 import com.webtoapp.core.i18n.AppLanguage
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
 import java.io.File
 
-/**
- * Sample Project Manager
- * 
- * Provides built-in sample frontend projects for user experience and testing
- */
 object SampleProjectManager {
-    
+
     private const val TAG = "SampleProjectManager"
     private const val SAMPLES_DIR = "sample_projects"
-    
-    /**
-     * Get project ID suffix based on current language
-     */
-    private fun getLanguageSuffix(context: Context, baseId: String): String {
-        val lang = AppStringsProvider.currentLanguage
-        val suffix = when (lang) {
+
+    private fun getLanguageSuffix(): String {
+        return when (Strings.currentLanguage.value) {
+            AppLanguage.CHINESE -> ""
             AppLanguage.ENGLISH -> "-en"
-            AppLanguage.HINDI -> "-hi"
-            AppLanguage.CHINESE -> "-zh"
             AppLanguage.ARABIC -> "-ar"
-        }
-        
-        // Fallback check: if localized assets don't exist, use English
-        return try {
-            val assets = context.assets.list("$SAMPLES_DIR/$baseId$suffix")
-            if (assets.isNullOrEmpty()) "-en" else suffix
-        } catch (e: Exception) {
-            "-en"
+            AppLanguage.PORTUGUESE -> "-en"
+            AppLanguage.SPANISH -> "-en"
+            AppLanguage.FRENCH -> "-en"
+            AppLanguage.GERMAN -> "-en"
+            AppLanguage.RUSSIAN -> "-en"
+            AppLanguage.JAPANESE -> "-en"
+            AppLanguage.KOREAN -> "-en"
+            AppLanguage.HINDI -> "-en"
         }
     }
 
-    /**
-     * Get all sample projects (dynamically selected based on current language)
-     */
-    fun getSampleProjects(context: Context): List<SampleProject> {
+    fun getSampleProjects(): List<SampleProject> {
+        val suffix = getLanguageSuffix()
         return listOf(
             SampleProject(
-                id = "vue-demo${getLanguageSuffix(context, "vue-demo")}",
-                name = AppStringsProvider.current().sampleVueCounterName,
-                description = AppStringsProvider.current().sampleVueCounterDesc,
+                id = "vue-demo$suffix",
+                name = Strings.sampleVueCounterName,
+                description = Strings.sampleVueCounterDesc,
                 framework = FrontendFramework.VUE,
                 icon = "🟢",
-                tags = listOf("Vue 3", AppStringsProvider.current().sampleVueCounterTagReactive)
+                tags = listOf("Vue 3", Strings.sampleVueCounterTagReactive)
             ),
             SampleProject(
-                id = "react-demo${getLanguageSuffix(context, "react-demo")}",
-                name = AppStringsProvider.current().sampleReactTodoName,
-                description = AppStringsProvider.current().sampleReactTodoDesc,
+                id = "react-demo$suffix",
+                name = Strings.sampleReactTodoName,
+                description = Strings.sampleReactTodoDesc,
                 framework = FrontendFramework.REACT,
                 icon = "⚛️",
                 tags = listOf("React 18", "Hooks")
             ),
             SampleProject(
-                id = "vite-vanilla${getLanguageSuffix(context, "vite-vanilla")}",
-                name = AppStringsProvider.current().sampleWeatherAppName,
-                description = AppStringsProvider.current().sampleWeatherAppDesc,
+                id = "vite-vanilla$suffix",
+                name = Strings.sampleWeatherAppName,
+                description = Strings.sampleWeatherAppDesc,
                 framework = FrontendFramework.VITE,
                 icon = "🌤️",
                 tags = listOf("Vite", "Vanilla JS")
             )
         )
     }
-    
-    /**
-     * Extract sample projects to app directory
-     * 
-     * @return Extracted project path
-     */
+
     suspend fun extractSampleProject(
         context: Context,
         projectId: String,
@@ -81,43 +64,40 @@ object SampleProjectManager {
     ): Result<String> {
         return try {
             val outputDir = File(context.filesDir, "sample_projects/$projectId")
-            
-            // Check version marker file to ensure re-extraction if assets update
+
             val versionFile = File(outputDir, ".version")
             val currentVersion = getAppVersionCode(context)
             val cachedVersion = if (versionFile.exists()) versionFile.readText().trim().toLongOrNull() else null
-            
-            // If project already exists and version matches and no force refresh, return existing path
-            if (outputDir.exists() && cachedVersion == currentVersion && !forceRefresh) {
-                AppLogger.d(TAG, "Sample project exists and version matches: ${outputDir.absolutePath}")
+
+            val cachedEntry = File(outputDir, "dist/index.html")
+            if (!forceRefresh &&
+                outputDir.exists() &&
+                cachedEntry.exists() &&
+                cachedEntry.length() > 0L &&
+                cachedVersion == currentVersion) {
+                AppLogger.d(TAG, "示例项目已存在且版本匹配: ${outputDir.absolutePath}")
                 return Result.success(outputDir.absolutePath)
             }
-            
-            AppLogger.i(TAG, "Re-extracting sample project (Version: $cachedVersion -> $currentVersion)")
-            
-            // Cleanup and create directory
+
+            AppLogger.i(TAG, "重新解压示例项目 (版本: $cachedVersion -> $currentVersion)")
+
             outputDir.deleteRecursively()
             outputDir.mkdirs()
-            
-            // Copy files from assets
+
             val assetPath = "$SAMPLES_DIR/$projectId"
             copyAssetFolder(context, assetPath, outputDir)
-            
-            // Write version marker
+
             versionFile.writeText(currentVersion.toString())
-            
-            AppLogger.i(TAG, "Sample project extracted: ${outputDir.absolutePath}")
+
+            AppLogger.i(TAG, "示例项目已解压: ${outputDir.absolutePath}")
             Result.success(outputDir.absolutePath)
-            
+
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to extract sample project", e)
+            AppLogger.e(TAG, "解压示例项目失败", e)
             Result.failure(e)
         }
     }
-    
-    /**
-     * Get appVersion
-     */
+
     private fun getAppVersionCode(context: Context): Long {
         return try {
             val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -131,10 +111,7 @@ object SampleProjectManager {
             0L
         }
     }
-    
-    /**
-     * Get app version code
-     */
+
     suspend fun getSampleDistPath(
         context: Context,
         projectId: String
@@ -144,38 +121,32 @@ object SampleProjectManager {
             "$projectPath/dist"
         }
     }
-    
-    /**
-     * Copy assets folder
-     */
+
     private fun copyAssetFolder(context: Context, assetPath: String, targetDir: File) {
         val assetManager = context.assets
-        
+
         try {
             val files = assetManager.list(assetPath) ?: return
-            
+
             if (files.isEmpty()) {
-                // It's a file, copy directly
+
                 assetManager.open(assetPath).use { input ->
                     File(targetDir.parent, targetDir.name).outputStream().use { output ->
                         input.copyTo(output)
                     }
                 }
             } else {
-                // It's a directory, copy recursively
+
                 targetDir.mkdirs()
                 for (file in files) {
                     copyAssetFolder(context, "$assetPath/$file", File(targetDir, file))
                 }
             }
         } catch (e: Exception) {
-            AppLogger.w(TAG, "Failed to copy file: $assetPath", e)
+            AppLogger.w(TAG, "复制文件失败: $assetPath", e)
         }
     }
-    
-    /**
-     * Clear all extracted sample projects
-     */
+
     fun clearExtractedProjects(context: Context) {
         val samplesDir = File(context.filesDir, "sample_projects")
         if (samplesDir.exists()) {
@@ -184,9 +155,6 @@ object SampleProjectManager {
     }
 }
 
-/**
- * Sample Project Information
- */
 data class SampleProject(
     val id: String,
     val name: String,
@@ -195,5 +163,3 @@ data class SampleProject(
     val icon: String,
     val tags: List<String>
 )
-
-

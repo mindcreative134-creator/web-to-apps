@@ -8,8 +8,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
-import com.google.gson.reflect.TypeToken
+import com.webtoapp.core.host.previewPreferences
+import com.google.gson.JsonElement
+import com.google.gson.JsonParser
 import com.webtoapp.util.GsonProvider
 import com.webtoapp.core.logging.AppLogger
 import com.webtoapp.data.model.*
@@ -17,41 +18,24 @@ import com.webtoapp.data.model.AiFeature
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.lang.reflect.Type
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-private val Context.aiConfigDataStore: DataStore<Preferences> by preferencesDataStore(name = "ai_config")
+private val Context.aiConfigDataStore: DataStore<Preferences> by previewPreferences(name = "ai_config")
 
-/**
- * AI configuration manager
- * Handles API keys, saved models, and related settings
- */
-class AiConfigManager(
-    private val context: Context,
-    private val dataStore: DataStore<Preferences> = context.applicationContext.aiConfigDataStore
-) {
-    
+class AiConfigManager(private val context: Context) {
+
     companion object {
         private const val TAG = "AiConfigManager"
         private val KEY_API_KEYS = stringPreferencesKey("api_keys")
+        private val KEY_API_KEYS_BACKUP = stringPreferencesKey("api_keys_backup")
         private val KEY_SAVED_MODELS = stringPreferencesKey("saved_models")
         private val KEY_DEFAULT_MODEL = stringPreferencesKey("default_model")
-        
-        // Gson singleton
+
         private val gson get() = GsonProvider.gson
-        
-        // Cached TypeToken
-        private val apiKeyListType: Type by lazy {
-            object : TypeToken<List<ApiKeyConfig>>() {}.type
-        }
-        
-        private val savedModelListType: Type by lazy {
-            object : TypeToken<List<SavedModel>>() {}.type
-        }
 
         private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
         private const val KEY_ALIAS = "webtoapp_ai_api_keys"
@@ -59,48 +43,35 @@ class AiConfigManager(
         private const val AES_MODE = "AES/GCM/NoPadding"
         private const val GCM_TAG_BITS = 128
         private const val GCM_IV_BYTES = 12
-        @Volatile
-        private var cachedSecretKey: SecretKey? = null
     }
-    
-    // API Keys Flow
-    val apiKeysFlow: Flow<List<ApiKeyConfig>> = dataStore.data.map { prefs ->
-        val stored = prefs[KEY_API_KEYS] ?: "[]"
-        val json = decodeSensitiveJson(stored) ?: "[]"
-        try {
-            gson.fromJson<List<ApiKeyConfig>>(json, apiKeyListType)
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to parse API keys JSON", e)
-            emptyList()
-        }
+
+    val apiKeysFlow: Flow<List<ApiKeyConfig>> = context.aiConfigDataStore.data.map { prefs ->
+        resolveApiKeys(prefs[KEY_API_KEYS], prefs[KEY_API_KEYS_BACKUP], ::decodeSensitiveJson)
     }
-    
-    // Flow of saved models
-    val savedModelsFlow: Flow<List<SavedModel>> = dataStore.data.map { prefs ->
+
+    val savedModelsFlow: Flow<List<SavedModel>> = context.aiConfigDataStore.data.map { prefs ->
         val json = prefs[KEY_SAVED_MODELS] ?: "[]"
-        try {
-            gson.fromJson<List<SavedModel>>(json, savedModelListType)
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to parse saved models JSON", e)
+        val result = parseSavedModels(json)
+        if (result != null) {
+            result
+        } else {
+            AppLogger.e(TAG, "Failed to parse saved models JSON")
             emptyList()
         }
     }
-    
-    // Flow for the default model ID
-    val defaultModelIdFlow: Flow<String?> = dataStore.data.map { prefs ->
+
+    val defaultModelIdFlow: Flow<String?> = context.aiConfigDataStore.data.map { prefs ->
         prefs[KEY_DEFAULT_MODEL]
     }
-    
-    /**
-     * Add an API key
-     */
+
     suspend fun addApiKey(config: ApiKeyConfig): Boolean {
         return try {
-            dataStore.edit { prefs ->
+            context.aiConfigDataStore.edit { prefs ->
                 val current = getApiKeys(prefs)
                 val updated = current + config
                 val jsonStr = gson.toJson(updated)
                 prefs[KEY_API_KEYS] = encodeSensitiveJson(jsonStr)
+                prefs.remove(KEY_API_KEYS_BACKUP)
                 AppLogger.d(TAG, "API key added: ${config.provider.name}, total: ${updated.size}")
             }
             true
@@ -109,16 +80,15 @@ class AiConfigManager(
             false
         }
     }
-    
-    /**
-     * Update an API key
-     */
+
     suspend fun updateApiKey(config: ApiKeyConfig): Boolean {
         return try {
-            dataStore.edit { prefs ->
+            context.aiConfigDataStore.edit { prefs ->
                 val current = getApiKeys(prefs)
                 val updated = current.map { if (it.id == config.id) config else it }
-                prefs[KEY_API_KEYS] = encodeSensitiveJson(gson.toJson(updated))
+                val jsonStr = gson.toJson(updated)
+                prefs[KEY_API_KEYS] = encodeSensitiveJson(jsonStr)
+                prefs.remove(KEY_API_KEYS_BACKUP)
                 AppLogger.d(TAG, "API key updated: ${config.provider.name}")
             }
             true
@@ -127,16 +97,15 @@ class AiConfigManager(
             false
         }
     }
-    
-    /**
-     * Delete an API key
-     */
+
     suspend fun deleteApiKey(id: String): Boolean {
         return try {
-            dataStore.edit { prefs ->
+            context.aiConfigDataStore.edit { prefs ->
                 val current = getApiKeys(prefs)
                 val updated = current.filter { it.id != id }
-                prefs[KEY_API_KEYS] = encodeSensitiveJson(gson.toJson(updated))
+                val jsonStr = gson.toJson(updated)
+                prefs[KEY_API_KEYS] = encodeSensitiveJson(jsonStr)
+                prefs.remove(KEY_API_KEYS_BACKUP)
                 AppLogger.d(TAG, "API key deleted, remaining: ${updated.size}")
             }
             true
@@ -145,13 +114,10 @@ class AiConfigManager(
             false
         }
     }
-    
-    /**
-     * Save a model configuration
-     */
+
     suspend fun saveModel(model: SavedModel): Boolean {
         return try {
-            dataStore.edit { prefs ->
+            context.aiConfigDataStore.edit { prefs ->
                 val current = getSavedModels(prefs)
                 val updated = current + model
                 prefs[KEY_SAVED_MODELS] = gson.toJson(updated)
@@ -163,13 +129,10 @@ class AiConfigManager(
             false
         }
     }
-    
-    /**
-     * Update a saved model
-     */
+
     suspend fun updateSavedModel(model: SavedModel): Boolean {
         return try {
-            dataStore.edit { prefs ->
+            context.aiConfigDataStore.edit { prefs ->
                 val current = getSavedModels(prefs)
                 val updated = current.map { if (it.id == model.id) model else it }
                 prefs[KEY_SAVED_MODELS] = gson.toJson(updated)
@@ -181,13 +144,10 @@ class AiConfigManager(
             false
         }
     }
-    
-    /**
-     * Delete a saved model entry
-     */
+
     suspend fun deleteSavedModel(id: String): Boolean {
         return try {
-            dataStore.edit { prefs ->
+            context.aiConfigDataStore.edit { prefs ->
                 val current = getSavedModels(prefs)
                 val updated = current.filter { it.id != id }
                 prefs[KEY_SAVED_MODELS] = gson.toJson(updated)
@@ -199,12 +159,9 @@ class AiConfigManager(
             false
         }
     }
-    
-    /**
-     * Set the default model
-     */
+
     suspend fun setDefaultModel(modelId: String?) {
-        dataStore.edit { prefs ->
+        context.aiConfigDataStore.edit { prefs ->
             if (modelId != null) {
                 prefs[KEY_DEFAULT_MODEL] = modelId
             } else {
@@ -213,87 +170,73 @@ class AiConfigManager(
         }
     }
 
-    /**
-     * Clear all stored AI configuration.
-     */
-    suspend fun clearAll(): Boolean {
-        return try {
-            dataStore.edit { prefs -> prefs.clear() }
-            true
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to clear AI config", e)
-            false
-        }
-    }
-    
-    /**
-     * Filter models by capability
-     */
     suspend fun getModelsByCapability(capability: ModelCapability): Flow<List<SavedModel>> {
         return savedModelsFlow.map { models ->
             models.filter { it.capabilities.contains(capability) }
         }
     }
-    
-    /**
-     * Filter models by usage scenario
-     */
+
     fun getModelsByFeature(feature: AiFeature): Flow<List<SavedModel>> {
         return savedModelsFlow.map { models ->
             models.filter { it.supportsFeature(feature) }
         }
     }
-    
-    /**
-     * Get the default model for a capability
-     */
+
     fun getDefaultModelForFeature(feature: AiFeature): Flow<SavedModel?> {
         return savedModelsFlow.map { models ->
-            // Prefer models marked as default that support this capability
+
             models.find { it.isDefault && it.supportsFeature(feature) }
                 ?: models.find { it.supportsFeature(feature) }
         }
     }
-    
-    /**
-     * Retrieve an API key by ID
-     */
+
     suspend fun getApiKeyById(id: String): ApiKeyConfig? {
-        // Use data.first() for reads instead of edit{} which acquires a write lock unnecessarily
-        val prefs = dataStore.data.first()
+
+        val prefs = context.aiConfigDataStore.data.first()
         return getApiKeys(prefs).find { it.id == id }
     }
-    
-    /**
-     * Retrieve a saved model by ID
-     */
+
     suspend fun getSavedModelById(id: String): SavedModel? {
-        val prefs = dataStore.data.first()
+        val prefs = context.aiConfigDataStore.data.first()
         return getSavedModels(prefs).find { it.id == id }
     }
-    
-    // Helper methods
-    private fun getApiKeys(prefs: Preferences): List<ApiKeyConfig> {
-        val stored = prefs[KEY_API_KEYS] ?: return emptyList()
-        val json = decodeSensitiveJson(stored)
-        if (json == null) {
-            AppLogger.e(TAG, "Failed to decode API keys, data may be corrupted")
-            return emptyList()
+
+    internal fun resolveApiKeys(
+        stored: String?,
+        backup: String?,
+        decode: (String) -> String?
+    ): List<ApiKeyConfig> {
+        val decoded = stored?.let(decode)
+        if (decoded != null) {
+            val result = parseApiKeyConfigs(decoded)
+            if (result != null) return result
+            AppLogger.e(TAG, "Failed to deserialize API keys from primary")
         }
-        return try {
-            gson.fromJson<List<ApiKeyConfig>>(json, apiKeyListType)
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to deserialize API keys", e)
-            emptyList()
+
+        if (backup != null) {
+            val result = parseApiKeyConfigs(backup)
+            if (result != null && result.isNotEmpty()) {
+                AppLogger.w(TAG, "Recovered ${result.size} API keys from backup")
+                return result
+            }
+            if (result == null) {
+                AppLogger.e(TAG, "Failed to deserialize API keys from backup")
+            }
         }
+
+        if (stored != null && decoded == null) {
+            AppLogger.w(TAG, "Stored API keys are unreadable on this install; starting empty so new keys can be saved")
+        }
+        return emptyList()
     }
-    
+
+    private fun getApiKeys(prefs: Preferences): List<ApiKeyConfig> =
+        resolveApiKeys(prefs[KEY_API_KEYS], prefs[KEY_API_KEYS_BACKUP], ::decodeSensitiveJson)
+
     private fun getSavedModels(prefs: Preferences): List<SavedModel> {
         val json = prefs[KEY_SAVED_MODELS] ?: return emptyList()
-        return try {
-            gson.fromJson<List<SavedModel>>(json, savedModelListType)
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to deserialize saved models", e)
+        return parseSavedModels(json) ?: run {
+            AppLogger.e(TAG, "Failed to deserialize saved models")
             emptyList()
         }
     }
@@ -302,10 +245,10 @@ class AiConfigManager(
         val encrypted = try {
             encrypt(plainJson)
         } catch (e: Exception) {
-            AppLogger.w(TAG, "Encryption failed, saving as plain JSON", e)
-            null
+            AppLogger.e(TAG, "API key encryption failed, aborting write", e)
+            throw IllegalStateException("API key encryption failed, refusing plaintext fallback", e)
         }
-        return if (encrypted != null) "$ENCRYPTED_PREFIX$encrypted" else plainJson
+        return "$ENCRYPTED_PREFIX$encrypted"
     }
 
     private fun decodeSensitiveJson(stored: String): String? {
@@ -315,10 +258,10 @@ class AiConfigManager(
             decrypt(payload)
         } catch (e: Exception) {
             AppLogger.e(TAG, "Decryption failed, attempting plain JSON fallback", e)
-            // If decryption fails, try parsing as plain JSON to avoid losing data when keys expire
+
             try {
                 gson.fromJson<List<*>>(payload, List::class.java)
-                // If parsing works, the stored data was not encrypted
+
                 payload
             } catch (_: Exception) {
                 null
@@ -326,32 +269,107 @@ class AiConfigManager(
         }
     }
 
-    private fun getOrCreateSecretKey(): SecretKey {
-        cachedSecretKey?.let { return it }
+    internal fun parseApiKeyConfigs(json: String): List<ApiKeyConfig>? {
+        val parsed = parseJsonArray(json, ApiKeyConfig::class.java) ?: return null
+        val raw = runCatching { JsonParser.parseString(json).asJsonArray }.getOrNull()
+        return parsed.mapIndexed { index, config ->
+            val element = raw?.get(index)
+            val legacyName = if (config.provider == null && element != null) {
+                element.asJsonObject?.get("provider")?.takeIf { it.isJsonPrimitive }?.asString
+            } else {
+                null
+            }
+            if (legacyName != null) {
+                AppLogger.i(TAG, "Migrating removed provider '$legacyName' to CUSTOM")
+            }
+            ApiKeyConfig(
+                id = config.id,
+                provider = config.provider ?: AiProvider.CUSTOM,
+                apiKey = config.apiKey,
+                baseUrl = config.baseUrl?.takeIf { it.isNotBlank() }
+                    ?: (if (config.provider == null) legacyName?.let { AiProvider.REMOVED_PROVIDER_BASE_URLS[it] } else null),
+                customModelsEndpoint = config.customModelsEndpoint,
+                customChatEndpoint = config.customChatEndpoint,
+                apiFormat = config.apiFormat ?: ApiFormat.OPENAI_COMPATIBLE,
+                alias = config.alias,
+                isActive = config.isActive,
+                createdAt = config.createdAt
+            )
+        }
+    }
 
-        return synchronized(AiConfigManager::class.java) {
-            cachedSecretKey?.let { return@synchronized it }
+    internal fun parseSavedModels(json: String): List<SavedModel>? {
+        val parsed = parseJsonArray(json, SavedModel::class.java) ?: return null
+        val raw = runCatching { JsonParser.parseString(json).asJsonArray }.getOrNull()
+        return parsed.mapIndexed { index, saved ->
+            val element = raw?.get(index)
+            val providerRemoved = saved.model.provider == null && element != null
+            if (providerRemoved) {
+                val legacyName = element?.asJsonObject?.get("model")?.asJsonObject
+                    ?.get("provider")?.takeIf { it.isJsonPrimitive }?.asString
+                AppLogger.i(TAG, "Migrating saved model on removed provider '${legacyName ?: "?"}' to CUSTOM")
+            }
+            SavedModel(
+                id = saved.id,
+                model = AiModel(
+                    id = saved.model.id,
+                    name = saved.model.name,
+                    provider = saved.model.provider ?: AiProvider.CUSTOM,
+                    capabilities = saved.model.capabilities ?: listOf(ModelCapability.TEXT),
+                    contextLength = saved.model.contextLength,
+                    inputPrice = saved.model.inputPrice,
+                    outputPrice = saved.model.outputPrice,
+                    isCustom = saved.model.isCustom || saved.model.provider == null
+                ),
+                apiKeyId = saved.apiKeyId,
+                alias = saved.alias,
+                capabilities = saved.capabilities ?: listOf(ModelCapability.TEXT),
+                featureMappings = saved.featureMappings ?: emptyMap(),
+                isDefault = saved.isDefault,
+                userContextLength = saved.userContextLength,
+                createdAt = saved.createdAt
+            )
+        }
+    }
 
-            val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
-            val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
-            if (existing != null) {
-                cachedSecretKey = existing
-                return@synchronized existing
+    private fun <T> parseJsonArray(json: String, clazz: Class<T>): List<T>? {
+        return try {
+            val parsed = JsonParser.parseString(json)
+            if (parsed.isJsonNull) return emptyList()
+            if (!parsed.isJsonArray) return null
+
+            val jsonArray = parsed.asJsonArray
+            val result = jsonArray.mapNotNull { element ->
+                try {
+                    gson.fromJson(element, clazz)
+                } catch (_: Exception) {
+                    null
+                }
             }
 
-            val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
-            val spec = KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .setUserAuthenticationRequired(false)
-                .build()
-            keyGenerator.init(spec)
-            keyGenerator.generateKey().also { cachedSecretKey = it }
+            if (jsonArray.size() > 0 && result.isEmpty()) null else result
+        } catch (_: Exception) {
+            null
         }
+    }
+
+    private fun getOrCreateSecretKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
+        val existing = keyStore.getKey(KEY_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+
+        val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
+        val spec = KeyGenParameterSpec.Builder(
+            KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .setUserAuthenticationRequired(false)
+            .build()
+        keyGenerator.init(spec)
+        return keyGenerator.generateKey()
     }
 
     private fun encrypt(plainText: String): String {
@@ -379,5 +397,3 @@ class AiConfigManager(
         return String(plainBytes, Charsets.UTF_8)
     }
 }
-
-

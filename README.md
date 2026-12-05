@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://img.icons8.com/3d-fluency/94/android-os.png" width="80" alt="WebToApp Logo"/>
+<img src="png/app-icon.png" width="88" alt="WebToApp Logo"/>
 
 # WebToApp
 
@@ -9,14 +9,15 @@
 <p>
   <a href="https://github.com/mindcreative134-creator/web-to-apps/stargazers"><img src="https://img.shields.io/github/stars/mindcreative134-creator/web-to-apps?style=for-the-badge&logo=github&color=f4c542" alt="Stars"></a>
   <a href="https://github.com/mindcreative134-creator/web-to-apps/network/members"><img src="https://img.shields.io/github/forks/mindcreative134-creator/web-to-apps?style=for-the-badge&logo=github&color=6cc644" alt="Forks"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-The%20Unlicense-blue?style=for-the-badge" alt="License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="License: MIT"></a>
 </p>
 
 <p>
+  <img src="https://img.shields.io/badge/Version-v2.9.8-6366F1?style=flat-square" alt="Version v2.9.8">
   <img src="https://img.shields.io/badge/Android-6.0+-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 6.0+">
-  <img src="https://img.shields.io/badge/Kotlin-1.9+-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin">
+  <img src="https://img.shields.io/badge/Kotlin-2.0+-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin">
   <img src="https://img.shields.io/badge/Jetpack_Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
-  <img src="https://img.shields.io/badge/Material_3-757575?style=flat-square&logo=materialdesign&logoColor=white" alt="Material 3">
+  <img src="https://img.shields.io/badge/Languages-EN_|_HI_|_ZH_|_AR-10B981?style=flat-square" alt="Languages">
 </p>
 
 <br/>
@@ -47,14 +48,13 @@
 - [📋 Feature Details](#-feature-details)
 - [☁️ Cloud Services (Pro)](#%EF%B8%8F-cloud-services-pro)
 - [🛠️ Tech Stack](#%EF%B8%8F-tech-stack)
-- [📁 Contributing Guide](CONTRIBUTING.md)
+- [🔐 Cloud, Telemetry & Security](#-cloud-telemetry--security)
 - [📖 Usage Guide](#-usage-guide)
 - [🔧 Build from Source](#-build-from-source)
 - [🧩 Extension Module System](#-extension-module-system)
 - [📢 Announcement Templates](#-announcement-templates)
-- [📜 Changelog](CHANGELOG.md)
-- [🤝 Legal Disclaimer](CODE_OF_CONDUCT.md)
-- [📬 Contact](#-contact)
+- [👥 Contributors](#-contributors)
+- [📬 Contact](#-contact--support)
 
 </details>
 
@@ -134,20 +134,10 @@
 
 <div align="center">
 <p>
-  <img src="png/1.png" width="180" alt="Home">
-  <img src="png/2.png" width="180" alt="Create App">
-  <img src="png/3.png" width="180" alt="App Settings">
-  <img src="png/4.png" width="180" alt="Extension Modules">
+  <img src="png/showcase-obsidian-studio.jpg" width="820" alt="WebToApp Pro — Obsidian Glass Studio (Home, Create Wizard, AI & Store, Pro & Tools Hub)">
 </p>
 <p>
-  <img src="png/5.png" width="180" alt="AI Features">
-  <img src="png/6.png" width="180" alt="Build APK">
-  <img src="png/7.png" width="180" alt="Theme">
-  <img src="png/8.png" width="180" alt="Settings">
-</p>
-<p>
-  <img src="png/9.png" width="180" alt="Preview">
-  <img src="png/10.png" width="180" alt="More Features">
+  <img src="png/showcase-aurora-neon.jpg" width="820" alt="WebToApp Pro — Aurora Creator Neon (Creator Home, Smart Presets & AdMob, AI App Studio, Built App Shell)">
 </p>
 </div>
 
@@ -388,22 +378,26 @@ Shows app info, changelog, and dual download buttons (GitHub international + Git
 
 | Category | Technology |
 |:--------:|:-----------|
-| 📝 Language | Kotlin 1.9+ |
-| 🎨 UI | Jetpack Compose + Material 3 |
-| 🏗️ Architecture | MVVM + Repository |
-| 🗄️ Database | Room + DataStore |
-| 🌐 Network | OkHttp |
-| 🖼️ Image | Coil |
-| 🌍 Browser Engine | WebView + GeckoView (Firefox) |
-| 🔐 Encryption | AES-256-GCM + PBKDF2 |
-| ✍️ Signing | apksig (v1/v2/v3) |
-| 🛡️ Native | CMake C++17 / NDK |
-| 📷 QR Code | ZXing |
-| 🌍 i18n | Dynamic Switching |
-| 📱 Min SDK | Android 6.0 (API 23) |
-| 🎯 Target SDK | Android 16 (API 36) |
+| 📝 Language | Kotlin 2.0+ & Jetpack Compose + Material 3 |
+| 🏗️ Architecture | MVVM + Clean Repositories + Koin DI |
+| 🗄️ Local & Cloud DB | Room + DataStore · Supabase PostgreSQL |
+| ☁️ Backend API | FastAPI (Python) deployed on Railway |
+| 🎛️ Admin Dashboard | Vue 3 + Vite + Chart.js (EN / HI) |
+| 🔐 Auth & Firebase | JWT + Google OAuth 2.0 + Firebase Auth / Analytics / FCM |
+| 🌐 Browser Engine | Android WebView + GeckoView (Firefox) |
+| 🛡️ Hardening & Privacy | R8/ProGuard · Runtime EndpointVault (XOR) · HMAC-SHA256 Signing · AES-256-GCM |
+| ⚙️ Native / Signing | CMake C++17 / NDK + apksig (v1/v2/v3) |
+| 🌍 i18n | English · हिंदी (Hindi) · 中文 · العربية |
+| 📱 Min / Target SDK | Android 6.0 (API 23) → Android 16 (API 36) |
 
 </div>
+
+## 🔐 Cloud, Telemetry & Security
+
+- **Live User & Device Tracking**: Real-time online status, daily installs, app opens, foreground session heartbeats, and screen/action activity streams visible inside the Admin Panel (`Analytics -> Live User & Device Tracking`).
+- **Endpoint & Anti-Scrape Protection**: Backend URLs and OAuth client identifiers are decoded dynamically at runtime via `EndpointVault` (`core.shell`) with split rolling XOR tables (no plaintext strings in DEX constants), paired with per-request `X-WTA-Sig` HMAC-SHA256 signing and R8 release minification.
+- **Full Cloud & Community Modules**: Cloud Projects, App Store, Extension Modules Store (`/api/v1/modules`), Community Posts/Discover/Follows (`/api/v1/community`), Teams & Contributor Attribution (`/api/v1/teams`), Referral System, and In-App Notifications (`/api/v1/notifications`).
+- **In-App Diagnostics**: Complete system, OAuth, API, runtime, and crash log dumper built directly into **Diagnostic Logs** (`Settings / About`).
 
 ## 🌍 i18n Structure
 
@@ -592,9 +586,25 @@ Extension modules can call Android native functions via `window.NativeBridge`:
 5. Extension modules execute in WebView, some sites may have CSP restrictions
 6. Cloud services require an active Pro/Ultra subscription; all local features remain free forever
 
+## 👥 Contributors
+
+<table>
+  <tr>
+    <td align="center">
+      <b>CreativeMind</b><br/>
+      <a href="https://github.com/mindcreative134-creator">@mindcreative134-creator</a><br/>
+      <sub>Project Creator, Owner & Product Architect</sub>
+    </td>
+    <td align="center">
+      <b>Antigravity AI</b><br/>
+      <sub>Full-Stack Engineering, Security, Cloud Sync & Release Automation</sub>
+    </td>
+  </tr>
+</table>
+
 ## 📜 License
 
-The Unlicense
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
 
 ## 📬 Contact & Support
 
@@ -606,6 +616,6 @@ For queries, feature requests, or enterprise support, reach out via:
 
 <div align="center">
 
-**CreativeMind WebToApp · Built for Modern Android**
+**CreativeMind WebToApp v2.9.8 · Built for Modern Android**
 
 </div>

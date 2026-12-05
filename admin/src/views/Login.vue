@@ -7,7 +7,7 @@
     <div class="login-card">
       <div class="login-brand">
         <div class="login-logo">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          <img src="/logo.png" alt="WebToApp" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;" />
         </div>
         <h1>WebToApp</h1>
         <p class="text-sm text-muted">{{ $t('login.title') }}</p>
@@ -93,10 +93,9 @@ async function handleLogin() {
 }
 .login-brand { text-align: center; margin-bottom: 32px; }
 .login-logo {
-  width: 52px; height: 52px; margin: 0 auto 16px;
+  width: 56px; height: 56px; margin: 0 auto 16px;
   display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, var(--accent), #a78bfa);
-  border-radius: 14px; color: #fff;
+  border-radius: 14px; overflow: hidden;
   box-shadow: 0 8px 24px rgba(99,102,241,0.25);
 }
 .login-brand h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 4px; }

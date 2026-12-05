@@ -1,45 +1,36 @@
 package com.webtoapp.ui.components
 
 import android.content.Intent
+import com.webtoapp.ui.design.WtaSwitch
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.NavigateNext
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.webtoapp.core.autostart.AutoStartManager
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.data.model.AutoStartConfig
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaSettingCard
+import com.webtoapp.ui.design.WtaChip
+import com.webtoapp.ui.design.WtaToggleRow
+import com.webtoapp.ui.design.WtaSectionDivider
+import com.webtoapp.ui.design.WtaSpacing
 
-/**
- * configcard( v2- )
- *
- * Note
- * 1. display" " user
- * 2. checkand( Android 12+)
- * 3. checkand settings( ROM)
- * 4. OEM ROM- user management
- * 5. state onResume refresh( userfromsettings back update)
- * 6. support
- * 7. support
- * 8. display( )
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AutoStartCard(
@@ -48,17 +39,15 @@ fun AutoStartCard(
 ) {
     val context = LocalContext.current
 
-    var expanded by remember { mutableStateOf(config != null && (config.bootStartEnabled || config.scheduledStartEnabled)) }
     var bootStartEnabled by remember(config) { mutableStateOf(config?.bootStartEnabled ?: false) }
     var scheduledStartEnabled by remember(config) { mutableStateOf(config?.scheduledStartEnabled ?: false) }
     var scheduledTime by remember(config) { mutableStateOf(config?.scheduledTime ?: "08:00") }
     var scheduledDays by remember(config) { mutableStateOf(config?.scheduledDays ?: listOf(1,2,3,4,5,6,7)) }
+    var scheduledRepeat by remember(config) { mutableStateOf(config?.scheduledRepeat ?: true) }
     var bootDelay by remember(config) { mutableStateOf(config?.bootDelay ?: AutoStartManager.DEFAULT_BOOT_DELAY_MS) }
 
-    // Timeselectdialog
     var showTimePicker by remember { mutableStateOf(false) }
 
-    // preview
     val nextTriggerDisplay by remember(scheduledStartEnabled, scheduledTime, scheduledDays) {
         mutableStateOf(
             if (scheduledStartEnabled && scheduledDays.isNotEmpty()) {
@@ -70,12 +59,12 @@ fun AutoStartCard(
                         val daysDiff = ((it.timeInMillis - now.timeInMillis) / (24 * 60 * 60 * 1000)).toInt()
                         val timeStr = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(it.time)
                         when (daysDiff) {
-                            0 -> "${AppStringsProvider.current().today} $timeStr"
-                            1 -> "${AppStringsProvider.current().tomorrow} $timeStr"
+                            0 -> "${Strings.today} $timeStr"
+                            1 -> "${Strings.tomorrow} $timeStr"
                             else -> {
                                 val dayNames = listOf(
-                                    AppStringsProvider.current().dayMon, AppStringsProvider.current().dayTue, AppStringsProvider.current().dayWed,
-                                    AppStringsProvider.current().dayThu, AppStringsProvider.current().dayFri, AppStringsProvider.current().daySat, AppStringsProvider.current().daySun
+                                    Strings.dayMon, Strings.dayTue, Strings.dayWed,
+                                    Strings.dayThu, Strings.dayFri, Strings.daySat, Strings.daySun
                                 )
                                 val calendarDow = it.get(java.util.Calendar.DAY_OF_WEEK)
                                 val ourDow = if (calendarDow == java.util.Calendar.SUNDAY) 7 else calendarDow - 1
@@ -88,7 +77,6 @@ fun AutoStartCard(
         )
     }
 
-    // ★ state: Lifecycle onResume refresh( userfromsettings back update)
     var canScheduleExact by remember { mutableStateOf(true) }
     var ignoringBatteryOpt by remember { mutableStateOf(true) }
 
@@ -107,7 +95,6 @@ fun AutoStartCard(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // OEM ROM
     val oemBrandName = remember { AutoStartManager(context).getOemBrandName() }
     val oemAutoStartIntent = remember { AutoStartManager(context).getOemAutoStartIntent() }
 
@@ -120,96 +107,48 @@ fun AutoStartCard(
                 scheduledStartEnabled = scheduledStartEnabled,
                 scheduledTime = scheduledTime,
                 scheduledDays = scheduledDays,
+                scheduledRepeat = scheduledRepeat,
                 bootDelay = bootDelay
             ))
         }
     }
 
-    EnhancedElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            // Note
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (bootStartEnabled || scheduledStartEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Outlined.RocketLaunch,
-                            contentDescription = null,
-                            tint = if (bootStartEnabled || scheduledStartEnabled) MaterialTheme.colorScheme.primary
-                                   else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            AppStringsProvider.current().autoStartSettings,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        if (!bootStartEnabled && !scheduledStartEnabled) {
-                            Text(
-                                AppStringsProvider.current().notEnabled,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            // display state
-                            val statusParts = mutableListOf<String>()
-                            if (bootStartEnabled) statusParts.add(AppStringsProvider.current().bootAutoStart)
-                            if (scheduledStartEnabled) statusParts.add(scheduledTime)
-                            Text(
-                                statusParts.joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-                }
-                Icon(
-                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = null
-                )
-            }
+    val isEnabled = bootStartEnabled || scheduledStartEnabled
 
-            AnimatedVisibility(visible = expanded) {
-                Column(modifier = Modifier.padding(top = 16.dp)) {
-                    // ═══════════════════════════════
-                    // Note
-                    // ═══════════════════════════════
+    WtaSettingCard {
+        WtaToggleRow(
+            icon = Icons.Outlined.RocketLaunch,
+            title = Strings.autoStartSettings,
+            checked = isEnabled,
+            onCheckedChange = { checked ->
+                if (checked) {
+                    bootStartEnabled = true
+                } else {
+                    bootStartEnabled = false
+                    scheduledStartEnabled = false
+                }
+                updateConfig()
+            }
+        )
+
+        AnimatedVisibility(visible = isEnabled) {
+            Column {
+                WtaSectionDivider()
+
+                Column(modifier = Modifier.padding(horizontal = WtaSpacing.RowHorizontal)) {
+                    Spacer(modifier = Modifier.height(WtaSpacing.ContentGap))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-                            Text(
-                                AppStringsProvider.current().bootAutoStart,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Text(
-                                AppStringsProvider.current().bootAutoStartHint,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        PremiumSwitch(
+                        Text(
+                            Strings.bootAutoStart,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(weight = 1f, fill = true)
+                        )
+                        WtaSwitch(
                             checked = bootStartEnabled,
                             onCheckedChange = {
                                 bootStartEnabled = it
@@ -218,7 +157,6 @@ fun AutoStartCard(
                         )
                     }
 
-                    // ★( display)
                     AnimatedVisibility(visible = bootStartEnabled) {
                         Column(modifier = Modifier.padding(top = 8.dp)) {
                             Row(
@@ -227,7 +165,7 @@ fun AutoStartCard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    AppStringsProvider.current().bootDelay,
+                                    Strings.bootDelay,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -248,30 +186,21 @@ fun AutoStartCard(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     HorizontalDivider()
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    // ═══════════════════════════════
-                    // Note
-                    // ═══════════════════════════════
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-                            Text(
-                                AppStringsProvider.current().scheduledAutoStart,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Text(
-                                AppStringsProvider.current().scheduledAutoStartHint,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        PremiumSwitch(
+                        Text(
+                            Strings.scheduledAutoStart,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(weight = 1f, fill = true)
+                        )
+                        WtaSwitch(
                             checked = scheduledStartEnabled,
                             onCheckedChange = {
                                 scheduledStartEnabled = it
@@ -280,10 +209,9 @@ fun AutoStartCard(
                         )
                     }
 
-                    // config
                     AnimatedVisibility(visible = scheduledStartEnabled) {
                         Column(modifier = Modifier.padding(top = 12.dp)) {
-                            // Timeselect
+
                             OutlinedCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -303,7 +231,7 @@ fun AutoStartCard(
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
-                                        Text(AppStringsProvider.current().launchTime)
+                                        Text(Strings.launchTime)
                                     }
                                     Text(
                                         scheduledTime,
@@ -315,25 +243,25 @@ fun AutoStartCard(
 
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            // select
                             Text(
-                                AppStringsProvider.current().launchDate,
+                                Strings.launchDate,
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(bottom = 8.dp)
                             )
 
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 val dayNames = listOf(
-                                    AppStringsProvider.current().dayMon, AppStringsProvider.current().dayTue, AppStringsProvider.current().dayWed,
-                                    AppStringsProvider.current().dayThu, AppStringsProvider.current().dayFri, AppStringsProvider.current().daySat, AppStringsProvider.current().daySun
+                                    Strings.dayMon, Strings.dayTue, Strings.dayWed,
+                                    Strings.dayThu, Strings.dayFri, Strings.daySat, Strings.daySun
                                 )
                                 dayNames.forEachIndexed { index, name ->
                                     val day = index + 1
                                     val isSelected = scheduledDays.contains(day)
-                                    PremiumFilterChip(
+                                    WtaChip(
                                         selected = isSelected,
                                         onClick = {
                                             scheduledDays = if (isSelected) {
@@ -343,48 +271,56 @@ fun AutoStartCard(
                                             }
                                             updateConfig()
                                         },
-                                        label = { Text(name) },
-                                        modifier = Modifier.padding(horizontal = 2.dp)
+                                        label = name
                                     )
                                 }
                             }
 
-                            // ★ preview
-                            nextTriggerDisplay?.let { display ->
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.Alarm,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            "${AppStringsProvider.current().nextLaunchTime}: $display",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    Strings.scheduledRepeat,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(weight = 1f, fill = true)
+                                )
+                                WtaSwitch(
+                                    checked = scheduledRepeat,
+                                    onCheckedChange = {
+                                        scheduledRepeat = it
+                                        updateConfig()
                                     }
+                                )
+                            }
+
+                            nextTriggerDisplay?.let { display ->
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Alarm,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        "${Strings.nextLaunchTime}: $display",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
                     }
 
-                    // ═══════════════════════════════
-                    // warningarea
-                    // ═══════════════════════════════
                     if (bootStartEnabled || scheduledStartEnabled) {
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // ★ OEM ROM hint( ROM)
                         if (oemBrandName != null && oemAutoStartIntent != null) {
                             Surface(
                                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -395,7 +331,6 @@ fun AutoStartCard(
                                         try {
                                             context.startActivity(oemAutoStartIntent)
                                         } catch (e: Exception) {
-                                            // OEM settings, app
                                             try {
                                                 val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                                                     data = Uri.parse("package:${context.packageName}")
@@ -406,7 +341,7 @@ fun AutoStartCard(
                                     }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(12.dp),
+                                    modifier = Modifier.padding(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
@@ -416,25 +351,23 @@ fun AutoStartCard(
                                         tint = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            AppStringsProvider.current().oemAutoStartHint.replace("%s", oemBrandName),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                                        )
-                                    }
+                                    Text(
+                                        Strings.oemAutoStartHint.replace("%s", oemBrandName),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     Icon(
-                                        Icons.AutoMirrored.Outlined.NavigateNext,
+                                        Icons.Outlined.NavigateNext,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
                                         tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.6f)
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                         }
 
-                        // Android 12+ hint
                         if (!canScheduleExact && scheduledStartEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             Surface(
                                 color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
@@ -447,11 +380,11 @@ fun AutoStartCard(
                                                 data = Uri.parse("package:${context.packageName}")
                                             }
                                             context.startActivity(intent)
-                                        } catch (e: Exception) { /* system support */ }
+                                        } catch (e: Exception) {  }
                                     }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(12.dp),
+                                    modifier = Modifier.padding(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
@@ -462,23 +395,22 @@ fun AutoStartCard(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        AppStringsProvider.current().exactAlarmPermissionHint,
+                                        Strings.exactAlarmPermissionHint,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.weight(1f)
                                     )
-                                    Spacer(modifier = Modifier.weight(1f))
                                     Icon(
-                                        Icons.AutoMirrored.Outlined.NavigateNext,
+                                        Icons.Outlined.NavigateNext,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
                                         tint = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.6f)
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                         }
 
-                        // hint
                         if (!ignoringBatteryOpt) {
                             Surface(
                                 color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
@@ -492,7 +424,6 @@ fun AutoStartCard(
                                             }
                                             context.startActivity(intent)
                                         } catch (e: Exception) {
-                                            // settings
                                             try {
                                                 context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
                                             } catch (_: Exception) { }
@@ -500,7 +431,7 @@ fun AutoStartCard(
                                     }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(12.dp),
+                                    modifier = Modifier.padding(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
@@ -511,80 +442,29 @@ fun AutoStartCard(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        AppStringsProvider.current().batteryOptimizationHint,
+                                        Strings.batteryOptimizationHint,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.weight(1f)
                                     )
-                                    Spacer(modifier = Modifier.weight(1f))
                                     Icon(
-                                        Icons.AutoMirrored.Outlined.NavigateNext,
+                                        Icons.Outlined.NavigateNext,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
                                         tint = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.6f)
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
-
-                        // ★ all successhint
-                        if (canScheduleExact && ignoringBatteryOpt) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.CheckCircle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        AppStringsProvider.current().autoStartPermissionReady,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
                         }
                     }
 
-                    // hint
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Icon(
-                                Icons.Outlined.Info,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                AppStringsProvider.current().autoStartNote,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    Spacer(modifier = Modifier.height(WtaSpacing.ContentGap))
                 }
             }
         }
     }
 
-    // Timeselectdialog
     if (showTimePicker) {
         TimePickerDialog(
             initialTime = scheduledTime,
@@ -598,9 +478,6 @@ fun AutoStartCard(
     }
 }
 
-/**
- * selectdialog
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimePickerDialog(
@@ -618,10 +495,11 @@ fun TimePickerDialog(
         is24Hour = true
     )
 
-    AlertDialog(
+    WtaAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(AppStringsProvider.current().selectLaunchTime) },
-        text = {
+        icon = Icons.Outlined.Schedule,
+        title = Strings.selectLaunchTime,
+        content = {
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
@@ -637,16 +515,13 @@ fun TimePickerDialog(
                     onConfirm("$hour:$minute")
                 }
             ) {
-                Text(AppStringsProvider.current().btnOk)
+                Text(Strings.btnOk)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(AppStringsProvider.current().btnCancel)
+                Text(Strings.btnCancel)
             }
         }
     )
 }
-
-
-

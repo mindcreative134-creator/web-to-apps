@@ -261,7 +261,20 @@ class AppDownloadManager(private val context: Context) {
         try {
             val file = File(filePath)
             if (!file.exists()) return
-            com.webtoapp.util.FileSaveHelper.shareFile(context, file, "Share ${file.name}")
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/vnd.android.package-archive"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(Intent.createChooser(intent, "Share ${file.name}").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
         } catch (e: Exception) {
             AppLogger.e(TAG, "Share APK failed", e)
         }

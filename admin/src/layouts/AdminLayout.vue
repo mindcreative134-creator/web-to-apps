@@ -5,7 +5,7 @@
       <div class="sidebar-header">
         <div class="brand">
           <div class="brand-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            <img src="/logo.png" alt="WebToApp" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;" />
           </div>
           <transition name="fade-text">
             <span v-if="!sidebarCollapsed" class="brand-name">WebToApp</span>
@@ -139,8 +139,8 @@ const navItems = [
 .brand-icon {
   width: 34px; height: 34px; min-width: 34px;
   display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, var(--accent), #a78bfa);
-  border-radius: var(--r-sm); color: #fff;
+  border-radius: var(--r-sm); overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 .brand-name { font-weight: 700; font-size: 0.95rem; white-space: nowrap; letter-spacing: -0.02em; }
 .collapse-btn { transition: transform var(--t-normal); }

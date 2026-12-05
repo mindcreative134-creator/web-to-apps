@@ -111,12 +111,118 @@
           <Line :data="storeChartData" :options="chartOpts(t('analytics.store_trends'))" />
         </div>
       </div>
+
+      <!-- Live Telemetry Section -->
+      <div class="live-section slide-up" style="animation-delay:350ms" v-if="liveData">
+        <div class="live-header">
+          <div>
+            <h2>🟢 {{ $t('analytics.live.section_title') }}</h2>
+            <p class="page-desc">{{ $t('analytics.live.section_sub') }}</p>
+          </div>
+          <button class="scope-btn active" @click="loadLive">{{ $t('analytics.live.refresh') }}</button>
+        </div>
+
+        <div class="summary-row" v-if="liveData.summary">
+          <div class="summary-card online">
+            <div class="summary-info">
+              <span class="summary-value" style="color:#34d399">{{ liveData.summary.online_now }}</span>
+              <span class="summary-label">{{ $t('analytics.live.online_now') }}</span>
+            </div>
+          </div>
+          <div class="summary-card installs">
+            <div class="summary-info">
+              <span class="summary-value" style="color:#60a5fa">{{ liveData.summary.total_installs }}</span>
+              <span class="summary-label">{{ $t('analytics.live.total_installs') }}</span>
+            </div>
+          </div>
+          <div class="summary-card opens">
+            <div class="summary-info">
+              <span class="summary-value" style="color:#c084fc">{{ liveData.summary.opens_today }}</span>
+              <span class="summary-label">{{ $t('analytics.live.opens_today') }}</span>
+            </div>
+          </div>
+          <div class="summary-card uninstalls">
+            <div class="summary-info">
+              <span class="summary-value" style="color:#f87171">{{ liveData.summary.suspected_uninstalls }}</span>
+              <span class="summary-label">{{ $t('analytics.live.uninstalls') }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <h3>{{ $t('analytics.live.installs_vs_opens') }}</h3>
+            </div>
+            <div class="chart-legend">
+              <span class="legend-dot" style="background:#34d399"></span> {{ $t('analytics.live.installs_label') }}
+              <span class="legend-dot" style="background:#a78bfa"></span> {{ $t('analytics.live.opens_label') }}
+            </div>
+          </div>
+          <div class="chart-body">
+            <Line :data="liveChartData" :options="chartOpts(t('analytics.live.installs_vs_opens'))" />
+          </div>
+        </div>
+
+        <div class="live-grid">
+          <div class="chart-card table-card">
+            <div class="chart-header"><h3>{{ $t('analytics.live.devices_title') }}</h3></div>
+            <div class="table-wrap">
+              <table class="live-table">
+                <thead>
+                  <tr>
+                    <th>{{ $t('analytics.live.col_status') }}</th>
+                    <th>{{ $t('analytics.live.col_user') }}</th>
+                    <th>{{ $t('analytics.live.col_device') }}</th>
+                    <th>{{ $t('analytics.live.col_screen') }}</th>
+                    <th>{{ $t('analytics.live.col_install') }}</th>
+                    <th>{{ $t('analytics.live.col_last_seen') }}</th>
+                    <th>{{ $t('analytics.live.col_opens') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="d in liveData.live_devices" :key="d.device_id">
+                    <td>
+                      <span v-if="d.is_uninstalled" class="badge badge-red">UNINSTALLED</span>
+                      <span v-else-if="d.is_online" class="badge badge-green">ONLINE</span>
+                      <span v-else class="badge badge-gray">OFFLINE</span>
+                    </td>
+                    <td>{{ d.user_email }}</td>
+                    <td>{{ d.device_model || '-' }} · {{ d.os_version || '-' }}</td>
+                    <td>{{ d.current_screen || '-' }} / {{ d.last_action || '-' }}</td>
+                    <td>{{ formatTime(d.first_install_at) }}</td>
+                    <td>{{ formatTime(d.last_seen_at) }}</td>
+                    <td>{{ d.open_count }}</td>
+                  </tr>
+                  <tr v-if="!liveData.live_devices?.length">
+                    <td colspan="7" class="empty-cell">{{ $t('analytics.no_data') }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="chart-card events-card">
+            <div class="chart-header"><h3>{{ $t('analytics.live.events_title') }}</h3></div>
+            <div class="events-list">
+              <div v-for="ev in liveData.recent_events" :key="ev.id" class="event-row">
+                <div class="event-top">
+                  <span class="event-name">{{ ev.event_name }}</span>
+                  <span class="event-time">{{ formatTime(ev.created_at) }}</span>
+                </div>
+                <div class="event-meta">{{ ev.user_email }} · {{ ev.screen_name || '-' }} · v{{ ev.app_version || '?' }}</div>
+              </div>
+              <div v-if="!liveData.recent_events?.length" class="empty-cell">{{ $t('analytics.no_data') }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
     </template>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Line } from 'vue-chartjs'
 import {
@@ -132,6 +238,8 @@ const scope = ref('daily')
 const loading = ref(true)
 const trendData = ref({})
 const summary = ref(null)
+const liveData = ref(null)
+let liveTimer = null
 
 const scopes = [
   { value: 'daily', label: 'analytics.scopes.daily' },
@@ -144,10 +252,22 @@ const scopeLabel = computed(() => {
   return t(`analytics.scopes.${scope.value}_label`)
 })
 
+async function loadLive() {
+  try {
+    const res = await analyticsApi.liveTracking(14)
+    liveData.value = res.data || null
+  } catch (e) {
+    console.error('Failed to load live tracking', e)
+  }
+}
+
 async function loadData() {
   loading.value = true
   try {
-    const res = await analyticsApi.trends(scope.value)
+    const [res] = await Promise.all([
+      analyticsApi.trends(scope.value),
+      loadLive(),
+    ])
     trendData.value = res.data || {}
     summary.value = res.data?.summary || null
   } catch (e) {
@@ -155,6 +275,11 @@ async function loadData() {
   } finally {
     loading.value = false
   }
+}
+
+function formatTime(iso) {
+  if (!iso) return '-'
+  return iso.replace('T', ' ').slice(0, 16)
 }
 
 function switchScope(s) {
@@ -202,6 +327,17 @@ const storeChartData = computed(() => ({
   ],
 }))
 
+const liveChartData = computed(() => {
+  const series = liveData.value?.daily_series || []
+  return {
+    labels: series.map(d => d.label),
+    datasets: [
+      makeDataset(t('analytics.live.installs_label'), series.map(d => ({ value: d.installs })), 'rgb(52,211,153)'),
+      makeDataset(t('analytics.live.opens_label'), series.map(d => ({ value: d.opens })), 'rgb(167,139,250)'),
+    ],
+  }
+})
+
 function chartOpts(title) {
   return {
     responsive: true,
@@ -245,7 +381,13 @@ function chartOpts(title) {
   }
 }
 
-onMounted(loadData)
+onMounted(() => {
+  loadData()
+  liveTimer = setInterval(loadLive, 30000)
+})
+onUnmounted(() => {
+  if (liveTimer) clearInterval(liveTimer)
+})
 </script>
 
 <style scoped>
@@ -330,5 +472,28 @@ onMounted(loadData)
 }
 @media (max-width: 600px) {
   .summary-row { grid-template-columns: 1fr; }
+}
+
+.live-section { margin-top: 32px; }
+.live-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.live-header h2 { font-size: 1.25rem; font-weight: 700; }
+.live-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; }
+.table-wrap { overflow-x: auto; padding: 14px 20px 20px; }
+.live-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.live-table th { text-align: left; padding: 8px 10px; color: var(--text-muted); border-bottom: 1px solid var(--border); font-weight: 600; }
+.live-table td { padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--text-secondary); }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; }
+.badge-green { background: rgba(52,211,153,0.16); color: #34d399; }
+.badge-gray { background: rgba(148,163,184,0.16); color: #94a3b8; }
+.badge-red { background: rgba(248,113,113,0.16); color: #f87171; }
+.events-list { padding: 14px 20px 20px; max-height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.event-row { padding: 10px 12px; border-radius: var(--r-sm); background: rgba(255,255,255,0.03); border: 1px solid var(--border); }
+.event-top { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 600; }
+.event-name { color: #a78bfa; }
+.event-time { color: var(--text-muted); font-size: 0.72rem; }
+.event-meta { font-size: 0.74rem; color: var(--text-secondary); margin-top: 4px; }
+.empty-cell { text-align: center; padding: 24px; color: var(--text-muted); }
+@media (max-width: 900px) {
+  .live-grid { grid-template-columns: 1fr; }
 }
 </style>

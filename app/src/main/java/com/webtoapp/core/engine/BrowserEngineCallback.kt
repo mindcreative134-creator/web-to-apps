@@ -3,54 +3,60 @@ package com.webtoapp.core.engine
 import android.graphics.Bitmap
 import android.view.View
 
-/**
- * Note.
- * SystemWebView GeckoView.
- */
 interface BrowserEngineCallback {
 
-    /** load page. */
     fun onPageStarted(url: String?)
 
-    /** load page. */
     fun onPageFinished(url: String?)
 
-    /** load. */
     fun onProgressChanged(progress: Int)
 
-    /** page. */
     fun onTitleChanged(title: String?)
 
-    /** page. */
     fun onIconReceived(icon: Bitmap?)
 
-    /** load page error. */
     fun onError(errorCode: Int, description: String)
 
-    /** error. */
     fun onSslError(error: String)
 
-    /** Note. */
     fun onExternalLink(url: String)
 
-    /** Note. */
     fun onShowCustomView(view: View?, callback: Any?)
 
-    /** Note. */
     fun onHideCustomView()
 
-    /** download. */
     fun onDownloadStart(
         url: String,
         userAgent: String,
         contentDisposition: String,
         mimeType: String,
-        contentLength: Long
+        contentLength: Long,
+        referrer: String? = null
     )
 
-    /** Note. */
+    fun onExternalDownloadResponse(
+        url: String,
+        userAgent: String,
+        contentDisposition: String,
+        mimeType: String,
+        contentLength: Long,
+        body: java.io.InputStream
+    ) {
+        onDownloadStart(url, userAgent, contentDisposition, mimeType, contentLength)
+    }
+
+    fun onShowFileChooser(
+        filePathCallback: android.webkit.ValueCallback<Array<android.net.Uri>>?,
+        fileChooserParams: android.webkit.WebChromeClient.FileChooserParams?
+    ): Boolean = false
+
     fun onConsoleMessage(level: Int, message: String, sourceId: String, lineNumber: Int) {}
 
-    /** Note. */
-    fun onNewWindow(resultMsg: android.os.Message?) {}
+    fun onNavigationStateChanged(canGoBack: Boolean, canGoForward: Boolean) {}
+
+    fun onNewWindow(resultMsg: android.os.Message?): Boolean = false
+
+    fun onAndroidPermissionsRequest(permissions: Array<String>, onResult: (Boolean) -> Unit) {
+        onResult(true)
+    }
 }

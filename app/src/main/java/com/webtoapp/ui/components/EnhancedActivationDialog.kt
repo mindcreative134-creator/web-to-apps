@@ -27,13 +27,17 @@ import androidx.compose.ui.unit.sp
 import com.webtoapp.core.activation.ActivationResult
 import com.webtoapp.core.activation.ActivationCodeType
 import com.webtoapp.core.activation.ActivationStatus
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaExpandIn
+import com.webtoapp.ui.design.WtaFadeIn
+import com.webtoapp.ui.design.WtaFadeOut
+import com.webtoapp.ui.design.WtaLoadingIndicator
+import com.webtoapp.ui.design.WtaShrinkOut
 import com.webtoapp.util.threadLocalCompat
 import java.text.SimpleDateFormat
 import java.util.*
-/**
- * enhancedactivation codedialog- advanced, state
- */
+
 @Composable
 fun EnhancedActivationDialog(
     onDismiss: () -> Unit,
@@ -49,11 +53,9 @@ fun EnhancedActivationDialog(
     var isLoading by remember { mutableStateOf(false) }
     var activationResult by remember { mutableStateOf<ActivationResult?>(null) }
 
-    AlertDialog(
+    WtaAlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        title = null,
-        text = {
+        content = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -61,26 +63,25 @@ fun EnhancedActivationDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // ── Header with icon ──
+
                 ActivationDialogHeader(
-                    title = customTitle.ifBlank { AppStringsProvider.current().activateApp },
-                    subtitle = customSubtitle.ifBlank { AppStringsProvider.current().enterActivationCodeToContinue },
+                    title = customTitle.ifBlank { Strings.activateApp },
+                    subtitle = customSubtitle.ifBlank { Strings.enterActivationCodeToContinue },
                     isLoading = isLoading,
                     result = activationResult
                 )
 
-                // ── Current activation status card ──
                 activationStatus?.let { status ->
                     if (status.isActivated) {
                         EnhancedActivationStatusCard(status = status)
                     }
                 }
 
-                // ── Input field ──
                 AnimatedVisibility(
-                    visible = activationResult !is ActivationResult.Success,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
+                    visible = activationResult !is ActivationResult.Success &&
+                        activationResult !is ActivationResult.AlreadyActivated,
+                    enter = WtaExpandIn,
+                    exit = WtaShrinkOut
                 ) {
                     PremiumTextField(
                         value = code,
@@ -90,8 +91,8 @@ fun EnhancedActivationDialog(
                             error = null
                             activationResult = null
                         },
-                        label = { Text(customInputLabel.ifBlank { AppStringsProvider.current().inputActivationCode }) },
-                        placeholder = { Text(AppStringsProvider.current().activationCodeExample) },
+                        label = { Text(customInputLabel.ifBlank { Strings.inputActivationCode }) },
+                        placeholder = { Text(Strings.activationCodeExample) },
                         leadingIcon = {
                             Icon(
                                 Icons.Outlined.Key,
@@ -107,7 +108,6 @@ fun EnhancedActivationDialog(
                     )
                 }
 
-                // ── Result feedback ──
                 activationResult?.let { result ->
                     ActivationResultCard(result = result)
                 }
@@ -115,14 +115,15 @@ fun EnhancedActivationDialog(
         },
         confirmButton = {
             AnimatedVisibility(
-                visible = activationResult !is ActivationResult.Success,
-                enter = fadeIn(),
-                exit = fadeOut()
+                visible = activationResult !is ActivationResult.Success &&
+                    activationResult !is ActivationResult.AlreadyActivated,
+                enter = WtaFadeIn,
+                exit = WtaFadeOut
             ) {
                 PremiumButton(
                     onClick = {
                         if (code.isBlank()) {
-                            error = AppStringsProvider.current().pleaseEnterActivationCode
+                            error = Strings.pleaseEnterActivationCode
                         } else {
                             isLoading = true
                             error = null
@@ -133,10 +134,9 @@ fun EnhancedActivationDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp
+                        WtaLoadingIndicator(
+                            size = 18.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                     }
@@ -147,7 +147,7 @@ fun EnhancedActivationDialog(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        customButtonText.ifBlank { AppStringsProvider.current().activate },
+                        customButtonText.ifBlank { Strings.activate },
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -155,29 +155,26 @@ fun EnhancedActivationDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(AppStringsProvider.current().btnCancel)
+                Text(Strings.btnCancel)
             }
         }
     )
 
-    // Handle activation logic
     LaunchedEffect(isLoading) {
         if (isLoading && code.isNotBlank()) {
             val result = onActivate(code)
             activationResult = result
             isLoading = false
 
-            if (result is ActivationResult.Success) {
+            if (result is ActivationResult.Success ||
+                result is ActivationResult.AlreadyActivated
+            ) {
                 kotlinx.coroutines.delay(1500)
                 onDismiss()
             }
         }
     }
 }
-
-// ═══════════════════════════════════════════
-// Dialog Header
-// ═══════════════════════════════════════════
 
 @Composable
 private fun ActivationDialogHeader(
@@ -197,9 +194,10 @@ private fun ActivationDialogHeader(
         label = "pulse"
     )
 
+    val semantic = com.webtoapp.ui.design.WtaColors.semantic
     val iconBgColor = when (result) {
-        is ActivationResult.Success -> Color(0xFF2E7D32)
-        is ActivationResult.Invalid, is ActivationResult.DeviceMismatch,
+        is ActivationResult.Success -> semantic.success
+        is ActivationResult.Invalid,
         is ActivationResult.Expired, is ActivationResult.UsageExceeded -> MaterialTheme.colorScheme.error
         is ActivationResult.AlreadyActivated -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.primary
@@ -208,7 +206,6 @@ private fun ActivationDialogHeader(
     val icon: ImageVector = when (result) {
         is ActivationResult.Success -> Icons.Filled.CheckCircle
         is ActivationResult.Invalid -> Icons.Filled.Cancel
-        is ActivationResult.DeviceMismatch -> Icons.Filled.PhonelinkErase
         is ActivationResult.Expired -> Icons.Filled.TimerOff
         is ActivationResult.UsageExceeded -> Icons.Filled.Block
         is ActivationResult.AlreadyActivated -> Icons.Filled.Verified
@@ -219,7 +216,7 @@ private fun ActivationDialogHeader(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Animated icon
+
         Box(
             modifier = Modifier
                 .size(64.dp)
@@ -236,10 +233,9 @@ private fun ActivationDialogHeader(
             contentAlignment = Alignment.Center
         ) {
             if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(40.dp),
-                    color = iconBgColor,
-                    strokeWidth = 3.dp
+                WtaLoadingIndicator(
+                    size = 40.dp,
+                    color = iconBgColor
                 )
             } else {
                 Icon(
@@ -253,25 +249,23 @@ private fun ActivationDialogHeader(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Title
         Text(
             text = when (result) {
-                is ActivationResult.Success -> AppStringsProvider.current().activationSuccess
-                is ActivationResult.AlreadyActivated -> AppStringsProvider.current().appAlreadyActivated
+                is ActivationResult.Success -> Strings.activationSuccess
+                is ActivationResult.AlreadyActivated -> Strings.appAlreadyActivated
                 else -> title
             },
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center
         )
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Subtitle
         Text(
             text = when (result) {
-                is ActivationResult.Success -> AppStringsProvider.current().activationSuccessHint
-                is ActivationResult.AlreadyActivated -> AppStringsProvider.current().appAlreadyActivatedHint
+                is ActivationResult.Success -> Strings.activationSuccessHint
+                is ActivationResult.AlreadyActivated -> Strings.appAlreadyActivatedHint
                 else -> subtitle
             },
             style = MaterialTheme.typography.bodyMedium,
@@ -282,57 +276,46 @@ private fun ActivationDialogHeader(
     }
 }
 
-// ═══════════════════════════════════════════
-// Result Feedback Card
-// ═══════════════════════════════════════════
-
 @Composable
 private fun ActivationResultCard(result: ActivationResult) {
+    val semantic = com.webtoapp.ui.design.WtaColors.semantic
     val (icon, title, message, containerColor, contentColor, suggestion) = when (result) {
         is ActivationResult.Success -> ResultCardData(
             icon = Icons.Filled.CheckCircle,
-            title = AppStringsProvider.current().activationSuccess,
-            message = AppStringsProvider.current().activationSuccessDetail,
-            containerColor = Color(0xFF1B5E20).copy(alpha = 0.1f),
-            contentColor = Color(0xFF2E7D32),
+            title = Strings.activationSuccess,
+            message = Strings.activationSuccessDetail,
+            containerColor = semantic.successContainer,
+            contentColor = semantic.success,
             suggestion = null
         )
         is ActivationResult.Invalid -> ResultCardData(
             icon = Icons.Filled.Cancel,
-            title = AppStringsProvider.current().invalidActivationCode,
-            message = result.message.ifBlank { AppStringsProvider.current().invalidActivationCode },
+            title = Strings.invalidActivationCode,
+            message = result.message.ifBlank { Strings.invalidActivationCode },
             containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
             contentColor = MaterialTheme.colorScheme.error,
-            suggestion = AppStringsProvider.current().invalidCodeSuggestion
-        )
-        is ActivationResult.DeviceMismatch -> ResultCardData(
-            icon = Icons.Filled.PhonelinkErase,
-            title = AppStringsProvider.current().activationCodeBoundToOtherDevice,
-            message = AppStringsProvider.current().deviceMismatchDetail,
-            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-            contentColor = MaterialTheme.colorScheme.error,
-            suggestion = AppStringsProvider.current().deviceMismatchSuggestion
+            suggestion = Strings.invalidCodeSuggestion
         )
         is ActivationResult.Expired -> ResultCardData(
             icon = Icons.Filled.TimerOff,
-            title = AppStringsProvider.current().activationCodeExpired,
-            message = AppStringsProvider.current().expiredDetail,
-            containerColor = Color(0xFFF57F17).copy(alpha = 0.1f),
-            contentColor = Color(0xFFE65100),
-            suggestion = AppStringsProvider.current().expiredSuggestion
+            title = Strings.activationCodeExpired,
+            message = Strings.expiredDetail,
+            containerColor = semantic.warningContainer,
+            contentColor = semantic.warning,
+            suggestion = Strings.expiredSuggestion
         )
         is ActivationResult.UsageExceeded -> ResultCardData(
             icon = Icons.Filled.Block,
-            title = AppStringsProvider.current().activationCodeUsageExceeded,
-            message = AppStringsProvider.current().usageExceededDetail,
-            containerColor = Color(0xFFF57F17).copy(alpha = 0.1f),
-            contentColor = Color(0xFFE65100),
-            suggestion = AppStringsProvider.current().usageExceededSuggestion
+            title = Strings.activationCodeUsageExceeded,
+            message = Strings.usageExceededDetail,
+            containerColor = semantic.warningContainer,
+            contentColor = semantic.warning,
+            suggestion = Strings.usageExceededSuggestion
         )
         is ActivationResult.AlreadyActivated -> ResultCardData(
             icon = Icons.Filled.Verified,
-            title = AppStringsProvider.current().appAlreadyActivated,
-            message = AppStringsProvider.current().alreadyActivatedDetail,
+            title = Strings.appAlreadyActivated,
+            message = Strings.alreadyActivatedDetail,
             containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
             contentColor = MaterialTheme.colorScheme.primary,
             suggestion = null
@@ -368,7 +351,7 @@ private fun ActivationResultCard(result: ActivationResult) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = contentColor
                     )
                 }
@@ -380,7 +363,6 @@ private fun ActivationResultCard(result: ActivationResult) {
                     lineHeight = 18.sp
                 )
 
-                // Actionable suggestion
                 suggestion?.let { sug ->
                     HorizontalDivider(
                         color = contentColor.copy(alpha = 0.15f),
@@ -409,16 +391,22 @@ private fun ActivationResultCard(result: ActivationResult) {
     }
 }
 
-// ═══════════════════════════════════════════
-// Enhanced Activation Status Card
-// ═══════════════════════════════════════════
-
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun EnhancedActivationStatusCard(status: ActivationStatus) {
     val isValid = status.isValid
-    val primaryColor = if (isValid) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
-    val bgColor = if (isValid) Color(0xFF1B5E20).copy(alpha = 0.08f)
-                  else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+    val semantic = com.webtoapp.ui.design.WtaColors.semantic
+    // A still-valid grant inside a code prompt is not "done" — the launch gate
+    // just refused it (re-verify required, card revoked, remote recheck failed).
+    // Show the record for context but label it honestly instead of "已激活".
+    val primaryColor = when {
+        isValid -> semantic.warning
+        else -> MaterialTheme.colorScheme.error
+    }
+    val bgColor = when {
+        isValid -> semantic.warningContainer
+        else -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+    }
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -429,7 +417,7 @@ private fun EnhancedActivationStatusCard(status: ActivationStatus) {
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Status header
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -440,20 +428,19 @@ private fun EnhancedActivationStatusCard(status: ActivationStatus) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = if (isValid) Icons.Filled.VerifiedUser else Icons.Filled.GppBad,
+                        imageVector = if (isValid) Icons.Filled.Sync else Icons.Filled.GppBad,
                         contentDescription = null,
                         tint = primaryColor,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = if (isValid) AppStringsProvider.current().activated else AppStringsProvider.current().activationExpired,
+                        text = if (isValid) Strings.activationNeedsReverify else Strings.activationExpired,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = primaryColor
                     )
                 }
 
-                // Type badge
                 status.codeType?.let { type ->
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -470,17 +457,15 @@ private fun EnhancedActivationStatusCard(status: ActivationStatus) {
                 }
             }
 
-            // Activation time
             status.activatedTime?.let { time ->
                 StatusInfoRow(
                     icon = Icons.Outlined.CalendarMonth,
-                    label = AppStringsProvider.current().activationTime,
+                    label = Strings.activationTime,
                     value = formatTime(time),
                     color = primaryColor
                 )
             }
 
-            // Time remaining with progress bar
             status.expireTime?.let {
                 val remaining = status.remainingTimeMs
                 if (remaining != null && remaining > 0) {
@@ -488,11 +473,11 @@ private fun EnhancedActivationStatusCard(status: ActivationStatus) {
                     val hours = (remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000)
                     StatusInfoRow(
                         icon = Icons.Outlined.Timer,
-                        label = AppStringsProvider.current().remainingTime,
-                        value = "${days}${AppStringsProvider.current().days} ${hours}${AppStringsProvider.current().hours}",
+                        label = Strings.remainingTime,
+                        value = "${days}${Strings.days} ${hours}${Strings.hours}",
                         color = primaryColor
                     )
-                    // Time progress bar
+
                     status.activatedTime?.let { activatedTime ->
                         val totalDuration = it - activatedTime
                         if (totalDuration > 0) {
@@ -504,27 +489,27 @@ private fun EnhancedActivationStatusCard(status: ActivationStatus) {
                                     .fillMaxWidth()
                                     .height(6.dp)
                                     .clip(RoundedCornerShape(3.dp)),
-                                color = if (progress > 0.8f) Color(0xFFE65100) else primaryColor,
-                                trackColor = primaryColor.copy(alpha = 0.1f)
+                                color = if (progress > 0.8f) semantic.warning else primaryColor,
+                                trackColor = primaryColor.copy(alpha = 0.1f),
+                                gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize
                             )
                         }
                     }
                 } else {
                     StatusInfoRow(
                         icon = Icons.Outlined.EventBusy,
-                        label = AppStringsProvider.current().expireTime,
+                        label = Strings.expireTime,
                         value = formatTime(it),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
             }
 
-            // Usage count with progress bar
             status.usageLimit?.let { limit ->
                 val remaining = status.remainingUsage ?: 0
                 StatusInfoRow(
                     icon = Icons.Outlined.ConfirmationNumber,
-                    label = AppStringsProvider.current().remainingUsage,
+                    label = Strings.remainingUsage,
                     value = "$remaining / $limit",
                     color = primaryColor
                 )
@@ -535,16 +520,16 @@ private fun EnhancedActivationStatusCard(status: ActivationStatus) {
                         .fillMaxWidth()
                         .height(6.dp)
                         .clip(RoundedCornerShape(3.dp)),
-                    color = if (progress > 0.8f) Color(0xFFE65100) else primaryColor,
-                    trackColor = primaryColor.copy(alpha = 0.1f)
+                    color = if (progress > 0.8f) semantic.warning else primaryColor,
+                    trackColor = primaryColor.copy(alpha = 0.1f),
+                    gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize
                 )
             }
 
-            // Device binding
             status.deviceId?.let {
                 StatusInfoRow(
                     icon = Icons.Outlined.PhonelinkLock,
-                    label = AppStringsProvider.current().deviceBound,
+                    label = Strings.deviceBound,
                     value = "",
                     color = primaryColor
                 )
@@ -588,10 +573,6 @@ private fun StatusInfoRow(
     }
 }
 
-// ═══════════════════════════════════════════
-// Data classes & Utilities
-// ═══════════════════════════════════════════
-
 private data class ResultCardData(
     val icon: ImageVector,
     val title: String,
@@ -602,11 +583,10 @@ private data class ResultCardData(
 )
 
 private fun getStatusTypeName(type: ActivationCodeType): String = when (type) {
-    ActivationCodeType.PERMANENT -> AppStringsProvider.current().activationTypePermanent
-    ActivationCodeType.TIME_LIMITED -> AppStringsProvider.current().activationTypeTimeLimited
-    ActivationCodeType.USAGE_LIMITED -> AppStringsProvider.current().activationTypeUsageLimited
-    ActivationCodeType.DEVICE_BOUND -> AppStringsProvider.current().activationTypeDeviceBound
-    ActivationCodeType.COMBINED -> AppStringsProvider.current().activationTypeCombined
+    ActivationCodeType.PERMANENT -> Strings.activationTypePermanent
+    ActivationCodeType.TIME_LIMITED -> Strings.activationTypeTimeLimited
+    ActivationCodeType.USAGE_LIMITED -> Strings.activationTypeUsageLimited
+    ActivationCodeType.COMBINED -> Strings.activationTypeCombined
 }
 
 private val ACTIVATION_DATE_FORMAT = threadLocalCompat {
@@ -616,6 +596,3 @@ private val ACTIVATION_DATE_FORMAT = threadLocalCompat {
 private fun formatTime(timestamp: Long): String {
     return ACTIVATION_DATE_FORMAT.get()!!.format(Date(timestamp))
 }
-
-
-

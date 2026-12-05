@@ -20,9 +20,12 @@ class StoreModule(Base):
     
     # Author & Status
     author_id = Column(Integer, ForeignKey("users.id"))
+    team_id = Column(Integer, nullable=True)
     is_active = Column(Boolean, default=True)
     is_approved = Column(Boolean, default=False)
     is_featured = Column(Boolean, default=False)
+    is_verified = Column(Boolean, default=False)
+    share_code = Column(Text, nullable=True)
     
     # Metrics
     downloads = Column(Integer, default=0)
@@ -40,6 +43,8 @@ class StoreModule(Base):
     
     # Support
     contact_email = Column(String(255), nullable=True)
+    contact_phone = Column(String(50), nullable=True)
+    group_chat_url = Column(String(500), nullable=True)
     website_url = Column(String(500), nullable=True)
     privacy_policy_url = Column(String(500), nullable=True)
     
@@ -59,7 +64,12 @@ class ModuleComment(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     module_id = Column(Integer, ForeignKey("store_modules.id", ondelete="CASCADE"))
     user_id = Column(Integer, ForeignKey("users.id"))
+    parent_id = Column(Integer, nullable=True)
     content = Column(Text, nullable=False)
+    rating = Column(Integer, nullable=True)
+    device_model = Column(String(120), nullable=True)
+    ip_address = Column(String(64), nullable=True)
     created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
     
     module = relationship("StoreModule", back_populates="comments")

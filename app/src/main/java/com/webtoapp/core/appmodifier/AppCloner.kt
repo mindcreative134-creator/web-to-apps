@@ -10,17 +10,19 @@ import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
-import androidx.core.content.FileProvider
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import com.webtoapp.core.apkbuilder.ApkInstaller
 import com.webtoapp.core.apkbuilder.ArscEditor
+import com.webtoapp.core.apkbuilder.ApkTemplate
 import com.webtoapp.core.apkbuilder.AxmlEditor
 import com.webtoapp.core.apkbuilder.AxmlRebuilder
 import com.webtoapp.core.apkbuilder.JarSigner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.webtoapp.core.logging.AppLogger
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.ui.splash.SplashLauncherActivity
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -31,10 +33,24 @@ import java.util.zip.ZipOutputStream
 import com.webtoapp.core.apkbuilder.ZipUtils
 import com.webtoapp.util.AppConstants
 
-/**
- * Note: brief English comment.
- * Note: brief English comment.
- */
+internal fun apkUsesSignatureBoundEncryption(sourceApk: File): Boolean {
+    return try {
+        ZipFile(sourceApk).use { zip ->
+            val entry = zip.getEntry("assets/${com.webtoapp.core.crypto.CryptoConstants.ENCRYPTION_META_FILE}")
+                ?: return false
+            val meta = zip.getInputStream(entry).bufferedReader().use { it.readText() }
+            val parsed = com.webtoapp.util.GsonProvider.gson.fromJson(
+                meta,
+                com.webtoapp.core.crypto.EncryptionMetadataRuntime::class.java
+            )
+            parsed != null && parsed.keyMode != "EMBEDDED"
+        }
+    } catch (e: Exception) {
+        AppLogger.w("AppCloner", "Encryption metadata check failed: ${e.message}")
+        false
+    }
+}
+
 class AppCloner(private val context: Context) {
 
     companion object {
@@ -45,47 +61,31 @@ class AppCloner(private val context: Context) {
     private val axmlRebuilder = AxmlRebuilder()
     private val arscEditor = ArscEditor()
     private val signer = JarSigner(context)
-    
-    // Note: brief English comment.
+
     private val outputDir = File(context.getExternalFilesDir(null), "cloned_apks").apply { mkdirs() }
     private val tempDir = File(context.cacheDir, "clone_temp").apply { mkdirs() }
-    
-    // Note: brief English comment.
+
     private val ICON_PATHS = listOf(
         "res/mipmap-mdpi-v4/ic_launcher.png" to 48,
         "res/mipmap-hdpi-v4/ic_launcher.png" to 72,
         "res/mipmap-xhdpi-v4/ic_launcher.png" to 96,
         "res/mipmap-xxhdpi-v4/ic_launcher.png" to 144,
-        "res/mipmap-xxxhdpi-v4/ic_launcher.png" to 192,
-        "res/mipmap-mdpi-v4/ic_launcher.jpg" to 48,
-        "res/mipmap-hdpi-v4/ic_launcher.jpg" to 72,
-        "res/mipmap-xhdpi-v4/ic_launcher.jpg" to 96,
-        "res/mipmap-xxhdpi-v4/ic_launcher.jpg" to 144,
-        "res/mipmap-xxxhdpi-v4/ic_launcher.jpg" to 192
+        "res/mipmap-xxxhdpi-v4/ic_launcher.png" to 192
     )
-    
+
     private val ROUND_ICON_PATHS = listOf(
         "res/mipmap-mdpi-v4/ic_launcher_round.png" to 48,
         "res/mipmap-hdpi-v4/ic_launcher_round.png" to 72,
         "res/mipmap-xhdpi-v4/ic_launcher_round.png" to 96,
         "res/mipmap-xxhdpi-v4/ic_launcher_round.png" to 144,
-        "res/mipmap-xxxhdpi-v4/ic_launcher_round.png" to 192,
-        "res/mipmap-mdpi-v4/ic_launcher_round.jpg" to 48,
-        "res/mipmap-hdpi-v4/ic_launcher_round.jpg" to 72,
-        "res/mipmap-xhdpi-v4/ic_launcher_round.jpg" to 96,
-        "res/mipmap-xxhdpi-v4/ic_launcher_round.jpg" to 144,
-        "res/mipmap-xxxhdpi-v4/ic_launcher_round.jpg" to 192
+        "res/mipmap-xxxhdpi-v4/ic_launcher_round.png" to 192
     )
 
-    /**
-     * Note: brief English comment.
-     * Note: brief English comment.
-     */
     suspend fun createModifiedShortcut(
         config: AppModifyConfig,
         onProgress: (Int, String) -> Unit = { _, _ -> }
     ): AppModifyResult = withContext(Dispatchers.IO) {
-        // Note: brief English comment.
+
         val safeProgress: suspend (Int, String) -> Unit = { p, t ->
             withContext(Dispatchers.Main) {
                 try {
@@ -95,76 +95,71 @@ class AppCloner(private val context: Context) {
                 }
             }
         }
-        
+
         try {
-            safeProgress(10, "Icon...")
-            
-            // Note: brief English comment.
+            safeProgress(10, "准备图标...")
+
             val iconBitmap = prepareIcon(config)
             val icon = IconCompat.createWithBitmap(iconBitmap)
-            
-            safeProgress(50, "Create...")
-            
-            // Note: brief English comment.
-            // Note: brief English comment.
-            val hasSplash = config.splashEnabled && 
-                           !config.splashPath.isNullOrBlank() && 
-                           java.io.File(config.splashPath).exists()
-            // Note: brief English comment.
-            val hasActivation = config.activationEnabled && config.activationCodes.isNotEmpty()
-            // Note: brief English comment.
-            val hasAnnouncement = config.announcementEnabled && config.announcementTitle.isNotBlank()
-            
-            val needsSplashLauncher = hasSplash || hasActivation || hasAnnouncement
-            
-            AppLogger.d("AppCloner", ": hasSplash=$hasSplash, hasActivation=$hasActivation, hasAnnouncement=$hasAnnouncement, needsSplashLauncher=$needsSplashLauncher")
-            
-            // Note: brief English comment.
+
+            safeProgress(50, "创建快捷方式...")
+
+            val payload = AppModifyPayload(
+                targetPackage = config.originalApp.packageName,
+                splashEnabled = config.splashEnabled,
+                splashConfig = config.splashConfig,
+                activationEnabled = config.activationEnabled,
+                activationCodes = config.activationCodes,
+                activationRequireEveryTime = config.activationRequireEveryTime,
+                activationDialogConfig = config.activationDialogConfig,
+                activationRemoteConfig = config.activationRemoteConfig,
+                announcementEnabled = config.announcementEnabled,
+                announcement = config.announcement
+            )
+
+            val needsSplashLauncher = payload.needsLauncher() &&
+                run {
+
+                    val sp = config.splashConfig.mediaPath
+                    val splashOk = !config.splashEnabled ||
+                        (!sp.isNullOrBlank() && java.io.File(sp).exists())
+                    splashOk
+                }
+
+            AppLogger.d(
+                "AppCloner",
+                "Shortcut config: splashEnabled=${config.splashEnabled}, " +
+                    "activationEnabled=${config.activationEnabled} (${config.activationCodes.size} codes), " +
+                    "announcementEnabled=${config.announcementEnabled}, " +
+                    "needsSplashLauncher=$needsSplashLauncher"
+            )
+
             val launchIntent = if (needsSplashLauncher) {
-                // Note: brief English comment.
+
                 Intent(context, SplashLauncherActivity::class.java).apply {
-                    // Note: brief English comment.
+
                     action = Intent.ACTION_VIEW
-                    putExtra(SplashLauncherActivity.EXTRA_TARGET_PACKAGE, config.originalApp.packageName)
-                    // Note: brief English comment.
-                    putExtra(SplashLauncherActivity.EXTRA_SPLASH_TYPE, config.splashType)
-                    putExtra(SplashLauncherActivity.EXTRA_SPLASH_PATH, config.splashPath)
-                    putExtra(SplashLauncherActivity.EXTRA_SPLASH_DURATION, config.splashDuration)
-                    putExtra(SplashLauncherActivity.EXTRA_SPLASH_CLICK_SKIP, config.splashClickToSkip)
-                    putExtra(SplashLauncherActivity.EXTRA_VIDEO_START_MS, config.splashVideoStartMs)
-                    putExtra(SplashLauncherActivity.EXTRA_VIDEO_END_MS, config.splashVideoEndMs)
-                    putExtra(SplashLauncherActivity.EXTRA_SPLASH_LANDSCAPE, config.splashLandscape)
-                    putExtra(SplashLauncherActivity.EXTRA_SPLASH_FILL_SCREEN, config.splashFillScreen)
-                    putExtra(SplashLauncherActivity.EXTRA_SPLASH_ENABLE_AUDIO, config.splashEnableAudio)
-                    // Note: brief English comment.
-                    putExtra(SplashLauncherActivity.EXTRA_ACTIVATION_ENABLED, config.activationEnabled)
-                    putExtra(SplashLauncherActivity.EXTRA_ACTIVATION_CODES, config.activationCodes.joinToString(","))
-                    putExtra(SplashLauncherActivity.EXTRA_ACTIVATION_REQUIRE_EVERY_TIME, config.activationRequireEveryTime)
-                    // Note: brief English comment.
-                    putExtra(SplashLauncherActivity.EXTRA_ANNOUNCEMENT_ENABLED, config.announcementEnabled)
-                    putExtra(SplashLauncherActivity.EXTRA_ANNOUNCEMENT_TITLE, config.announcementTitle)
-                    putExtra(SplashLauncherActivity.EXTRA_ANNOUNCEMENT_CONTENT, config.announcementContent)
-                    putExtra(SplashLauncherActivity.EXTRA_ANNOUNCEMENT_LINK, config.announcementLink)
-                    putExtra(SplashLauncherActivity.EXTRA_ANNOUNCEMENT_TEMPLATE, config.announcementTemplate)
-                    putExtra(SplashLauncherActivity.EXTRA_ANNOUNCEMENT_SHOW_EMOJI, config.announcementShowEmoji)
-                    putExtra(SplashLauncherActivity.EXTRA_ANNOUNCEMENT_ANIMATION, config.announcementAnimationEnabled)
+                    val payloadJson = payload.toJson()
+                    putExtra(SplashLauncherActivity.EXTRA_PAYLOAD_JSON, payloadJson)
+                    putExtra(
+                        SplashLauncherActivity.EXTRA_PAYLOAD_SIGNATURE,
+                        PayloadIntegrity.sign(context, payloadJson)
+                    )
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 }
             } else {
-                // Note: brief English comment.
+
                 context.packageManager.getLaunchIntentForPackage(config.originalApp.packageName)?.apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                } ?: return@withContext AppModifyResult.Error("NoneApp Intent")
+                } ?: return@withContext AppModifyResult.Error("无法获取应用启动 Intent")
             }
 
-            // Note: brief English comment.
             if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
-                return@withContext AppModifyResult.Error("CurrentCreate")
+                return@withContext AppModifyResult.Error("当前启动器不支持创建快捷方式")
             }
 
-            // Note: brief English comment.
             val shortcutId = "modified_${config.originalApp.packageName}_${System.currentTimeMillis()}"
             val shortcutInfo = ShortcutInfoCompat.Builder(context, shortcutId)
                 .setShortLabel(config.newAppName.take(10))
@@ -173,102 +168,85 @@ class AppCloner(private val context: Context) {
                 .setIntent(launchIntent)
                 .build()
 
-            safeProgress(80, "Create...")
-            
+            safeProgress(80, "请求创建...")
+
             val result = withContext(Dispatchers.Main) {
                 ShortcutManagerCompat.requestPinShortcut(context, shortcutInfo, null)
             }
-            
+
             iconBitmap.recycle()
-            
+
             if (result) {
                 safeProgress(100, "Done")
                 AppModifyResult.ShortcutSuccess
             } else {
-                AppModifyResult.Error("CreateFailed，Settings")
+                AppModifyResult.Error("创建快捷方式失败，请检查权限设置")
             }
-            
+
         } catch (e: Exception) {
-            AppLogger.e("AppCloner", "CreateFailed", e)
+            AppLogger.e("AppCloner", "Failed to create shortcut", e)
             AppLogger.e("AppCloner", "Operation failed", e)
-            AppModifyResult.Error(e.message ?: "CreateFailed")
+            AppModifyResult.Error(e.message ?: "创建快捷方式失败")
         }
     }
 
-    /**
-     * Note: brief English comment.
-     */
     private fun prepareIcon(config: AppModifyConfig): Bitmap {
-        // Note: brief English comment.
+
         config.newIconPath?.let { path ->
             loadBitmapFromPath(path)?.let { return it }
         }
-        
-        // Note: brief English comment.
+
         config.originalApp.icon?.let { drawable ->
             return drawableToBitmap(drawable)
         }
-        
-        // Note: brief English comment.
+
         return createDefaultIcon()
     }
 
-    /**
-     * Note: brief English comment.
-     */
     private fun loadBitmapFromPath(path: String): Bitmap? {
         return try {
+            val cap = com.webtoapp.util.BoundedBitmaps.ICON_MAX_DIMENSION * 2
             when {
-                path.startsWith("/") -> BitmapFactory.decodeFile(path)
+                path.startsWith("/") -> com.webtoapp.util.BoundedBitmaps.decodeBoundedBitmapFile(path, cap)
                 path.startsWith("content://") || path.startsWith("file://") -> {
                     context.contentResolver.openInputStream(Uri.parse(path))?.use {
-                        BitmapFactory.decodeStream(it)
+                        com.webtoapp.util.BoundedBitmaps.decodeBoundedBitmapStream(it, cap)
                     }
                 }
-                else -> BitmapFactory.decodeFile(path)
+                else -> com.webtoapp.util.BoundedBitmaps.decodeBoundedBitmapFile(path, cap)
             }
         } catch (e: Exception) {
             null
         }
     }
 
-    /**
-     * Note: brief English comment.
-     * Note: brief English comment.
-     * Note: brief English comment.
-     */
     private fun drawableToBitmap(drawable: Drawable): Bitmap {
         val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 192
         val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 192
-        
+
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, canvas.width, canvas.height)
         drawable.draw(canvas)
-        
+
         return bitmap
     }
 
-    /**
-     * Note: brief English comment.
-     */
     private fun createDefaultIcon(): Bitmap {
         val size = 192
         return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
             val canvas = Canvas(this)
-            canvas.drawColor(0xFF6200EE.toInt()) // Material Purple
+            canvas.drawColor(0xFF6200EE.toInt())
         }
     }
 
-    /**
-     * Note: brief English comment.
-     * Note: brief English comment.
-     */
+    private val manifestRewriter = CloneManifestRewriter()
+
     suspend fun cloneAndInstall(
         config: AppModifyConfig,
         onProgress: (Int, String) -> Unit = { _, _ -> }
     ): AppModifyResult = withContext(Dispatchers.IO) {
-        // Note: brief English comment.
+
         val safeProgress: suspend (Int, String) -> Unit = { p, t ->
             withContext(Dispatchers.Main) {
                 try {
@@ -278,45 +256,73 @@ class AppCloner(private val context: Context) {
                 }
             }
         }
-        
+
         try {
-            AppLogger.d("AppCloner", ": ${config.originalApp.packageName}")
-            safeProgress(0, "...")
-            
+            if (config.originalApp.hasSplitApks) {
+                return@withContext AppModifyResult.Error(Strings.appModifierSplitApkUnsupported)
+            }
+            AppLogger.d("AppCloner", "Starting clone: ${config.originalApp.packageName}")
+            safeProgress(0, "准备克隆...")
+
             val sourceApk = File(config.originalApp.apkPath)
             if (!sourceApk.exists()) {
-                AppLogger.e("AppCloner", " APK : ${config.originalApp.apkPath}")
-                return@withContext AppModifyResult.Error("NoneApp APK")
+                AppLogger.e("AppCloner", "Source APK not found: ${config.originalApp.apkPath}")
+                return@withContext AppModifyResult.Error("无法访问原应用 APK")
             }
-            
-            AppLogger.d("AppCloner", " APK : ${sourceApk.length()} bytes")
-            
-            // Note: brief English comment.
-            val newPackageName = generateClonePackageName(config.originalApp.packageName)
-            AppLogger.d("AppCloner", "Package Name: $newPackageName")
-            
-            safeProgress(10, "Copy APK...")
-            
-            // Note: brief English comment.
+
+            AppLogger.d("AppCloner", "Source APK size: ${sourceApk.length()} bytes")
+
+            val newPackageName = resolveClonePackageName(config)
+                ?: return@withContext AppModifyResult.Error(resolveClonePackageError(config))
+            AppLogger.d("AppCloner", "New package name: $newPackageName")
+
+            if (hasSignatureBoundEncryption(sourceApk)) {
+                AppLogger.w("AppCloner", "Source APK uses signature-bound encryption; clone would break decryption")
+                return@withContext AppModifyResult.Error(
+                    com.webtoapp.core.i18n.Strings.appModifierCloneEncryptedUnsupported
+                )
+            }
+
+            val hasModifications = CloneConfigBuilder.hasAnyModification(config)
+            AppLogger.d("AppCloner", "Has modifications: $hasModifications")
+
+            safeProgress(10, "复制 APK...")
+
             val unsignedApk = File(tempDir, "clone_unsigned.apk")
             val signedApk = File(outputDir, "${sanitizeFileName(config.newAppName)}_clone.APK")
-            
+
             unsignedApk.delete()
             signedApk.delete()
-            
-            safeProgress(20, "Package NameApp...")
-            
-            // Note: brief English comment.
+
+            safeProgress(20, "修改包名和应用名...")
+
+            val cloneHostDex = loadCloneHostDex()
+            if (hasModifications && cloneHostDex == null) {
+                AppLogger.w("AppCloner", "Clone-host enhancements requested but clone_host.dex is unavailable")
+                return@withContext AppModifyResult.Error(
+                    "启动页、激活和公告增强当前不可用；请移除这些增强设置后重试"
+                )
+            }
+
             var iconBitmap: Bitmap? = null
             try {
                 iconBitmap = config.newIconPath?.let { loadBitmapFromPath(it) }
                     ?: config.originalApp.icon?.let { drawableToBitmap(it) }
             } catch (e: Exception) {
-                AppLogger.e("AppCloner", "IconFailed: ${e.message}")
-                // Note: brief English comment.
+                AppLogger.e("AppCloner", "Failed to load icon: ${e.message}")
             }
-            
-            AppLogger.d("AppCloner", " APK...")
+
+            val splashMediaPath = if (CloneConfigBuilder.needsSplashMedia(config)) {
+                CloneConfigBuilder.getSplashMediaPath(config)
+            } else null
+
+            val configJson = if (hasModifications) {
+                CloneConfigBuilder.buildJson(config)
+            } else null
+
+            val splashType = CloneConfigBuilder.getSplashType(config)
+
+            AppLogger.d("AppCloner", "Modifying APK with injection: dex=${cloneHostDex != null}, config=${configJson != null}, splash=${splashMediaPath != null}")
             modifyApk(
                 sourceApk = sourceApk,
                 outputApk = unsignedApk,
@@ -324,97 +330,97 @@ class AppCloner(private val context: Context) {
                 newPackageName = newPackageName,
                 originalAppName = config.originalApp.appName,
                 newAppName = config.newAppName,
-                iconBitmap = iconBitmap
+                iconBitmap = iconBitmap,
+                injectDex = cloneHostDex,
+                injectConfigJson = configJson,
+                injectSplashMediaPath = splashMediaPath,
+                injectSplashType = splashType,
+                useManifestRewriter = hasModifications && cloneHostDex != null
             ) { progress ->
-                // Note: brief English comment.
+
             }
-            
-            AppLogger.d("AppCloner", "APK ，: ${unsignedApk.length()} bytes")
-            
+
+            AppLogger.d("AppCloner", "APK modification complete, size: ${unsignedApk.length()} bytes")
+
             iconBitmap?.recycle()
-            
-            safeProgress(70, " APK...")
-            
-            // Signature
-            AppLogger.d("AppCloner", "...")
+
+            safeProgress(70, "签名 APK...")
+
+            AppLogger.d("AppCloner", "Signing...")
             val signSuccess = signer.sign(unsignedApk, signedApk)
             if (!signSuccess) {
                 AppLogger.e("AppCloner", "Signing failed")
                 unsignedApk.delete()
-                return@withContext AppModifyResult.Error("APK Failed")
+                return@withContext AppModifyResult.Error("APK 签名失败")
             }
-            
-            AppLogger.d("AppCloner", "，: ${signedApk.length()} bytes")
 
-            // Note: brief English comment.
+            AppLogger.d("AppCloner", "Signing complete, final size: ${signedApk.length()} bytes")
+
             debugApkStructure(signedApk)
 
-            safeProgress(90, "...")
-            
-            // Cleanup temp files
+            safeProgress(90, "准备安装...")
+
             unsignedApk.delete()
-            
-            // Note: brief English comment.
-            withContext(Dispatchers.Main) {
-                installApk(signedApk)
+
+            val installerLaunched = withContext(Dispatchers.Main) {
+                ApkInstaller.install(context, signedApk)
             }
-            
+
             safeProgress(100, "Done")
-            AppModifyResult.CloneSuccess(signedApk.absolutePath)
-            
+            AppModifyResult.CloneSuccess(signedApk.absolutePath, installerLaunched)
+
         } catch (e: Exception) {
-            AppLogger.e("AppCloner", "Failed", e)
+            AppLogger.e("AppCloner", "Cloning failed", e)
             AppLogger.e("AppCloner", "Operation failed", e)
-            AppModifyResult.Error(e.message ?: "Failed: ${e.javaClass.simpleName}")
+            AppModifyResult.Error(e.message ?: "克隆失败: ${e.javaClass.simpleName}")
         }
     }
 
-    /**
-     * Note: brief English comment.
-     * Note: brief English comment.
-     * Note: brief English comment.
-     */
-    private fun generateClonePackageName(originalPackageName: String): String {
-        // Note: brief English comment.
-        // Note: brief English comment.
-        val maxLen = originalPackageName.length.coerceAtMost(128)
-        
-        // Note: brief English comment.
-        val timestamp = System.currentTimeMillis()
-        val random = (0..9999).random()
-        val uniqueId = ((timestamp xor random.toLong()) and 0x7FFFFFFF).toString(36)
-
-        // Note: brief English comment.
-        val suffixLen = (maxLen - 2).coerceAtLeast(1)
-        val rawSuffix = if (uniqueId.length >= suffixLen) {
-            uniqueId.take(suffixLen)
-        } else {
-            uniqueId.padEnd(suffixLen, '0')
+    private fun loadCloneHostDex(): ByteArray? {
+        return try {
+            context.assets.open("clone_host/clone_host.dex").use { it.readBytes() }
+        } catch (e: Exception) {
+            AppLogger.w("AppCloner", "clone_host.dex asset not found: ${e.message}")
+            null
         }
-
-        val normalizedSuffix = normalizePackageSegment(rawSuffix)
-
-        return "c.$normalizedSuffix"
     }
 
-    /**
-     * Note: brief English comment.
-     * Note: brief English comment.
-     */
-    private fun normalizePackageSegment(segment: String): String {
-        if (segment.isEmpty()) return "a"
-        val chars = segment.lowercase().toCharArray()
-        chars[0] = when {
-            chars[0] in 'a'..'z' -> chars[0]
-            chars[0] in '0'..'9' -> ('a' + (chars[0] - '0'))
-            else -> 'a'
+    private fun hasSignatureBoundEncryption(sourceApk: File): Boolean =
+        apkUsesSignatureBoundEncryption(sourceApk)
+
+    private fun resolveClonePackageName(config: AppModifyConfig): String? {
+        val requested = config.newPackageName?.trim().orEmpty()
+        val candidate = requested.ifBlank {
+            ClonePackageNames.generate(config.originalApp.packageName)
         }
-        return String(chars)
+        if (!ClonePackageNames.isValid(candidate)) return null
+        if (candidate == config.originalApp.packageName) return null
+        if (isPackageInstalled(candidate)) return null
+        return candidate
     }
 
-    /**
-     * Note: brief English comment.
-     */
+    private fun resolveClonePackageError(config: AppModifyConfig): String {
+        val requested = config.newPackageName?.trim().orEmpty()
+        if (requested.isNotBlank() && !ClonePackageNames.isValid(requested)) {
+            return Strings.packageNameInvalidFormat
+        }
+        return Strings.appModifierPackageInUse
+    }
+
+    private fun isPackageInstalled(packageName: String): Boolean {
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(
+                    packageName,
+                    PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(packageName, 0)
+            }
+        }.isSuccess
+    }
+
     private fun modifyApk(
         sourceApk: File,
         outputApk: File,
@@ -423,83 +429,152 @@ class AppCloner(private val context: Context) {
         originalAppName: String,
         newAppName: String,
         iconBitmap: Bitmap?,
+        injectDex: ByteArray? = null,
+        injectConfigJson: String? = null,
+        injectSplashMediaPath: String? = null,
+        injectSplashType: String = "IMAGE",
+        useManifestRewriter: Boolean = false,
         onProgress: (Int) -> Unit = {}
     ) {
+        var originalLauncherActivity: String? = null
+
         ZipFile(sourceApk).use { zipIn ->
             ZipOutputStream(FileOutputStream(outputApk)).use { zipOut ->
                 val entries = zipIn.entries().toList()
                     .sortedWith(compareBy<ZipEntry> { it.name != "resources.arsc" })
                 val entryNames = entries.map { it.name }.toSet()
+
+                val existingDexNumbers = entryNames.mapNotNull { name ->
+                    if (name.matches(Regex("^classes\\d*\\.dex$"))) {
+                        if (name == "classes.dex") 1
+                        else name.removePrefix("classes").removeSuffix(".dex").toIntOrNull()
+                    } else null
+                }.sorted()
+                val nextDexNumber = (existingDexNumbers.maxOrNull() ?: 0) + 1
+                val newDexName = "classes${nextDexNumber}.dex"
+                AppLogger.d("AppCloner", "Injecting DEX as: $newDexName (existing: $existingDexNumbers)")
+
+                val allEntryCount = entries.size + (if (injectDex != null) 1 else 0)
                 var processedCount = 0
 
                 entries.forEach { entry ->
                     processedCount++
-                    onProgress((processedCount * 100) / entries.size)
+                    onProgress((processedCount * 100) / allEntryCount)
 
                     when {
-                        // Note: brief English comment.
-                        entry.name.startsWith("META-INF/") &&
-                        (entry.name.endsWith(".SF") || entry.name.endsWith(".RSA") ||
-                         entry.name.endsWith(".DSA") || entry.name == "META-INF/MANIFEST.MF") -> {
+
+                        isV1SignatureEntry(entry.name) -> {
                         }
 
-                        // Note: brief English comment.
                         entry.name == "AndroidManifest.xml" -> {
                             try {
                                 val originalData = zipIn.getInputStream(entry).readBytes()
-                                AppLogger.d("AppCloner", "AndroidManifest.xml : ${originalData.size} bytes")
+                                AppLogger.d("AppCloner", "AndroidManifest.xml original size: ${originalData.size} bytes")
 
-                                // Note: brief English comment.
-                                // Note: brief English comment.
-                                val modifiedData = if (originalPackageName == "com.webtoapp") {
-                                    axmlEditor.modifyPackageName(originalData, newPackageName)
+                                var modifiedData: ByteArray
+                                if (useManifestRewriter) {
+                                    AppLogger.d("AppCloner", "Using CloneManifestRewriter for injection")
+                                    val rewriteResult = manifestRewriter.rewrite(originalData, originalPackageName, newPackageName)
+                                    modifiedData = rewriteResult.axmlData
+                                    originalLauncherActivity = rewriteResult.originalLauncherActivity
+                                    AppLogger.d("AppCloner", "Original launcher activity: $originalLauncherActivity")
+                                } else if (originalPackageName == "com.webtoapp") {
+                                    modifiedData = axmlEditor.modifyPackageName(originalData, newPackageName)
                                 } else {
-                                    // Note: brief English comment.
-                                    axmlRebuilder.expandAndModify(
+                                    modifiedData = axmlRebuilder.expandAndModify(
                                         originalData,
                                         originalPackageName,
                                         newPackageName
                                     )
                                 }
 
-                                AppLogger.d("AppCloner", "AndroidManifest.xml : ${modifiedData.size} bytes")
+                                if (newAppName.isNotBlank()) {
+                                    modifiedData = axmlRebuilder.setAppLabel(modifiedData, newAppName)
+                                }
+
+                                AppLogger.d("AppCloner", "AndroidManifest.xml size after modification: ${modifiedData.size} bytes")
                                 writeEntryDeflated(zipOut, entry.name, modifiedData)
                             } catch (e: Exception) {
-                                AppLogger.e("AppCloner", " AndroidManifest.xml Failed: ${e.message}", e)
-                                // Note: brief English comment.
-                                copyEntry(zipIn, zipOut, entry)
+                                AppLogger.e("AppCloner", "Failed to modify AndroidManifest.xml", e)
+                                throw IllegalStateException("AndroidManifest.xml 修改失败: ${e.message}", e)
                             }
                         }
 
-                        // Note: brief English comment.
                         entry.name == "resources.arsc" -> {
                             try {
                                 val originalData = zipIn.getInputStream(entry).readBytes()
-                                AppLogger.d("AppCloner", "resources.arsc : ${originalData.size} bytes")
-                                
+                                AppLogger.d("AppCloner", "resources.arsc original size: ${originalData.size} bytes")
+
                                 var modifiedData = arscEditor.modifyAppName(
                                     originalData, originalAppName, newAppName
                                 )
                                 modifiedData = arscEditor.modifyIconPathsToPng(modifiedData)
-                                
-                                AppLogger.d("AppCloner", "resources.arsc : ${modifiedData.size} bytes")
+
+                                AppLogger.d("AppCloner", "resources.arsc size after modification: ${modifiedData.size} bytes")
                                 writeEntryStored(zipOut, entry.name, modifiedData)
                             } catch (e: Exception) {
-                                AppLogger.e("AppCloner", " resources.arsc Failed: ${e.message}", e)
-                                // Note: brief English comment.
+                                AppLogger.e("AppCloner", "Failed to modify resources.arsc: ${e.message}", e)
                                 copyEntry(zipIn, zipOut, entry)
                             }
                         }
 
-                        // Note: brief English comment.
+                        injectConfigJson != null && entry.name == "assets/clone_config.json" -> {
+                            AppLogger.d("AppCloner", "Skipping existing clone_config.json (re-injected after the loop)")
+                        }
+
+                        injectSplashMediaPath != null && (
+                            entry.name == "assets/splash_media.png" ||
+                            entry.name == "assets/splash_media.mp4"
+                        ) -> {
+                            AppLogger.d("AppCloner", "Skipping existing splash media: ${entry.name}")
+                        }
+
                         iconBitmap != null && isIconEntry(entry.name) -> {
                             replaceIconEntry(zipOut, entry.name, iconBitmap)
                         }
 
-                        // Note: brief English comment.
                         else -> {
                             copyEntry(zipIn, zipOut, entry)
                         }
+                    }
+                }
+
+                if (injectDex != null) {
+                    AppLogger.d("AppCloner", "Injecting DEX: $newDexName (${injectDex.size} bytes)")
+                    writeEntryDeflated(zipOut, newDexName, injectDex)
+                    processedCount++
+                    onProgress((processedCount * 100) / allEntryCount)
+                }
+
+                if (injectConfigJson != null) {
+                    val finalConfigJson = if (originalLauncherActivity != null) {
+                        try {
+                            val obj = com.google.gson.JsonParser.parseString(injectConfigJson).asJsonObject
+                            obj.addProperty("originalLauncherActivity", originalLauncherActivity)
+                            obj.toString()
+                        } catch (e: Exception) {
+                            injectConfigJson
+                        }
+                    } else {
+                        injectConfigJson
+                    }
+                    AppLogger.d("AppCloner", "Injecting clone_config.json (${finalConfigJson.length} chars)")
+                    writeEntryDeflated(zipOut, "assets/clone_config.json", finalConfigJson.toByteArray(Charsets.UTF_8))
+                }
+
+                if (injectSplashMediaPath != null) {
+                    val splashFile = File(injectSplashMediaPath)
+                    if (splashFile.exists()) {
+                        val splashAssetName = if (injectSplashType == "VIDEO") "assets/splash_media.mp4" else "assets/splash_media.png"
+                        AppLogger.d("AppCloner", "Injecting splash media: $splashAssetName from ${splashFile.absolutePath} (${splashFile.length()} bytes)")
+                        val splashBytes = splashFile.readBytes()
+                        if (injectSplashType == "VIDEO") {
+                            writeEntryStored(zipOut, splashAssetName, splashBytes)
+                        } else {
+                            writeEntryDeflated(zipOut, splashAssetName, splashBytes)
+                        }
+                    } else {
+                        AppLogger.w("AppCloner", "Splash media file not found: ${splashFile.absolutePath}")
                     }
                 }
 
@@ -512,99 +587,39 @@ class AppCloner(private val context: Context) {
         }
     }
 
-    /**
-     * Note: brief English comment.
-     * Note: brief English comment.
-     */
-    private fun modifyManifestPackageName(
-        data: ByteArray,
-        oldPackage: String,
-        newPackage: String
-    ): ByteArray {
-        val result = data.copyOf()
-        
-        // Note: brief English comment.
-        replacePackageBytes(result, oldPackage, newPackage, Charsets.UTF_8)
-        
-        // Note: brief English comment.
-        replacePackageBytes(result, oldPackage, newPackage, Charsets.UTF_16LE)
-        
-        return result
+    private fun isV1SignatureEntry(entryName: String): Boolean {
+        if (!entryName.startsWith("META-INF/")) return false
+        if (entryName == "META-INF/MANIFEST.MF") return true
+        val fileName = entryName.removePrefix("META-INF/")
+        if (fileName.contains('/')) return false
+        return fileName.endsWith(".SF") || fileName.endsWith(".RSA") ||
+            fileName.endsWith(".DSA") || fileName.endsWith(".EC")
     }
 
-    /**
-     * Note: brief English comment.
-     */
-    private fun replacePackageBytes(data: ByteArray, oldPkg: String, newPkg: String, charset: java.nio.charset.Charset) {
-        val oldBytes = oldPkg.toByteArray(charset)
-        val newBytes = newPkg.toByteArray(charset)
-        
-        // Note: brief English comment.
-        // Note: brief English comment.
-        val replacement = if (newBytes.size <= oldBytes.size) {
-            newBytes + ByteArray(oldBytes.size - newBytes.size)
-        } else {
-            // Note: brief English comment.
-            // Note: brief English comment.
-            newBytes.copyOf(oldBytes.size)
-        }
-        
-        var i = 0
-        while (i <= data.size - oldBytes.size) {
-            var match = true
-            for (j in oldBytes.indices) {
-                if (data[i + j] != oldBytes[j]) {
-                    match = false
-                    break
-                }
-            }
-            if (match) {
-                System.arraycopy(replacement, 0, data, i, replacement.size)
-                i += oldBytes.size
-            } else {
-                i++
-            }
-        }
-    }
-
-    /**
-     * Note: brief English comment.
-     * Note: brief English comment.
-     */
     private fun isIconEntry(entryName: String): Boolean {
-        // Note: brief English comment.
+
         if (ICON_PATHS.any { it.first == entryName } ||
             ROUND_ICON_PATHS.any { it.first == entryName }) {
             return true
         }
-        
-        // Note: brief English comment.
+
         val iconPatterns = listOf(
             "ic_launcher.png",
             "ic_launcher_round.png",
             "ic_launcher_foreground.png",
-            "ic_launcher_background.png",
-            "ic_launcher.jpg",
-            "ic_launcher_round.jpg",
-            "ic_launcher_foreground.jpg",
-            "ic_launcher_background.jpg"
+            "ic_launcher_background.png"
         )
         return iconPatterns.any { pattern ->
-            entryName.endsWith(pattern) && 
+            entryName.endsWith(pattern) &&
             (entryName.contains("mipmap") || entryName.contains("drawable"))
         }
     }
 
-    /**
-     * Note: brief English comment.
-     * Note: brief English comment.
-     */
     private fun replaceIconEntry(zipOut: ZipOutputStream, entryName: String, bitmap: Bitmap) {
-        // Note: brief English comment.
+
         var size = ICON_PATHS.find { it.first == entryName }?.second
             ?: ROUND_ICON_PATHS.find { it.first == entryName }?.second
-        
-        // Note: brief English comment.
+
         if (size == null) {
             size = when {
                 entryName.contains("xxxhdpi") -> 192
@@ -616,122 +631,105 @@ class AppCloner(private val context: Context) {
                 else -> 96
             }
         }
-        
+
         val iconBytes = when {
-            // Note: brief English comment.
+
             entryName.contains("round") -> {
                 createRoundIcon(bitmap, size)
             }
-            // Note: brief English comment.
+
             entryName.contains("foreground") -> {
                 createAdaptiveForegroundIcon(bitmap, size)
             }
-            // Note: brief English comment.
+
+            entryName.contains("background") -> {
+                ApkTemplate.createSolidBackgroundIcon(bitmap, size)
+            }
+
             else -> {
                 scaleBitmapToPng(bitmap, size)
             }
         }
-        
+
         writeEntryStored(zipOut, entryName, iconBytes)
     }
 
-    /**
-     * Note: brief English comment.
-     * Note: brief English comment.
-     * Note: brief English comment.
-     * Note: brief English comment.
-     * Note: brief English comment.
-     */
     private fun createAdaptiveForegroundIcon(bitmap: Bitmap, size: Int): ByteArray {
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
-        
-        // Note: brief English comment.
+
         val safeZoneSize = (size * 72f / 108f).toInt()
         val padding = (size - safeZoneSize) / 2f
-        
-        // Note: brief English comment.
+
         val scale = Math.min(safeZoneSize.toFloat() / bitmap.width, safeZoneSize.toFloat() / bitmap.height)
         val scaledWidth = (bitmap.width * scale).toInt()
         val scaledHeight = (bitmap.height * scale).toInt()
-        
-        // Note: brief English comment.
+
         val left = padding + (safeZoneSize - scaledWidth) / 2f
         val top = padding + (safeZoneSize - scaledHeight) / 2f
-        
+
         val destRect = android.graphics.RectF(left, top, left + scaledWidth, top + scaledHeight)
         val paint = android.graphics.Paint().apply {
             isAntiAlias = true
             isFilterBitmap = true
         }
-        
+
         canvas.drawBitmap(bitmap, null, destRect, paint)
-        
+
         val baos = ByteArrayOutputStream()
         output.compress(Bitmap.CompressFormat.PNG, 100, baos)
         output.recycle()
         return baos.toByteArray()
     }
 
-    /**
-     * Note: brief English comment.
-     */
     private fun scaleBitmapToPng(bitmap: Bitmap, size: Int): ByteArray {
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
-        
-        // Note: brief English comment.
+
         val scale = Math.min(size.toFloat() / bitmap.width, size.toFloat() / bitmap.height)
         val scaledWidth = (bitmap.width * scale).toInt()
         val scaledHeight = (bitmap.height * scale).toInt()
-        
-        // Note: brief English comment.
+
         val left = (size - scaledWidth) / 2f
         val top = (size - scaledHeight) / 2f
-        
+
         val destRect = android.graphics.RectF(left, top, left + scaledWidth, top + scaledHeight)
-        val paint = android.graphics.Paint().apply { 
-            isAntiAlias = true 
+        val paint = android.graphics.Paint().apply {
+            isAntiAlias = true
             isFilterBitmap = true
         }
-        
+
         canvas.drawBitmap(bitmap, null, destRect, paint)
-        
+
         val baos = ByteArrayOutputStream()
         output.compress(Bitmap.CompressFormat.PNG, 100, baos)
         output.recycle()
         return baos.toByteArray()
     }
 
-    /**
-     * Note: brief English comment.
-     */
     private fun createRoundIcon(bitmap: Bitmap, size: Int): ByteArray {
         val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
+
+        val scale = Math.min(size.toFloat() / bitmap.width, size.toFloat() / bitmap.height)
+        val scaledWidth = (bitmap.width * scale).toInt()
+        val scaledHeight = (bitmap.height * scale).toInt()
+
+        val left = (size - scaledWidth) / 2f
+        val top = (size - scaledHeight) / 2f
+
         val paint = android.graphics.Paint().apply {
             isAntiAlias = true
             isFilterBitmap = true
         }
-        
-        // Note: brief English comment.
-        val rect = android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat())
-        canvas.drawOval(rect, paint)
-        
-        paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
-        
-        // Note: brief English comment.
-        val scale = Math.min(size.toFloat() / bitmap.width, size.toFloat() / bitmap.height)
-        val scaledWidth = (bitmap.width * scale).toInt()
-        val scaledHeight = (bitmap.height * scale).toInt()
-        
-        // Note: brief English comment.
-        val left = (size - scaledWidth) / 2f
-        val top = (size - scaledHeight) / 2f
-        
-        val destRect = android.graphics.RectF(left, top, left + scaledWidth, top + scaledHeight)
-        canvas.drawBitmap(bitmap, null, destRect, paint)
-        
+        canvas.drawBitmap(bitmap, null, android.graphics.RectF(left, top, left + scaledWidth, top + scaledHeight), paint)
+
+        val maskPaint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+        }
+        canvas.drawOval(android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()), maskPaint)
+
         val baos = ByteArrayOutputStream()
         output.compress(Bitmap.CompressFormat.PNG, 100, baos)
         output.recycle()
@@ -762,16 +760,10 @@ class AppCloner(private val context: Context) {
         }
     }
 
-    /**
-     * Note: brief English comment.
-     */
     private fun sanitizeFileName(name: String): String {
         return name.replace(SANITIZE_FILENAME_REGEX, "_").take(50)
     }
 
-    /**
-     * Note: brief English comment.
-     */
     private fun debugApkStructure(apkFile: File) {
         try {
             val pm = context.packageManager
@@ -782,14 +774,14 @@ class AppCloner(private val context: Context) {
             val info = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
 
             if (info == null) {
-                AppLogger.e("AppCloner", "getPackageArchiveInfo Back null，None APK: ${apkFile.absolutePath}")
+                AppLogger.e("AppCloner", "getPackageArchiveInfo returned null; can't parse APK: ${apkFile.absolutePath}")
             } else {
                 val appInfo = info.applicationInfo
                 val flagsApp = appInfo?.flags ?: 0
                 val isDebuggable = (flagsApp and ApplicationInfo.FLAG_DEBUGGABLE) != 0
                 val isTestOnly = (flagsApp and ApplicationInfo.FLAG_TEST_ONLY) != 0
 
-                AppLogger.d("AppCloner", " APK Success: packageName=${info.packageName}, " +
+                AppLogger.d("AppCloner", "Parsed cloned APK: packageName=${info.packageName}, " +
                         "versionName=${info.versionName}, " +
                         "activities=${info.activities?.size ?: 0}, " +
                         "services=${info.services?.size ?: 0}, " +
@@ -797,36 +789,8 @@ class AppCloner(private val context: Context) {
                         "debuggable=$isDebuggable, testOnly=$isTestOnly, appFlags=0x${flagsApp.toString(16)}")
             }
         } catch (e: Exception) {
-            AppLogger.e("AppCloner", " APK : ${apkFile.absolutePath}", e)
+            AppLogger.e("AppCloner", "Exception while parsing cloned APK: ${apkFile.absolutePath}", e)
         }
     }
 
-    private fun installApk(apkFile: File): Boolean {
-        return try {
-            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                FileProvider.getUriForFile(
-                    context,
-                    "${context.packageName}.fileprovider",
-                    apkFile
-                )
-            } else {
-                Uri.fromFile(apkFile)
-            }
-
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-
-            context.startActivity(intent)
-            true
-        } catch (e: Exception) {
-            AppLogger.e("AppCloner", "Operation failed", e)
-            false
-        }
-    }
 }
-
-
-

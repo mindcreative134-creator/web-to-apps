@@ -28,27 +28,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaLoadingIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
-/**
- * status bar dialog
- * 
- * Note
- * × status bar
- * select area
- * preview
- * save
- * 
- * @param imageUri URI
- * @param statusBarHeightDp status bar( dp) , 0 systemdefault
- * @param onCropComplete, back path
- * @param onDismiss
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatusBarImageCropper(
@@ -60,45 +48,38 @@ fun StatusBarImageCropper(
     val context = LocalContext.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    
-    // Get
+
     val screenWidthPx = remember {
         context.resources.displayMetrics.widthPixels
     }
-    
+
     val topInsetPx = WindowInsets.statusBars.getTop(density)
     val systemStatusBarHeight = if (topInsetPx > 0) {
         topInsetPx
     } else {
         with(density) { 24.dp.roundToPx() }
     }
-    
-    // orsystemdefault
+
     val targetHeightPx = remember(statusBarHeightDp) {
-        if (statusBarHeightDp > 0) {
+        if (statusBarHeightDp >= 0) {
             with(density) { statusBarHeightDp.dp.roundToPx() }
         } else {
             systemStatusBarHeight
         }
     }
-    
-    // Note
+
     val cropAspectRatio = remember(screenWidthPx, targetHeightPx) {
         screenWidthPx.toFloat() / targetHeightPx.toFloat()
     }
-    
-    // Load
+
     var originalBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    
-    // previewarea
+
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
-    
-    // ( Y, )
+
     var cropOffsetY by remember { mutableFloatStateOf(0f) }
-    
-    // ( previewarea)
+
     val scaleFactor = remember(originalBitmap, previewSize) {
         originalBitmap?.let { bitmap ->
             if (previewSize.width > 0 && bitmap.width > 0) {
@@ -106,13 +87,11 @@ fun StatusBarImageCropper(
             } else 1f
         } ?: 1f
     }
-    
-    // Zoom
+
     val scaledImageHeight = remember(originalBitmap, scaleFactor) {
         originalBitmap?.let { (it.height * scaleFactor).toInt() } ?: 0
     }
-    
-    // ( previewin)
+
     val cropBoxHeightPx = remember(previewSize, cropAspectRatio) {
         if (previewSize.width > 0) {
             (previewSize.width / cropAspectRatio).toInt()
@@ -120,29 +99,26 @@ fun StatusBarImageCropper(
             with(density) { targetHeightPx.toDp().roundToPx() }
         }
     }
-    
-    // Max
+
     val maxOffsetY = remember(scaledImageHeight, cropBoxHeightPx) {
         (scaledImageHeight - cropBoxHeightPx).coerceAtLeast(0).toFloat()
     }
-    
-    // Load
+
     LaunchedEffect(imageUri) {
         isLoading = true
         errorMessage = null
         withContext(Dispatchers.IO) {
             try {
                 context.contentResolver.openInputStream(imageUri)?.use { inputStream ->
-                    // Note
+
                     val options = BitmapFactory.Options().apply {
                         inJustDecodeBounds = true
                     }
                     BitmapFactory.decodeStream(inputStream, null, options)
-                    
-                    // open and
+
                     context.contentResolver.openInputStream(imageUri)?.use { stream ->
                         val decodeOptions = BitmapFactory.Options().apply {
-                            // if,
+
                             val maxDimension = 2048
                             if (options.outWidth > maxDimension || options.outHeight > maxDimension) {
                                 inSampleSize = calculateInSampleSize(options, maxDimension, maxDimension)
@@ -152,60 +128,39 @@ fun StatusBarImageCropper(
                         if (bitmap != null) {
                             originalBitmap = bitmap
                         } else {
-                            errorMessage = AppStringsProvider.current().cannotParseImage
+                            errorMessage = Strings.cannotParseImage
                         }
                     }
                 } ?: run {
-                    errorMessage = AppStringsProvider.current().cannotOpenImage
+                    errorMessage = Strings.cannotOpenImage
                 }
             } catch (e: Exception) {
-                errorMessage = AppStringsProvider.current().loadImageFailed.format(e.message)
+                errorMessage = Strings.loadImageFailed.format(e.message)
             }
         }
         isLoading = false
     }
-    
-    // Initialize
+
     LaunchedEffect(originalBitmap, previewSize, cropBoxHeightPx) {
         if (originalBitmap != null && previewSize.width > 0) {
             val scaledHeight = originalBitmap!!.height * (previewSize.width.toFloat() / originalBitmap!!.width.coerceAtLeast(1))
             cropOffsetY = ((scaledHeight - cropBoxHeightPx) / 2).coerceAtLeast(0f)
         }
     }
-    
-    // handlestate
+
     var isCropping by remember { mutableStateOf(false) }
-    
-    AlertDialog(
+
+    WtaAlertDialog(
         onDismissRequest = { if (!isCropping) onDismiss() },
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.CropFree,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Text(AppStringsProvider.current().cropStatusBarBg)
-            }
-        },
-        text = {
+        icon = Icons.Default.CropFree,
+        iconTint = MaterialTheme.colorScheme.primary,
+        title = Strings.cropStatusBarBg,
+        content = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // hint
+
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer
@@ -222,14 +177,13 @@ fun StatusBarImageCropper(
                             tint = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            text = AppStringsProvider.current().dragToSelectArea,
+                            text = Strings.dragToSelectArea,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
                 }
-                
-                // Imagepreview area
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -245,9 +199,9 @@ fun StatusBarImageCropper(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                CircularProgressIndicator()
+                                WtaLoadingIndicator()
                                 Text(
-                                    text = AppStringsProvider.current().loadingImage,
+                                    text = Strings.loadingImage,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -281,15 +235,14 @@ fun StatusBarImageCropper(
                                         }
                                     }
                             ) {
-                                // Note
+
                                 Image(
                                     bitmap = originalBitmap!!.asImageBitmap(),
-                                    contentDescription = AppStringsProvider.current().originalImage,
+                                    contentDescription = Strings.originalImage,
                                     modifier = Modifier.fillMaxWidth(),
                                     contentScale = ContentScale.FillWidth
                                 )
-                                
-                                // Note
+
                                 if (cropOffsetY > 0) {
                                     Box(
                                         modifier = Modifier
@@ -298,8 +251,7 @@ fun StatusBarImageCropper(
                                             .background(Color.Black.copy(alpha = 0.6f))
                                     )
                                 }
-                                
-                                // Note
+
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -311,8 +263,7 @@ fun StatusBarImageCropper(
                                             shape = RoundedCornerShape(0.dp)
                                         )
                                 )
-                                
-                                // Note
+
                                 val bottomMaskTop = cropOffsetY + cropBoxHeightPx
                                 val bottomMaskHeight = (scaledImageHeight - bottomMaskTop).coerceAtLeast(0f)
                                 if (bottomMaskHeight > 0) {
@@ -328,8 +279,7 @@ fun StatusBarImageCropper(
                         }
                     }
                 }
-                
-                // Note
+
                 if (originalBitmap != null) {
                     Card(
                         colors = CardDefaults.cardColors(
@@ -344,7 +294,7 @@ fun StatusBarImageCropper(
                         ) {
                             Column {
                                 Text(
-                                    text = AppStringsProvider.current().cropSize,
+                                    text = Strings.cropSize,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -355,7 +305,7 @@ fun StatusBarImageCropper(
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = AppStringsProvider.current().originalSize,
+                                    text = Strings.originalSize,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -367,10 +317,9 @@ fun StatusBarImageCropper(
                         }
                     }
                 }
-                
-                // Note
+
                 if (isCropping) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize)
                 }
             }
         },
@@ -397,7 +346,7 @@ fun StatusBarImageCropper(
                 },
                 enabled = originalBitmap != null && !isCropping
             ) {
-                Text(AppStringsProvider.current().confirmCrop)
+                Text(Strings.confirmCrop)
             }
         },
         dismissButton = {
@@ -405,36 +354,28 @@ fun StatusBarImageCropper(
                 onClick = onDismiss,
                 enabled = !isCropping
             ) {
-                Text(AppStringsProvider.current().btnCancel)
+                Text(Strings.btnCancel)
             }
         }
     )
 }
 
-/**
- * Note
- */
 private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
     val (height: Int, width: Int) = options.run { outHeight to outWidth }
     var inSampleSize = 1
-    
+
     if (height > reqHeight || width > reqWidth) {
         val halfHeight: Int = height / 2
         val halfWidth: Int = width / 2
-        
+
         while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
             inSampleSize *= 2
         }
     }
-    
+
     return inSampleSize
 }
 
-/**
- * execute andsave
- * 
- * @return path, failedback null
- */
 private suspend fun cropAndSave(
     context: android.content.Context,
     bitmap: Bitmap,
@@ -444,12 +385,11 @@ private suspend fun cropAndSave(
     targetHeightPx: Int
 ): String? = withContext(Dispatchers.IO) {
     try {
-        // area
+
         val originalY = (cropOffsetY / scaleFactor).toInt().coerceIn(0, bitmap.height - 1)
         val originalCropHeight = (targetHeightPx / scaleFactor).toInt()
             .coerceIn(1, bitmap.height - originalY)
-        
-        // Note
+
         val croppedBitmap = Bitmap.createBitmap(
             bitmap,
             0,
@@ -457,40 +397,34 @@ private suspend fun cropAndSave(
             bitmap.width,
             originalCropHeight.coerceAtMost(bitmap.height - originalY)
         )
-        
-        // Zoom
+
         val scaledBitmap = Bitmap.createScaledBitmap(
             croppedBitmap,
             targetWidthPx,
             targetHeightPx,
             true
         )
-        
-        // Save app directory
+
         val statusBarDir = File(context.filesDir, "statusbar_backgrounds")
         if (!statusBarDir.exists()) {
             statusBarDir.mkdirs()
         }
-        
+
         val outputFile = File(statusBarDir, "statusbar_bg_${System.currentTimeMillis()}.png")
         FileOutputStream(outputFile).use { out ->
             scaledBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
-        
-        // bitmap
+
         if (croppedBitmap != bitmap) {
             croppedBitmap.recycle()
         }
         if (scaledBitmap != croppedBitmap) {
             scaledBitmap.recycle()
         }
-        
+
         outputFile.absolutePath
     } catch (e: Exception) {
         AppLogger.e("StatusBarImageCropper", "Operation failed", e)
         null
     }
 }
-
-
-

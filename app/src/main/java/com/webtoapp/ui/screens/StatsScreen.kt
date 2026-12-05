@@ -1,43 +1,95 @@
 package com.webtoapp.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.painterResource
-import com.webtoapp.R
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
-import com.webtoapp.core.i18n.AppStringsProvider
-import com.webtoapp.ui.theme.AppColors
-import com.webtoapp.core.stats.*
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.core.stats.AppHealthRecord
+import com.webtoapp.core.stats.AppUsageStats
+import com.webtoapp.core.stats.HealthStatus
+import com.webtoapp.core.stats.OverallStats
+import com.webtoapp.core.stats.StatsFormat
 import com.webtoapp.data.model.AppType
 import com.webtoapp.data.model.WebApp
-import com.webtoapp.ui.components.ThemedBackgroundBox
-import com.webtoapp.ui.components.EnhancedElevatedCard
+import com.webtoapp.ui.components.WtaAppIcon
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaBadge
+import com.webtoapp.ui.design.WtaCard
+import com.webtoapp.ui.design.WtaCardTone
+import com.webtoapp.ui.design.WtaChip
+import com.webtoapp.ui.design.WtaColors
+import com.webtoapp.ui.design.WtaFullEmptyState
+import com.webtoapp.ui.design.WtaIconPlate
+import com.webtoapp.ui.design.WtaScreen
+import com.webtoapp.ui.design.WtaTab
+import com.webtoapp.ui.design.WtaTabRow
+import com.webtoapp.ui.design.WtaTextField
+import com.webtoapp.ui.design.wtaTabEnterTransition
+import com.webtoapp.ui.design.wtaTabExitTransition
+import kotlinx.coroutines.launch
 
-/**
- * Note
- */
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class StatsSortMode {
+    LAUNCHES,
+    TIME,
+    RECENT
+}
+
 @Composable
 fun StatsScreen(
     apps: List<WebApp>,
@@ -45,179 +97,290 @@ fun StatsScreen(
     healthRecords: List<AppHealthRecord>,
     overallStats: OverallStats,
     onBack: () -> Unit,
-    onCheckAllHealth: () -> Unit = {}
+    onCheckHealth: (WebApp) -> Unit = {},
+    onCheckAllHealth: () -> Unit = {},
+    onClearAllStats: (suspend () -> Unit)? = null,
+    onRefreshOverall: (suspend () -> Unit)? = null
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf(AppStringsProvider.current().statsTitle, AppStringsProvider.current().healthTitle)
-    
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text(AppStringsProvider.current().statsTitle) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                    }
-                },
-                actions = {
-                    if (selectedTab == 1) {
-                        IconButton(onClick = onCheckAllHealth) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = AppStringsProvider.current().healthCheckNow)
-                        }
-                    }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var sortMode by rememberSaveable { mutableStateOf(StatsSortMode.LAUNCHES.name) }
+    var showClearConfirm by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val activeSort = remember(sortMode) {
+        runCatching { StatsSortMode.valueOf(sortMode) }.getOrDefault(StatsSortMode.LAUNCHES)
+    }
+
+    LaunchedEffect(allStats) {
+        onRefreshOverall?.invoke()
+    }
+
+    val tabs = listOf(
+        WtaTab(label = Strings.statsTitle),
+        WtaTab(
+            label = Strings.healthTitle,
+            count = apps.count { it.appType == AppType.WEB && it.url.startsWith("http") }
+        )
+    )
+
+    WtaScreen(
+        title = Strings.statsTitle,
+        subtitle = Strings.statsSubtitle,
+        onBack = onBack,
+        snackbarHostState = snackbarHostState,
+        actions = {
+            if (selectedTab == 0 && onClearAllStats != null && allStats.isNotEmpty()) {
+                IconButton(onClick = { showClearConfirm = true }) {
+                    Icon(Icons.Outlined.DeleteSweep, contentDescription = Strings.statsClearAll)
                 }
-            )
+            }
+            if (selectedTab == 1) {
+                IconButton(onClick = onCheckAllHealth) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = Strings.healthCheckNow)
+                }
+            }
         }
-    ) { padding ->
-        ThemedBackgroundBox(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Tab switch
-                PrimaryTabRow(selectedTabIndex = selectedTab) {
-                    tabs.forEachIndexed { index, title ->
-                        Tab(
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            text = { Text(title) },
-                            icon = {
-                                Icon(
-                                    if (index == 0) Icons.Outlined.BarChart else Icons.Outlined.MonitorHeart,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        )
-                    }
-                }
-                
-                when (selectedTab) {
-                    0 -> UsageStatsTab(apps, allStats, overallStats)
-                    1 -> HealthMonitorTab(apps, healthRecords)
+    ) { _ ->
+        Column(modifier = Modifier.fillMaxSize()) {
+            WtaTabRow(
+                tabs = tabs,
+                selectedIndex = selectedTab,
+                onTabSelected = { selectedTab = it },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    val direction = if (targetState > initialState) 1 else -1
+                    wtaTabEnterTransition(direction) togetherWith wtaTabExitTransition(direction)
+                },
+                label = "statsTabContent"
+            ) { tab ->
+                when (tab) {
+                    0 -> UsageStatsTab(
+                        apps = apps,
+                        allStats = allStats,
+                        overallStats = overallStats,
+                        query = query,
+                        onQueryChange = { query = it },
+                        sortMode = activeSort,
+                        onSortChange = { sortMode = it.name }
+                    )
+                    1 -> HealthMonitorTab(
+                        apps = apps,
+                        healthRecords = healthRecords,
+                        query = query,
+                        onQueryChange = { query = it },
+                        onCheckHealth = onCheckHealth
+                    )
                 }
             }
         }
     }
+
+    if (showClearConfirm) {
+        WtaAlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            icon = Icons.Outlined.DeleteSweep,
+            iconTint = MaterialTheme.colorScheme.error,
+            title = Strings.statsClearAll,
+            text = Strings.statsClearConfirm,
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearConfirm = false
+                        scope.launch {
+                            onClearAllStats?.invoke()
+                            onRefreshOverall?.invoke()
+                            snackbarHostState.showSnackbar(Strings.statsCleared)
+                        }
+                    }
+                ) {
+                    Text(Strings.confirm)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) {
+                    Text(Strings.btnCancel)
+                }
+            }
+        )
+    }
 }
 
-/**
- * Tab
- */
 @Composable
 private fun UsageStatsTab(
     apps: List<WebApp>,
     allStats: List<AppUsageStats>,
-    overallStats: OverallStats
+    overallStats: OverallStats,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    sortMode: StatsSortMode,
+    onSortChange: (StatsSortMode) -> Unit
 ) {
-    val sortedByLaunches = remember(allStats) {
-        allStats.filter { it.launchCount > 0 }.sortedByDescending { it.launchCount }
+    val appMap = remember(apps) { apps.associateBy { it.id } }
+    val ranked = remember(allStats, apps, query, sortMode) {
+        val q = query.trim()
+        val base = allStats
+            .asSequence()
+            .filter { it.launchCount > 0 || it.totalUsageMs > 0 }
+            .mapNotNull { stats ->
+                val app = appMap[stats.appId] ?: return@mapNotNull null
+                if (q.isNotEmpty() &&
+                    !app.name.contains(q, ignoreCase = true) &&
+                    !app.url.contains(q, ignoreCase = true)
+                ) {
+                    return@mapNotNull null
+                }
+                app to stats
+            }
+            .toList()
+        when (sortMode) {
+            StatsSortMode.LAUNCHES -> base.sortedByDescending { it.second.launchCount }
+            StatsSortMode.TIME -> base.sortedByDescending { it.second.totalUsageMs }
+            StatsSortMode.RECENT -> base.sortedByDescending { it.second.lastUsedAt }
+        }
     }
-    val sortedByTime = remember(allStats) {
-        allStats.filter { it.totalUsageMs > 0 }.sortedByDescending { it.totalUsageMs }
-    }
-    
+    val maxTime = ranked.maxOfOrNull { it.second.totalUsageMs } ?: 0L
+    val maxLaunches = ranked.maxOfOrNull { it.second.launchCount } ?: 0
+
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // card
+        item { OverallStatsCard(overallStats) }
+
         item {
-            OverallStatsCard(overallStats)
-        }
-        
-        // Note
-        item {
-            Text(
-                AppStringsProvider.current().statsMostUsed,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 8.dp)
+            WtaTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = Strings.statsSearchHint,
+                leadingIcon = Icons.Outlined.Search,
+                singleLine = true,
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(Icons.Outlined.Clear, contentDescription = Strings.clear)
+                        }
+                    }
+                } else null
             )
         }
-        
-        if (sortedByLaunches.isEmpty()) {
+
+        if (ranked.isNotEmpty()) {
             item {
-                EmptyStatsCard()
-            }
-        } else {
-            items(sortedByLaunches.take(10), key = { "launches_${it.appId}" }) { stats ->
-                val app = apps.find { it.id == stats.appId }
-                if (app != null) {
-                    UsageStatsCard(
-                        app = app,
-                        stats = stats,
-                        rank = sortedByLaunches.indexOf(stats) + 1
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    WtaChip(
+                        selected = sortMode == StatsSortMode.LAUNCHES,
+                        onClick = { onSortChange(StatsSortMode.LAUNCHES) },
+                        label = Strings.statsSortLaunches,
+                        showSelectedCheck = false
+                    )
+                    WtaChip(
+                        selected = sortMode == StatsSortMode.TIME,
+                        onClick = { onSortChange(StatsSortMode.TIME) },
+                        label = Strings.statsSortTime,
+                        showSelectedCheck = false
+                    )
+                    WtaChip(
+                        selected = sortMode == StatsSortMode.RECENT,
+                        onClick = { onSortChange(StatsSortMode.RECENT) },
+                        label = Strings.statsSortRecent,
+                        showSelectedCheck = false
                     )
                 }
             }
-        }
-        
-        // Note
-        item {
-            Text(
-                AppStringsProvider.current().statsMostTime,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-        
-        if (sortedByTime.isEmpty()) {
+
             item {
-                EmptyStatsCard()
+                SectionLabel(Strings.statsRankings)
+            }
+        }
+
+        if (ranked.isEmpty()) {
+            item {
+                WtaFullEmptyState(
+                    title = if (query.isNotBlank()) Strings.statsNoMatch else Strings.statsNoData,
+                    icon = Icons.Rounded.BarChart,
+                    fillMaxSize = false
+                )
             }
         } else {
-            items(sortedByTime.take(10), key = { "time_${it.appId}" }) { stats ->
-                val app = apps.find { it.id == stats.appId }
-                if (app != null) {
-                    UsageTimeCard(
-                        app = app,
-                        stats = stats,
-                        maxMs = sortedByTime.first().totalUsageMs
-                    )
-                }
+            itemsIndexed(ranked, key = { _, pair -> pair.second.appId }) { index, (app, stats) ->
+                UsageRankCard(
+                    app = app,
+                    stats = stats,
+                    rank = index + 1,
+                    sortMode = sortMode,
+                    maxLaunches = maxLaunches,
+                    maxTime = maxTime,
+                    modifier = Modifier.animateItem()
+                )
             }
         }
-        
+
         item { Spacer(Modifier.height(32.dp)) }
     }
 }
 
-/**
- * card
- */
 @Composable
 private fun OverallStatsCard(stats: OverallStats) {
-    EnhancedElevatedCard(
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
+    WtaCard(tone = WtaCardTone.Highlighted) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            StatItem(
-                icon = Icons.Outlined.TouchApp,
-                value = stats.totalLaunchCount.toString(),
-                label = AppStringsProvider.current().statsTotalLaunches,
-                color = MaterialTheme.colorScheme.primary
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                StatItem(
+                    icon = Icons.Rounded.TouchApp,
+                    value = stats.totalLaunchCount.toString(),
+                    label = Strings.statsTotalLaunches,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                StatItem(
+                    icon = Icons.Rounded.Timer,
+                    value = stats.formattedTotalUsage,
+                    label = Strings.statsTotalUsage,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+                StatItem(
+                    icon = Icons.Rounded.Apps,
+                    value = stats.activeAppCount.toString(),
+                    label = Strings.statsActiveApps,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
             )
-            StatItem(
-                icon = Icons.Outlined.Timer,
-                value = stats.formattedTotalUsage,
-                label = AppStringsProvider.current().statsTotalUsage,
-                color = MaterialTheme.colorScheme.tertiary
-            )
-            StatItem(
-                icon = Icons.Outlined.Apps,
-                value = stats.activeAppCount.toString(),
-                label = AppStringsProvider.current().statsActiveApps,
-                color = MaterialTheme.colorScheme.secondary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    Strings.statsAvgSession,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    stats.formattedAvgSession,
+                    style = MaterialTheme.typography.titleSmallEmphasized
+                )
+            }
         }
     }
 }
@@ -230,23 +393,23 @@ private fun StatItem(
     color: Color
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(
-            shape = CircleShape,
-            color = color.copy(alpha = 0.12f),
-            modifier = Modifier.size(48.dp)
+        WtaIconPlate(
+            containerColor = color.copy(alpha = 0.16f),
+            modifier = Modifier.size(52.dp)
         ) {
             Icon(
-                icon, null,
-                modifier = Modifier.padding(12.dp),
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
                 tint = color
             )
         }
         Spacer(Modifier.height(8.dp))
         Text(
             value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = color
+            style = MaterialTheme.typography.titleMediumEmphasized,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             label,
@@ -256,185 +419,206 @@ private fun StatItem(
     }
 }
 
-/**
- * card( )
- */
 @Composable
-private fun UsageStatsCard(
+private fun UsageRankCard(
     app: WebApp,
     stats: AppUsageStats,
-    rank: Int
+    rank: Int,
+    sortMode: StatsSortMode,
+    maxLaunches: Int,
+    maxTime: Long,
+    modifier: Modifier = Modifier
 ) {
-    EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Note
-            Surface(
-                shape = CircleShape,
-                color = when (rank) {
-                    1 -> Color(0xFFFFD700)
-                    2 -> Color(0xFFC0C0C0)
-                    3 -> Color(0xFFCD7F32)
-                    else -> MaterialTheme.colorScheme.surfaceVariant
-                },
-                modifier = Modifier.size(32.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        "#$rank",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (rank <= 3) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            
-            Spacer(Modifier.width(12.dp))
-            
-            // App icon
-            AppIconSmall(app)
-            
-            Spacer(Modifier.width(12.dp))
-            
-            // Note
-            Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-                Text(
-                    app.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    stats.formattedLastUsed,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            
-            // Note
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    "${stats.launchCount}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    AppStringsProvider.current().statsLaunches,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+    val progress = when (sortMode) {
+        StatsSortMode.LAUNCHES -> if (maxLaunches > 0) stats.launchCount.toFloat() / maxLaunches else 0f
+        StatsSortMode.TIME -> if (maxTime > 0) stats.totalUsageMs.toFloat() / maxTime else 0f
+        StatsSortMode.RECENT -> 1f
+    }.coerceIn(0f, 1f)
+    val accent = when (sortMode) {
+        StatsSortMode.LAUNCHES -> MaterialTheme.colorScheme.primary
+        StatsSortMode.TIME -> MaterialTheme.colorScheme.tertiary
+        StatsSortMode.RECENT -> MaterialTheme.colorScheme.secondary
     }
-}
 
-/**
- * card( )
- */
-@Composable
-private fun UsageTimeCard(
-    app: WebApp,
-    stats: AppUsageStats,
-    maxMs: Long
-) {
-    val fraction = if (maxMs > 0) (stats.totalUsageMs.toFloat() / maxMs).coerceIn(0f, 1f) else 0f
-    
-    EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    WtaCard(tone = WtaCardTone.Surface, modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIconSmall(app)
+                if (rank <= 3) {
+                    val rankColor = when (rank) {
+                        1 -> MaterialTheme.colorScheme.primary
+                        2 -> MaterialTheme.colorScheme.secondary
+                        else -> MaterialTheme.colorScheme.tertiary
+                    }
+                    WtaIconPlate(
+                        containerColor = rankColor.copy(alpha = 0.18f),
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Text(
+                            "$rank",
+                            style = MaterialTheme.typography.labelMediumEmphasized,
+                            color = rankColor
+                        )
+                    }
+                } else {
+                    Text(
+                        "$rank",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(28.dp)
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                WtaAppIcon(app)
                 Spacer(Modifier.width(12.dp))
-                Text(
-                    app.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(weight = 1f, fill = true),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    stats.formattedTotalUsage,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.tertiary
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        app.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        stats.formattedLastUsed,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        when (sortMode) {
+                            StatsSortMode.LAUNCHES -> stats.launchCount.toString()
+                            StatsSortMode.TIME -> stats.formattedTotalUsage
+                            StatsSortMode.RECENT -> stats.formattedTotalUsage
+                        },
+                        style = MaterialTheme.typography.titleMediumEmphasized,
+                        color = accent
+                    )
+                    Text(
+                        when (sortMode) {
+                            StatsSortMode.LAUNCHES -> Strings.statsLaunches
+                            StatsSortMode.TIME -> Strings.statsTotalUsage
+                            StatsSortMode.RECENT -> "${stats.launchCount} ${Strings.statsLaunches}"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (sortMode != StatsSortMode.RECENT) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                    color = accent,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = MaterialTheme.colorScheme.tertiary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
         }
     }
 }
 
-/**
- * Tab
- */
 @Composable
 private fun HealthMonitorTab(
     apps: List<WebApp>,
-    healthRecords: List<AppHealthRecord>
+    healthRecords: List<AppHealthRecord>,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onCheckHealth: (WebApp) -> Unit
 ) {
     val recordMap = remember(healthRecords) { healthRecords.associateBy { it.appId } }
-    val webApps = remember(apps) { apps.filter { it.appType == AppType.WEB && it.url.startsWith("http") } }
-    
+    val webApps = remember(apps, query) {
+        val q = query.trim()
+        apps.filter {
+            it.appType == AppType.WEB &&
+                it.url.startsWith("http") &&
+                (q.isEmpty() ||
+                    it.name.contains(q, ignoreCase = true) ||
+                    it.url.contains(q, ignoreCase = true))
+        }.sortedWith(
+            compareBy<WebApp> { app ->
+                when (recordMap[app.id]?.status) {
+                    HealthStatus.OFFLINE -> 0
+                    HealthStatus.SLOW -> 1
+                    HealthStatus.UNKNOWN, null -> 2
+                    HealthStatus.ONLINE -> 3
+                }
+            }.thenBy { it.name.lowercase() }
+        )
+    }
+
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Note
         item {
-            HealthOverviewCard(webApps, recordMap)
+            HealthOverviewCard(
+                apps = apps.filter { it.appType == AppType.WEB && it.url.startsWith("http") },
+                recordMap = recordMap
+            )
         }
-        
-        // WEB app state
-        items(webApps) { app ->
-            val record = recordMap[app.id]
-            HealthStatusCard(app, record)
+
+        item {
+            Text(
+                Strings.statsHealthCheckHint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        
+
+        item {
+            WtaTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = Strings.statsSearchHint,
+                leadingIcon = Icons.Outlined.Search,
+                singleLine = true,
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(Icons.Outlined.Clear, contentDescription = Strings.clear)
+                        }
+                    }
+                } else null
+            )
+        }
+
         if (webApps.isEmpty()) {
             item {
-                EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            AppStringsProvider.current().statsNoData,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                WtaFullEmptyState(
+                    title = if (query.isNotBlank()) Strings.statsNoMatch else Strings.statsNoData,
+                    message = Strings.statsHealthCheckHint,
+                    icon = Icons.Rounded.MonitorHeart,
+                    fillMaxSize = false
+                )
+            }
+        } else {
+            itemsIndexed(webApps, key = { _, app -> app.id }) { _, app ->
+                HealthStatusCard(
+                    app = app,
+                    record = recordMap[app.id],
+                    onCheckHealth = onCheckHealth,
+                    modifier = Modifier.animateItem()
+                )
             }
         }
-        
+
         item { Spacer(Modifier.height(32.dp)) }
     }
 }
 
-/**
- * card
- */
 @Composable
 private fun HealthOverviewCard(
     apps: List<WebApp>,
@@ -444,18 +628,19 @@ private fun HealthOverviewCard(
     val slow = apps.count { recordMap[it.id]?.status == HealthStatus.SLOW }
     val offline = apps.count { recordMap[it.id]?.status == HealthStatus.OFFLINE }
     val unknown = apps.size - online - slow - offline
-    
-    EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
+    val semantic = WtaColors.semantic
+
+    WtaCard(tone = WtaCardTone.Highlighted) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            HealthStatItem(online, AppStringsProvider.current().healthOnline, AppColors.Success)
-            HealthStatItem(slow, AppStringsProvider.current().healthSlow, Color(0xFFFFC107))
-            HealthStatItem(offline, AppStringsProvider.current().healthOffline, Color(0xFFF44336))
-            HealthStatItem(unknown, AppStringsProvider.current().healthUnknown, Color(0xFF9E9E9E))
+            HealthStatItem(online, Strings.healthOnline, semantic.success)
+            HealthStatItem(slow, Strings.healthSlow, semantic.warning)
+            HealthStatItem(offline, Strings.healthOffline, semantic.error)
+            HealthStatItem(unknown, Strings.healthUnknown, semantic.neutral)
         }
     }
 }
@@ -465,15 +650,14 @@ private fun HealthStatItem(count: Int, label: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
-                .size(12.dp)
+                .size(14.dp)
                 .clip(CircleShape)
                 .background(color)
         )
         Spacer(Modifier.height(4.dp))
         Text(
             "$count",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLargeEmphasized,
             color = color
         )
         Text(
@@ -484,49 +668,38 @@ private fun HealthStatItem(count: Int, label: String, color: Color) {
     }
 }
 
-/**
- * app statecard
- */
 @Composable
 private fun HealthStatusCard(
     app: WebApp,
-    record: AppHealthRecord?
+    record: AppHealthRecord?,
+    onCheckHealth: (WebApp) -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val semantic = WtaColors.semantic
     val statusColor = when (record?.status) {
-        HealthStatus.ONLINE -> AppColors.Success
-        HealthStatus.SLOW -> Color(0xFFFFC107)
-        HealthStatus.OFFLINE -> Color(0xFFF44336)
-        else -> Color(0xFF9E9E9E)
+        HealthStatus.ONLINE -> semantic.success
+        HealthStatus.SLOW -> semantic.warning
+        HealthStatus.OFFLINE -> semantic.error
+        else -> semantic.neutral
     }
     val statusText = when (record?.status) {
-        HealthStatus.ONLINE -> AppStringsProvider.current().healthOnline
-        HealthStatus.SLOW -> AppStringsProvider.current().healthSlow
-        HealthStatus.OFFLINE -> AppStringsProvider.current().healthOffline
-        else -> AppStringsProvider.current().healthUnknown
+        HealthStatus.ONLINE -> Strings.healthOnline
+        HealthStatus.SLOW -> Strings.healthSlow
+        HealthStatus.OFFLINE -> Strings.healthOffline
+        else -> Strings.healthUnknown
     }
-    
-    EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
+
+    WtaCard(tone = WtaCardTone.Surface, modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clickable { onCheckHealth(app) }
                 .padding(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // state
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(statusColor)
-                )
-                
-                Spacer(Modifier.width(10.dp))
-                
-                AppIconSmall(app)
-                
+                WtaAppIcon(app)
                 Spacer(Modifier.width(12.dp))
-                
-                Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         app.name,
                         style = MaterialTheme.typography.bodyMedium,
@@ -542,24 +715,15 @@ private fun HealthStatusCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                
-                // statelabel
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = statusColor.copy(alpha = 0.12f)
-                ) {
-                    Text(
-                        statusText,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = statusColor,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+                WtaBadge(
+                    text = statusText,
+                    containerColor = statusColor.copy(alpha = 0.12f),
+                    contentColor = statusColor,
+                    compact = true
+                )
             }
-            
-            // Note
-            if (record != null && record.status != HealthStatus.UNKNOWN) {
+
+            if (record != null) {
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -567,7 +731,13 @@ private fun HealthStatusCard(
                 ) {
                     if (record.responseTimeMs > 0) {
                         Text(
-                            "${AppStringsProvider.current().healthResponseTime}: ${record.responseTimeMs}ms",
+                            "${Strings.healthResponseTime}: ${record.responseTimeMs}ms",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            "${Strings.healthLastChecked}: ${StatsFormat.formatRelative(record.checkedAt)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -580,7 +750,7 @@ private fun HealthStatusCard(
                         )
                     }
                 }
-                if (record.errorMessage != null) {
+                if (!record.errorMessage.isNullOrBlank()) {
                     Text(
                         record.errorMessage,
                         style = MaterialTheme.typography.bodySmall,
@@ -588,89 +758,24 @@ private fun HealthStatusCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                } else if (record.responseTimeMs > 0) {
+                    Text(
+                        "${Strings.healthLastChecked}: ${StatsFormat.formatRelative(record.checkedAt)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
     }
 }
 
-/**
- * state
- */
 @Composable
-private fun EmptyStatsCard() {
-    EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(32.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    Icons.Outlined.BarChart,
-                    null,
-                    modifier = Modifier.size(40.dp),
-                    tint = MaterialTheme.colorScheme.outline
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    AppStringsProvider.current().statsNoData,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmallEmphasized,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+    )
 }
-
-/**
- * App icon
- */
-@Composable
-private fun AppIconSmall(app: WebApp) {
-    Surface(
-        modifier = Modifier.size(36.dp),
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.primaryContainer
-    ) {
-        if (app.iconPath != null) {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(app.iconPath)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = app.name,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(8.dp)),
-                contentScale = ContentScale.Crop
-            )
-        } else {
-            val defaultIconRes = when (app.appType) {
-                AppType.WEB -> R.drawable.ic_type_web
-                AppType.IMAGE -> R.drawable.ic_type_media
-                AppType.VIDEO -> R.drawable.ic_type_media
-                AppType.HTML -> R.drawable.ic_type_html
-                AppType.GALLERY -> R.drawable.ic_type_gallery
-                AppType.FRONTEND -> R.drawable.ic_type_frontend
-                AppType.WORDPRESS -> R.drawable.ic_type_wordpress
-                AppType.NODEJS_APP -> R.drawable.ic_type_nodejs
-                AppType.PHP_APP -> R.drawable.ic_type_php
-                AppType.PYTHON_APP -> R.drawable.ic_type_python
-                AppType.GO_APP -> R.drawable.ic_type_go
-                AppType.MULTI_WEB -> R.drawable.ic_type_web
-            }
-            Icon(
-                coil.compose.rememberAsyncImagePainter(defaultIconRes), null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(8.dp),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        }
-    }
-}
-
-
-

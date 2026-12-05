@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.widget.Toast
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.core.logging.AppLogger
 import java.io.File
 import java.net.URLEncoder
@@ -14,31 +15,37 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Shared extension helpers.
- */
-
-// Context extensions
-
 fun Context.toast(message: String, duration: Int = Toast.LENGTH_SHORT) {
     Toast.makeText(this, message, duration).show()
 }
 
 fun Context.isNetworkAvailable(): Boolean {
-    val connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    val network = connectivityManager.activeNetwork ?: return false
-    val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
-    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    return try {
+        val connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    } catch (e: SecurityException) {
+        // File-scheme HTML exports omit ACCESS_NETWORK_STATE (#1254 / #1294).
+        false
+    } catch (e: Exception) {
+        AppLogger.w("Network", "isNetworkAvailable failed: ${e.message}")
+        false
+    }
 }
 
-/**
- * Check whether the current network is Wi-Fi.
- */
 fun Context.isWifiConnected(): Boolean {
-    val connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    val network = connectivityManager.activeNetwork ?: return false
-    val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
-    return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    return try {
+        val connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    } catch (e: SecurityException) {
+        false
+    } catch (e: Exception) {
+        AppLogger.w("Network", "isWifiConnected failed: ${e.message}")
+        false
+    }
 }
 
 fun Context.openUrl(url: String) {
@@ -46,20 +53,20 @@ fun Context.openUrl(url: String) {
         val safeUrl = normalizeExternalIntentUrl(url)
         if (safeUrl.isEmpty()) {
             AppLogger.w("Extensions", "Blocked openUrl with invalid or dangerous URL: $url")
-            toast("NoneLink")
+            toast(Strings.cannotOpenLink)
             return
         }
         val scheme = getUrlScheme(safeUrl)
         val allowedSchemes = setOf("http", "https", "tel", "mailto", "sms", "smsto", "mms", "mmsto", "geo", "market")
         if (!isAllowedUrlScheme(safeUrl, allowedSchemes)) {
             AppLogger.w("Extensions", "Blocked openUrl with disallowed scheme: $scheme")
-            toast("NoneLink")
+            toast(Strings.cannotOpenLink)
             return
         }
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl))
         startActivity(intent)
     } catch (e: Exception) {
-        toast("NoneLink")
+        toast(Strings.cannotOpenLink)
     }
 }
 
@@ -71,16 +78,10 @@ fun Context.shareText(text: String, title: String = "Share") {
     startActivity(Intent.createChooser(intent, title))
 }
 
-/**
- * Return the total cache directory size.
- */
 fun Context.getCacheDirSize(): Long {
     return cacheDir.calculateDirSize() + (externalCacheDir?.calculateDirSize() ?: 0L)
 }
 
-/**
- * Clear app cache directories.
- */
 fun Context.clearCache(): Boolean {
     return try {
         cacheDir.deleteRecursively()
@@ -90,8 +91,6 @@ fun Context.clearCache(): Boolean {
         false
     }
 }
-
-// String extensions
 
 fun String.isValidUrl(): Boolean {
     return try {
@@ -103,7 +102,7 @@ fun String.isValidUrl(): Boolean {
 }
 
 fun String.normalizeUrl(): String {
-    // Keep the user input unchanged.
+
     return this.trim()
 }
 
@@ -127,31 +126,19 @@ fun String.extractDomain(): String? {
     }
 }
 
-/**
- * Truncate a string and append an ellipsis when needed.
- */
 fun String.truncate(maxLength: Int, ellipsis: String = "..."): String {
     return if (length <= maxLength) this
     else take(maxLength - ellipsis.length) + ellipsis
 }
 
-/**
- * Parse an Int or return the fallback value.
- */
 fun String.toIntOrDefault(default: Int = 0): Int {
     return toIntOrNull() ?: default
 }
 
-/**
- * Parse a Long or return the fallback value.
- */
 fun String.toLongOrDefault(default: Long = 0L): Long {
     return toLongOrNull() ?: default
 }
 
-// Long extensions
-
-// Thread-safe date formatter cache.
 private val dateFormatCache = object : ThreadLocal<MutableMap<String, SimpleDateFormat>>() {
     override fun initialValue() = mutableMapOf<String, SimpleDateFormat>()
 }
@@ -164,9 +151,6 @@ fun Long.toDateString(pattern: String = "yyyy-MM-dd HH:mm"): String {
     return formatter.format(Date(this))
 }
 
-/**
- * Format a byte count as a human-readable file size.
- */
 fun Long.toFileSizeString(): String {
     return when {
         this < 1024 -> "$this B"
@@ -176,15 +160,12 @@ fun Long.toFileSizeString(): String {
     }
 }
 
-/**
- * Format milliseconds as a duration string.
- */
 fun Long.toDurationString(): String {
     val seconds = this / 1000
     val hours = seconds / 3600
     val minutes = (seconds % 3600) / 60
     val secs = seconds % 60
-    
+
     return if (hours > 0) {
         String.format(java.util.Locale.getDefault(), "%d:%02d:%02d", hours, minutes, secs)
     } else {
@@ -192,23 +173,15 @@ fun Long.toDurationString(): String {
     }
 }
 
-// File extensions
-
-/**
- * Compute the total size of a directory tree.
- */
 fun File.calculateDirSize(): Long {
     if (!exists()) return 0L
     if (isFile) return length()
-    
+
     return walkTopDown()
         .filter { it.isFile }
         .sumOf { it.length() }
 }
 
-/**
- * Delete a file or directory without throwing.
- */
 fun File.safeDelete(): Boolean {
     return try {
         if (isDirectory) deleteRecursively() else delete()
@@ -217,31 +190,16 @@ fun File.safeDelete(): Boolean {
     }
 }
 
-/**
- * Return the lowercase file extension.
- */
 fun File.getExtension(): String {
     return name.substringAfterLast('.', "").lowercase()
 }
 
-// Collection extensions
-
 fun <T> List<T>.safeGet(index: Int): T? = getOrNull(index)
 
-/**
- * Return the first item or null.
- */
 fun <T> List<T>.safeFirst(): T? = firstOrNull()
 
-/**
- * Return the last item or null.
- */
 fun <T> List<T>.safeLast(): T? = lastOrNull()
 
-/**
- * Iterate through the list in batches.
- */
 inline fun <T> List<T>.forEachBatch(batchSize: Int, action: (List<T>) -> Unit) {
     chunked(batchSize).forEach(action)
 }
-

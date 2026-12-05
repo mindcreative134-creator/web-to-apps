@@ -27,18 +27,16 @@ import androidx.compose.ui.unit.sp
 import com.webtoapp.core.frontend.FrontendFramework
 import com.webtoapp.core.frontend.SampleProject
 import com.webtoapp.core.frontend.SampleProjectManager
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.ui.theme.LocalAppTheme
 import kotlin.math.cos
 import kotlin.math.sin
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 
-/**
- * Vue. js icon
- */
 @Composable
 fun VueLogo(modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.onSurface
+    val accentMuted = MaterialTheme.colorScheme.onSurfaceVariant
     val infiniteTransition = rememberInfiniteTransition(label = "vue")
     val glowAlpha by infiniteTransition.animateFloat(
         initialValue = 0.3f,
@@ -49,12 +47,12 @@ fun VueLogo(modifier: Modifier = Modifier) {
         ),
         label = "glow"
     )
-    
+
     Canvas(modifier = modifier.size(48.dp)) {
         val width = size.width
         val height = size.height
         val centerX = width / 2
-        
+
         val outerPath = Path().apply {
             moveTo(centerX, height * 0.85f)
             lineTo(width * 0.15f, height * 0.15f)
@@ -64,20 +62,20 @@ fun VueLogo(modifier: Modifier = Modifier) {
             lineTo(width * 0.85f, height * 0.15f)
             close()
         }
-        
+
         drawPath(
             path = outerPath,
-            color = Color(0xFF42B883).copy(alpha = glowAlpha),
+            color = accent.copy(alpha = glowAlpha),
             style = Stroke(width = 8f, cap = StrokeCap.Round)
         )
-        
+
         drawPath(
             path = outerPath,
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF42B883), Color(0xFF35495E))
+                colors = listOf(accent, accentMuted)
             )
         )
-        
+
         val innerPath = Path().apply {
             moveTo(centerX, height * 0.70f)
             lineTo(width * 0.30f, height * 0.15f)
@@ -87,16 +85,14 @@ fun VueLogo(modifier: Modifier = Modifier) {
             lineTo(width * 0.70f, height * 0.15f)
             close()
         }
-        
-        drawPath(path = innerPath, color = Color(0xFF35495E))
+
+        drawPath(path = innerPath, color = accentMuted)
     }
 }
 
-/**
- * React icon
- */
 @Composable
 fun ReactLogo(modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.onSurface
     val infiniteTransition = rememberInfiniteTransition(label = "react")
     val rotation by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -107,47 +103,45 @@ fun ReactLogo(modifier: Modifier = Modifier) {
         ),
         label = "rotation"
     )
-    
+
     Canvas(modifier = modifier.size(48.dp)) {
         val width = size.width
         val height = size.height
         val centerX = width / 2
         val centerY = height / 2
-        val reactBlue = Color(0xFF61DAFB)
-        
-        drawCircle(color = reactBlue, radius = width * 0.1f, center = Offset(centerX, centerY))
-        
+
+        drawCircle(color = accent, radius = width * 0.1f, center = Offset(centerX, centerY))
+
         val orbitRadiusX = width * 0.38f
         val orbitRadiusY = height * 0.15f
-        
+
         for (i in 0..2) {
             rotate(degrees = rotation + i * 60f, pivot = Offset(centerX, centerY)) {
                 drawOval(
-                    color = reactBlue,
+                    color = accent,
                     topLeft = Offset(centerX - orbitRadiusX, centerY - orbitRadiusY),
                     size = Size(orbitRadiusX * 2, orbitRadiusY * 2),
                     style = Stroke(width = 2.5f, cap = StrokeCap.Round)
                 )
             }
         }
-        
+
         for (i in 0..2) {
             val angle = Math.toRadians((rotation + i * 120.0))
             val electronX = centerX + (orbitRadiusX * 0.9f * cos(angle)).toFloat()
             val electronY = centerY + (orbitRadiusY * 0.9f * sin(angle)).toFloat()
-            
+
             rotate(degrees = i * 60f, pivot = Offset(centerX, centerY)) {
-                drawCircle(color = reactBlue, radius = 4f, center = Offset(electronX, electronY))
+                drawCircle(color = accent, radius = 4f, center = Offset(electronX, electronY))
             }
         }
     }
 }
 
-/**
- * Vite icon
- */
 @Composable
 fun ViteLogo(modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.onSurface
+    val accentMuted = MaterialTheme.colorScheme.onSurfaceVariant
     val infiniteTransition = rememberInfiniteTransition(label = "vite")
     val shimmer by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -158,11 +152,11 @@ fun ViteLogo(modifier: Modifier = Modifier) {
         ),
         label = "shimmer"
     )
-    
+
     Canvas(modifier = modifier.size(48.dp)) {
         val width = size.width
         val height = size.height
-        
+
         val lightningPath = Path().apply {
             moveTo(width * 0.65f, height * 0.05f)
             lineTo(width * 0.25f, height * 0.50f)
@@ -172,68 +166,62 @@ fun ViteLogo(modifier: Modifier = Modifier) {
             lineTo(width * 0.55f, height * 0.45f)
             close()
         }
-        
+
         drawPath(
             path = lightningPath,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFFFD62E).copy(alpha = 0.3f + shimmer * 0.3f),
-                    Color(0xFF646CFF).copy(alpha = 0.3f + shimmer * 0.3f)
+                    accent.copy(alpha = 0.3f + shimmer * 0.3f),
+                    accentMuted.copy(alpha = 0.3f + shimmer * 0.3f)
                 ),
                 start = Offset(0f, 0f),
                 end = Offset(width, height)
             ),
             style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
-        
+
         drawPath(
             path = lightningPath,
             brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFFD62E), Color(0xFF646CFF)),
+                colors = listOf(accent, accentMuted),
                 start = Offset(0f, 0f),
                 end = Offset(width, height)
             )
         )
-        
+
         val highlightPath = Path().apply {
             moveTo(width * 0.55f, height * 0.15f)
             lineTo(width * 0.35f, height * 0.45f)
             lineTo(width * 0.45f, height * 0.45f)
             close()
         }
-        
+
         drawPath(path = highlightPath, color = Color.White.copy(alpha = 0.3f + shimmer * 0.2f))
     }
 }
 
-/**
- * Sample project card- refactored
- * mode,
- */
 @Composable
 fun SampleProjectsCard(
     onSelectSample: (SampleProject) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val samples = remember(context) { SampleProjectManager.getSampleProjects(context) }
-    
+    val samples = remember { SampleProjectManager.getSampleProjects() }
+
     val theme = LocalAppTheme.current
-    
-    // card
+
     val containerModifier = modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(theme.shapes.cardRadius))
         .background(MaterialTheme.colorScheme.surface)
-    
+
     Box(modifier = containerModifier) {
         Column(modifier = Modifier.padding(20.dp)) {
-            // area
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Icon- gradient
+
                 Box(
                     modifier = Modifier
                         .size(44.dp)
@@ -255,24 +243,27 @@ fun SampleProjectsCard(
                         modifier = Modifier.size(24.dp)
                     )
                 }
-                
+
                 Spacer(modifier = Modifier.width(14.dp))
-                
+
                 Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
                     Text(
-                        AppStringsProvider.current().sampleProjects,
+                        Strings.sampleProjects,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        AppStringsProvider.current().quickExperienceFrontend,
+                        Strings.quickExperienceFrontend,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                
-                // label
+
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(theme.shapes.buttonRadius))
@@ -280,17 +271,17 @@ fun SampleProjectsCard(
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        AppStringsProvider.current().quickExperience,
+                        Strings.quickExperience,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1
                     )
                 }
             }
-            
+
             Spacer(modifier = Modifier.height(20.dp))
-            
-            // itemlist
+
             samples.forEachIndexed { index, sample ->
                 SampleProjectItem(
                     sample = sample,
@@ -304,25 +295,21 @@ fun SampleProjectsCard(
     }
 }
 
-/**
- * item- refactored
- */
 @Composable
 private fun SampleProjectItem(
     sample: SampleProject,
     onClick: () -> Unit
 ) {
     val theme = LocalAppTheme.current
-    val frameworkColor = getFrameworkColor(sample.framework)
-    
-    // / animation
+    val accentColor = MaterialTheme.colorScheme.onSurface
+
     var isPressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.98f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessHigh),
         label = "scale"
     )
-    
+
     val itemModifier = Modifier
         .fillMaxWidth()
         .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -335,12 +322,12 @@ private fun SampleProjectItem(
             }
         )
         .padding(14.dp)
-    
+
     Row(
         modifier = itemModifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // icon
+
         Box(
             modifier = Modifier
                 .size(52.dp)
@@ -348,8 +335,8 @@ private fun SampleProjectItem(
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            frameworkColor.copy(alpha = 0.15f),
-                            frameworkColor.copy(alpha = 0.05f)
+                            accentColor.copy(alpha = 0.15f),
+                            accentColor.copy(alpha = 0.05f)
                         )
                     )
                 ),
@@ -362,19 +349,21 @@ private fun SampleProjectItem(
                 else -> Icon(com.webtoapp.util.SvgIconMapper.getIcon(sample.icon), contentDescription = null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
             }
         }
-        
+
         Spacer(modifier = Modifier.width(14.dp))
-        
+
         Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
             Text(
                 sample.name,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            
+
             Spacer(modifier = Modifier.height(3.dp))
-            
+
             Text(
                 sample.description,
                 style = MaterialTheme.typography.bodySmall,
@@ -382,32 +371,35 @@ private fun SampleProjectItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            
+
             Spacer(modifier = Modifier.height(8.dp))
-            
-            // label
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 sample.tags.take(2).forEach { tag ->
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(frameworkColor.copy(alpha = 0.1f))
+                            .background(accentColor.copy(alpha = 0.1f))
                             .padding(horizontal = 8.dp, vertical = 3.dp)
                     ) {
                         Text(
                             text = tag,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
-                            color = frameworkColor
+                            color = accentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
         }
-        
+
         Spacer(modifier = Modifier.width(8.dp))
-        
-        // Playbutton
+
         Box(
             modifier = Modifier
                 .size(36.dp)
@@ -415,8 +407,8 @@ private fun SampleProjectItem(
                 .background(
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            frameworkColor.copy(alpha = 0.2f),
-                            frameworkColor.copy(alpha = 0.1f)
+                            accentColor.copy(alpha = 0.2f),
+                            accentColor.copy(alpha = 0.1f)
                         )
                     )
                 ),
@@ -424,29 +416,10 @@ private fun SampleProjectItem(
         ) {
             Icon(
                 Icons.Default.PlayArrow,
-                contentDescription = AppStringsProvider.current().`run`,
-                tint = frameworkColor,
+                contentDescription = Strings.run,
+                tint = accentColor,
                 modifier = Modifier.size(20.dp)
             )
         }
     }
 }
-
-/**
- * color
- */
-private fun getFrameworkColor(framework: FrontendFramework): Color {
-    return when (framework) {
-        FrontendFramework.VUE -> Color(0xFF42B883)
-        FrontendFramework.REACT -> Color(0xFF61DAFB)
-        FrontendFramework.NEXT -> Color(0xFF000000)
-        FrontendFramework.NUXT -> Color(0xFF00DC82)
-        FrontendFramework.ANGULAR -> Color(0xFFDD0031)
-        FrontendFramework.SVELTE -> Color(0xFFFF3E00)
-        FrontendFramework.VITE -> Color(0xFF646CFF)
-        FrontendFramework.UNKNOWN -> Color.Gray
-    }
-}
-
-
-

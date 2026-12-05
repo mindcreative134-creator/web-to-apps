@@ -1,0 +1,5 @@
+- Updated core engine to v2.9.8 with Offline Pack and Android TV support
+- Added Hindi (हिन्दी) language support and Material 3 light/dark contrast improvements
+- Added in-app Diagnostic Dump Log viewer & exporter
+- Added optional Google Sign-In account tab, Refer & Earn, Cloud Config, and Market/Community hub
+- Improved Google Play Android 15 (targetSdk 35) compatibility & stability

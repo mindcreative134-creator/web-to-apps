@@ -1,21 +1,15 @@
 package com.webtoapp.ui.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,23 +17,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.webtoapp.core.i18n.AppStringsProvider
-import com.webtoapp.data.model.FloatingWindowConfig
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.theme.ifDescriptionsShown
 import com.webtoapp.data.model.FloatingBorderStyle
-import com.webtoapp.ui.animation.CardExpandTransition
+import com.webtoapp.data.model.FloatingWindowAspectRatioMode
+import com.webtoapp.data.model.FloatingWindowConfig
 import com.webtoapp.ui.animation.CardCollapseTransition
+import com.webtoapp.ui.animation.CardExpandTransition
+import com.webtoapp.ui.design.WtaDivider
+import com.webtoapp.ui.design.WtaChip
+import com.webtoapp.ui.design.WtaFeatureCard
+import com.webtoapp.ui.design.WtaFeatureCardHeader
+import com.webtoapp.ui.design.WtaRadius
+import com.webtoapp.ui.design.WtaSpacing
+import com.webtoapp.ui.design.WtaSwitch
+import com.webtoapp.util.IconStorage
+import java.io.File
 import kotlin.math.roundToInt
 
-/**
- * floating windowconfigcard- advanced
- * area: , ,
- * preview, expand, select
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FloatingWindowConfigCard(
@@ -48,110 +49,79 @@ fun FloatingWindowConfigCard(
     modifier: Modifier = Modifier
 ) {
     var showAdvanced by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val primary = MaterialTheme.colorScheme.primary
-    
-    // animation
+    val aspectRatioMode = if (!config.lockAspectRatio && config.aspectRatioMode == FloatingWindowAspectRatioMode.SCREEN) {
+        FloatingWindowAspectRatioMode.FREE
+    } else {
+        config.aspectRatioMode
+    }
+    val iconPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        val oldPath = config.minimizedIconPath
+        IconStorage.saveIconFromUri(context, uri)?.let { path ->
+            if (oldPath != path) {
+                IconStorage.deleteIcon(oldPath)
+            }
+            onConfigChange(config.copy(minimizedIconPath = path))
+        }
+    }
+
     val arrowRotation by animateFloatAsState(
         targetValue = if (showAdvanced) 180f else 0f,
-        animationSpec = tween(300),
+        animationSpec = com.webtoapp.ui.design.WtaMotion.settleSpring(),
         label = "arrowRotation"
     )
 
-    EnhancedElevatedCard(
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            // header: icon + +
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (config.enabled) primary.copy(alpha = 0.1f)
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Outlined.PictureInPicture,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                            tint = if (config.enabled) primary
-                                   else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            AppStringsProvider.current().floatingWindowTitle,
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                PremiumSwitch(
+    WtaFeatureCard(modifier = modifier) {
+        WtaFeatureCardHeader(
+            icon = Icons.Outlined.PictureInPicture,
+            title = Strings.floatingWindowTitle,
+            enabled = config.enabled,
+            trailing = {
+                WtaSwitch(
                     checked = config.enabled,
                     onCheckedChange = { onConfigChange(config.copy(enabled = it)) }
                 )
             }
+        )
 
-            // expandpanel( only display)
-            AnimatedVisibility(
-                visible = config.enabled,
-                enter = CardExpandTransition,
-                exit = CardCollapseTransition
-            ) {
-                Column(modifier = Modifier.padding(top = 16.dp)) {
+        AnimatedVisibility(
+            visible = config.enabled,
+            enter = CardExpandTransition,
+            exit = CardCollapseTransition
+        ) {
+            Column(modifier = Modifier.padding(top = WtaSpacing.Large)) {
+                WtaDivider()
+                Spacer(modifier = Modifier.height(WtaSpacing.Large))
 
-                    // ════════════════════════════════════════
-                    // area 1
-                    // ════════════════════════════════════════
-                    SectionHeader(
-                        icon = Icons.Outlined.Straighten,
-                        title = AppStringsProvider.current().fwSectionSize
-                    )
+                SectionHeader(
+                    icon = Icons.Outlined.Straighten,
+                    title = Strings.fwSectionSize
+                )
 
-                    // Note
                     SliderWithLabel(
-                        label = AppStringsProvider.current().fwWidthLabel,
+                        label = Strings.fwWidthLabel,
                         value = config.widthPercent,
                         valueRange = 30f..100f,
                         steps = 13,
                         onValueChange = { newWidth ->
-                            if (config.lockAspectRatio) {
-                                onConfigChange(config.copy(
-                                    widthPercent = newWidth,
-                                    heightPercent = newWidth,
-                                    windowSizePercent = newWidth
-                                ))
-                            } else {
-                                onConfigChange(config.copy(
-                                    widthPercent = newWidth,
-                                    windowSizePercent = newWidth
-                                ))
-                            }
+                            onConfigChange(config.copy(
+                                widthPercent = newWidth,
+                                windowSizePercent = newWidth
+                            ))
                         }
                     )
 
-                    // ( only)
                     AnimatedVisibility(
-                        visible = !config.lockAspectRatio,
-                        enter = fadeIn(tween(200)) + expandVertically(tween(300)),
-                        exit = fadeOut(tween(200)) + shrinkVertically(tween(300))
+                        visible = aspectRatioMode == FloatingWindowAspectRatioMode.FREE,
+                        enter = CardExpandTransition,
+                        exit = CardCollapseTransition
                     ) {
                         SliderWithLabel(
-                            label = AppStringsProvider.current().fwHeightLabel,
+                            label = Strings.fwHeightLabel,
                             value = config.heightPercent,
                             valueRange = 30f..100f,
                             steps = 13,
@@ -161,67 +131,99 @@ fun FloatingWindowConfigCard(
                         )
                     }
 
-                    // Note
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = Strings.fwAspectRatio,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = WtaSpacing.Tiny)
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Outlined.AspectRatio,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                AppStringsProvider.current().fwLockAspectRatio,
-                                style = MaterialTheme.typography.bodyMedium
+                        data class AspectOption(
+                            val mode: FloatingWindowAspectRatioMode,
+                            val label: String
+                        )
+                        val aspectOptions = listOf(
+                            AspectOption(FloatingWindowAspectRatioMode.SCREEN, Strings.fwAspectScreen),
+                            AspectOption(FloatingWindowAspectRatioMode.FREE, Strings.fwAspectFree),
+                            AspectOption(FloatingWindowAspectRatioMode.RATIO_16_9, "16:9"),
+                            AspectOption(FloatingWindowAspectRatioMode.RATIO_9_16, "9:16"),
+                            AspectOption(FloatingWindowAspectRatioMode.RATIO_4_3, "4:3"),
+                            AspectOption(FloatingWindowAspectRatioMode.SQUARE, "1:1"),
+                            AspectOption(FloatingWindowAspectRatioMode.CUSTOM, Strings.fwAspectCustom)
+                        )
+                        aspectOptions.forEach { option ->
+                            WtaChip(
+                                selected = aspectRatioMode == option.mode,
+                                onClick = {
+                                    onConfigChange(config.copy(
+                                        aspectRatioMode = option.mode,
+                                        lockAspectRatio = option.mode != FloatingWindowAspectRatioMode.FREE
+                                    ))
+                                },
+                                label = option.label
                             )
                         }
-                        PremiumSwitch(
-                            checked = config.lockAspectRatio,
-                            onCheckedChange = { locked ->
-                                if (locked) {
-                                    // sync
-                                    onConfigChange(config.copy(
-                                        lockAspectRatio = true,
-                                        heightPercent = config.widthPercent
-                                    ))
-                                } else {
-                                    onConfigChange(config.copy(lockAspectRatio = false))
-                                }
+                    }
+
+                    AnimatedVisibility(
+                        visible = aspectRatioMode == FloatingWindowAspectRatioMode.CUSTOM,
+                        enter = CardExpandTransition,
+                        exit = CardCollapseTransition
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                SliderWithLabel(
+                                    label = Strings.fwAspectWidth,
+                                    value = config.customAspectRatioWidth.coerceIn(1, 32),
+                                    valueRange = 1f..32f,
+                                    steps = 30,
+                                    suffix = "",
+                                    onValueChange = {
+                                        onConfigChange(config.copy(customAspectRatioWidth = it.coerceIn(1, 32)))
+                                    }
+                                )
                             }
-                        )
+                            Box(modifier = Modifier.weight(1f)) {
+                                SliderWithLabel(
+                                    label = Strings.fwAspectHeight,
+                                    value = config.customAspectRatioHeight.coerceIn(1, 32),
+                                    valueRange = 1f..32f,
+                                    steps = 30,
+                                    suffix = "",
+                                    onValueChange = {
+                                        onConfigChange(config.copy(customAspectRatioHeight = it.coerceIn(1, 32)))
+                                    }
+                                )
+                            }
+                        }
                     }
 
                     Spacer(Modifier.height(16.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     Spacer(Modifier.height(16.dp))
 
-                    // ════════════════════════════════════════
-                    // area 2
-                    // ════════════════════════════════════════
                     SectionHeader(
                         icon = Icons.Outlined.Palette,
-                        title = AppStringsProvider.current().fwSectionAppearance
+                        title = Strings.fwSectionAppearance
                     )
 
-                    // Note
                     SliderWithLabel(
-                        label = AppStringsProvider.current().floatingWindowOpacity,
+                        label = Strings.floatingWindowOpacity,
                         value = config.opacity,
                         valueRange = 30f..100f,
                         steps = 6,
                         onValueChange = { onConfigChange(config.copy(opacity = it)) }
                     )
 
-                    // Note
                     SliderWithLabel(
-                        label = AppStringsProvider.current().fwCornerRadius,
+                        label = Strings.fwCornerRadius,
                         value = config.cornerRadius,
                         valueRange = 0f..32f,
                         steps = 7,
@@ -229,16 +231,16 @@ fun FloatingWindowConfigCard(
                         onValueChange = { onConfigChange(config.copy(cornerRadius = it)) }
                     )
 
-                    // select
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = AppStringsProvider.current().fwBorderStyle,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        modifier = Modifier.padding(bottom = 6.dp)
+                        text = Strings.fwBorderStyle,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = WtaSpacing.Tiny)
                     )
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
                     ) {
                         data class BorderOption(
                             val style: FloatingBorderStyle,
@@ -246,88 +248,102 @@ fun FloatingWindowConfigCard(
                             val label: String
                         )
                         val borderOptions = listOf(
-                            BorderOption(FloatingBorderStyle.NONE, Icons.Outlined.DoNotDisturb, AppStringsProvider.current().fwBorderNone),
-                            BorderOption(FloatingBorderStyle.SUBTLE, Icons.Outlined.CropSquare, AppStringsProvider.current().fwBorderSubtle),
-                            BorderOption(FloatingBorderStyle.GLOW, Icons.Outlined.AutoAwesome, AppStringsProvider.current().fwBorderGlow),
-                            BorderOption(FloatingBorderStyle.ACCENT, Icons.Outlined.Palette, AppStringsProvider.current().fwBorderAccent)
+                            BorderOption(FloatingBorderStyle.NONE, Icons.Outlined.DoNotDisturb, Strings.fwBorderNone),
+                            BorderOption(FloatingBorderStyle.SUBTLE, Icons.Outlined.CropSquare, Strings.fwBorderSubtle),
+                            BorderOption(FloatingBorderStyle.GLOW, Icons.Outlined.AutoAwesome, Strings.fwBorderGlow),
+                            BorderOption(FloatingBorderStyle.ACCENT, Icons.Outlined.Palette, Strings.fwBorderAccent)
                         )
                         borderOptions.forEach { option ->
                             val isSelected = config.borderStyle == option.style
-                            FilterChip(
+                            WtaChip(
                                 selected = isSelected,
                                 onClick = { onConfigChange(config.copy(borderStyle = option.style)) },
-                                label = { Text(option.label, style = MaterialTheme.typography.labelSmall) },
-                                leadingIcon = {
-                                    Icon(
-                                        option.icon,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
+                                label = option.label,
+                                leadingIcon = option.icon,
+                                showSelectedCheck = false
                             )
                         }
                     }
+
+                    Spacer(Modifier.height(12.dp))
+                    FloatingWindowMinimizedIconPicker(
+                        iconPath = config.minimizedIconPath,
+                        onSelect = { iconPickerLauncher.launch("image/*") },
+                        onClear = {
+                            IconStorage.deleteIcon(config.minimizedIconPath)
+                            onConfigChange(config.copy(minimizedIconPath = null))
+                        }
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+                    SliderWithLabel(
+                        label = Strings.fwMinimizedIconSize,
+                        value = config.minimizedIconSizePercent.coerceIn(50, 100),
+                        valueRange = 50f..100f,
+                        steps = 4,
+                        onValueChange = {
+                            onConfigChange(config.copy(minimizedIconSizePercent = it.coerceIn(50, 100)))
+                        }
+                    )
+
+                    ToggleRow(
+                        title = Strings.fwMinimizedIconEdgeDocking,
+                        subtitle = Strings.fwMinimizedIconEdgeDockingDesc.ifDescriptionsShown(),
+                        checked = config.minimizedIconEdgeDocking,
+                        onCheckedChange = { onConfigChange(config.copy(minimizedIconEdgeDocking = it)) }
+                    )
 
                     Spacer(Modifier.height(16.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     Spacer(Modifier.height(16.dp))
 
-                    // ════════════════════════════════════════
-                    // area 3
-                    // ════════════════════════════════════════
                     SectionHeader(
                         icon = Icons.Outlined.Tune,
-                        title = AppStringsProvider.current().fwSectionBehavior
+                        title = Strings.fwSectionBehavior
                     )
 
-                    // display
                     ToggleRow(
-                        title = AppStringsProvider.current().floatingWindowShowTitleBar,
-                        subtitle = AppStringsProvider.current().floatingWindowShowTitleBarDesc,
+                        title = Strings.floatingWindowShowTitleBar,
+                        subtitle = Strings.floatingWindowShowTitleBarDesc.ifDescriptionsShown(),
                         checked = config.showTitleBar,
                         onCheckedChange = { onConfigChange(config.copy(showTitleBar = it)) }
                     )
 
-                    // hide
                     AnimatedVisibility(
                         visible = config.showTitleBar,
-                        enter = fadeIn(tween(200)) + expandVertically(tween(200)),
-                        exit = fadeOut(tween(200)) + shrinkVertically(tween(200))
+                        enter = CardExpandTransition,
+                        exit = CardCollapseTransition
                     ) {
                         ToggleRow(
-                            title = AppStringsProvider.current().fwAutoHideTitleBar,
-                            subtitle = AppStringsProvider.current().fwAutoHideTitleBarDesc,
+                            title = Strings.fwAutoHideTitleBar,
+                            subtitle = Strings.fwAutoHideTitleBarDesc.ifDescriptionsShown(),
                             checked = config.autoHideTitleBar,
                             onCheckedChange = { onConfigChange(config.copy(autoHideTitleBar = it)) },
                             modifier = Modifier.padding(start = 16.dp)
                         )
                     }
 
-                    // Note
                     ToggleRow(
-                        title = AppStringsProvider.current().fwEdgeSnapping,
-                        subtitle = AppStringsProvider.current().fwEdgeSnappingDesc,
+                        title = Strings.fwEdgeSnapping,
+                        subtitle = Strings.fwEdgeSnappingDesc.ifDescriptionsShown(),
                         checked = config.edgeSnapping,
                         onCheckedChange = { onConfigChange(config.copy(edgeSnapping = it)) }
                     )
 
-                    // Note
                     ToggleRow(
-                        title = AppStringsProvider.current().fwResizeHandle,
-                        subtitle = AppStringsProvider.current().fwResizeHandleDesc,
+                        title = Strings.fwResizeHandle,
+                        subtitle = Strings.fwResizeHandleDesc.ifDescriptionsShown(),
                         checked = config.showResizeHandle,
                         onCheckedChange = { onConfigChange(config.copy(showResizeHandle = it)) }
                     )
 
-                    // expand
                     Spacer(Modifier.height(8.dp))
-                    Surface(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { showAdvanced = !showAdvanced },
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            .clip(RoundedCornerShape(WtaRadius.IconPlate))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                            .clickable { showAdvanced = !showAdvanced }
                     ) {
                         Row(
                             modifier = Modifier
@@ -337,7 +353,7 @@ fun FloatingWindowConfigCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (showAdvanced) AppStringsProvider.current().hideAdvanced else AppStringsProvider.current().showAdvanced,
+                                text = if (showAdvanced) Strings.hideAdvanced else Strings.showAdvanced,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = primary
                             )
@@ -352,40 +368,133 @@ fun FloatingWindowConfigCard(
                         }
                     }
 
-                    // advancedsettings
                     AnimatedVisibility(
                         visible = showAdvanced,
-                        enter = fadeIn(tween(200)) + expandVertically(tween(300)),
-                        exit = fadeOut(tween(200)) + shrinkVertically(tween(300))
+                        enter = CardExpandTransition,
+                        exit = CardCollapseTransition
                     ) {
                         Column(
                             modifier = Modifier.padding(top = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            // Note
+
                             ToggleRow(
-                                title = AppStringsProvider.current().floatingWindowStartMinimized,
-                                subtitle = AppStringsProvider.current().floatingWindowStartMinimizedDesc,
+                                title = Strings.floatingWindowStartMinimized,
+                                subtitle = Strings.floatingWindowStartMinimizedDesc.ifDescriptionsShown(),
                                 checked = config.startMinimized,
                                 onCheckedChange = { onConfigChange(config.copy(startMinimized = it)) }
                             )
 
-                            // Note
                             ToggleRow(
-                                title = AppStringsProvider.current().floatingWindowRememberPosition,
-                                subtitle = AppStringsProvider.current().floatingWindowRememberPositionDesc,
+                                title = Strings.floatingWindowRememberPosition,
+                                subtitle = Strings.floatingWindowRememberPositionDesc.ifDescriptionsShown(),
                                 checked = config.rememberPosition,
                                 onCheckedChange = { onConfigChange(config.copy(rememberPosition = it)) }
                             )
 
-                            // Note
                             ToggleRow(
-                                title = AppStringsProvider.current().fwLockPosition,
-                                subtitle = AppStringsProvider.current().fwLockPositionDesc,
+                                title = Strings.fwLockPosition,
+                                subtitle = Strings.fwLockPositionDesc.ifDescriptionsShown(),
                                 checked = config.lockPosition,
                                 onCheckedChange = { onConfigChange(config.copy(lockPosition = it)) }
                             )
                         }
+                    }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingWindowMinimizedIconPicker(
+    iconPath: String?,
+    onSelect: () -> Unit,
+    onClear: () -> Unit
+) {
+    val context = LocalContext.current
+    val hasIcon = !iconPath.isNullOrBlank() && File(iconPath).exists()
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(WtaRadius.Card))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { onSelect() }
+        ) {
+            if (hasIcon) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(File(iconPath!!))
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = Strings.fwMinimizedIcon,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Outlined.Language,
+                        contentDescription = Strings.fwDefaultMinimizedIcon,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = Strings.fwMinimizedIcon,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(Modifier.height(1.dp))
+            Text(
+                text = if (hasIcon) Strings.fwCustomMinimizedIcon else Strings.fwDefaultMinimizedIcon,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(
+                    onClick = onSelect,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.AddPhotoAlternate,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(Strings.fwSelectMinimizedIcon, style = MaterialTheme.typography.labelMedium)
+                }
+                AnimatedVisibility(
+                    visible = hasIcon,
+                    enter = CardExpandTransition,
+                    exit = CardCollapseTransition
+                ) {
+                    TextButton(
+                        onClick = onClear,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Outlined.DeleteOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(Strings.fwClearMinimizedIcon, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -393,13 +502,6 @@ fun FloatingWindowConfigCard(
     }
 }
 
-// ══════════════════════════════════════════
-// Note
-// ══════════════════════════════════════════
-
-/**
- * label display
- */
 @Composable
 private fun SliderWithLabel(
     label: String,
@@ -421,9 +523,10 @@ private fun SliderWithLabel(
                 label,
                 style = MaterialTheme.typography.bodyMedium
             )
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = primary.copy(alpha = 0.1f)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(WtaRadius.Chip))
+                    .background(primary.copy(alpha = 0.1f))
             ) {
                 Text(
                     "${value}${suffix}",
@@ -443,13 +546,10 @@ private fun SliderWithLabel(
     }
 }
 
-/**
- * Note
- */
 @Composable
 private fun ToggleRow(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -466,23 +566,22 @@ private fun ToggleRow(
                 title,
                 style = MaterialTheme.typography.bodyMedium
             )
-            Spacer(Modifier.height(1.dp))
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(1.dp))
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
-        PremiumSwitch(
+        WtaSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange
         )
     }
 }
 
-/**
- * area( icon +, )
- */
 @Composable
 private fun SectionHeader(
     icon: ImageVector,
@@ -507,5 +606,3 @@ private fun SectionHeader(
         )
     }
 }
-
-

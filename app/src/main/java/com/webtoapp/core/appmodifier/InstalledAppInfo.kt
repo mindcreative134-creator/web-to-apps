@@ -1,10 +1,11 @@
 package com.webtoapp.core.appmodifier
 
 import android.graphics.drawable.Drawable
+import com.webtoapp.core.activation.ActivationCode
+import com.webtoapp.data.model.ActivationDialogConfig
+import com.webtoapp.data.model.Announcement
+import com.webtoapp.data.model.SplashConfig
 
-/**
- * Note: brief English comment.
- */
 data class InstalledAppInfo(
     val packageName: String,
     val appName: String,
@@ -15,11 +16,10 @@ data class InstalledAppInfo(
     val isSystemApp: Boolean,
     val installedTime: Long,
     val updatedTime: Long,
-    val apkSize: Long
+    val apkSize: Long,
+    val hasSplitApks: Boolean = false
 ) {
-    /**
-     * Note: brief English comment.
-     */
+
     val formattedSize: String
         get() {
             val kb = apkSize / 1024.0
@@ -32,70 +32,36 @@ data class InstalledAppInfo(
         }
 }
 
-/**
- * Note: brief English comment.
- */
 data class AppModifyConfig(
     val originalApp: InstalledAppInfo,
     val newAppName: String,
+    val newPackageName: String? = null,
     val newIconPath: String? = null,
-    
-    // Note: brief English comment.
+
     val splashEnabled: Boolean = false,
-    val splashType: String = "IMAGE",      // "IMAGE" or "VIDEO"
-    val splashPath: String? = null,        // Media
-    val splashDuration: Int = 3,           // ImageDisplay Duration（）
-    val splashClickToSkip: Boolean = true, // Yes
-    val splashVideoStartMs: Long = 0,      // Video（）
-    val splashVideoEndMs: Long = 5000,     // Video（）
-    val splashLandscape: Boolean = false,  // Yes
-    val splashFillScreen: Boolean = true,  // Yes
-    val splashEnableAudio: Boolean = false, // YesEnable
-    
-    // Note: brief English comment.
+    val splashConfig: SplashConfig = SplashConfig(),
+
     val activationEnabled: Boolean = false,
-    val activationCodes: List<String> = emptyList(),
+    val activationCodes: List<ActivationCode> = emptyList(),
     val activationRequireEveryTime: Boolean = false,
-    
-    // Note: brief English comment.
+    val activationDialogConfig: ActivationDialogConfig = ActivationDialogConfig(),
+    val activationRemoteConfig: com.webtoapp.data.model.RemoteActivationConfig = com.webtoapp.data.model.RemoteActivationConfig(),
+
     val announcementEnabled: Boolean = false,
-    val announcementTitle: String = "",
-    val announcementContent: String = "",
-    val announcementLink: String? = null,
-    val announcementTemplate: String = "XIAOHONGSHU",
-    val announcementShowEmoji: Boolean = true,
-    val announcementAnimationEnabled: Boolean = true,
-    
-    // Note: brief English comment.
-    val bgmEnabled: Boolean = false,
-    val bgmConfig: com.webtoapp.data.model.BgmConfig? = null
+    val announcement: Announcement = Announcement()
 )
 
-/**
- * Note: brief English comment.
- */
 sealed class AppModifyResult {
-    /**
-     * Note: brief English comment.
-     */
+
     data object ShortcutSuccess : AppModifyResult()
-    
-    /**
-     * Note: brief English comment.
-     */
-    data class CloneSuccess(val apkPath: String) : AppModifyResult()
-    
-    /**
-     * Note: brief English comment.
-     */
+
+    data class CloneSuccess(val apkPath: String, val installerLaunched: Boolean) : AppModifyResult()
+
     data class Error(val message: String) : AppModifyResult()
 }
 
-/**
- * Note: brief English comment.
- */
 enum class AppFilterType {
-    ALL,        // App
-    USER,       // UserApp
-    SYSTEM      // SystemApp
+    ALL,
+    USER,
+    SYSTEM
 }

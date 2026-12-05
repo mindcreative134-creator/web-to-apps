@@ -1,9 +1,9 @@
 <?php
 /**
- *  —  Laravel Route 
+ * 路由定义 — 模仿 Laravel Route 风格
  * 
- * : [HTTP, , ]
- *  {param} 
+ * 格式: [HTTP方法, 路径模式, 处理器名称]
+ * 路径支持 {param} 参数占位符
  */
 return [
     ['GET',  '/',            'home'],

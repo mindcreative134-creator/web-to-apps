@@ -18,53 +18,18 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * App
- * 
- * ：
- * 1. App
- * 2. （）
- * 3. （VERBOSE/DEBUG/INFO/WARN/ERROR/FATAL）
- * 4. （/UI///WebView）
- * 5. ，
- * 6. 
- * 7. 
- * 
- * ：/data/data/[Package Name]/files/logs/run_[].log
- * 
- * ：
- * ```kotlin
- * // （ Application.onCreate ）
- * AppLogger.init(applicationContext)
- * 
- * // 
- * AppLogger.i("MainActivity", "")
- * AppLogger.d("Network", " URL: https://example.com")
- * AppLogger.e("Database", "Failed", exception)
- * 
- * // 
- * AppLogger.lifecycle("MainActivity", "onCreate")
- * 
- * // 
- * AppLogger.userAction("CreateApp", "appName=TestApp, url=https://example.com")
- * 
- * // App
- * AppLogger.shutdown()
- * ```
- */
 @SuppressLint("StaticFieldLeak")
 object AppLogger {
-    
+
     private const val TAG = "AppLogger"
     private const val LOG_DIR_NAME = "logs"
     private const val LOG_FILE_PREFIX = "run_"
     private const val LOG_FILE_EXTENSION = ".log"
-    private const val MAX_LOG_FILES = 20  // 20
-    private const val MAX_LOG_SIZE = 10 * 1024 * 1024L  // 10MB
-    private const val FLUSH_INTERVAL_MS = 3000L  // 3Refresh
-    private const val MAX_BUFFER_SIZE = 100  // 
-    
-    // Note
+    private const val MAX_LOG_FILES = 20
+    private const val MAX_LOG_SIZE = 10 * 1024 * 1024L
+    private const val FLUSH_INTERVAL_MS = 3000L
+    private const val MAX_BUFFER_SIZE = 100
+
     enum class Level(val value: Int, val label: String) {
         VERBOSE(0, "V"),
         DEBUG(1, "D"),
@@ -73,163 +38,139 @@ object AppLogger {
         ERROR(4, "E"),
         FATAL(5, "F")
     }
-    
-    // Note
+
     enum class Category(val label: String) {
-        SYSTEM("SYSTEM"),           // 
-        LIFECYCLE("LIFECYCLE"),     // 
-        UI("UI"),                   // UI 
-        USER_ACTION("USER_ACTION"), // 
-        NETWORK("NETWORK"),         // 
-        DATABASE("DATABASE"),       // 
-        WEBVIEW("WEBVIEW"),         // WebView 
-        APK_BUILD("APK_BUILD"),     // APK Build
-        EXTENSION("EXTENSION"),     // Extension Modules
-        AI("AI"),                   // AI 
-        CRYPTO("CRYPTO"),           // 
-        MEDIA("MEDIA"),             // 
-        FILE("FILE"),               // 
-        GENERAL("GENERAL")          // 
+        SYSTEM("SYSTEM"),
+        LIFECYCLE("LIFECYCLE"),
+        UI("UI"),
+        USER_ACTION("USER_ACTION"),
+        NETWORK("NETWORK"),
+        DATABASE("DATABASE"),
+        WEBVIEW("WEBVIEW"),
+        APK_BUILD("APK_BUILD"),
+        EXTENSION("EXTENSION"),
+        AI("AI"),
+        CRYPTO("CRYPTO"),
+        MEDIA("MEDIA"),
+        FILE("FILE"),
+        GENERAL("GENERAL")
     }
-    
+
     private var context: Context? = null
     private var logFile: File? = null
     private var logDir: File? = null
     private var sessionId: String = ""
     private var startTime: Long = 0
-    
+
     private val isInitialized = AtomicBoolean(false)
     private val isShutdown = AtomicBoolean(false)
-    
-    // Note
+
     private val logBuffer = ConcurrentLinkedQueue<String>()
     private val executor = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "AppLogger-Writer").apply { isDaemon = true }
     }
-    
-    // ThreadLocal to ensure thread safety — SimpleDateFormat is not thread-safe
+
     private val dateFormat = threadLocalCompat {
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
     }
     private val fileNameFormat = threadLocalCompat {
         SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
     }
-    
-    // （）
+
     var minLevel: Level = Level.VERBOSE
-    
-    //  Logcat
+
     var logToLogcat: Boolean = true
-    
-    /**
-     * 
-     *  Application.onCreate() 
-     */
+
+    private var fileLoggingEnabled: Boolean = true
+
     @Synchronized
-    fun init(context: Context) {
+    fun init(context: Context, fileLoggingEnabled: Boolean = true) {
         if (isInitialized.get()) {
             Log.w(TAG, "AppLogger already initialized")
             return
         }
-        
+
         try {
             this.context = context.applicationContext
             this.startTime = System.currentTimeMillis()
             this.sessionId = generateSessionId()
-            
-            // Create
+            this.fileLoggingEnabled = fileLoggingEnabled
+
+            if (!fileLoggingEnabled) {
+                isInitialized.set(true)
+                Log.d(TAG, "AppLogger initialized (file logging disabled)")
+                return
+            }
+
             logDir = File(context.filesDir, LOG_DIR_NAME).apply {
                 if (!exists()) mkdirs()
             }
-            
-            // CreateCurrent
+
             val timestamp = fileNameFormat.get()!!.format(Date(startTime))
             logFile = File(logDir, "$LOG_FILE_PREFIX$timestamp$LOG_FILE_EXTENSION")
-            
-            // Note
+
             cleanOldLogs()
-            
-            // Settings
+
             setupCrashHandler()
-            
-            // Refresh
+
             startFlushTask()
-            
+
             isInitialized.set(true)
-            
-            // Note
+
             writeStartupInfo()
-            
+
             Log.d(TAG, "AppLogger initialized, log file: ${logFile?.absolutePath}")
-            
+
         } catch (e: Exception) {
             Log.e(TAG, "Failed to initialize AppLogger", e)
         }
     }
-    
-    /**
-     * Close
-     *  Application.onTerminate() App
-     */
+
     @Synchronized
     fun shutdown() {
         if (!isInitialized.get() || isShutdown.get()) return
-        
+
         try {
             isShutdown.set(true)
-            
-            // Note
+
             writeShutdownInfo()
-            
-            // Refresh
+
             flushBuffer()
-            
-            // Close
+
             executor.shutdown()
             executor.awaitTermination(5, TimeUnit.SECONDS)
-            
+
             Log.d(TAG, "AppLogger shutdown completed")
-            
+
         } catch (e: Exception) {
             Log.e(TAG, "Error during AppLogger shutdown", e)
         }
     }
-    
-    // ====================  ====================
-    
-    /** Verbose  */
+
     fun v(tag: String, message: String, throwable: Throwable? = null) {
         log(Level.VERBOSE, Category.GENERAL, tag, message, throwable)
     }
-    
-    /** Debug  */
+
     fun d(tag: String, message: String, throwable: Throwable? = null) {
         log(Level.DEBUG, Category.GENERAL, tag, message, throwable)
     }
-    
-    /** Info  */
+
     fun i(tag: String, message: String, throwable: Throwable? = null) {
         log(Level.INFO, Category.GENERAL, tag, message, throwable)
     }
-    
-    /** Warn  */
+
     fun w(tag: String, message: String, throwable: Throwable? = null) {
         log(Level.WARN, Category.GENERAL, tag, message, throwable)
     }
-    
-    /** Error  */
+
     fun e(tag: String, message: String, throwable: Throwable? = null) {
         log(Level.ERROR, Category.GENERAL, tag, message, throwable)
     }
-    
-    /** Fatal （Error/） */
+
     fun f(tag: String, message: String, throwable: Throwable? = null) {
         log(Level.FATAL, Category.GENERAL, tag, message, throwable)
     }
-    
-    // ====================  ====================
-    
-    /**  */
+
     fun lifecycle(component: String, event: String, details: String = "") {
         val message = buildString {
             append("$component.$event")
@@ -237,8 +178,7 @@ object AppLogger {
         }
         log(Level.INFO, Category.LIFECYCLE, "Lifecycle", message)
     }
-    
-    /**  */
+
     fun userAction(action: String, details: String = "") {
         val message = buildString {
             append("Action: $action")
@@ -246,8 +186,7 @@ object AppLogger {
         }
         log(Level.INFO, Category.USER_ACTION, "UserAction", message)
     }
-    
-    /** UI  */
+
     fun ui(component: String, action: String, details: String = "") {
         val message = buildString {
             append("$component: $action")
@@ -255,8 +194,7 @@ object AppLogger {
         }
         log(Level.DEBUG, Category.UI, "UI", message)
     }
-    
-    /**  */
+
     fun network(action: String, url: String = "", details: String = "") {
         val message = buildString {
             append("$action")
@@ -265,8 +203,7 @@ object AppLogger {
         }
         log(Level.DEBUG, Category.NETWORK, "Network", message)
     }
-    
-    /**  */
+
     fun database(operation: String, table: String = "", details: String = "") {
         val message = buildString {
             append("$operation")
@@ -275,8 +212,7 @@ object AppLogger {
         }
         log(Level.DEBUG, Category.DATABASE, "Database", message)
     }
-    
-    /** WebView  */
+
     fun webView(action: String, url: String = "", details: String = "") {
         val message = buildString {
             append("$action")
@@ -285,8 +221,7 @@ object AppLogger {
         }
         log(Level.DEBUG, Category.WEBVIEW, "WebView", message)
     }
-    
-    /** APK Build */
+
     fun apkBuild(step: String, details: String = "", error: Throwable? = null) {
         val level = if (error != null) Level.ERROR else Level.INFO
         val message = buildString {
@@ -295,8 +230,7 @@ object AppLogger {
         }
         log(level, Category.APK_BUILD, "ApkBuild", message, error)
     }
-    
-    /** Extension Modules */
+
     fun extension(moduleName: String, action: String, details: String = "") {
         val message = buildString {
             append("Module: $moduleName | Action: $action")
@@ -304,8 +238,7 @@ object AppLogger {
         }
         log(Level.DEBUG, Category.EXTENSION, "Extension", message)
     }
-    
-    /** AI  */
+
     fun ai(provider: String, action: String, details: String = "") {
         val message = buildString {
             append("Provider: $provider | Action: $action")
@@ -313,8 +246,7 @@ object AppLogger {
         }
         log(Level.DEBUG, Category.AI, "AI", message)
     }
-    
-    /**  */
+
     fun crypto(operation: String, details: String = "", error: Throwable? = null) {
         val level = if (error != null) Level.ERROR else Level.DEBUG
         val message = buildString {
@@ -323,8 +255,7 @@ object AppLogger {
         }
         log(level, Category.CRYPTO, "Crypto", message, error)
     }
-    
-    /**  */
+
     fun media(action: String, type: String = "", details: String = "") {
         val message = buildString {
             append("$action")
@@ -333,8 +264,7 @@ object AppLogger {
         }
         log(Level.DEBUG, Category.MEDIA, "Media", message)
     }
-    
-    /**  */
+
     fun file(operation: String, path: String = "", details: String = "") {
         val message = buildString {
             append("$operation")
@@ -343,8 +273,7 @@ object AppLogger {
         }
         log(Level.DEBUG, Category.FILE, "File", message)
     }
-    
-    /**  */
+
     fun system(event: String, details: String = "") {
         val message = buildString {
             append("Event: $event")
@@ -352,29 +281,22 @@ object AppLogger {
         }
         log(Level.INFO, Category.SYSTEM, "System", message)
     }
-    
-    // ====================  ====================
-    
-    /** Current */
+
     fun getLogFilePath(): String? = logFile?.absolutePath
-    
-    /**  */
+
     fun getLogDirPath(): String? = logDir?.absolutePath
-    
-    /** Current ID */
+
     fun getSessionId(): String = sessionId
-    
-    /**  */
+
     fun getAllLogFiles(): List<File> {
         return logDir?.listFiles()
             ?.filter { it.name.startsWith(LOG_FILE_PREFIX) && it.name.endsWith(LOG_FILE_EXTENSION) }
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()
     }
-    
-    /** Current */
+
     fun getLogContent(maxLines: Int = 1000): String {
-        flushBuffer()  // Refresh
+        flushBuffer()
         return try {
             logFile?.let { file ->
                 if (file.exists()) {
@@ -382,26 +304,193 @@ object AppLogger {
                     val startIndex = maxOf(0, lines.size - maxLines)
                     lines.subList(startIndex, lines.size).joinToString("\n")
                 } else {
-                    ""
+                    "日志文件不存在"
                 }
-            } ?: ""
+            } ?: "日志未初始化"
         } catch (e: Exception) {
-            "Failed: ${e.message}"
+            "读取日志失败: ${e.message}"
         }
     }
-    
-    /**  */
+
+    fun getRecentLogTail(maxChars: Int = 12000): String {
+        flushBuffer()
+        return try {
+            val content = logFile?.takeIf { it.exists() }?.readText().orEmpty()
+            when {
+                content.isBlank() -> "日志为空"
+                content.length <= maxChars -> content
+                else -> content.takeLast(maxChars)
+            }
+        } catch (e: Exception) {
+            "读取日志失败: ${e.message}"
+        }
+    }
+
     fun getSessionDuration(): Long {
         return System.currentTimeMillis() - startTime
     }
-    
-    /** Refresh */
+
     fun flush() {
         flushBuffer()
     }
-    
-    // ====================  ====================
-    
+
+    data class LogHealthSummary(
+        val totalLines: Int,
+        val fatalCount: Int,
+        val errorCount: Int,
+        val warnCount: Int,
+        val crashFilesCount: Int,
+        val isHealthy: Boolean
+    )
+
+    fun analyzeLogHealth(maxLines: Int = 500): LogHealthSummary {
+        flushBuffer()
+        val files = getAllLogFiles()
+        var fatalCount = 0
+        var errorCount = 0
+        var warnCount = 0
+        var crashFilesCount = 0
+
+        files.take(5).forEach { file ->
+            runCatching {
+                val text = file.readText()
+                if (text.contains("!! 应用崩溃 !!") || text.contains("[F/")) {
+                    crashFilesCount++
+                }
+            }
+        }
+
+        val currentLines = runCatching {
+            logFile?.takeIf { it.exists() }?.readLines()?.takeLast(maxLines).orEmpty()
+        }.getOrDefault(emptyList())
+
+        currentLines.forEach { line ->
+            when {
+                line.contains("[F/") || line.contains("FATAL") || line.contains("UncaughtException") -> fatalCount++
+                line.contains("[E/") -> errorCount++
+                line.contains("[W/") -> warnCount++
+            }
+        }
+
+        val healthy = fatalCount == 0 && errorCount == 0 && crashFilesCount == 0
+        return LogHealthSummary(
+            totalLines = currentLines.size,
+            fatalCount = fatalCount,
+            errorCount = errorCount,
+            warnCount = warnCount,
+            crashFilesCount = crashFilesCount,
+            isHealthy = healthy
+        )
+    }
+
+    fun buildDiagnosticDump(context: Context, maxLines: Int = 450): String {
+        flushBuffer()
+        val appCtx = context.applicationContext
+        val health = analyzeLogHealth(maxLines)
+        val pkgInfo = runCatching {
+            @Suppress("DEPRECATION")
+            appCtx.packageManager.getPackageInfo(appCtx.packageName, 0)
+        }.getOrNull()
+        val versionName = pkgInfo?.versionName ?: "2.9.8"
+        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pkgInfo?.longVersionCode ?: 0L
+        } else {
+            @Suppress("DEPRECATION")
+            (pkgInfo?.versionCode?.toLong() ?: 0L)
+        }
+        val rt = Runtime.getRuntime()
+        val usedMemMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
+        val maxMemMb = rt.maxMemory() / (1024 * 1024)
+        val freeStorageMb = runCatching { appCtx.filesDir.usableSpace / (1024 * 1024) }.getOrDefault(-1L)
+
+        val (loggedIn, deviceIdShort, apiBase, oauthClientPrefix) = runCatching {
+            val tmClass = Class.forName("com.webtoapp.core.auth.TokenManager")
+            val companion = tmClass.getField("Companion").get(null)
+            val tmInstance = companion.javaClass.getMethod("getInstance", Context::class.java).invoke(companion, appCtx)
+            val isLoggedIn = tmClass.getMethod("isLoggedIn").invoke(tmInstance) as? Boolean ?: false
+            val devId = (tmClass.getMethod("getDeviceId").invoke(tmInstance) as? String)?.take(8) ?: "unknown"
+            val authClientClass = Class.forName("com.webtoapp.core.auth.AuthApiClient")
+            val baseUrl = runCatching { authClientClass.getField("BASE_URL").get(null) as? String }.getOrNull()
+                ?: com.webtoapp.core.shell.EndpointVault.apiBaseUrl()
+            val googleHelperClass = Class.forName("com.webtoapp.core.auth.GoogleSignInHelper")
+            val webClient = runCatching { googleHelperClass.getField("WEB_CLIENT_ID").get(null) as? String }.getOrNull()
+                ?: ""
+            listOf(isLoggedIn, devId, baseUrl, webClient.take(18))
+        }.getOrElse {
+            listOf(false, "shell/local", "N/A (Exported Shell)", "N/A")
+        }
+        val logFiles = getAllLogFiles()
+
+        val recentCrashFile = logFiles.firstOrNull { f ->
+            f.absolutePath != logFile?.absolutePath &&
+                runCatching { f.readText().contains("!! 应用崩溃 !!") }.getOrDefault(false)
+        }
+
+        return buildString {
+            appendLine("==================================================")
+            appendLine("WebToApp Diagnostic Dump")
+            appendLine("Generated: ${dateFormat.get()?.format(Date()) ?: ""}")
+            appendLine("Session ID: $sessionId | Uptime: ${getSessionDuration() / 1000}s")
+            appendLine("==================================================")
+            appendLine()
+            appendLine("[HEALTH STATUS]")
+            appendLine("Overall: ${if (health.isHealthy) "OK (No Fatal/Error issues detected)" else "ISSUES DETECTED"}")
+            appendLine("Fatal/Crash Events: ${health.fatalCount} | Previous Crash Files: ${health.crashFilesCount}")
+            appendLine("Errors: ${health.errorCount} | Warnings: ${health.warnCount}")
+            appendLine()
+            appendLine("[APP & DEVICE]")
+            appendLine("Package: ${appCtx.packageName}")
+            appendLine("Version: $versionName (code=$versionCode)")
+            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}, API ${Build.VERSION.SDK_INT})")
+            appendLine("ABIs: ${Build.SUPPORTED_ABIS.joinToString()}")
+            appendLine("Memory: ${usedMemMb}MB used / ${maxMemMb}MB max | Storage Free: ${freeStorageMb}MB")
+            appendLine()
+            appendLine("[CLOUD & AUTH CONFIG]")
+            appendLine("API Base: $apiBase")
+            appendLine("Auth State: ${if (loggedIn == true) "Signed In" else "Guest / Optional Mode"} (dev=$deviceIdShort...)")
+            appendLine("OAuth Client Prefix: $oauthClientPrefix...")
+            appendLine()
+            appendLine("[LOG FILES (${logFiles.size})]")
+            logFiles.take(8).forEach { f ->
+                appendLine("- ${f.name} (${f.length() / 1024} KB)")
+            }
+            if (recentCrashFile != null) {
+                appendLine()
+                appendLine("[PREVIOUS SESSION CRASH TAIL: ${recentCrashFile.name}]")
+                runCatching {
+                    appendLine(recentCrashFile.readLines().takeLast(80).joinToString("\n"))
+                }
+            }
+            appendLine()
+            appendLine("[RECENT SESSION LOG (last $maxLines lines)]")
+            appendLine(getLogContent(maxLines))
+        }
+    }
+
+    fun clearLogs(): Int {
+        flushBuffer()
+        var deleted = 0
+        val currentPath = logFile?.absolutePath
+        getAllLogFiles().forEach { file ->
+            if (file.absolutePath == currentPath) {
+                runCatching { file.writeText("") }
+            } else if (runCatching { file.delete() }.getOrDefault(false)) {
+                deleted++
+            }
+        }
+        return deleted
+    }
+
+    fun exportDumpFile(context: Context, dumpText: String): File? {
+        return runCatching {
+            val outDir = File(context.cacheDir, "dumps").apply { mkdirs() }
+            val stamp = fileNameFormat.get()?.format(Date()) ?: System.currentTimeMillis().toString()
+            val outFile = File(outDir, "webtoapp_dump_$stamp.txt")
+            outFile.writeText(dumpText, Charsets.UTF_8)
+            outFile
+        }.getOrNull()
+    }
+
     private fun log(
         level: Level,
         category: Category,
@@ -411,12 +500,12 @@ object AppLogger {
     ) {
         if (!isInitialized.get() || isShutdown.get()) return
         if (level.value < minLevel.value) return
-        
+
         try {
             val timestamp = dateFormat.get()!!.format(Date())
             val pid = Process.myPid()
             val tid = Process.myTid()
-            
+
             val logLine = buildString {
                 append("$timestamp ")
                 append("$pid-$tid ")
@@ -429,16 +518,15 @@ object AppLogger {
                     append(getStackTraceString(throwable))
                 }
             }
-            
-            // Note
-            logBuffer.offer(logLine)
-            
-            // ERROR/FATAL Refresh，
-            if (level.value >= Level.ERROR.value || logBuffer.size >= MAX_BUFFER_SIZE) {
-                flushBuffer()
+
+            if (fileLoggingEnabled) {
+                logBuffer.offer(logLine)
+
+                if (level.value >= Level.ERROR.value || logBuffer.size >= MAX_BUFFER_SIZE) {
+                    flushBuffer()
+                }
             }
-            
-            //  Logcat
+
             if (logToLogcat) {
                 val logcatTag = "[$category] $tag"
                 when (level) {
@@ -450,90 +538,87 @@ object AppLogger {
                     Level.FATAL -> Log.wtf(logcatTag, message, throwable)
                 }
             }
-            
+
         } catch (e: Exception) {
             Log.e(TAG, "Failed to write log", e)
         }
     }
-    
+
     private fun writeStartupInfo() {
         val separator = "═".repeat(70)
         val info = buildString {
             append("\n$separator\n")
-            append("  App - WebToApp \n")
+            append("  应用启动 - WebToApp 运行日志\n")
             append("$separator\n")
-            append("   ID:      $sessionId\n")
-            append("  :     ${dateFormat.get()!!.format(Date(startTime))}\n")
-            append("  Package Name:         ${context?.packageName ?: "N/A"}\n")
-            append("  Version:         ${getAppVersion()}\n")
-            append("  :     ${Build.MANUFACTURER} ${Build.MODEL}\n")
-            append("  AndroidVersion:  ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n")
-            append("  :     ${Build.FINGERPRINT}\n")
+            append("  会话 ID:      $sessionId\n")
+            append("  启动时间:     ${dateFormat.get()!!.format(Date(startTime))}\n")
+            append("  包名:         ${context?.packageName ?: "N/A"}\n")
+            append("  版本:         ${getAppVersion()}\n")
+            append("  设备型号:     ${Build.MANUFACTURER} ${Build.MODEL}\n")
+            append("  Android版本:  ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n")
+            append("  设备指纹:     ${Build.FINGERPRINT}\n")
             append("  CPU ABI:      ${Build.SUPPORTED_ABIS.joinToString(", ")}\n")
-            append("  :     ${getAvailableMemory()} MB\n")
-            append("  :   ${Runtime.getRuntime().maxMemory() / 1024 / 1024} MB\n")
+            append("  可用内存:     ${getAvailableMemory()} MB\n")
+            append("  堆内存限制:   ${Runtime.getRuntime().maxMemory() / 1024 / 1024} MB\n")
             append("$separator\n\n")
         }
-        
+
         writeDirectly(info)
     }
-    
+
     private fun writeShutdownInfo() {
         val duration = getSessionDuration()
         val hours = duration / 3600000
         val minutes = (duration % 3600000) / 60000
         val seconds = (duration % 60000) / 1000
-        
+
         val separator = "═".repeat(70)
         val info = buildString {
             append("\n$separator\n")
-            append("  App\n")
+            append("  应用退出\n")
             append("$separator\n")
-            append("   ID:      $sessionId\n")
-            append("  :     ${dateFormat.get()!!.format(Date())}\n")
-            append("  :     ${hours}h ${minutes}m ${seconds}s\n")
-            append("  Current:     ${getUsedMemory()} MB\n")
+            append("  会话 ID:      $sessionId\n")
+            append("  退出时间:     ${dateFormat.get()!!.format(Date())}\n")
+            append("  运行时长:     ${hours}h ${minutes}m ${seconds}s\n")
+            append("  当前内存:     ${getUsedMemory()} MB\n")
             append("$separator\n")
         }
-        
+
         writeDirectly(info)
     }
-    
+
     private fun setupCrashHandler() {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
-        
+
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
                 val separator = "!".repeat(70)
                 val crashInfo = buildString {
                     append("\n$separator\n")
-                    append("  !! App !!\n")
+                    append("  !! 应用崩溃 !!\n")
                     append("$separator\n")
-            append("  :       ${dateFormat.get()!!.format(Date())}\n")
-                    append("   ID:    $sessionId\n")
-                    @Suppress("DEPRECATION")
-                    append("  :       ${thread.name} (id=${thread.id})\n")
-                    append("  :   ${throwable.javaClass.name}\n")
-                    append("  :   ${throwable.message}\n")
-                    append("  :\n")
+            append("  时间:       ${dateFormat.get()!!.format(Date())}\n")
+                    append("  会话 ID:    $sessionId\n")
+                    append("  线程:       ${thread.name} (id=${thread.id})\n")
+                    append("  异常类型:   ${throwable.javaClass.name}\n")
+                    append("  异常信息:   ${throwable.message}\n")
+                    append("  堆栈跟踪:\n")
                     append(getStackTraceString(throwable))
                     append("\n$separator\n")
                 }
-                
-                // （）
+
                 writeDirectly(crashInfo)
-                
+
                 Log.e(TAG, "Application crash logged", throwable)
-                
+
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to log crash", e)
             }
-            
-            // Default
+
             defaultHandler?.uncaughtException(thread, throwable)
         }
     }
-    
+
     private fun startFlushTask() {
         executor.scheduleWithFixedDelay({
             try {
@@ -544,14 +629,14 @@ object AppLogger {
             }
         }, FLUSH_INTERVAL_MS, FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS)
     }
-    
+
     @Synchronized
     private fun flushBuffer() {
         if (logBuffer.isEmpty()) return
-        
+
         try {
             val file = logFile ?: return
-            
+
             FileWriter(file, true).use { writer ->
                 var line = logBuffer.poll()
                 while (line != null) {
@@ -564,7 +649,7 @@ object AppLogger {
             Log.e(TAG, "Failed to flush buffer", e)
         }
     }
-    
+
     @Synchronized
     private fun writeDirectly(content: String) {
         try {
@@ -576,31 +661,31 @@ object AppLogger {
             Log.e(TAG, "Failed to write directly", e)
         }
     }
-    
+
     private fun checkLogFileSize() {
         try {
             logFile?.let { file ->
                 if (file.exists() && file.length() > MAX_LOG_SIZE) {
-                    // ，Create
+
                     val timestamp = fileNameFormat.get()!!.format(Date())
                     val newFile = File(logDir, "${LOG_FILE_PREFIX}${timestamp}_cont$LOG_FILE_EXTENSION")
                     logFile = newFile
-                    
-                    writeDirectly("\n[] : ${file.name} -> : ${newFile.name}\n")
+
+                    writeDirectly("\n[日志续写] 原文件: ${file.name} -> 新文件: ${newFile.name}\n")
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to check log file size", e)
         }
     }
-    
+
     private fun cleanOldLogs() {
         try {
             val logFiles = logDir?.listFiles()
                 ?.filter { it.name.startsWith(LOG_FILE_PREFIX) && it.name.endsWith(LOG_FILE_EXTENSION) }
                 ?.sortedByDescending { it.lastModified() }
                 ?: return
-            
+
             if (logFiles.size > MAX_LOG_FILES) {
                 logFiles.drop(MAX_LOG_FILES).forEach { file ->
                     if (file.delete()) {
@@ -612,11 +697,11 @@ object AppLogger {
             Log.e(TAG, "Failed to clean old logs", e)
         }
     }
-    
+
     private fun generateSessionId(): String {
         return UUID.randomUUID().toString().substring(0, 8).uppercase()
     }
-    
+
     private fun getAppVersion(): String {
         return try {
             context?.packageManager?.getPackageInfo(context?.packageName ?: "", 0)?.let { info ->
@@ -632,7 +717,7 @@ object AppLogger {
             "N/A"
         }
     }
-    
+
     private fun getAvailableMemory(): Long {
         return try {
             val runtime = Runtime.getRuntime()
@@ -641,7 +726,7 @@ object AppLogger {
             0
         }
     }
-    
+
     private fun getUsedMemory(): Long {
         return try {
             val runtime = Runtime.getRuntime()
@@ -650,7 +735,7 @@ object AppLogger {
             0
         }
     }
-    
+
     private fun getStackTraceString(throwable: Throwable): String {
         val sw = StringWriter()
         val pw = PrintWriter(sw)

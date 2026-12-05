@@ -1,18 +1,18 @@
 <?php
 /**
- * Mini Laravel  —  PHP 
+ * Mini Laravel 博客 — 自包含 PHP 博客应用
  * 
- *  Laravel MVC ， Composer 
- * : SQLite  |  | CRUD |  UI
+ * 模仿 Laravel MVC 架构，无需 Composer 依赖
+ * 特性: SQLite 数据库 | 微型路由器 | CRUD | 响应式 UI
  */
 error_reporting(E_ALL & ~E_NOTICE & ~E_WARNING);
 
-// ====================  ====================
+// ==================== 引导 ====================
 $basePath = dirname(__DIR__);
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-// ====================  ====================
+// ==================== 数据库 ====================
 $storagePath = $basePath . '/storage';
 if (!is_dir($storagePath)) @mkdir($storagePath, 0755, true);
 $dbFile = $storagePath . '/blog.sqlite';
@@ -38,7 +38,7 @@ try {
     $pdo = null;
 }
 
-// ====================  ====================
+// ==================== 路由调度 ====================
 $routes = include $basePath . '/routes/web.php';
 $handler = null;
 $params = [];
@@ -55,7 +55,7 @@ foreach ($routes as [$rMethod, $rPath, $rHandler]) {
 
 if (!$handler) $handler = 'notFound';
 
-// ====================  ====================
+// ==================== 控制器 ====================
 $html = '';
 switch ($handler) {
     case 'home':
@@ -100,24 +100,24 @@ switch ($handler) {
 echo renderLayout($html);
 exit;
 
-// ====================  ====================
+// ==================== 数据层 ====================
 function seedData(PDO $pdo): void {
     $posts = [
-        ['PHP 8.4 ：',
-         'PHP 8.4 ，。',
-         "PHP 8.4 。\n\n##  (Property Hooks)\n\n getter  setter ：\n\n```php\nclass User {\n    public string \$fullName {\n        get => \$this->firstName . ' ' . \$this->lastName;\n        set(string \$value) {\n            [\$this->firstName, \$this->lastName] = explode(' ', \$value, 2);\n        }\n    }\n}\n```\n\n## \n\n：\n\n```php\nclass Config {\n    public private(set) string \$apiKey;\n}\n```\n\n PHP 。", 'PHP'],
-        [' Android  PHP ',
-         ' Android  PHP HTTP 。',
-         "， Android  PHP ！\n\n## \n\n- **PHP " . phpversion() . "** (CLI SAPI)\n- **SQLite3** \n- ** HTTP ** (stream_socket_server)\n- **pcntl_fork** \n\n## \n\n1. PHP  CLI \n2.  HTTP \n3.  fork \n4.  include  PHP \n5. WebView  HTTP \n\n，。", ''],
-        [' PHP MVC ',
-         ' MVC ，。',
-         " MVC ！\n\n## \n\n### 1.  (Router)\n URL ，：\n```\nGET /post/{id} -> show($id)\n```\n\n### 2.  (Controller)\n，，。\n\n### 3.  (Model)\n， CRUD 。\n\n### 4.  (View)\n HTML，。\n\n## \n```\npublic/index.php    ← \nroutes/web.php      ← \nstorage/blog.sqlite ← \n```\n\n， MVC 。", ''],
-        ['SQLite：',
-         'SQLite 、，。',
-         "SQLite 。\n\n##  SQLite\n\n- ****: \n- ****: \n- ****: \n- ****: \n\n##  PHP \n\n```php\n\$pdo = new PDO('sqlite:blog.db');\n\$pdo->exec('CREATE TABLE posts (...)');\n\$stmt = \$pdo->prepare('SELECT * FROM posts WHERE id = ?');\n\$stmt->execute([1]);\n\$post = \$stmt->fetch(PDO::FETCH_ASSOC);\n```\n\n SQLite ！", ''],
-        [' PHP ',
-         '， PHP 。',
-         " PHP  PHP 。\n\n## 1. \n```php\ndeclare(strict_types=1);\nfunction add(int \$a, int \$b): int {\n    return \$a + \$b;\n}\n```\n\n## 2. \n```php\nenum Status: string {\n    case Active = 'active';\n    case Inactive = 'inactive';\n}\n```\n\n## 3. \n```php\nclass User {\n    public function __construct(\n        public readonly string \$name,\n        public readonly string \$email,\n    ) {}\n}\n```\n\n## 4. \n```php\n\$doubled = array_map(fn(\$n) => \$n * 2, [1, 2, 3]);\n```\n\n PHP 、、。", 'PHP'],
+        ['PHP 8.4 新特性：属性钩子与不对称可见性',
+         'PHP 8.4 引入了属性钩子和不对称可见性，让面向对象编程更加优雅。',
+         "PHP 8.4 是一次重要的语言更新。\n\n## 属性钩子 (Property Hooks)\n\n属性钩子允许你直接在属性声明中定义 getter 和 setter 逻辑：\n\n```php\nclass User {\n    public string \$fullName {\n        get => \$this->firstName . ' ' . \$this->lastName;\n        set(string \$value) {\n            [\$this->firstName, \$this->lastName] = explode(' ', \$value, 2);\n        }\n    }\n}\n```\n\n## 不对称可见性\n\n现在可以设置属性的读取和写入拥有不同的可见性：\n\n```php\nclass Config {\n    public private(set) string \$apiKey;\n}\n```\n\n这些特性让 PHP 的封装性更上一层楼。", 'PHP'],
+        ['在 Android 设备上运行 PHP 服务器',
+         '探索如何在 Android 设备上本地运行完整的 PHP HTTP 服务器。',
+         "你正在看的这个博客，正是运行在你的 Android 设备上的 PHP 服务器！\n\n## 技术栈\n\n- **PHP " . phpversion() . "** (CLI SAPI)\n- **SQLite3** 内嵌式数据库\n- **自定义 HTTP 服务器** (stream_socket_server)\n- **pcntl_fork** 多进程并发\n\n## 工作原理\n\n1. PHP 二进制以 CLI 模式启动\n2. 自定义路由服务器监听 HTTP 端口\n3. 每个请求 fork 子进程处理\n4. 通过 include 执行 PHP 文件\n5. WebView 加载本地 HTTP 服务器地址\n\n这意味着所有处理都在设备本地完成，无需网络连接。", '技术'],
+        ['从零构建 PHP MVC 框架',
+         '理解 MVC 架构的核心原理，动手实现一个微型框架。',
+         "本博客本身就是一个微型 MVC 框架的实例！\n\n## 核心组件\n\n### 1. 路由器 (Router)\n将 URL 映射到处理器函数，支持参数提取：\n```\nGET /post/{id} -> show($id)\n```\n\n### 2. 控制器 (Controller)\n接收请求，调用模型获取数据，渲染视图。\n\n### 3. 模型 (Model)\n封装数据库操作，提供 CRUD 方法。\n\n### 4. 视图 (View)\n将数据渲染为 HTML，支持布局继承。\n\n## 目录结构\n```\npublic/index.php    ← 前端控制器\nroutes/web.php      ← 路由定义\nstorage/blog.sqlite ← 数据库\n```\n\n麻雀虽小五脏俱全，这就是 MVC 的精髓。", '架构'],
+        ['SQLite：移动开发的最佳数据库',
+         'SQLite 无需服务器、零配置，完美适合移动和嵌入式场景。',
+         "SQLite 是全球部署最广泛的数据库引擎。\n\n## 为什么选择 SQLite\n\n- **零配置**: 无需安装数据库服务器\n- **单文件**: 整个数据库就是一个文件\n- **高性能**: 对于读多写少的场景极快\n- **跨平台**: 支持所有主流操作系统\n\n## 在 PHP 中使用\n\n```php\n\$pdo = new PDO('sqlite:blog.db');\n\$pdo->exec('CREATE TABLE posts (...)');\n\$stmt = \$pdo->prepare('SELECT * FROM posts WHERE id = ?');\n\$stmt->execute([1]);\n\$post = \$stmt->fetch(PDO::FETCH_ASSOC);\n```\n\n本博客的所有数据就存储在 SQLite 中！", '数据库'],
+        ['现代 PHP 开发最佳实践',
+         '从类型安全到架构设计，提升 PHP 代码质量的实用指南。',
+         "现代 PHP 已经不是你印象中的那个 PHP 了。\n\n## 1. 严格类型\n```php\ndeclare(strict_types=1);\nfunction add(int \$a, int \$b): int {\n    return \$a + \$b;\n}\n```\n\n## 2. 枚举类型\n```php\nenum Status: string {\n    case Active = 'active';\n    case Inactive = 'inactive';\n}\n```\n\n## 3. 只读属性\n```php\nclass User {\n    public function __construct(\n        public readonly string \$name,\n        public readonly string \$email,\n    ) {}\n}\n```\n\n## 4. 箭头函数\n```php\n\$doubled = array_map(fn(\$n) => \$n * 2, [1, 2, 3]);\n```\n\n现代 PHP 简洁、高效、类型安全。", 'PHP'],
     ];
     $stmt = $pdo->prepare('INSERT INTO posts (title, excerpt, content, category) VALUES (?, ?, ?, ?)');
     foreach ($posts as $p) $stmt->execute($p);
@@ -147,7 +147,7 @@ function getCategories(?PDO $pdo): array {
     return $pdo->query('SELECT DISTINCT category FROM posts ORDER BY category')->fetchAll(PDO::FETCH_COLUMN);
 }
 
-// ==================== Markdown  ====================
+// ==================== Markdown 简易渲染 ====================
 function renderMarkdown(string $text): string {
     $text = htmlspecialchars($text);
     $text = preg_replace('/```(\w*)\n(.*?)```/s', '<pre><code>$2</code></pre>', $text);
@@ -161,11 +161,11 @@ function renderMarkdown(string $text): string {
     return '<p>' . $text . '</p>';
 }
 
-// ====================  ====================
+// ==================== 视图 ====================
 function renderHome(array $posts, array $cats, string $activeCat): string {
     $postCards = '';
     foreach ($posts as $p) {
-        $date = date('Ymd', strtotime($p['created_at']));
+        $date = date('Y年m月d日', strtotime($p['created_at']));
         $postCards .= '
         <article class="card">
             <span class="card-cat">' . h($p['category']) . '</span>
@@ -173,12 +173,12 @@ function renderHome(array $posts, array $cats, string $activeCat): string {
             <p class="card-excerpt">' . h($p['excerpt']) . '</p>
             <div class="card-meta">
                 <span>' . $date . '</span>
-                <a href="/post/' . $p['id'] . '" class="btn-sm"> →</a>
+                <a href="/post/' . $p['id'] . '" class="btn-sm">阅读更多 →</a>
             </div>
         </article>';
     }
 
-    $catLinks = '<a href="/" class="tag ' . (!$activeCat ? 'active' : '') . '"></a>';
+    $catLinks = '<a href="/" class="tag ' . (!$activeCat ? 'active' : '') . '">全部</a>';
     foreach ($cats as $c) {
         $catLinks .= '<a href="/?cat=' . urlencode($c) . '" class="tag ' . ($activeCat === $c ? 'active' : '') . '">' . h($c) . '</a>';
     }
@@ -186,27 +186,27 @@ function renderHome(array $posts, array $cats, string $activeCat): string {
     $count = count($posts);
     return '
     <section class="hero">
-        <h1>📝 Laravel </h1>
-        <p> PHP  MVC  —  Android </p>
+        <h1>📝 Laravel 博客</h1>
+        <p>用纯 PHP 构建的微型 MVC 博客 — 运行在你的 Android 设备上</p>
         <div class="hero-stats">
-            <span>📚 ' . $count . ' </span>
+            <span>📚 ' . $count . ' 篇文章</span>
             <span>⚡ PHP ' . phpversion() . '</span>
             <span>🗄 SQLite ' . (class_exists("SQLite3") ? SQLite3::version()['versionString'] : 'N/A') . '</span>
         </div>
     </section>
     <div class="toolbar">
         <div class="tags">' . $catLinks . '</div>
-        <a href="/create" class="btn">➕ </a>
+        <a href="/create" class="btn">➕ 写文章</a>
     </div>
-    <div class="grid">' . ($postCards ?: '<p class="empty">，<a href="/create"></a>！</p>') . '</div>';
+    <div class="grid">' . ($postCards ?: '<p class="empty">还没有文章，<a href="/create">写第一篇</a>吧！</p>') . '</div>';
 }
 
 function renderShow(array $post): string {
-    $date = date('Ymd H:i', strtotime($post['created_at']));
+    $date = date('Y年m月d日 H:i', strtotime($post['created_at']));
     $content = renderMarkdown($post['content']);
     return '
     <div class="post-header">
-        <a href="/" class="back">← </a>
+        <a href="/" class="back">← 返回首页</a>
         <span class="card-cat">' . h($post['category']) . '</span>
     </div>
     <article class="post">
@@ -215,53 +215,53 @@ function renderShow(array $post): string {
         <div class="post-content">' . $content . '</div>
     </article>
     <div class="post-actions">
-        <a href="/" class="btn">← </a>
-        <a href="/delete/' . $post['id'] . '" class="btn btn-danger" onclick="return confirm(\'\u786e？\')">🗑 </a>
+        <a href="/" class="btn">← 返回列表</a>
+        <a href="/delete/' . $post['id'] . '" class="btn btn-danger" onclick="return confirm(\'\u786e定删除这篇文章吗？\')">🗑 删除</a>
     </div>';
 }
 
 function renderCreate(): string {
     return '
     <div class="post-header">
-        <a href="/" class="back">← </a>
+        <a href="/" class="back">← 返回首页</a>
     </div>
     <div class="form-card">
-        <h1>➕ </h1>
+        <h1>➕ 写新文章</h1>
         <form method="POST" action="/store">
-            <label></label>
-            <input type="text" name="title" required placeholder="...">
-            <label></label>
+            <label>标题</label>
+            <input type="text" name="title" required placeholder="输入文章标题...">
+            <label>分类</label>
             <select name="category">
-                <option>PHP</option><option></option><option></option><option></option><option></option>
+                <option>PHP</option><option>技术</option><option>架构</option><option>数据库</option><option>其他</option>
             </select>
-            <label></label>
-            <input type="text" name="excerpt" placeholder="，">
-            <label> ( Markdown)</label>
-            <textarea name="content" rows="12" required placeholder="..."></textarea>
-            <button type="submit" class="btn">🚀 </button>
+            <label>摘要</label>
+            <input type="text" name="excerpt" placeholder="可选，留空则自动生成">
+            <label>内容 (支持 Markdown)</label>
+            <textarea name="content" rows="12" required placeholder="开始写作..."></textarea>
+            <button type="submit" class="btn">🚀 发布文章</button>
         </form>
     </div>';
 }
 
 function renderNotFound(): string {
-    return '<div class="empty-state"><h1>404</h1><p></p><a href="/" class="btn"></a></div>';
+    return '<div class="empty-state"><h1>404</h1><p>页面未找到</p><a href="/" class="btn">返回首页</a></div>';
 }
 
 function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); }
 
-// ====================  ====================
+// ==================== 布局 ====================
 function renderLayout(string $content): string {
     return '<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Laravel </title>
+<title>Laravel 博客</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--primary:#ef4444;--primary-light:#f87171;--bg:#0a0a1a;--card:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.07);--text:#f0f0ff;--text2:rgba(240,240,255,0.55);--text3:rgba(240,240,255,0.3);--radius:14px}
 body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;min-height:100vh}
-body::before{content:'';position:fixed;top:-40%;left:-40%;width:180%;height:180%;background:radial-gradient(ellipse at 50% 30%,rgba(239,68,68,0.04) 0%,transparent 55%);pointer-events:none}
+body::before{content:"";position:fixed;top:-40%;left:-40%;width:180%;height:180%;background:radial-gradient(ellipse at 50% 30%,rgba(239,68,68,0.04) 0%,transparent 55%);pointer-events:none}
 a{color:var(--primary);text-decoration:none}
 .container{max-width:460px;margin:0 auto;padding:0 14px 32px;position:relative;z-index:1}
 .hero{background:transparent;color:#fff;padding:28px 20px 20px;text-align:center;margin-bottom:16px}
@@ -315,7 +315,7 @@ footer{text-align:center;padding:16px;color:var(--text3);font-size:.75em;border-
 </head>
 <body>
 <div class="container">' . $content . '</div>
-<footer>Mini Laravel  · PHP ' . phpversion() . ' ·  Android </footer>
+<footer>Mini Laravel 博客 · PHP ' . phpversion() . ' · 运行在 Android 设备上</footer>
 </body>
 </html>';
 }

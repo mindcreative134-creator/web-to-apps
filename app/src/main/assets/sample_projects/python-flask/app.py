@@ -1,8 +1,9 @@
-# -*- coding: utf-8 -*-
+
 """
-Flask Analytics Dashboard —  Python Web 
-， Flask 
+Flask Analytics Dashboard — 精美的 Python Web 应用示例
+一个现代化的数据分析仪表盘，展示 Flask 的强大功能
 """
+import importlib.metadata
 import os
 import json
 import random
@@ -12,40 +13,40 @@ from flask import Flask, render_template_string, jsonify, request
 
 app = Flask(__name__)
 
-# ====================  ====================
+
 
 def generate_weekly_data():
-    """ 7 """
-    days = ['', '', '', '', '', '', '']
+    """生成最近 7 天的模拟数据"""
+    days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
     return [
         {'day': d, 'users': random.randint(180, 420), 'orders': random.randint(30, 95), 'revenue': random.randint(2800, 9500)}
         for d in days
     ]
 
 def generate_activities():
-    """"""
+    """生成最近活动记录"""
     actions = [
-        ('', '💎', '#7c3aed'),
-        ('', '🛒', '#3b82f6'),
-        ('', '🚀', '#10b981'),
-        ('', '🔄', '#f59e0b'),
-        (' 3 ', '👥', '#ec4899'),
-        ('', '📊', '#06b6d4'),
-        ('', '📁', '#8b5cf6'),
-        ('', '🔒', '#10b981'),
+        ('购买了高级会员计划', '💎', '#7c3aed'),
+        ('完成了首笔订单', '🛒', '#3b82f6'),
+        ('升级到企业版', '🚀', '#10b981'),
+        ('续费了年度订阅', '🔄', '#f59e0b'),
+        ('邀请了 3 位团队成员', '👥', '#ec4899'),
+        ('导出了数据报告', '📊', '#06b6d4'),
+        ('创建了新项目', '📁', '#8b5cf6'),
+        ('完成了安全认证', '🔒', '#10b981'),
     ]
-    names = ['', '', '', '', '', '', '', '', 'Alex Chen', 'Emily Wang']
+    names = ['张伟', '李娜', '王强', '刘洋', '陈静', '赵敏', '周杰', '吴芳', 'Alex Chen', 'Emily Wang']
     result = []
     now = datetime.now()
     for i in range(8):
         action, icon, color = actions[i % len(actions)]
         minutes_ago = random.randint(5, 720)
         if minutes_ago < 60:
-            time_str = f'{minutes_ago} '
+            time_str = f'{minutes_ago} 分钟前'
         elif minutes_ago < 1440:
-            time_str = f'{minutes_ago // 60} '
+            time_str = f'{minutes_ago // 60} 小时前'
         else:
-            time_str = f'{minutes_ago // 1440} '
+            time_str = f'{minutes_ago // 1440} 天前'
         result.append({
             'name': names[i % len(names)],
             'action': action,
@@ -56,7 +57,7 @@ def generate_activities():
         })
     return result
 
-# ====================  ====================
+
 
 DASHBOARD_HTML = r"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -98,19 +99,6 @@ body {
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
 }
-/*  */
-body::before {
-    content: '';
-    position: fixed;
-    top: -50%;
-    left: -50%;
-    width: 200%;
-    height: 200%;
-    background: radial-gradient(ellipse at 30% 20%, rgba(124,58,237,0.08) 0%, transparent 50%),
-                radial-gradient(ellipse at 70% 60%, rgba(59,130,246,0.06) 0%, transparent 50%);
-    pointer-events: none;
-    z-index: 0;
-}
 .container {
     max-width: 480px;
     margin: 0 auto;
@@ -149,12 +137,7 @@ body::before {
     height: 10px;
     border-radius: 50%;
     background: var(--accent-green);
-    box-shadow: 0 0 12px var(--accent-green);
-    animation: pulse-dot 2s infinite;
-}
-@keyframes pulse-dot {
-    0%, 100% { opacity: 1; box-shadow: 0 0 12px var(--accent-green); }
-    50% { opacity: 0.6; box-shadow: 0 0 20px var(--accent-green); }
+    opacity: 0.9;
 }
 .avatar {
     width: 38px;
@@ -182,13 +165,10 @@ body::before {
     padding: 18px 16px;
     position: relative;
     overflow: hidden;
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
     transition: all 0.3s ease;
     cursor: pointer;
 }
 .stat-card:active {
-    transform: scale(0.97);
     background: var(--bg-card-hover);
 }
 .stat-card::before {
@@ -264,8 +244,6 @@ body::before {
     border-radius: var(--radius);
     padding: 20px;
     margin-bottom: 20px;
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
 }
 .section-header {
     display: flex;
@@ -315,11 +293,9 @@ body::before {
 }
 .chart-bar.purple {
     background: linear-gradient(180deg, #a855f7, #7c3aed);
-    box-shadow: 0 0 12px rgba(124,58,237,0.3);
 }
 .chart-bar.blue {
     background: linear-gradient(180deg, #60a5fa, #3b82f6);
-    box-shadow: 0 0 12px rgba(59,130,246,0.3);
 }
 .chart-bar-label {
     font-size: 10px;
@@ -397,41 +373,6 @@ body::before {
     height: 6px;
     border-radius: 50%;
     background: var(--accent-green);
-    box-shadow: 0 0 8px var(--accent-green);
-}
-
-/* ===== Animations ===== */
-@keyframes fadeInUp {
-    from { opacity: 0; transform: translateY(20px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-.stat-card { animation: fadeInUp 0.5s ease backwards; }
-.stat-card:nth-child(1) { animation-delay: 0.05s; }
-.stat-card:nth-child(2) { animation-delay: 0.1s; }
-.stat-card:nth-child(3) { animation-delay: 0.15s; }
-.stat-card:nth-child(4) { animation-delay: 0.2s; }
-.section-card { animation: fadeInUp 0.5s ease 0.25s backwards; }
-.activity-item { animation: fadeInUp 0.4s ease backwards; }
-.activity-item:nth-child(1) { animation-delay: 0.3s; }
-.activity-item:nth-child(2) { animation-delay: 0.35s; }
-.activity-item:nth-child(3) { animation-delay: 0.4s; }
-.activity-item:nth-child(4) { animation-delay: 0.45s; }
-.activity-item:nth-child(5) { animation-delay: 0.5s; }
-
-/* Number count-up */
-@keyframes countUp {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-.stat-value { animation: countUp 0.6s ease 0.3s backwards; }
-
-/* Bar grow */
-@keyframes growUp {
-    from { transform: scaleY(0); }
-    to { transform: scaleY(1); }
-}
-.chart-bar {
-    animation: growUp 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
 </style>
 </head>
@@ -453,7 +394,7 @@ body::before {
     <div class="stats-grid">
         <div class="stat-card" onclick="this.style.transform='scale(0.96)';setTimeout(()=>this.style.transform='',200)">
             <div class="stat-header">
-                <span class="stat-label"></span>
+                <span class="stat-label">用户</span>
                 <div class="stat-icon">👥</div>
             </div>
             <div class="stat-value">{{ stats.users }}</div>
@@ -461,7 +402,7 @@ body::before {
         </div>
         <div class="stat-card" onclick="this.style.transform='scale(0.96)';setTimeout(()=>this.style.transform='',200)">
             <div class="stat-header">
-                <span class="stat-label"></span>
+                <span class="stat-label">营收</span>
                 <div class="stat-icon">💰</div>
             </div>
             <div class="stat-value">${{ stats.revenue_display }}</div>
@@ -469,7 +410,7 @@ body::before {
         </div>
         <div class="stat-card" onclick="this.style.transform='scale(0.96)';setTimeout(()=>this.style.transform='',200)">
             <div class="stat-header">
-                <span class="stat-label"></span>
+                <span class="stat-label">订单</span>
                 <div class="stat-icon">📦</div>
             </div>
             <div class="stat-value">{{ stats.orders }}</div>
@@ -477,24 +418,24 @@ body::before {
         </div>
         <div class="stat-card" onclick="this.style.transform='scale(0.96)';setTimeout(()=>this.style.transform='',200)">
             <div class="stat-header">
-                <span class="stat-label"></span>
+                <span class="stat-label">增长率</span>
                 <div class="stat-icon">📈</div>
             </div>
             <div class="stat-value">+{{ stats.growth }}%</div>
-            <span class="stat-change up">↑ </span>
+            <span class="stat-change up">↑ 稳健增长</span>
         </div>
     </div>
 
     <!-- Weekly Chart -->
     <div class="section-card">
         <div class="section-header">
-            <span class="section-title"></span>
-            <span class="section-badge">📊 </span>
+            <span class="section-title">本周概览</span>
+            <span class="section-badge">📊 实时</span>
         </div>
         <div class="chart-container">
             {% for day in weekly_data %}
             <div class="chart-bar-group">
-                <div class="chart-bar purple" style="height: {{ day.users_pct }}%; animation-delay: {{ 0.3 + loop.index0 * 0.08 }}s;"></div>
+                <div class="chart-bar purple" style="height: {{ day.users_pct }}%;"></div>
                 <div class="chart-bar-label">{{ day.day }}</div>
             </div>
             {% endfor %}
@@ -502,10 +443,10 @@ body::before {
     </div>
 
     <!-- Activity Feed -->
-    <div class="section-card" style="animation-delay: 0.35s;">
+    <div class="section-card">
         <div class="section-header">
-            <span class="section-title"></span>
-            <span class="section-badge">🔔 </span>
+            <span class="section-title">最近动态</span>
+            <span class="section-badge">🔔 今日</span>
         </div>
         {% for activity in activities %}
         <div class="activity-item">
@@ -525,13 +466,13 @@ body::before {
     <div class="server-info">
         <div class="server-info-badge">
             <span class="dot"></span>
-            Flask {{ flask_version }} · Python {{ python_version }} · 
+            Flask {{ flask_version }} · Python {{ python_version }} · 运行中
         </div>
     </div>
 </div>
 
 <script>
-//  tooltip
+// 给柱状图添加交互式 tooltip
 document.querySelectorAll('.chart-bar').forEach(bar => {
     bar.addEventListener('click', function() {
         this.style.filter = 'brightness(1.3)';
@@ -561,8 +502,7 @@ def index():
         d['users_pct'] = int(d['users'] / max_users * 85) + 15
     flask_ver = '3.0'
     try:
-        import flask as _f
-        flask_ver = getattr(_f, '__version__', '3.0')
+        flask_ver = importlib.metadata.version('flask')
     except Exception:
         pass
     return render_template_string(
@@ -570,14 +510,14 @@ def index():
         stats=stats,
         weekly_data=weekly,
         activities=generate_activities()[:6],
-        current_date=datetime.now().strftime('%Y%m%d'),
+        current_date=datetime.now().strftime('%Y年%m月%d日'),
         flask_version=flask_ver,
         python_version=f'{sys.version_info.major}.{sys.version_info.minor}',
     )
 
 @app.route('/api/stats')
 def api_stats():
-    """RESTful API """
+    """RESTful API 示例"""
     return jsonify({
         'status': 'ok',
         'data': {
@@ -595,7 +535,7 @@ def api_stats():
 
 @app.route('/api/activities')
 def api_activities():
-    """ API"""
+    """活动记录 API"""
     return jsonify({
         'status': 'ok',
         'data': generate_activities(),

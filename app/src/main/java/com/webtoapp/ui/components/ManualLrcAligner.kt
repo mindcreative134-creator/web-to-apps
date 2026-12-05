@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -41,10 +40,6 @@ import com.webtoapp.util.BgmStorage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * LRC dialog
- * user input text, button
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ManualLrcAlignerDialog(
@@ -55,44 +50,36 @@ fun ManualLrcAlignerDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    
-    // state: 1=input, 2=, 3=preview
+
     var currentStep by remember { mutableIntStateOf(if (existingLrc != null) 2 else 1) }
-    
-    // Lyricstext( )
-    var lyricsText by remember { 
-        mutableStateOf(existingLrc?.lines?.joinToString("\n") { it.text } ?: "") 
+
+    var lyricsText by remember {
+        mutableStateOf(existingLrc?.lines?.joinToString("\n") { it.text } ?: "")
     }
-    
-    // Parse
-    var lyricLines by remember { 
-        mutableStateOf<List<String>>(existingLrc?.lines?.map { it.text } ?: emptyList()) 
+
+    var lyricLines by remember {
+        mutableStateOf<List<String>>(existingLrc?.lines?.map { it.text } ?: emptyList())
     }
-    
-    // Note
-    var timestamps by remember { 
-        mutableStateOf<List<Long>>(existingLrc?.lines?.map { it.startTime } ?: emptyList()) 
+
+    var timestamps by remember {
+        mutableStateOf<List<Long>>(existingLrc?.lines?.map { it.startTime } ?: emptyList())
     }
-    
-    // ( timestamp > 0, from 0ms)
+
     var alignedIndices by remember {
-        mutableStateOf(
+        mutableStateOf<Set<Int>>(
             if (existingLrc != null) (existingLrc.lines.indices).toSet() else emptySet<Int>()
         )
     }
-    
-    // current
+
     var currentAlignIndex by remember { mutableIntStateOf(0) }
-    
-    // statemanagement( /)
+
     data class AlignState(val timestamps: List<Long>, val currentIndex: Int, val aligned: Set<Int>)
     var historyStack by remember { mutableStateOf(listOf<AlignState>()) }
     var historyIndex by remember { mutableIntStateOf(-1) }
-    
-    // Savestate
+
     fun saveToHistory() {
         val newState = AlignState(timestamps.toList(), currentAlignIndex, alignedIndices.toSet())
-        // if, delete
+
         val trimmedHistory = if (historyIndex < historyStack.size - 1) {
             historyStack.take(historyIndex + 1)
         } else {
@@ -101,8 +88,7 @@ fun ManualLrcAlignerDialog(
         historyStack = trimmedHistory + newState
         historyIndex = historyStack.size - 1
     }
-    
-    // Undo
+
     fun undo() {
         if (historyIndex > 0) {
             historyIndex--
@@ -112,8 +98,7 @@ fun ManualLrcAlignerDialog(
             alignedIndices = state.aligned
         }
     }
-    
-    // Redo
+
     fun redo() {
         if (historyIndex < historyStack.size - 1) {
             historyIndex++
@@ -123,17 +108,14 @@ fun ManualLrcAlignerDialog(
             alignedIndices = state.aligned
         }
     }
-    
-    // Play state
+
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
     var currentPosition by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
-    
-    // Listscrollstate
+
     val listState = rememberLazyListState()
-    
-    // Initialize
+
     LaunchedEffect(bgm.path) {
         try {
             mediaPlayer = MediaPlayer().apply {
@@ -149,11 +131,10 @@ fun ManualLrcAlignerDialog(
                 duration = this.duration.toLong()
             }
         } catch (e: Exception) {
-            AppLogger.e("ManualLrcAligner", "Failed", e)
+            AppLogger.e("ManualLrcAligner", "初始化播放器失败", e)
         }
     }
-    
-    // Update
+
     LaunchedEffect(isPlaying) {
         while (isPlaying) {
             mediaPlayer?.let { mp ->
@@ -161,19 +142,17 @@ fun ManualLrcAlignerDialog(
                     currentPosition = mp.currentPosition.toLong()
                 }
             }
-            delay(50) // 50ms update,
+            delay(50)
         }
     }
-    
-    // Cleanup
+
     DisposableEffect(Unit) {
         onDispose {
             mediaPlayer?.release()
             mediaPlayer = null
         }
     }
-    
-    // Note
+
     fun formatTime(ms: Long): String {
         val totalSeconds = ms / 1000
         val minutes = totalSeconds / 60
@@ -181,47 +160,43 @@ fun ManualLrcAlignerDialog(
         val millis = (ms % 1000) / 10
         return "%02d:%02d.%02d".format(minutes, seconds, millis)
     }
-    
-    // Handle
+
     fun onAlignClick() {
         if (currentAlignIndex < lyricLines.size) {
-            // Savecurrentstate( )
+
             saveToHistory()
-            
+
             val newTimestamps = timestamps.toMutableList()
-            // ensurelist
+
             while (newTimestamps.size <= currentAlignIndex) {
                 newTimestamps.add(0L)
             }
             newTimestamps[currentAlignIndex] = currentPosition
             timestamps = newTimestamps
-            // current
+
             alignedIndices = alignedIndices + currentAlignIndex
-            
-            // Note
+
             if (currentAlignIndex < lyricLines.size - 1) {
                 currentAlignIndex++
-                // scroll current
+
                 scope.launch {
                     listState.animateScrollToItem(maxOf(0, currentAlignIndex - 2))
                 }
             }
-            
-            // Save state
+
             saveToHistory()
         }
     }
-    
-    // Build LrcData
+
     fun buildLrcData(): LrcData {
-        val lines = (lyricLines as List<String>).mapIndexed { index, text ->
+        val lines = lyricLines.mapIndexed { index, text ->
             val startTime = timestamps.getOrElse(index) { 0L }
             val endTime = timestamps.getOrElse(index + 1) { startTime + 5000L }
             LrcLine(startTime = startTime, endTime = endTime, text = text)
         }
         return LrcData(lines = lines)
     }
-    
+
     Dialog(
         onDismissRequest = {
             mediaPlayer?.release()
@@ -240,39 +215,45 @@ fun ManualLrcAlignerDialog(
             tonalElevation = 6.dp
         ) {
             Column(modifier = Modifier.fillMaxSize().systemBarsPadding().padding(bottom = 64.dp)) {
-                // button
+
                 TopAppBar(
-                    title = { 
+                    title = {
                         Text(when (currentStep) {
-                            1 -> com.webtoapp.core.i18n.AppStringsProvider.current().inputLyrics
-                            2 -> com.webtoapp.core.i18n.AppStringsProvider.current().timeAlignment
-                            else -> com.webtoapp.core.i18n.AppStringsProvider.current().previewConfirm
+                            1 -> com.webtoapp.core.i18n.Strings.inputLyrics
+                            2 -> com.webtoapp.core.i18n.Strings.timeAlignment
+                            else -> com.webtoapp.core.i18n.Strings.previewConfirm
                         })
                     },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurface
+                    ),
                     navigationIcon = {
                         if (currentStep == 1) {
-                            // 1: closebutton
+
                             IconButton(onClick = {
                                 mediaPlayer?.release()
                                 mediaPlayer = null
                                 onDismiss()
                             }) {
-                                Icon(Icons.Default.Close, com.webtoapp.core.i18n.AppStringsProvider.current().close)
+                                Icon(Icons.Default.Close, com.webtoapp.core.i18n.Strings.close)
                             }
                         } else {
-                            // 2/3: back
+
                             IconButton(onClick = {
                                 when (currentStep) {
                                     2 -> { currentStep = 1 }
                                     3 -> { currentStep = 2 }
                                 }
                             }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, com.webtoapp.core.i18n.AppStringsProvider.current().previousStep)
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, com.webtoapp.core.i18n.Strings.previousStep)
                             }
                         }
                     },
                     actions = {
-                        // indicator
+
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -291,25 +272,23 @@ fun ManualLrcAlignerDialog(
                                 )
                             }
                         }
-                        
-                        // /savebutton
+
                         when (currentStep) {
                             1 -> {
                                 val lineCount = lyricsText.lines().filter { it.trim().isNotEmpty() }.size
                                 TextButton(
                                     onClick = {
-                                        val lines = lyricsText.lines()
+                                        lyricLines = lyricsText.lines()
                                             .map { it.trim() }
                                             .filter { it.isNotEmpty() }
-                                        lyricLines = lines
-                                        timestamps = List(lines.size) { 0L }
+                                        timestamps = List(lyricLines.size) { 0L }
                                         alignedIndices = emptySet()
                                         currentAlignIndex = 0
                                         currentStep = 2
                                     },
                                     enabled = lineCount > 0
                                 ) {
-                                    Text(com.webtoapp.core.i18n.AppStringsProvider.current().nextStepTimeAlign)
+                                    Text(com.webtoapp.core.i18n.Strings.nextStepTimeAlign)
                                     Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(18.dp))
                                 }
                             }
@@ -322,7 +301,7 @@ fun ManualLrcAlignerDialog(
                                     },
                                     enabled = lyricLines.indices.all { it in alignedIndices }
                                 ) {
-                                    Text(com.webtoapp.core.i18n.AppStringsProvider.current().nextStep)
+                                    Text(com.webtoapp.core.i18n.Strings.nextStep)
                                     Icon(Icons.AutoMirrored.Filled.ArrowForward, null, modifier = Modifier.size(18.dp))
                                 }
                             }
@@ -340,14 +319,13 @@ fun ManualLrcAlignerDialog(
                                 ) {
                                     Icon(Icons.Default.Save, null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text(com.webtoapp.core.i18n.AppStringsProvider.current().saveLrc)
+                                    Text(com.webtoapp.core.i18n.Strings.saveLrc)
                                 }
                             }
                         }
                     }
                 )
-                
-                // Note
+
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -372,20 +350,19 @@ fun ManualLrcAlignerDialog(
                                 style = MaterialTheme.typography.titleSmall
                             )
                             Text(
-                                "${com.webtoapp.core.i18n.AppStringsProvider.current().duration}: ${formatTime(duration)}",
+                                "${com.webtoapp.core.i18n.Strings.duration}: ${formatTime(duration)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(8.dp))
-                
-                // contentarea
+
                 when (currentStep) {
                     1 -> {
-                        // 1: input
+
                         LyricsInputStep(
                             lyricsText = lyricsText,
                             onTextChange = { lyricsText = it },
@@ -395,7 +372,7 @@ fun ManualLrcAlignerDialog(
                         )
                     }
                     2 -> {
-                        // 2
+
                         AlignmentStep(
                             lyricLines = lyricLines,
                             timestamps = timestamps,
@@ -455,7 +432,7 @@ fun ManualLrcAlignerDialog(
                         )
                     }
                     3 -> {
-                        // 3: preview
+
                         PreviewStep(
                             lrcData = buildLrcData(),
                             mediaPlayer = mediaPlayer,
@@ -489,9 +466,6 @@ fun ManualLrcAlignerDialog(
     }
 }
 
-/**
- * 1: input
- */
 @Composable
 private fun LyricsInputStep(
     lyricsText: String,
@@ -500,46 +474,41 @@ private fun LyricsInputStep(
 ) {
     Column(modifier = modifier) {
         Text(
-            com.webtoapp.core.i18n.AppStringsProvider.current().inputLyricsHint,
+            com.webtoapp.core.i18n.Strings.inputLyricsHint,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
-        // Lyricsinput
+
         OutlinedTextField(
             value = lyricsText,
             onValueChange = onTextChange,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(weight = 1f, fill = true),
-            placeholder = { 
+            placeholder = {
                 Text(
-                    com.webtoapp.core.i18n.AppStringsProvider.current().lyricsPlaceholder,
+                    com.webtoapp.core.i18n.Strings.lyricsPlaceholder,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                ) 
+                )
             },
             textStyle = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp)
         )
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
-        // Note
+
         val lineCount = lyricsText.lines().filter { it.trim().isNotEmpty() }.size
         Text(
-            com.webtoapp.core.i18n.AppStringsProvider.current().totalLinesCount.format(lineCount),
+            com.webtoapp.core.i18n.Strings.totalLinesCount.format(lineCount),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        
+
         Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
-/**
- * 2
- */
 @Composable
 private fun AlignmentStep(
     lyricLines: List<String>,
@@ -564,32 +533,31 @@ private fun AlignmentStep(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
-        // Note
+
         Text(
-            com.webtoapp.core.i18n.AppStringsProvider.current().alignmentHint,
+            com.webtoapp.core.i18n.Strings.alignmentHint,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
-        // current( )
+
         val scope = rememberCoroutineScope()
         var playingLineIndex by remember { mutableIntStateOf(-1) }
-        
+
         LaunchedEffect(currentPosition, alignedIndices) {
             if (alignedIndices.isEmpty()) {
                 playingLineIndex = -1
                 return@LaunchedEffect
             }
-            // , timestamp <= currentPosition
+
             val newIndex = timestamps.indices
                 .filter { it in alignedIndices }
                 .lastOrNull { timestamps[it] <= currentPosition }
                 ?: -1
             if (newIndex != playingLineIndex && newIndex >= 0) {
                 playingLineIndex = newIndex
-                // scroll current( user select)
+
                 if (isPlaying) {
                     scope.launch {
                         listState.animateScrollToItem(maxOf(0, newIndex - 2))
@@ -597,8 +565,7 @@ private fun AlignmentStep(
                 }
             }
         }
-        
-        // Lyricslist
+
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -611,7 +578,7 @@ private fun AlignmentStep(
                 val isCurrent = index == currentAlignIndex
                 val isPlayingLine = index == playingLineIndex && isPlaying
                 val timestamp = timestamps.getOrElse(index) { 0L }
-                
+
                 AlignmentLineItem(
                     index = index,
                     line = line,
@@ -625,10 +592,9 @@ private fun AlignmentStep(
                 )
             }
         }
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
-        // Play
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
@@ -636,7 +602,7 @@ private fun AlignmentStep(
             )
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                // Note
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -659,59 +625,55 @@ private fun AlignmentStep(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                
-                // button
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Undobutton
+
                     IconButton(
                         onClick = onUndo,
                         enabled = canUndo
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            com.webtoapp.core.i18n.AppStringsProvider.current().undo,
-                            tint = if (canUndo) 
-                                MaterialTheme.colorScheme.primary 
-                            else 
+                            Icons.Default.KeyboardArrowLeft,
+                            com.webtoapp.core.i18n.Strings.undo,
+                            tint = if (canUndo)
+                                MaterialTheme.colorScheme.primary
+                            else
                                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                         )
                     }
-                    
-                    // 3
+
                     IconButton(onClick = onRewind) {
-                        Icon(Icons.Default.Replay, com.webtoapp.core.i18n.AppStringsProvider.current().rewind3s)
+                        Icon(Icons.Default.Replay, com.webtoapp.core.i18n.Strings.rewind3s)
                     }
-                    
-                    // Play/
+
                     FilledIconButton(
                         onClick = onPlay,
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (isPlaying) com.webtoapp.core.i18n.AppStringsProvider.current().pause else com.webtoapp.core.i18n.AppStringsProvider.current().play,
+                            contentDescription = if (isPlaying) com.webtoapp.core.i18n.Strings.pause else com.webtoapp.core.i18n.Strings.play,
                             modifier = Modifier.size(28.dp)
                         )
                     }
-                    
-                    // button( )
+
                     val buttonScale by animateFloatAsState(
                         targetValue = if (isPlaying) 1.1f else 1f,
                         label = "scale"
                     )
-                    
+
                     FilledTonalButton(
                         onClick = {
-                            // ensure handle
+
                             onAlignClick()
                         },
                         modifier = Modifier
                             .height(48.dp)
-                            .widthIn(min = 100.dp) // ensure area
+                            .widthIn(min = 100.dp)
                             .then(
                                 if (buttonScale != 1f) {
                                     Modifier.scale(buttonScale)
@@ -726,10 +688,9 @@ private fun AlignmentStep(
                     ) {
                         Icon(Icons.Default.TouchApp, null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(com.webtoapp.core.i18n.AppStringsProvider.current().tap, fontWeight = FontWeight.Bold)
+                        Text(com.webtoapp.core.i18n.Strings.tap, fontWeight = FontWeight.SemiBold)
                     }
-                    
-                    // button- clearcurrent
+
                     val currentTimestamp = timestamps.getOrElse(currentAlignIndex) { 0L }
                     IconButton(
                         onClick = { onEditTimestamp(currentAlignIndex, 0L) },
@@ -737,52 +698,48 @@ private fun AlignmentStep(
                     ) {
                         Icon(
                             Icons.Default.Refresh,
-                            com.webtoapp.core.i18n.AppStringsProvider.current().reTap,
-                            tint = if (currentTimestamp > 0) 
-                                MaterialTheme.colorScheme.error 
-                            else 
+                            com.webtoapp.core.i18n.Strings.reTap,
+                            tint = if (currentTimestamp > 0)
+                                MaterialTheme.colorScheme.error
+                            else
                                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                         )
                     }
-                    
-                    // Redobutton
+
                     IconButton(
                         onClick = onRedo,
                         enabled = canRedo
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            com.webtoapp.core.i18n.AppStringsProvider.current().redo,
-                            tint = if (canRedo) 
-                                MaterialTheme.colorScheme.primary 
-                            else 
+                            Icons.Default.KeyboardArrowRight,
+                            com.webtoapp.core.i18n.Strings.redo,
+                            tint = if (canRedo)
+                                MaterialTheme.colorScheme.primary
+                            else
                                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                         )
                     }
                 }
-                
-                // current
+
                 Spacer(modifier = Modifier.height(4.dp))
                 LinearProgressIndicator(
                     progress = { (currentAlignIndex + 1).toFloat() / lyricLines.size },
                     modifier = Modifier.fillMaxWidth(),
+                    gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize,
                 )
                 Text(
-                    "${com.webtoapp.core.i18n.AppStringsProvider.current().progress}: ${currentAlignIndex + 1}/${lyricLines.size}",
+                    "${com.webtoapp.core.i18n.Strings.progress}: ${currentAlignIndex + 1}/${lyricLines.size}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
         }
-        
+
         Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
-/**
- * item
- */
 @Composable
 private fun AlignmentLineItem(
     index: Int,
@@ -804,7 +761,7 @@ private fun AlignmentLineItem(
         },
         label = "bg"
     )
-    
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -816,36 +773,34 @@ private fun AlignmentLineItem(
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Note
+
             Text(
                 "${index + 1}",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isPlayingLine) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(24.dp)
             )
-            
-            // Time
+
             Surface(
                 shape = RoundedCornerShape(4.dp),
-                color = if (isAligned) 
+                color = if (isAligned)
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                else 
+                else
                     MaterialTheme.colorScheme.surfaceVariant
             ) {
                 Text(
                     if (isAligned) "[${formatTime(timestamp)}]" else "[--:--.--]",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isAligned) 
-                        MaterialTheme.colorScheme.primary 
-                    else 
+                    color = if (isAligned)
+                        MaterialTheme.colorScheme.primary
+                    else
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                 )
             }
-            
+
             Spacer(modifier = Modifier.width(12.dp))
-            
-            // Lyricscontent
+
             Text(
                 line,
                 style = MaterialTheme.typography.bodyMedium,
@@ -859,8 +814,7 @@ private fun AlignmentLineItem(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(weight = 1f, fill = true)
             )
-            
-            // stateicon
+
             when {
                 isPlayingLine -> {
                     Icon(
@@ -891,9 +845,6 @@ private fun AlignmentLineItem(
     }
 }
 
-/**
- * 3: preview
- */
 @Composable
 private fun PreviewStep(
     lrcData: LrcData,
@@ -908,11 +859,9 @@ private fun PreviewStep(
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    
-    // current
+
     var currentLineIndex by remember { mutableIntStateOf(-1) }
-    
-    // update
+
     LaunchedEffect(currentPosition) {
         val newIndex = lrcData.lines.indexOfLast { it.startTime <= currentPosition }
         if (newIndex != currentLineIndex && newIndex >= 0) {
@@ -922,17 +871,16 @@ private fun PreviewStep(
             }
         }
     }
-    
+
     Column(modifier = modifier) {
         Text(
-            com.webtoapp.core.i18n.AppStringsProvider.current().previewLrcHint,
+            com.webtoapp.core.i18n.Strings.previewLrcHint,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
-        // Lyricspreview
+
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -947,9 +895,9 @@ private fun PreviewStep(
                 val isCurrent = index == currentLineIndex
                 Text(
                     text = line.text,
-                    style = if (isCurrent) 
-                        MaterialTheme.typography.titleMedium 
-                    else 
+                    style = if (isCurrent)
+                        MaterialTheme.typography.titleMedium
+                    else
                         MaterialTheme.typography.bodyMedium,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
                     color = if (isCurrent)
@@ -963,10 +911,9 @@ private fun PreviewStep(
                 )
             }
         }
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
-        // Play
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
@@ -997,23 +944,20 @@ private fun PreviewStep(
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
-                
+
                 FilledIconButton(
                     onClick = onPlay,
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) com.webtoapp.core.i18n.AppStringsProvider.current().pause else com.webtoapp.core.i18n.AppStringsProvider.current().play,
+                        contentDescription = if (isPlaying) com.webtoapp.core.i18n.Strings.pause else com.webtoapp.core.i18n.Strings.play,
                         modifier = Modifier.size(28.dp)
                     )
                 }
             }
         }
-        
+
         Spacer(modifier = Modifier.height(8.dp))
     }
 }
-
-
-

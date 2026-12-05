@@ -194,6 +194,27 @@
       "monthly_label": "मासिक",
       "yearly_label": "वार्षिक",
       "all_label": "इतिहास"
+    },
+    "live": {
+      "section_title": "लाइव यूज़र व डिवाइस ट्रैकिंग",
+      "section_sub": "रियल-टाइम ऑनलाइन स्टेटस, दैनिक इंस्टॉल, ओपन व गतिविधि लॉग",
+      "refresh": "लाइव रिफ्रेश",
+      "online_now": "अभी ऑनलाइन",
+      "total_installs": "ट्रैक्ड इंस्टॉल",
+      "opens_today": "आज के ओपन",
+      "uninstalls": "अनइंस्टॉल / निष्क्रिय",
+      "installs_vs_opens": "दैनिक इंस्टॉल व ऐप ओपन (14 दिन)",
+      "installs_label": "नए इंस्टॉल",
+      "opens_label": "ऐप ओपन",
+      "devices_title": "लाइव डिवाइस और सक्रिय उपयोगकर्ता",
+      "events_title": "हालिया गतिविधि स्ट्रीम",
+      "col_status": "स्थिति",
+      "col_user": "यूज़र",
+      "col_device": "डिवाइस / OS",
+      "col_screen": "स्क्रीन / एक्शन",
+      "col_install": "पहला इंस्टॉल",
+      "col_last_seen": "अंतिम सक्रिय",
+      "col_opens": "ओपन"
     }
   },
   "config": {

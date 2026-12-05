@@ -158,7 +158,7 @@ fun ModuleDetailScreen(
                                                     tint = MaterialTheme.colorScheme.primary)
                                             }
                                         }
-                                        Text(stringResource(com.webtoapp.R.string.community_developer_role), fontSize = 13.sp,
+                                        Text(AppStringsProvider.current().communityDeveloperRole, fontSize = 13.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
                                     }
                                     IconButton(onClick = { showMoreSheet = true }) {

@@ -1,36 +1,33 @@
 package com.webtoapp.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import com.webtoapp.ui.design.WtaChip
+import com.webtoapp.ui.design.WtaSpacing
+import com.webtoapp.ui.design.WtaSwitch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.data.model.ApkEncryptionConfig
-import androidx.compose.ui.graphics.Color
 
-/**
- * Encryption config card
- * forcreateappconfig APK
- */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EncryptionConfigCard(
     config: ApkEncryptionConfig,
     onConfigChange: (ApkEncryptionConfig) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    var showSecurityOptions by remember { mutableStateOf(false) }
-    
     val primary = MaterialTheme.colorScheme.primary
 
     EnhancedElevatedCard(
@@ -39,13 +36,14 @@ fun EncryptionConfigCard(
         Column(
             modifier = Modifier.padding(16.dp)
         ) {
-            // Note
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -69,340 +67,121 @@ fun EncryptionConfigCard(
                     }
                     Column {
                         Text(
-                            text = AppStringsProvider.current().resourceEncryption,
+                            text = Strings.resourceEncryption,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = if (config.enabled) AppStringsProvider.current().encryptionEnabled else AppStringsProvider.current().notEnabled,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (config.enabled) {
+                            Text(
+                                text = Strings.encryptionEnabled,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
-                
-                PremiumSwitch(
+
+                WtaSwitch(
                     checked = config.enabled,
                     onCheckedChange = { enabled ->
                         onConfigChange(config.copy(enabled = enabled))
                     }
                 )
             }
-            
-            // Expand config
+
             AnimatedVisibility(visible = config.enabled) {
                 Column(
-                    modifier = Modifier.padding(top = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(top = WtaSpacing.RowHorizontal),
+                    verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
                 ) {
-                    // Note
                     Text(
-                        text = AppStringsProvider.current().encryptionLevel,
+                        text = Strings.encryptionKeyMode,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.primary
                     )
-                    
+                    val keyMode = config.keyMode ?: ApkEncryptionConfig.KEY_MODE_SIGNATURE
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
                     ) {
-                        PremiumFilterChip(
-                            selected = config == ApkEncryptionConfig.BASIC.copy(enabled = true),
+                        WtaChip(
+                            selected = keyMode == ApkEncryptionConfig.KEY_MODE_SIGNATURE,
                             onClick = {
-                                onConfigChange(ApkEncryptionConfig.BASIC)
+                                onConfigChange(config.copy(keyMode = ApkEncryptionConfig.KEY_MODE_SIGNATURE))
                             },
-                            label = { Text(AppStringsProvider.current().basic) },
-                            leadingIcon = if (config == ApkEncryptionConfig.BASIC.copy(enabled = true)) {
-                                { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                            } else null
+                            label = Strings.encryptionKeyModeSignature
                         )
-                        
-                        PremiumFilterChip(
-                            selected = config == ApkEncryptionConfig.FULL,
+                        WtaChip(
+                            selected = keyMode == ApkEncryptionConfig.KEY_MODE_EMBEDDED,
                             onClick = {
-                                onConfigChange(ApkEncryptionConfig.FULL)
+                                onConfigChange(config.copy(keyMode = ApkEncryptionConfig.KEY_MODE_EMBEDDED))
                             },
-                            label = { Text(AppStringsProvider.current().full) },
-                            leadingIcon = if (config == ApkEncryptionConfig.FULL) {
-                                { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                            } else null
-                        )
-                        
-                        PremiumFilterChip(
-                            selected = config == ApkEncryptionConfig.MAXIMUM,
-                            onClick = {
-                                onConfigChange(ApkEncryptionConfig.MAXIMUM)
-                            },
-                            label = { Text(AppStringsProvider.current().maximum) },
-                            leadingIcon = if (config == ApkEncryptionConfig.MAXIMUM) {
-                                { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                            } else null
-                        )
-                        
-                        PremiumFilterChip(
-                            selected = expanded,
-                            onClick = { expanded = !expanded },
-                            label = { Text(AppStringsProvider.current().custom) },
-                            leadingIcon = {
-                                Icon(
-                                    if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    null,
-                                    Modifier.size(18.dp)
-                                )
-                            }
+                            label = Strings.encryptionKeyModeEmbedded
                         )
                     }
-                    
-                    // Customconfig
-                    AnimatedVisibility(visible = expanded) {
-                        Column(
-                            modifier = Modifier.padding(top = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            // Resource
-                            Text(
-                                text = AppStringsProvider.current().resourceEncryption,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                            
-                            EncryptionOption(
-                                title = AppStringsProvider.current().configFileEncryption,
-                                description = AppStringsProvider.current().configFileEncryptionHint,
-                                checked = config.encryptConfig,
-                                onCheckedChange = { onConfigChange(config.copy(encryptConfig = it)) }
-                            )
-                            
-                            EncryptionOption(
-                                title = AppStringsProvider.current().htmlCssJsEncryption,
-                                description = AppStringsProvider.current().htmlCssJsEncryptionHint,
-                                checked = config.encryptHtml,
-                                onCheckedChange = { onConfigChange(config.copy(encryptHtml = it)) }
-                            )
-                            
-                            EncryptionOption(
-                                title = AppStringsProvider.current().mediaFileEncryption,
-                                description = AppStringsProvider.current().mediaFileEncryptionHint,
-                                checked = config.encryptMedia,
-                                onCheckedChange = { onConfigChange(config.copy(encryptMedia = it)) }
-                            )
-                            
-                            EncryptionOption(
-                                title = AppStringsProvider.current().splashEncryption,
-                                description = AppStringsProvider.current().splashEncryptionHint,
-                                checked = config.encryptSplash,
-                                onCheckedChange = { onConfigChange(config.copy(encryptSplash = it)) }
-                            )
-                            
-                            EncryptionOption(
-                                title = AppStringsProvider.current().bgmEncryption,
-                                description = AppStringsProvider.current().bgmEncryptionHint,
-                                checked = config.encryptBgm,
-                                onCheckedChange = { onConfigChange(config.copy(encryptBgm = it)) }
-                            )
-                            
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                            
-                            // Encryption select
-                            Text(
-                                text = AppStringsProvider.current().encryptionStrength,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                            
-                            EncryptionLevelSelector(
-                                selectedLevel = config.encryptionLevel,
-                                onLevelChange = { onConfigChange(config.copy(encryptionLevel = it)) }
-                            )
-                            
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                            
-                            // Security
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = AppStringsProvider.current().securityProtection,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                TextButton(
-                                    onClick = { showSecurityOptions = !showSecurityOptions }
-                                ) {
-                                    Text(if (showSecurityOptions) AppStringsProvider.current().collapse else AppStringsProvider.current().expand)
-                                    Icon(
-                                        if (showSecurityOptions) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                            
-                            AnimatedVisibility(visible = showSecurityOptions) {
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    EncryptionOption(
-                                        title = AppStringsProvider.current().integrityCheck,
-                                        description = AppStringsProvider.current().integrityCheckHint,
-                                        checked = config.enableIntegrityCheck,
-                                        onCheckedChange = { onConfigChange(config.copy(enableIntegrityCheck = it)) }
-                                    )
-                                    
-                                    EncryptionOption(
-                                        title = AppStringsProvider.current().antiDebugProtection,
-                                        description = AppStringsProvider.current().antiDebugProtectionHint,
-                                        checked = config.enableAntiDebug,
-                                        onCheckedChange = { onConfigChange(config.copy(enableAntiDebug = it)) }
-                                    )
-                                    
-                                    EncryptionOption(
-                                        title = AppStringsProvider.current().antiTamperProtection,
-                                        description = AppStringsProvider.current().antiTamperProtectionHint,
-                                        checked = config.enableAntiTamper,
-                                        onCheckedChange = { onConfigChange(config.copy(enableAntiTamper = it)) }
-                                    )
-                                    
-                                    EncryptionOption(
-                                        title = AppStringsProvider.current().stringObfuscation,
-                                        description = AppStringsProvider.current().stringObfuscationHint,
-                                        checked = config.obfuscateStrings,
-                                        onCheckedChange = { onConfigChange(config.copy(obfuscateStrings = it)) }
-                                    )
-                                    
-                                    // Security
-                                    Card(
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
-                                        ),
-                                        modifier = Modifier.padding(top = 4.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(8.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Warning,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = AppStringsProvider.current().securityWarning,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onErrorContainer
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    
-                    // Encryption
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
-                        ),
-                        modifier = Modifier.padding(top = 8.dp)
-                    ) {
+                    // Signature-bound keys silently stop decrypting after any re-sign;
+                    // surface the warning only while that risky mode is selected.
+                    if (keyMode == ApkEncryptionConfig.KEY_MODE_SIGNATURE) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
                             Icon(
-                                Icons.Default.Info,
+                                Icons.Outlined.WarningAmber,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .padding(top = 1.dp)
                             )
                             Text(
-                                text = AppStringsProvider.current().encryptionDescription,
+                                text = Strings.encryptionKeyModeHint,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
+
+                    Text(
+                        text = Strings.threatResponse,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = WtaSpacing.Tiny)
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small),
+                        verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
+                    ) {
+                        WtaChip(
+                            selected = config.threatResponse == ApkEncryptionConfig.ThreatResponse.LOG_ONLY,
+                            onClick = {
+                                onConfigChange(config.copy(threatResponse = ApkEncryptionConfig.ThreatResponse.LOG_ONLY))
+                            },
+                            label = Strings.threatResponseLogOnly
+                        )
+                        WtaChip(
+                            selected = config.threatResponse == ApkEncryptionConfig.ThreatResponse.SILENT_EXIT,
+                            onClick = {
+                                onConfigChange(config.copy(threatResponse = ApkEncryptionConfig.ThreatResponse.SILENT_EXIT))
+                            },
+                            label = Strings.threatResponseSilentExit
+                        )
+                        WtaChip(
+                            selected = config.threatResponse == ApkEncryptionConfig.ThreatResponse.CRASH_RANDOM,
+                            onClick = {
+                                onConfigChange(config.copy(threatResponse = ApkEncryptionConfig.ThreatResponse.CRASH_RANDOM))
+                            },
+                            label = Strings.threatResponseCrashRandom
+                        )
+                    }
                 }
             }
         }
     }
 }
-
-/**
- * select
- */
-@Composable
-private fun EncryptionLevelSelector(
-    selectedLevel: com.webtoapp.data.model.webapp.config.ApkEncryptionConfig.EncryptionLevel,
-    onLevelChange: (com.webtoapp.data.model.webapp.config.ApkEncryptionConfig.EncryptionLevel) -> Unit
-) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        com.webtoapp.data.model.webapp.config.ApkEncryptionConfig.EncryptionLevel.entries.forEach { level ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RadioButton(
-                    selected = selectedLevel == level,
-                    onClick = { onLevelChange(level) }
-                )
-                Column(
-                    modifier = Modifier.padding(start = 8.dp)
-                ) {
-                    Text(
-                        text = level.description,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Text(
-                        text = "${AppStringsProvider.current().pbkdf2Iterations}: ${level.iterations}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EncryptionOption(
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        
-        Checkbox(
-            checked = checked,
-            onCheckedChange = onCheckedChange
-        )
-    }
-}
-
-

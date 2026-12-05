@@ -249,3 +249,164 @@ def analytics_trends(
     }
 
     return ApiResponse(data=data)
+
+
+@router.get("/analytics/live-tracking", response_model=ApiResponse)
+def live_tracking_overview(
+    days: int = Query(14, ge=7, le=30),
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    """Live users online, daily installs/opens, recent activity stream, and device table."""
+    from app.models.community import AppTelemetryDevice, AppTelemetryEvent
+
+    now = utcnow().replace(tzinfo=None)
+    online_cutoff = now - timedelta(minutes=3)
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    since = now - timedelta(days=days)
+
+    total_installs = db.query(func.count(AppTelemetryDevice.id)).scalar() or 0
+    online_now = (
+        db.query(func.count(AppTelemetryDevice.id))
+        .filter(
+            AppTelemetryDevice.last_seen_at >= online_cutoff,
+            AppTelemetryDevice.is_uninstalled == False,
+        )
+        .scalar()
+        or 0
+    )
+    active_today = (
+        db.query(func.count(AppTelemetryDevice.id))
+        .filter(AppTelemetryDevice.last_seen_at >= today_start)
+        .scalar()
+        or 0
+    )
+    suspected_uninstalls = (
+        db.query(func.count(AppTelemetryDevice.id))
+        .filter(AppTelemetryDevice.is_uninstalled == True)
+        .scalar()
+        or 0
+    )
+    opens_today = (
+        db.query(func.count(AppTelemetryEvent.id))
+        .filter(
+            AppTelemetryEvent.created_at >= today_start,
+            AppTelemetryEvent.event_name == "app_open",
+        )
+        .scalar()
+        or 0
+    )
+    events_today = (
+        db.query(func.count(AppTelemetryEvent.id))
+        .filter(AppTelemetryEvent.created_at >= today_start)
+        .scalar()
+        or 0
+    )
+
+    install_rows = (
+        db.query(
+            func.date(AppTelemetryDevice.first_install_at).label("day"),
+            func.count(AppTelemetryDevice.id).label("cnt"),
+        )
+        .filter(AppTelemetryDevice.first_install_at >= since)
+        .group_by(func.date(AppTelemetryDevice.first_install_at))
+        .all()
+    )
+    open_rows = (
+        db.query(
+            func.date(AppTelemetryEvent.created_at).label("day"),
+            func.count(AppTelemetryEvent.id).label("cnt"),
+        )
+        .filter(
+            AppTelemetryEvent.created_at >= since,
+            AppTelemetryEvent.event_name == "app_open",
+        )
+        .group_by(func.date(AppTelemetryEvent.created_at))
+        .all()
+    )
+    install_map = {str(r.day): r.cnt for r in install_rows}
+    open_map = {str(r.day): r.cnt for r in open_rows}
+
+    daily_series = []
+    for i in range(days):
+        d = (now - timedelta(days=days - 1 - i)).date()
+        day_str = str(d)
+        daily_series.append({
+            "date": day_str,
+            "label": d.strftime("%m-%d"),
+            "installs": install_map.get(day_str, 0),
+            "opens": open_map.get(day_str, 0),
+        })
+
+    devices = (
+        db.query(AppTelemetryDevice)
+        .order_by(AppTelemetryDevice.last_seen_at.desc())
+        .limit(50)
+        .all()
+    )
+    recent_events = (
+        db.query(AppTelemetryEvent)
+        .order_by(AppTelemetryEvent.created_at.desc())
+        .limit(40)
+        .all()
+    )
+
+    return ApiResponse(data={
+        "summary": {
+            "online_now": online_now,
+            "active_today": active_today,
+            "total_installs": total_installs,
+            "opens_today": opens_today,
+            "events_today": events_today,
+            "suspected_uninstalls": suspected_uninstalls,
+        },
+        "daily_series": daily_series,
+        "live_devices": [
+            {
+                "device_id": d.device_id,
+                "user_id": d.user_id,
+                "user_email": d.user_email or "Guest",
+                "is_online": bool(d.last_seen_at and d.last_seen_at.replace(tzinfo=None) >= online_cutoff and not d.is_uninstalled),
+                "device_model": d.device_model,
+                "os_version": d.os_version,
+                "app_version": d.app_version,
+                "first_install_at": d.first_install_at.isoformat() if d.first_install_at else None,
+                "last_open_at": d.last_open_at.isoformat() if d.last_open_at else None,
+                "last_seen_at": d.last_seen_at.isoformat() if d.last_seen_at else None,
+                "open_count": d.open_count or 0,
+                "total_active_seconds": d.total_active_seconds or 0,
+                "current_screen": d.current_screen,
+                "last_action": d.last_action,
+                "is_uninstalled": bool(d.is_uninstalled),
+            }
+            for d in devices
+        ],
+        "recent_events": [
+            {
+                "id": ev.id,
+                "device_id": ev.device_id,
+                "user_email": ev.user_email or "Guest",
+                "event_name": ev.event_name,
+                "screen_name": ev.screen_name,
+                "app_version": ev.app_version,
+                "created_at": ev.created_at.isoformat() if ev.created_at else None,
+            }
+            for ev in recent_events
+        ],
+    })
+
+
+@router.post("/analytics/devices/{device_id}/mark-uninstalled", response_model=ApiResponse)
+def mark_device_uninstalled(
+    device_id: str,
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    from app.models.community import AppTelemetryDevice
+    device = db.query(AppTelemetryDevice).filter(AppTelemetryDevice.device_id == device_id).first()
+    if not device:
+        return ApiResponse(message="Device not found")
+    device.is_uninstalled = True
+    device.uninstalled_at = utcnow().replace(tzinfo=None)
+    db.commit()
+    return ApiResponse(message="Device marked uninstalled")

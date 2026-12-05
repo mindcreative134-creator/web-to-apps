@@ -7,25 +7,14 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.net.URI
 
-/**
- * URL
- *
- * URL ：
- * - （<title> og:title）
- * - Favicon URL
- * - （theme-color / og:color）
- */
 object UrlMetadataFetcher {
 
     private const val TAG = "UrlMetadataFetcher"
 
-    // HTML （）
-    private const val MAX_HTML_SIZE = 2 * 1024 * 1024 // 2MB
+    private const val MAX_HTML_SIZE = 2 * 1024 * 1024
 
-    // User-Agent
     private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
-    // Note.
     private val META_OG_TITLE_REGEX = Regex(
         """<meta[^>]*property\s*=\s*["']og:title["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*>""",
         RegexOption.IGNORE_CASE
@@ -64,21 +53,12 @@ object UrlMetadataFetcher {
 
     private val client get() = NetworkModule.defaultClient
 
-    /**
-     * Note.
-     */
     data class Metadata(
         val title: String = "",
         val faviconUrl: String = "",
         val themeColor: String = ""
     )
 
-    /**
-     * URL
-     *
-     * @param url parameter
-     * @return result
-     */
     suspend fun fetch(url: String): Metadata = withContext(Dispatchers.IO) {
         val normalizedUrl = normalizeUrl(url)
         val baseUrl = getBaseUrl(normalizedUrl)
@@ -104,9 +84,11 @@ object UrlMetadataFetcher {
             val html = if (contentLength > 0 && contentLength <= MAX_HTML_SIZE) {
                 body.string()
             } else {
-                // ， 2MB
+
                 val bytes = body.byteStream().use { stream ->
-                    stream.readNBytes(MAX_HTML_SIZE)
+                    val buffer = ByteArray(MAX_HTML_SIZE)
+                    val count = stream.read(buffer)
+                    if (count > 0) buffer.copyOf(count) else ByteArray(0)
                 }
                 String(bytes, Charsets.UTF_8)
             }
@@ -129,9 +111,6 @@ object UrlMetadataFetcher {
         }
     }
 
-    /**
-     * （ og:title， <title>）
-     */
     private fun extractTitle(html: String): String {
         META_OG_TITLE_REGEX.find(html)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }?.let { return decodeHtmlEntities(it) }
         META_OG_TITLE_REGEX_2.find(html)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }?.let { return decodeHtmlEntities(it) }
@@ -139,9 +118,6 @@ object UrlMetadataFetcher {
         return ""
     }
 
-    /**
-     * （ theme-color， og:color）
-     */
     private fun extractThemeColor(html: String): String {
         META_THEME_COLOR_REGEX.find(html)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }?.let { return it.trim() }
         META_THEME_COLOR_REGEX_2.find(html)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }?.let { return it.trim() }
@@ -150,11 +126,8 @@ object UrlMetadataFetcher {
         return ""
     }
 
-    /**
-     * favicon URL（， favicon.ico）
-     */
     private fun extractFaviconUrl(html: String, baseUrl: String): String {
-        // icon link，
+
         val icons = mutableListOf<Pair<String, Int>>()
 
         LINK_ICON_REGEX.findAll(html).forEach { linkMatch ->
@@ -176,7 +149,6 @@ object UrlMetadataFetcher {
                 }
             }
 
-            // sizes size ，
             if (size == 0) {
                 size = guessSizeFromFilename(href)
             }
@@ -184,16 +156,11 @@ object UrlMetadataFetcher {
             icons.add(resolved to size)
         }
 
-        // Note.
         icons.maxByOrNull { it.second }?.let { return it.first }
 
-        // ：favicon.ico
         return "$baseUrl/favicon.ico"
     }
 
-    /**
-     * Note.
-     */
     private fun guessSizeFromFilename(href: String): Int {
         val lower = href.lowercase()
         return when {
@@ -213,9 +180,6 @@ object UrlMetadataFetcher {
         }
     }
 
-    /**
-     * URL（）
-     */
     private fun resolveIconUrl(baseUrl: String, href: String): String {
         return when {
             href.startsWith("http://") || href.startsWith("https://") -> upgradeHttpToHttps(href)
@@ -225,9 +189,6 @@ object UrlMetadataFetcher {
         }
     }
 
-    /**
-     * URL
-     */
     private fun normalizeUrl(url: String): String {
         var normalized = url.trim()
         if (!normalized.startsWith("http://") && !normalized.startsWith("https://")) {
@@ -236,9 +197,6 @@ object UrlMetadataFetcher {
         return upgradeHttpToHttps(normalized)
     }
 
-    /**
-     * URL
-     */
     private fun getBaseUrl(url: String): String {
         return try {
             val uri = URI(url)
@@ -257,9 +215,6 @@ object UrlMetadataFetcher {
         }
     }
 
-    /**
-     * HTTP URL HTTPS（ HTTP）
-     */
     private fun upgradeHttpToHttps(url: String): String {
         if (!url.startsWith("http://")) return url
         return try {
@@ -277,9 +232,6 @@ object UrlMetadataFetcher {
         }
     }
 
-    /**
-     * HTML
-     */
     private fun decodeHtmlEntities(str: String): String {
         return str
             .replace("&amp;", "&")
@@ -293,5 +245,3 @@ object UrlMetadataFetcher {
             .replace("&#x2F;", "/")
     }
 }
-
-

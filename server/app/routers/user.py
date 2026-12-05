@@ -38,13 +38,22 @@ class BindEmailRequest(BaseModel):
     verification_code: str
 
 
+class ApplyReferralRequest(BaseModel):
+    code: str
+
+
 # ─── User Profile Endpoints ───
 
 @router.get("/profile", response_model=ApiResponse)
-def get_profile(current_user: User = Depends(get_current_user)):
+def get_profile(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     """
     Get current logged-in user profile.
     """
+    from app.services.referral_service import ensure_referral_code
+    ensure_referral_code(current_user, db, commit=True)
     return ApiResponse(
         data=user_to_dict(current_user)
     )
@@ -224,4 +233,40 @@ def bind_email(
     return ApiResponse(
         message="Email bound successfully",
         data=user_to_dict(current_user)
+    )
+
+
+@router.get("/referral", response_model=ApiResponse)
+def get_referral_info(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get user's referral code, invited count, bonus Pro days, tier plan, and invite history.
+    """
+    from app.services.referral_service import get_referral_summary
+
+    return ApiResponse(data=get_referral_summary(current_user, db))
+
+
+@router.post("/referral/apply", response_model=ApiResponse)
+def apply_referral(
+    payload: ApplyReferralRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Apply a friend's referral code to unlock +7 Days Pro for invitee and reward the referrer.
+    """
+    from app.services.referral_service import apply_referral_code, get_referral_summary
+
+    result = apply_referral_code(current_user, payload.code, db)
+    summary = get_referral_summary(current_user, db)
+    return ApiResponse(
+        message=result["message"],
+        data={
+            "user": user_to_dict(current_user),
+            "referral": summary,
+            "reward": result,
+        }
     )

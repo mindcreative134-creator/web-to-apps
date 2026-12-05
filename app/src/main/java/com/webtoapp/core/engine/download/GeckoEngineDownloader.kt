@@ -29,8 +29,8 @@ class GeckoEngineDownloader(
     companion object {
         private const val TAG = "GeckoEngineDownloader"
         private const val MAVEN_BASE_URL = "https://maven.mozilla.org/maven2/org/mozilla/geckoview"
-        // Keep in sync with app/build.gradle.kts geckoview dependency version.
-        const val DEFAULT_VERSION = "128.0.20240704121409"
+
+        const val DEFAULT_VERSION = "142.0.20250827004350"
         val SUPPORTED_ABIS = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
 
         private val ABI_ARTIFACT_MAP = mapOf(
@@ -53,6 +53,7 @@ class GeckoEngineDownloader(
         abi: String? = null,
         version: String = DEFAULT_VERSION
     ): Boolean {
+        if (!EngineType.GECKOVIEW.supported) return false
         return withContext(Dispatchers.IO) {
             val targetAbi = abi ?: fileManager.getDevicePrimaryAbi()
             cancelRequested = false
@@ -85,12 +86,31 @@ class GeckoEngineDownloader(
                         "Downloading GeckoView (${index + 1}/${versionCandidates.size})..."
                     )
 
-                    val downloadSuccess = downloadFile(aarUrl, tempAar) { progress ->
+                    var lastSampleTime = 0L
+                    var lastSampleBytes = 0L
+                    var smoothedSpeed = 0.0
+                    var lastEmitTime = 0L
+
+                    val downloadSuccess = downloadFile(aarUrl, tempAar) { progress, downloaded, total ->
                         if (!cancelRequested) {
-                            _downloadState.value = DownloadState.Downloading(
-                                progress * 0.8f,
-                                "Downloading... " + (progress * 100).toInt() + "%"
-                            )
+                            val now = System.nanoTime()
+                            if (lastSampleTime != 0L) {
+                                val dtSec = (now - lastSampleTime) / 1e9
+                                if (dtSec > 0) {
+                                    val instant = (downloaded - lastSampleBytes) / dtSec
+                                    smoothedSpeed = if (smoothedSpeed <= 0) instant
+                                        else smoothedSpeed * 0.7 + instant * 0.3
+                                }
+                            }
+                            lastSampleTime = now
+                            lastSampleBytes = downloaded
+                            if (now - lastEmitTime >= 200_000_000L || progress >= 1f) {
+                                lastEmitTime = now
+                                _downloadState.value = DownloadState.Downloading(
+                                    progress * 0.8f,
+                                    buildDownloadMessage(progress, downloaded, total, smoothedSpeed)
+                                )
+                            }
                         }
                     }
 
@@ -108,7 +128,20 @@ class GeckoEngineDownloader(
                     }
 
                     _downloadState.value = DownloadState.Downloading(0.85f, "Extracting...")
-                    val extractSuccess = extractSoFromAar(tempAar, targetAbi)
+
+                    val installedVersion = fileManager.getDownloadedVersion(EngineType.GECKOVIEW)
+                    if (
+                        fileManager.isEngineDownloaded(EngineType.GECKOVIEW) &&
+                        installedVersion != candidateVersion
+                    ) {
+                        AppLogger.i(
+                            TAG,
+                            "Replacing GeckoView ${installedVersion ?: "unknown"} with $candidateVersion"
+                        )
+                        fileManager.deleteEngineFiles(EngineType.GECKOVIEW)
+                    }
+
+                    val extractSuccess = extractEngineFilesFromAar(tempAar, targetAbi)
                     tempAar.delete()
 
                     if (!extractSuccess) {
@@ -149,10 +182,35 @@ class GeckoEngineDownloader(
         return MAVEN_BASE_URL + "/" + artifactName + "/" + version + "/" + artifactName + "-" + version + ".aar"
     }
 
+    private fun buildDownloadMessage(
+        progress: Float,
+        downloaded: Long,
+        total: Long,
+        bytesPerSec: Double
+    ): String {
+        val msg = StringBuilder("Downloading... " + (progress * 100).toInt() + "%")
+        if (total > 0) msg.append(" · ").append(formatSize(downloaded))
+            .append('/').append(formatSize(total))
+        if (bytesPerSec > 0) msg.append(" · ").append(formatSpeed(bytesPerSec))
+        return msg.toString()
+    }
+
+    private fun formatSize(bytes: Long): String = when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+        else -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+    }
+
+    private fun formatSpeed(bytesPerSec: Double): String = when {
+        bytesPerSec < 1024 -> "${bytesPerSec.toLong()} B/s"
+        bytesPerSec < 1024 * 1024 -> "%.0f KB/s".format(bytesPerSec / 1024.0)
+        else -> "%.1f MB/s".format(bytesPerSec / (1024.0 * 1024.0))
+    }
+
     private fun downloadFile(
         url: String,
         destFile: File,
-        onProgress: ((Float) -> Unit)? = null
+        onProgress: ((progress: Float, downloadedBytes: Long, totalBytes: Long) -> Unit)? = null
     ): Boolean {
         try {
             val request = Request.Builder()
@@ -163,10 +221,14 @@ class GeckoEngineDownloader(
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) {
                 AppLogger.e(TAG, "HTTP " + response.code)
+                response.close()
                 return false
             }
 
-            val body = response.body ?: return false
+            val body = response.body ?: run {
+                response.close()
+                return false
+            }
             val contentLength = body.contentLength()
             val input = body.byteStream()
             val output = FileOutputStream(destFile)
@@ -177,16 +239,22 @@ class GeckoEngineDownloader(
                 var totalBytesRead = 0L
 
                 while (input.read(buffer).also { bytesRead = it } != -1) {
-                    if (cancelRequested) return false
+                    if (cancelRequested) {
+                        destFile.delete()
+                        return false
+                    }
                     output.write(buffer, 0, bytesRead)
                     totalBytesRead += bytesRead
-                    if (contentLength > 0) {
-                        onProgress?.invoke(totalBytesRead.toFloat() / contentLength)
-                    }
+                    onProgress?.invoke(
+                        if (contentLength > 0) totalBytesRead.toFloat() / contentLength else 0f,
+                        totalBytesRead,
+                        contentLength
+                    )
                 }
             } finally {
                 output.close()
                 input.close()
+                response.close()
             }
 
             return destFile.exists() && destFile.length() > 0
@@ -196,38 +264,57 @@ class GeckoEngineDownloader(
         }
     }
 
-    private fun extractSoFromAar(aarFile: File, targetAbi: String): Boolean {
+    private fun extractEngineFilesFromAar(aarFile: File, targetAbi: String): Boolean {
         try {
             val abiDir = fileManager.getAbiDir(EngineType.GECKOVIEW, targetAbi)
-            var extractedCount = 0
-            val prefix = "jni/" + targetAbi + "/"
+            val omniJaDest = fileManager.getOmniJaFile(EngineType.GECKOVIEW)
+            var extractedSoCount = 0
+            var extractedOmniJa = false
+            val soPrefix = "jni/" + targetAbi + "/"
+
+            val omniJaEntry = "assets/" + EngineFileManager.GECKO_OMNI_JA
+
+            val guard = com.webtoapp.util.SafeZip.EntryGuard()
 
             ZipInputStream(aarFile.inputStream().buffered()).use { zis ->
                 var entry = zis.nextEntry
                 while (entry != null) {
+                    guard.onEntry()
                     val name = entry.name
-                    if (!entry.isDirectory && name.startsWith(prefix) && name.endsWith(".so")) {
+                    if (!entry.isDirectory && name.startsWith(soPrefix) && name.endsWith(".so")) {
                         val soFileName = name.substringAfterLast("/")
                         val destFile = File(abiDir, soFileName)
                         FileOutputStream(destFile).use { out ->
-                            zis.copyTo(out)
+                            guard.copyTo(zis, out)
                         }
                         AppLogger.i(TAG, "Extracted: " + soFileName)
-                        extractedCount++
+                        extractedSoCount++
+                    } else if (!entry.isDirectory && name == omniJaEntry) {
+                        FileOutputStream(omniJaDest).use { out ->
+                            guard.copyTo(zis, out)
+                        }
+                        AppLogger.i(TAG, "Extracted: omni.ja (" + (omniJaDest.length() / 1024) + " KB)")
+                        extractedOmniJa = true
                     }
                     zis.closeEntry()
                     entry = zis.nextEntry
                 }
             }
 
-            AppLogger.i(TAG, "Extracted " + extractedCount + " .so files")
-            return extractedCount > 0
+            AppLogger.i(TAG, "Extracted " + extractedSoCount + " .so files, omni.ja=" + extractedOmniJa)
+
+            if (extractedSoCount == 0) {
+                AppLogger.e(TAG, "No .so extracted from AAR for $targetAbi")
+                return false
+            }
+            if (!extractedOmniJa) {
+                AppLogger.e(TAG, "omni.ja not found in AAR (expected at $omniJaEntry)")
+                return false
+            }
+            return true
         } catch (e: Exception) {
             AppLogger.e(TAG, "Extract AAR failed", e)
             return false
         }
     }
 }
-
-
-

@@ -1,19 +1,24 @@
 package com.webtoapp.ui.screens
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaChip
+import com.webtoapp.ui.design.WtaSelectableRow
+import com.webtoapp.ui.design.WtaSpacing
+import com.webtoapp.ui.design.WtaSwitch
 import com.webtoapp.ui.components.PremiumButton
 import com.webtoapp.ui.components.PremiumOutlinedButton
 
-import com.webtoapp.ui.theme.AppColors
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,33 +34,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.theme.LocalShowDescriptions
+import com.webtoapp.ui.theme.ifDescriptionsShown
+import com.webtoapp.core.network.DownloadMirrorPreference
 import com.webtoapp.core.wordpress.WordPressDependencyManager
 import com.webtoapp.core.wordpress.WordPressManager
 import com.webtoapp.core.wordpress.WordPressSampleManager
 import com.webtoapp.data.model.WordPressConfig
 import com.webtoapp.ui.components.*
+import com.webtoapp.ui.components.PhpExtensionsCard
+import com.webtoapp.data.model.CustomPhpExtension
 import com.webtoapp.ui.components.TypedSampleProjectsCard
+import com.webtoapp.ui.screens.create.WtaCreateFlowScaffold
+import com.webtoapp.ui.screens.create.WtaCreateFlowSection
+import com.webtoapp.ui.design.WtaRadius
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import com.webtoapp.ui.components.ThemedBackgroundBox
 import com.webtoapp.ui.components.EnhancedElevatedCard
 
-/**
- * Create WordPress App Screen
- * 
- * Features:
- * WordPress Hero area (WP gradient)
- * Management panel (Creation, current status)
- * List panel (Templates)
- * Management config (Site settings, Admin)
- * Panel (SQLite offline mode)
- * Category selection
- * Theme selection
- * WordPress version detection
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateWordPressAppScreen(
@@ -69,289 +68,254 @@ fun CreateWordPressAppScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val scrollState = rememberScrollState()
-    
-    // WordPress theme colors
-    val wpBlue = Color(0xFF21759B)
-    val wpDarkBlue = Color(0xFF0073AA)
-    val wpGray = Color(0xFF464646)
-    
-    // App configuration state
+
+    val accentColor = MaterialTheme.colorScheme.onSurface
+
     var appName by remember { mutableStateOf("") }
     var appIcon by remember { mutableStateOf<Uri?>(null) }
-    
-    // WordPress config
-    var siteTitle by remember { mutableStateOf("My Site") }
+
+    var siteTitle by remember { mutableStateOf(Strings.wpDefaultSiteTitle) }
     var adminUser by remember { mutableStateOf("admin") }
     var adminEmail by remember { mutableStateOf("") }
-    var landscapeMode by remember { mutableStateOf(false) }
-    
-    // Permalinks config
+    var adminPassword by remember { mutableStateOf("admin") }
+    var sourceType by remember { mutableStateOf("BLANK") }
+
     var permalink by remember { mutableStateOf("postname") }
-    
-    // Site language config
-    var siteLanguage by remember { mutableStateOf("en_US") }
-    
-    // Detected assets (Import mode)
+
+    var phpPort by remember { mutableStateOf(0) }
+    var portConflictMode by remember { mutableStateOf(com.webtoapp.data.model.PortConflictMode.AUTO_KILL) }
+
+    var siteLanguage by remember { mutableStateOf(Strings.wpDefaultSiteLanguageCode) }
+
     var detectedThemes by remember { mutableStateOf<List<String>>(emptyList()) }
     var activeTheme by remember { mutableStateOf<String?>(null) }
     var detectedPlugins by remember { mutableStateOf<List<String>>(emptyList()) }
+    var activePlugins by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var customPhpExtensions by remember { mutableStateOf<List<CustomPhpExtension>>(emptyList()) }
     var wpVersion by remember { mutableStateOf<String?>(null) }
     var isImportMode by remember { mutableStateOf(false) }
-    
-    // Creation state
+
     var isCreating by remember { mutableStateOf(false) }
     var creationPhase by remember { mutableStateOf("") }
     var projectId by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    
-    // Download state
+    var errorThrowable by remember { mutableStateOf<Throwable?>(null) }
+
     val downloadState by WordPressDependencyManager.downloadState.collectAsStateWithLifecycle()
     var showDownloadDialog by remember { mutableStateOf(false) }
-    
-    // File selectors
+    var downloadCancelled by remember { mutableStateOf(false) }
+
     val iconPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri -> uri?.let { appIcon = it } }
-    
+
     val zipPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
         uri?.let { zipUri ->
             scope.launch {
                 isCreating = true
-                creationPhase = AppStringsProvider.current().wpCheckingDeps
+                creationPhase = Strings.wpCheckingDeps
                 errorMessage = null
                 isImportMode = true
-                
+
                 try {
-                    // Check and download dependencies
+
                     if (!WordPressDependencyManager.isAllReady(context)) {
                         showDownloadDialog = true
                         val success = WordPressDependencyManager.downloadAllDependencies(context)
                         showDownloadDialog = false
                         if (!success) {
-                            errorMessage = AppStringsProvider.current().wpDownloadFailed
+                            if (!downloadCancelled) errorMessage = Strings.wpDownloadFailed
+                            downloadCancelled = false
                             isCreating = false
                             return@launch
                         }
                     }
-                    
-                    // Create project directory
-                    creationPhase = AppStringsProvider.current().wpCreatingProject
-                    val newProjectId = WordPressManager.createProject(context, siteTitle, adminUser)
-                    
+
+                    creationPhase = Strings.wpCreatingProject
+                    val newProjectId = WordPressManager.createProject(context, siteTitle, adminUser, adminEmail)
+
                     if (newProjectId != null) {
-                        // Import full WordPress project
-                        val importSuccess = WordPressManager.importFullProject(context, newProjectId, zipUri)
+
+                        val importSuccess = WordPressManager.importFullProject(context, newProjectId, zipUri, siteTitle)
                         if (importSuccess) {
                             projectId = newProjectId
-                            creationPhase = AppStringsProvider.current().wpProjectReady
-                            
-                            // Detect imported content
-                            withContext(Dispatchers.IO) {
-                                try {
-                                    val projectDir = WordPressManager.getProjectDir(context, newProjectId)
-                                    // Detect themes
-                                    val themesDir = File(projectDir, "wp-content/themes")
-                                    if (themesDir.exists() && themesDir.isDirectory) {
-                                        detectedThemes = themesDir.listFiles()
-                                            ?.filter { it.isDirectory }
-                                            ?.map { it.name }
-                                            ?: emptyList()
-                                        activeTheme = detectedThemes.firstOrNull { it != "index.php" }
-                                    }
-                                    
-                                    // Detect plugins
-                                    val pluginsDir = File(projectDir, "wp-content/plugins")
-                                    if (pluginsDir.exists() && pluginsDir.isDirectory) {
-                                        detectedPlugins = pluginsDir.listFiles()
-                                            ?.filter { it.isDirectory && it.name != "index.php" }
-                                            ?.map { it.name }
-                                            ?: emptyList()
-                                    }
-                                    
-                                    // WP version
-                                    val versionFile = File(projectDir, "wp-includes/version.php")
-                                    if (versionFile.exists()) {
-                                        val content = versionFile.readText()
-                                        val versionMatch = Regex("""\${'$'}wp_version\s*=\s*'([^']+)'""").find(content)
-                                        wpVersion = versionMatch?.groupValues?.get(1)
-                                    }
-                                } catch (e: Exception) {
-                                    // Failed to detect project content
-                                }
-                            }
+                            sourceType = "ZIP"
+                            creationPhase = Strings.wpProjectReady
+
+                            val metadata = withContext(Dispatchers.IO) { WordPressManager.inspectProject(context, newProjectId) }
+                            detectedThemes = metadata.themes
+                            detectedPlugins = metadata.plugins
+                            activePlugins = metadata.plugins.toSet()
+                            activeTheme = metadata.themes.firstOrNull()
+                            wpVersion = metadata.version
                         } else {
-                            errorMessage = AppStringsProvider.current().wpProjectCreateFailed
+                            errorMessage = Strings.wpProjectCreateFailed
                         }
                     } else {
-                        errorMessage = AppStringsProvider.current().wpProjectCreateFailed
+                        errorMessage = Strings.wpProjectCreateFailed
                     }
                 } catch (e: Exception) {
-                    errorMessage = e.message ?: AppStringsProvider.current().wpProjectCreateFailed
+                    errorMessage = e.message ?: Strings.wpProjectCreateFailed
+                    errorThrowable = e
                 } finally {
                     isCreating = false
                 }
             }
         }
     }
-    
-    // Create new site function
+
     fun createNewSite() {
         scope.launch {
             isCreating = true
-            creationPhase = AppStringsProvider.current().wpCheckingDeps
+            creationPhase = Strings.wpCheckingDeps
             errorMessage = null
             isImportMode = false
-            
+
             try {
-                // Check and download dependencies
+
                 if (!WordPressDependencyManager.isAllReady(context)) {
                     showDownloadDialog = true
                     val success = WordPressDependencyManager.downloadAllDependencies(context)
                     showDownloadDialog = false
                     if (!success) {
-                        errorMessage = AppStringsProvider.current().wpDownloadFailed
+                        if (!downloadCancelled) errorMessage = Strings.wpDownloadFailed
+                        downloadCancelled = false
                         isCreating = false
                         return@launch
                     }
                 }
-                
-                // Create project directory
-                creationPhase = AppStringsProvider.current().wpCreatingProject
-                val newProjectId = WordPressManager.createProject(context, siteTitle, adminUser)
-                
+
+                creationPhase = Strings.wpCreatingProject
+                val newProjectId = WordPressManager.createProject(context, siteTitle, adminUser, adminEmail)
+
                 if (newProjectId != null) {
                     projectId = newProjectId
-                    creationPhase = AppStringsProvider.current().wpProjectReady
-                    wpVersion = "6.4"  // Default WP version
+                    sourceType = "BLANK"
+                    creationPhase = Strings.wpProjectReady
+                    val metadata = withContext(Dispatchers.IO) { WordPressManager.inspectProject(context, newProjectId) }
+                    detectedThemes = metadata.themes
+                    detectedPlugins = metadata.plugins
+                    activePlugins = metadata.plugins.toSet()
+                    activeTheme = metadata.themes.firstOrNull()
+                    wpVersion = metadata.version
                 } else {
-                    errorMessage = AppStringsProvider.current().wpProjectCreateFailed
+                    errorMessage = Strings.wpProjectCreateFailed
                 }
             } catch (e: Exception) {
-                errorMessage = e.message ?: AppStringsProvider.current().wpProjectCreateFailed
+                errorMessage = e.message ?: Strings.wpProjectCreateFailed
+                errorThrowable = e
             } finally {
                 isCreating = false
             }
         }
     }
-    
-    // Creation validation
+
     val canCreate = projectId != null
-    
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text(AppStringsProvider.current().wpCreateTitle) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, AppStringsProvider.current().back)
+
+    WtaCreateFlowScaffold(
+        title = Strings.wpCreateTitle,
+        onBack = onBack,
+        actions = {
+            TextButton(
+                onClick = {
+                    projectId?.let { pid ->
+                        onCreated(
+                            appName.ifBlank { siteTitle },
+                            WordPressConfig(
+                                projectId = pid,
+                                projectName = appName.ifBlank { siteTitle },
+                                siteTitle = siteTitle,
+                                adminUser = adminUser,
+                                adminEmail = adminEmail,
+                                adminPassword = adminPassword,
+                                themeName = activeTheme ?: "",
+                                plugins = detectedPlugins,
+                                activePlugins = activePlugins.toList(),
+                                permalinkStructure = permalink,
+                                siteLanguage = siteLanguage,
+                                autoInstall = true,
+                                sourceType = sourceType,
+                                phpPort = phpPort,
+                                portConflictMode = portConflictMode,
+                                customPhpExtensions = customPhpExtensions
+                            ),
+                            appIcon,
+                            "AURORA"
+                        )
                     }
                 },
-                actions = {
-                    TextButton(
-                        onClick = {
-                            projectId?.let { pid ->
-                                onCreated(
-                                    appName.ifBlank { siteTitle },
-                                    WordPressConfig(
-                                        projectId = pid,
-                                        siteTitle = siteTitle,
-                                        adminUser = adminUser,
-                                        adminEmail = adminEmail,
-                                        themeName = activeTheme ?: "",
-                                        plugins = detectedPlugins,
-                                        landscapeMode = landscapeMode
-                                    ),
-                                    appIcon,
-                                    "AURORA"
-                                )
-                            }
-                        },
-                        enabled = canCreate && !isCreating
-                    ) {
-                        Text(AppStringsProvider.current().btnCreate)
-                    }
-                }
-            )
+                enabled = canCreate && !isCreating
+            ) {
+                Text(Strings.btnCreate)
+            }
         }
-    ) { padding ->
-        ThemedBackgroundBox(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
+    ) {
         Column(
-            modifier = Modifier.fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ========== 1. WordPress Hero Section ==========
-            WpHeroSection(
-                wpBlue = wpBlue,
-                wpVersion = wpVersion,
-                isImportMode = isImportMode && projectId != null
-            )
-            
-            // ========== Template Selection ==========
+            WtaCreateFlowSection(title = Strings.importProject) {
+
+                    WpHeroSection(
+                        accentColor = accentColor,
+                        wpVersion = wpVersion
+                    )
+
             if (projectId == null && !isCreating) {
                 TypedSampleProjectsCard(
-                    title = AppStringsProvider.current().sampleProjects,
-                    subtitle = AppStringsProvider.current().sampleWpSubtitle,
-                    samples = remember(context) { WordPressSampleManager.getSampleProjects(context) },
+                    title = Strings.sampleProjects,
+                    subtitle = Strings.sampleWpSubtitle.ifDescriptionsShown(),
+                    samples = remember { WordPressSampleManager.getSampleProjects() },
                     onSelectSample = { sample ->
                         scope.launch {
                             val result = WordPressSampleManager.extractSampleProject(context, sample.id)
                             result.onSuccess { path ->
                                 isCreating = true
-                                creationPhase = AppStringsProvider.current().wpCheckingDeps
+                                creationPhase = Strings.wpCheckingDeps
                                 errorMessage = null
                                 isImportMode = false
                                 try {
-                                    // Check and download dependencies
+
                                     if (!WordPressDependencyManager.isAllReady(context)) {
                                         showDownloadDialog = true
                                         val success = WordPressDependencyManager.downloadAllDependencies(context)
                                         showDownloadDialog = false
                                         if (!success) {
-                                            errorMessage = AppStringsProvider.current().wpDownloadFailed
+                                            if (!downloadCancelled) errorMessage = Strings.wpDownloadFailed
+                                            downloadCancelled = false
                                             isCreating = false
                                             return@onSuccess
                                         }
                                     }
-                                    
-                                    creationPhase = AppStringsProvider.current().wpCreatingProject
-                                    val newProjectId = WordPressManager.createProject(context, sample.name, "admin")
+
+                                    creationPhase = Strings.wpCreatingProject
+                                    val newProjectId = WordPressManager.importProjectDirectory(context, java.io.File(path), sample.name)
                                     if (newProjectId != null) {
                                         projectId = newProjectId
                                         appName = sample.name
-                                        wpVersion = "6.4"
-                                        
-                                        // Detect project content
+                                        siteTitle = sample.name
+                                        sourceType = "SAMPLE"
+
                                         withContext(Dispatchers.IO) {
                                             try {
-                                                val sampleDir = java.io.File(path)
-                                                val themesDir = java.io.File(sampleDir, "wp-content/themes")
-                                                if (themesDir.exists() && themesDir.isDirectory) {
-                                                    detectedThemes = themesDir.listFiles()
-                                                        ?.filter { it.isDirectory }
-                                                        ?.map { it.name }
-                                                        ?: emptyList()
-                                                    activeTheme = detectedThemes.firstOrNull()
-                                                }
+                                                val metadata = WordPressManager.inspectProject(context, newProjectId)
+                                                detectedThemes = metadata.themes
+                                                detectedPlugins = metadata.plugins
+                                                activePlugins = metadata.plugins.toSet()
+                                                activeTheme = metadata.themes.firstOrNull()
+                                                wpVersion = metadata.version
                                                 Unit
                                             } catch (e: Exception) { android.util.Log.w("CreateWPApp", "Failed to detect themes", e) }
                                         }
-                                        
-                                        creationPhase = AppStringsProvider.current().wpProjectReady
+
+                                        creationPhase = Strings.wpProjectReady
                                     } else {
-                                        errorMessage = AppStringsProvider.current().wpProjectCreateFailed
+                                        errorMessage = Strings.wpProjectCreateFailed
                                     }
                                 } catch (e: Exception) {
-                                    errorMessage = e.message ?: AppStringsProvider.current().wpProjectCreateFailed
+                                    errorMessage = e.message ?: Strings.wpProjectCreateFailed
+                                    errorThrowable = e
                                 } finally {
                                     isCreating = false
                                 }
@@ -360,73 +324,51 @@ fun CreateWordPressAppScreen(
                     }
                 )
             }
-            
-            // ========== 2. Configuration ==========
+
             EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                .background(wpBlue.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Outlined.Settings, null, tint = wpBlue, modifier = Modifier.size(22.dp)) }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(AppStringsProvider.current().wpBasicConfig, style = MaterialTheme.typography.titleMedium)
-                    }
+                    RuntimeSectionHeader(
+                        icon = Icons.Outlined.Settings,
+                        title = Strings.wpBasicConfig,
+                        brandColor = accentColor
+                    )
                     Spacer(modifier = Modifier.height(16.dp))
-                    
-                    // App Name
+
                     PremiumTextField(
                         value = appName,
                         onValueChange = { appName = it },
-                        label = { Text(AppStringsProvider.current().labelAppName) },
+                        label = { Text(Strings.labelAppName) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    
-                    // Site Title
+
                     PremiumTextField(
                         value = siteTitle,
                         onValueChange = { siteTitle = it },
-                        label = { Text(AppStringsProvider.current().wpSiteTitle) },
-                        placeholder = { Text(AppStringsProvider.current().wpSiteTitleHint) },
+                        label = { Text(Strings.wpSiteTitle) },
+                        placeholder = { Text(Strings.wpSiteTitleHint) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    // Layout Mode
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(AppStringsProvider.current().wpLandscapeMode)
-                        PremiumSwitch(checked = landscapeMode, onCheckedChange = { landscapeMode = it })
-                    }
                 }
             }
-            
-            // ========== 3. Icon Selection ==========
+
             EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                .background(wpBlue.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Outlined.Image, null, tint = wpBlue, modifier = Modifier.size(22.dp)) }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(AppStringsProvider.current().labelIcon, style = MaterialTheme.typography.titleMedium)
-                    }
+                    RuntimeSectionHeader(
+                        icon = Icons.Outlined.Image,
+                        title = Strings.labelIcon,
+                        brandColor = accentColor
+                    )
                     Spacer(modifier = Modifier.height(12.dp))
-                    
+
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            modifier = Modifier.size(64.dp),
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceVariant
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(WtaRadius.Control))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
                         ) {
                             if (appIcon != null) {
                                 AsyncImage(
@@ -435,39 +377,35 @@ fun CreateWordPressAppScreen(
                                 )
                             } else {
                                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Outlined.Language, null, tint = wpBlue)
+                                    Icon(Icons.Outlined.Language, null, tint = accentColor)
                                 }
                             }
                         }
                         Spacer(modifier = Modifier.width(16.dp))
                         PremiumOutlinedButton(onClick = { iconPickerLauncher.launch("image/*") }) {
-                            Text(AppStringsProvider.current().selectIcon)
+                            Text(Strings.selectIcon)
                         }
                     }
                 }
             }
-            
-            // ========== 4. Project Create/Import ==========
+
             EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                .background(wpBlue.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Outlined.FolderOpen, null, tint = wpBlue, modifier = Modifier.size(22.dp)) }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(AppStringsProvider.current().wpImportProject, style = MaterialTheme.typography.titleMedium)
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = AppStringsProvider.current().wpImportProjectDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    RuntimeSectionHeader(
+                        icon = Icons.Outlined.FolderOpen,
+                        title = Strings.wpImportProject,
+                        brandColor = accentColor
                     )
+                    if (LocalShowDescriptions.current) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = Strings.wpImportProjectDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Spacer(modifier = Modifier.height(12.dp))
-                    
-                    // Import WordPress archive button
+
                     PremiumOutlinedButton(
                         onClick = { zipPickerLauncher.launch("application/zip") },
                         enabled = !isCreating,
@@ -475,172 +413,152 @@ fun CreateWordPressAppScreen(
                     ) {
                         Icon(Icons.Outlined.FileUpload, null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(AppStringsProvider.current().btnImport)
+                        Text(Strings.btnImport)
                     }
-                    
+
                     Spacer(modifier = Modifier.height(16.dp))
-                    
-                    // Divider
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         HorizontalDivider(modifier = Modifier.weight(weight = 1f, fill = true))
                         Text(
-                            text = AppStringsProvider.current().wpOrCreateNew,
+                            text = Strings.wpOrCreateNew,
                             modifier = Modifier.padding(horizontal = 16.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline
                         )
                         HorizontalDivider(modifier = Modifier.weight(weight = 1f, fill = true))
                     }
-                    
+
                     Spacer(modifier = Modifier.height(16.dp))
-                    
-                    // Create new site button
+
                     PremiumButton(
                         onClick = { createNewSite() },
                         enabled = !isCreating,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = wpBlue)
+                        colors = ButtonDefaults.buttonColors(containerColor = accentColor)
                     ) {
                         Icon(Icons.Outlined.Add, null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(AppStringsProvider.current().wpCreateNewSite)
+                        Text(Strings.wpCreateNewSite)
                     }
-                    
-                    Text(
-                        text = AppStringsProvider.current().wpCreateNewSiteDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
+
+                    if (LocalShowDescriptions.current) {
+                        Text(
+                            text = Strings.wpCreateNewSiteDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                 }
             }
-            
-            // ========== Cards below appear after project creation ==========
+            }
+
+            WtaCreateFlowSection(title = Strings.appConfig) {
             if (projectId != null && !isCreating) {
-                
-                // ========== 5. Admin Settings ==========
+
                 WpAdminConfigCard(
                     adminUser = adminUser,
                     onAdminUserChange = { adminUser = it },
                     adminEmail = adminEmail,
                     onAdminEmailChange = { adminEmail = it },
-                    wpBlue = wpBlue
+                    adminPassword = adminPassword,
+                    onAdminPasswordChange = { adminPassword = it },
+                    accentColor = accentColor
                 )
-                
-                // ========== 6. Theme Management ==========
+
                 WpThemeCard(
                     themes = detectedThemes,
                     activeTheme = activeTheme,
                     onActiveThemeChange = { activeTheme = it },
-                    isImportMode = isImportMode,
-                    wpBlue = wpBlue
+                    accentColor = accentColor
                 )
-                
-                // ========== 7. Plugin Management ==========
+
                 WpPluginCard(
                     plugins = detectedPlugins,
-                    isImportMode = isImportMode,
-                    wpBlue = wpBlue
+                    activePlugins = activePlugins,
+                    onPluginToggled = { plugin ->
+                        activePlugins = if (plugin in activePlugins) {
+                            activePlugins - plugin
+                        } else {
+                            activePlugins + plugin
+                        }
+                    },
+                    accentColor = accentColor
                 )
-                
-                // ========== 8. Permalink Structure ==========
+
+                PhpExtensionsCard(
+                    extensions = emptyMap(),
+                    onToggle = { _, _ -> },
+                    customExtensions = customPhpExtensions,
+                    onCustomExtensionsChange = { customPhpExtensions = it }
+                )
+
                 WpPermalinkCard(
                     selected = permalink,
                     onSelect = { permalink = it },
-                    wpBlue = wpBlue
+                    accentColor = accentColor
                 )
-                
-                // ========== 9. Site Language ==========
+
                 WpLanguageCard(
                     selected = siteLanguage,
                     onSelect = { siteLanguage = it },
-                    wpBlue = wpBlue
+                    accentColor = accentColor
                 )
-                
-                // ========== 10. Database Info ==========
-                WpDbInfoCard(wpBlue = wpBlue)
+
+                WpDbInfoCard(accentColor = accentColor)
+
+                com.webtoapp.ui.components.RuntimePortConfigSection(
+                    port = phpPort,
+                    portConflictMode = portConflictMode,
+                    onPortChange = { phpPort = it },
+                    onPortConflictModeChange = { portConflictMode = it }
+                )
             }
-            
-            // Status display
-            if (isCreating) {
-                EnhancedElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = wpBlue.copy(alpha = 0.1f)
-                    )
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = wpBlue)
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Text(creationPhase, style = MaterialTheme.typography.bodyMedium)
+            }
+
+            if (isCreating || errorMessage != null || projectId != null) {
+                WtaCreateFlowSection(title = Strings.preview) {
+                    if (isCreating) {
+                        RuntimeBrandedLoadingCard(creationPhase = creationPhase, brandColor = accentColor)
+                    }
+
+                    errorMessage?.let { error ->
+                        RuntimeBrandedErrorCard(error = error, onDismiss = { errorMessage = null; errorThrowable = null }, scope = "WordPress app create", throwable = errorThrowable)
+                    }
+
+                    if (projectId != null && !isCreating) {
+                        RuntimeSuccessCard(
+                            title = Strings.wpProjectReady,
+                            subtitle = "ID: $projectId",
+                            brandColor = accentColor
+                        )
                     }
                 }
             }
-            
-            // Error message
-            errorMessage?.let { error ->
-                EnhancedElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(error, modifier = Modifier.weight(weight = 1f, fill = true), color = MaterialTheme.colorScheme.onErrorContainer)
-                        TextButton(onClick = { errorMessage = null }) { Text(AppStringsProvider.current().btnCancel) }
-                    }
-                }
-            }
-            
-            // Project ready state
-            if (projectId != null && !isCreating) {
-                EnhancedElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = wpBlue.copy(alpha = 0.08f))
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.CheckCircle, null, tint = wpBlue)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = AppStringsProvider.current().wpProjectReady,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = wpBlue,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "ID: $projectId",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        }
-                    }
-                }
-            }
-            
+
             Spacer(modifier = Modifier.height(32.dp))
         }
     }
-    
-    // Download progress dialog
+
     if (showDownloadDialog) {
-        AlertDialog(
+        WtaAlertDialog(
             onDismissRequest = {},
-            title = { Text(AppStringsProvider.current().wpDownloadDeps) },
-            text = {
+            title = Strings.wpDownloadDeps,
+            content = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     when (val state = downloadState) {
                         is WordPressDependencyManager.DownloadState.Downloading -> {
-                            Text("${AppStringsProvider.current().wpDownloading}: ${state.currentFile}")
+                            Text("${Strings.wpDownloading}: ${state.currentFile}")
                             Spacer(modifier = Modifier.height(8.dp))
                             LinearProgressIndicator(
                                 progress = { state.progress },
                                 modifier = Modifier.fillMaxWidth(),
-                                color = wpBlue
+                                color = accentColor,
+                                gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize
                             )
                             Text(
                                 text = "${(state.progress * 100).toInt()}%",
@@ -649,346 +567,210 @@ fun CreateWordPressAppScreen(
                             )
                         }
                         is WordPressDependencyManager.DownloadState.Extracting -> {
-                            Text("${AppStringsProvider.current().wpExtracting}: ${state.fileName}")
+                            Text("${Strings.wpExtracting}: ${state.fileName}")
                             Spacer(modifier = Modifier.height(8.dp))
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = wpBlue)
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = accentColor, gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize)
                         }
                         is WordPressDependencyManager.DownloadState.Verifying -> {
-                            Text(AppStringsProvider.current().verifyingFile.replaceFirst("%s", state.fileName))
+                            Text(Strings.verifyingFile.replaceFirst("%s", state.fileName))
                             Spacer(modifier = Modifier.height(8.dp))
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = wpBlue)
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = accentColor, gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize)
                         }
                         else -> {
-                            Text(AppStringsProvider.current().wpCheckingDeps)
+                            Text(Strings.wpCheckingDeps)
                             Spacer(modifier = Modifier.height(8.dp))
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = wpBlue)
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = accentColor, gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize)
                         }
                     }
-                    
+
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "${AppStringsProvider.current().wpMirrorSource}: ${
-                            if (WordPressDependencyManager.getMirrorRegion() == WordPressDependencyManager.MirrorRegion.CN)
-                                AppStringsProvider.current().wpMirrorCN
+                        text = "${Strings.wpMirrorSource}: ${
+                            if (DownloadMirrorPreference.prefersChina(context))
+                                Strings.wpMirrorCN
                             else
-                                AppStringsProvider.current().wpMirrorGlobal
+                                Strings.wpMirrorGlobal
                         }",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             },
-            confirmButton = {}
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        downloadCancelled = true
+                        WordPressDependencyManager.cancelDownload()
+                        showDownloadDialog = false
+                        isCreating = false
+                    }
+                ) { Text(Strings.btnCancel) }
+            }
         )
     }
-        }
 }
 
-// ==================== Private Composable Components ====================
-
-/**
- * WordPress Hero area
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WpHeroSection(
-    wpBlue: Color,
-    wpVersion: String?,
-    isImportMode: Boolean
+    accentColor: Color,
+    wpVersion: String?
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color.Transparent
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(wpBlue.copy(alpha = 0.15f), Color(0xFF464646).copy(alpha = 0.08f))
-                    ),
-                    shape = RoundedCornerShape(16.dp)
-                )
-                .padding(20.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    modifier = Modifier.size(56.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = wpBlue.copy(alpha = 0.15f)
-                ) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Language, null, modifier = Modifier.size(32.dp), tint = wpBlue)
-                    }
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-                    Text(
-                        text = AppStringsProvider.current().wpHeroTitle,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = wpBlue
-                    )
-                    Text(
-                        text = AppStringsProvider.current().wpHeroDesc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        // WP Version Badge
-                        wpVersion?.let { ver ->
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = wpBlue.copy(alpha = 0.12f)
-                            ) {
-                                Text(
-                                    text = "WP $ver",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = wpBlue,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                        // PHP label
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFF777BB4).copy(alpha = 0.15f)
-                        ) {
-                            Text(
-                                text = "PHP",
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF777BB4),
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        // SQLite label
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFF003B57).copy(alpha = 0.15f)
-                        ) {
-                            Text(
-                                text = "SQLite",
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF003B57),
-                                fontFamily = FontFamily.Monospace
-                            )
-                        }
-                        // Import Status Label
-                        if (isImportMode) {
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = Color(0xFFFF6B35).copy(alpha = 0.15f)
-                            ) {
-                                Text(
-                                    text = "Imported",
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFFF6B35),
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+    val tags = buildList {
+        wpVersion?.let { add("WP $it" to accentColor) }
+        add("PHP" to accentColor)
+        add("SQLite" to accentColor)
     }
+
+    RuntimeHeroSection(
+        icon = Icons.Outlined.Language,
+        title = Strings.wpHeroTitle,
+        subtitle = Strings.wpHeroDesc.ifDescriptionsShown(),
+        brandColor = accentColor,
+        tags = tags
+    )
 }
 
-/**
- * Admin Configuration Card
- */
 @Composable
 private fun WpAdminConfigCard(
     adminUser: String,
     onAdminUserChange: (String) -> Unit,
     adminEmail: String,
     onAdminEmailChange: (String) -> Unit,
-    wpBlue: Color
+    adminPassword: String,
+    onAdminPasswordChange: (String) -> Unit,
+    accentColor: Color
 ) {
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(wpBlue.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.AdminPanelSettings, null, tint = wpBlue, modifier = Modifier.size(22.dp)) }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().wpAdminConfig, style = MaterialTheme.typography.titleMedium)
-            }
+            RuntimeSectionHeader(
+                icon = Icons.Outlined.AdminPanelSettings,
+                title = Strings.wpAdminConfig,
+                brandColor = accentColor
+            )
             Spacer(modifier = Modifier.height(12.dp))
-            
+
             PremiumTextField(
                 value = adminUser,
                 onValueChange = onAdminUserChange,
-                label = { Text(AppStringsProvider.current().wpAdminUser) },
-                placeholder = { Text(AppStringsProvider.current().wpAdminUserHint) },
+                label = { Text(Strings.wpAdminUser) },
+                placeholder = { Text(Strings.wpAdminUserHint) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Outlined.Person, null, modifier = Modifier.size(20.dp)) }
             )
             Spacer(modifier = Modifier.height(10.dp))
-            
+
             PremiumTextField(
                 value = adminEmail,
                 onValueChange = onAdminEmailChange,
-                label = { Text(AppStringsProvider.current().wpAdminEmail) },
-                placeholder = { Text("admin@example.com") },
+                label = { Text(Strings.wpAdminEmail) },
+                placeholder = { Text(Strings.wpAdminEmailHint) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Outlined.Email, null, modifier = Modifier.size(20.dp)) }
             )
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            Surface(
+            Spacer(modifier = Modifier.height(10.dp))
+
+            PremiumTextField(
+                value = adminPassword,
+                onValueChange = onAdminPasswordChange,
+                label = { Text(Strings.wpAdminPassword) },
+                placeholder = { Text(Strings.wpAdminPasswordHint) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
-                color = Color(0xFFFFC107).copy(alpha = 0.08f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Outlined.Info, null, modifier = Modifier.size(16.dp), tint = Color(0xFFFF8F00))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = AppStringsProvider.current().wpAdminPassword,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = ": admin",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Outlined.Lock, null, modifier = Modifier.size(20.dp)) }
+            )
         }
     }
 }
 
-/**
- * Theme Management Card
- */
 @Composable
 private fun WpThemeCard(
     themes: List<String>,
     activeTheme: String?,
     onActiveThemeChange: (String) -> Unit,
-    isImportMode: Boolean,
-    wpBlue: Color
+    accentColor: Color
 ) {
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(wpBlue.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Palette, null, tint = wpBlue, modifier = Modifier.size(22.dp)) }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().wpThemePanel, style = MaterialTheme.typography.titleMedium)
+            RuntimeSectionHeader(
+                icon = Icons.Outlined.Palette,
+                title = Strings.wpThemePanel,
+                brandColor = accentColor
+            ) {
                 if (themes.isNotEmpty()) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = wpBlue.copy(alpha = 0.12f)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(WtaRadius.Button))
+                            .background(accentColor.copy(alpha = 0.12f))
                     ) {
                         Text(
                             "${themes.size}",
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = wpBlue,
-                            fontWeight = FontWeight.Bold
+                            color = accentColor,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            
+
             if (themes.isNotEmpty()) {
-                // Current Active Theme
+
                 activeTheme?.let { theme ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp),
-                        color = wpBlue.copy(alpha = 0.06f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(WtaRadius.Button))
+                            .background(accentColor.copy(alpha = 0.06f))
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Outlined.CheckCircle, null, tint = wpBlue, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Outlined.CheckCircle, null, tint = accentColor, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    AppStringsProvider.current().wpActiveTheme,
+                                    Strings.wpActiveTheme,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
                                     theme,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = wpBlue
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accentColor
                                 )
                             }
                         }
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    AppStringsProvider.current().wpInstalledThemes,
+                    Strings.wpInstalledThemes,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                
+
                 themes.forEach { theme ->
-                    val isActive = theme == activeTheme
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isActive) wpBlue.copy(alpha = 0.08f)
-                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                        onClick = { onActiveThemeChange(theme) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = isActive,
-                                onClick = { onActiveThemeChange(theme) },
-                                modifier = Modifier.size(20.dp),
-                                colors = RadioButtonDefaults.colors(selectedColor = wpBlue)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = theme,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
-                    }
+                    WtaSelectableRow(
+                        title = theme,
+                        selected = theme == activeTheme,
+                        onClick = { onActiveThemeChange(theme) },
+                        accent = accentColor
+                    )
                 }
             } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(WtaRadius.Button))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
                 ) {
                     Row(
                         modifier = Modifier.padding(12.dp),
@@ -1001,7 +783,7 @@ private fun WpThemeCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            AppStringsProvider.current().wpNoThemes,
+                            Strings.wpNoThemes,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1012,60 +794,57 @@ private fun WpThemeCard(
     }
 }
 
-/**
- * Plugin Management Card
- */
 @Composable
 private fun WpPluginCard(
     plugins: List<String>,
-    isImportMode: Boolean,
-    wpBlue: Color
+    activePlugins: Set<String>,
+    onPluginToggled: (String) -> Unit,
+    accentColor: Color
 ) {
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(wpBlue.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Extension, null, tint = wpBlue, modifier = Modifier.size(22.dp)) }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().wpPluginPanel, style = MaterialTheme.typography.titleMedium)
+            RuntimeSectionHeader(
+                icon = Icons.Outlined.Extension,
+                title = Strings.wpPluginPanel,
+                brandColor = accentColor
+            ) {
                 if (plugins.isNotEmpty()) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = wpBlue.copy(alpha = 0.12f)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(WtaRadius.Button))
+                            .background(accentColor.copy(alpha = 0.12f))
                     ) {
                         Text(
                             "${plugins.size}",
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = wpBlue,
-                            fontWeight = FontWeight.Bold
+                            color = accentColor,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            
+
             if (plugins.isNotEmpty()) {
                 plugins.forEach { plugin ->
-                    Surface(
+                    val isActive = plugin in activePlugins
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 2.dp),
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
+                            .padding(vertical = 2.dp)
+                            .clip(RoundedCornerShape(WtaRadius.Button))
+                            .background(if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f))
+                            .clickable { onPluginToggled(plugin) }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                Icons.Outlined.Extension, null,
-                                modifier = Modifier.size(18.dp),
-                                tint = wpBlue
+                            Checkbox(
+                                checked = isActive,
+                                onCheckedChange = { onPluginToggled(plugin) },
+                                colors = CheckboxDefaults.colors(checkedColor = accentColor)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
@@ -1075,25 +854,20 @@ private fun WpPluginCard(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = AppColors.Success.copy(alpha = 0.15f)
-                            ) {
-                                Text(
-                                    "Active",
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF2E7D32)
-                                )
-                            }
+                            Text(
+                                if (isActive) Strings.wpPluginActive else Strings.wpPluginInactive,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
             } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(WtaRadius.Button))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
                 ) {
                     Row(
                         modifier = Modifier.padding(12.dp),
@@ -1106,7 +880,7 @@ private fun WpPluginCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            AppStringsProvider.current().wpNoPlugins,
+                            Strings.wpNoPlugins,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1117,113 +891,87 @@ private fun WpPluginCard(
     }
 }
 
-/**
- * Permalink Selection Card
- */
 @Composable
 private fun WpPermalinkCard(
     selected: String,
     onSelect: (String) -> Unit,
-    wpBlue: Color
+    accentColor: Color
 ) {
     val options = listOf(
-        Triple("plain", AppStringsProvider.current().wpPermalinkPlain, Icons.Outlined.Tag),
-        Triple("postname", AppStringsProvider.current().wpPermalinkPostName, Icons.Outlined.Link),
-        Triple("numeric", AppStringsProvider.current().wpPermalinkNumeric, Icons.Outlined.Numbers)
+        Triple("plain", Strings.wpPermalinkPlain, Icons.Outlined.Tag),
+        Triple("postname", Strings.wpPermalinkPostName, Icons.Outlined.Link),
+        Triple("numeric", Strings.wpPermalinkNumeric, Icons.Outlined.Numbers)
     )
-    
+
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(wpBlue.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Link, null, tint = wpBlue, modifier = Modifier.size(22.dp)) }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().wpPermalink, style = MaterialTheme.typography.titleMedium)
-            }
+            RuntimeSectionHeader(
+                icon = Icons.Outlined.Link,
+                title = Strings.wpPermalink,
+                brandColor = accentColor
+            )
             Spacer(modifier = Modifier.height(12.dp))
-            
+
             options.forEach { (value, label, icon) ->
                 val isSelected = selected == value
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isSelected) wpBlue.copy(alpha = 0.08f) else Color.Transparent,
-                    onClick = { onSelect(value) }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = { onSelect(value) },
-                            colors = RadioButtonDefaults.colors(selectedColor = wpBlue)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(icon, null, modifier = Modifier.size(18.dp), tint = if (isSelected) wpBlue else MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            fontFamily = FontFamily.Monospace
+                WtaSelectableRow(
+                    title = label,
+                    selected = isSelected,
+                    onClick = { onSelect(value) },
+                    accent = accentColor,
+                    leading = {
+                        Icon(
+                            icon,
+                            null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
+                )
             }
         }
     }
 }
 
-/**
- * Language Selection Card
- */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun WpLanguageCard(
     selected: String,
     onSelect: (String) -> Unit,
-    wpBlue: Color
+    accentColor: Color
 ) {
     val languages = listOf(
-        "hi_IN" to "हिन्दी",
-        "en_US" to "English",
-        "ja" to "",
-        "ko_KR" to "한국어",
-        "es_ES" to "Español",
-        "fr_FR" to "Français",
-        "de_DE" to "Deutsch",
-        "pt_BR" to "Português (BR)"
+        "zh_CN" to Strings.langChineseSimplified,
+        "en_US" to Strings.langEnglish,
+        "zh_TW" to Strings.langChineseTraditional,
+        "ja" to Strings.langJapanese,
+        "ko_KR" to Strings.langKorean,
+        "ar" to Strings.langArabic,
+        "es_ES" to Strings.langSpanish,
+        "fr_FR" to Strings.langFrench,
+        "de_DE" to Strings.langGerman,
+        "pt_BR" to Strings.langPortugueseBrazil
     )
-    
+
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(wpBlue.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Translate, null, tint = wpBlue, modifier = Modifier.size(22.dp)) }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().wpSiteLanguage, style = MaterialTheme.typography.titleMedium)
-            }
+            RuntimeSectionHeader(
+                icon = Icons.Outlined.Translate,
+                title = Strings.wpSiteLanguage,
+                brandColor = accentColor
+            )
             Spacer(modifier = Modifier.height(12.dp))
-            
+
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(WtaSpacing.Small),
+                verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
             ) {
                 languages.forEach { (code, label) ->
-                    val isSelected = selected == code
-                    PremiumFilterChip(
-                        selected = isSelected,
+                    WtaChip(
+                        selected = selected == code,
                         onClick = { onSelect(code) },
-                        label = { Text(label, style = MaterialTheme.typography.bodySmall) }
+                        label = label,
+                        showSelectedCheck = false
                     )
                 }
             }
@@ -1231,49 +979,44 @@ private fun WpLanguageCard(
     }
 }
 
-/**
- * Database Info Card
- */
 @Composable
-private fun WpDbInfoCard(wpBlue: Color) {
+private fun WpDbInfoCard(accentColor: Color) {
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(wpBlue.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.Storage, null, tint = wpBlue, modifier = Modifier.size(22.dp)) }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().wpDbInfo, style = MaterialTheme.typography.titleMedium)
-            }
+            RuntimeSectionHeader(
+                icon = Icons.Outlined.Storage,
+                title = Strings.wpDbInfo,
+                brandColor = accentColor
+            )
             Spacer(modifier = Modifier.height(12.dp))
-            
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
-                color = Color(0xFF003B57).copy(alpha = 0.06f)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(WtaRadius.Button))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Outlined.CheckCircle, null,
                             modifier = Modifier.size(18.dp),
-                            tint = AppColors.Success
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            AppStringsProvider.current().wpDbType,
+                            Strings.wpDbType,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(6.dp),
-                        color = Color(0xFF003B57).copy(alpha = 0.06f)
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(WtaRadius.Button))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
                             Row(
@@ -1281,7 +1024,7 @@ private fun WpDbInfoCard(wpBlue: Color) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    "Engine",
+                                    Strings.wpDbEngine,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1289,7 +1032,7 @@ private fun WpDbInfoCard(wpBlue: Color) {
                                     "SQLite 3",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                             Spacer(modifier = Modifier.height(4.dp))
@@ -1298,15 +1041,15 @@ private fun WpDbInfoCard(wpBlue: Color) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    "Mode",
+                                    Strings.wpDbMode,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    "Offline / On-device",
+                                    Strings.wpDbOfflineMode,
                                     style = MaterialTheme.typography.bodySmall,
                                     fontFamily = FontFamily.Monospace,
-                                    color = AppColors.Success
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             Spacer(modifier = Modifier.height(4.dp))
@@ -1315,7 +1058,7 @@ private fun WpDbInfoCard(wpBlue: Color) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    "Plugin",
+                                    Strings.wpDbPlugin,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1332,6 +1075,3 @@ private fun WpDbInfoCard(wpBlue: Color) {
         }
     }
 }
-
-
-

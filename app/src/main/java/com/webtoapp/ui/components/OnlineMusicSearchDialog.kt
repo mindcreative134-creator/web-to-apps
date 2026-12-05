@@ -43,10 +43,16 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.webtoapp.core.bgm.ChannelStatus
 import com.webtoapp.core.bgm.MusicChannel
+import com.webtoapp.ui.design.WtaChip
+import com.webtoapp.ui.design.WtaExpandIn
+import com.webtoapp.ui.design.WtaFadeIn
+import com.webtoapp.ui.design.WtaFadeOut
+import com.webtoapp.ui.design.WtaLoadingIndicator
+import com.webtoapp.ui.design.WtaShrinkOut
 import com.webtoapp.core.bgm.OnlineMusicApi
 import com.webtoapp.core.bgm.OnlineMusicDownloader
 import com.webtoapp.core.bgm.OnlineMusicTrack
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.ui.theme.AppColors
 import com.webtoapp.core.logging.AppLogger
 import com.webtoapp.data.model.BgmItem
@@ -58,9 +64,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * download
- */
 data class DownloadLogEntry(
     val timestamp: Long = System.currentTimeMillis(),
     val message: String,
@@ -69,10 +72,6 @@ data class DownloadLogEntry(
     enum class LogType { INFO, SUCCESS, ERROR, WARNING }
 }
 
-/**
- * dialog
- * support, preview, download, download
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnlineMusicSearchDialog(
@@ -82,20 +81,17 @@ fun OnlineMusicSearchDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    // state
     var channelStatuses by remember { mutableStateOf<Map<String, ChannelStatus>>(emptyMap()) }
     var selectedChannelId by remember { mutableStateOf(OnlineMusicApi.channels.first().id) }
     var testingChannels by remember { mutableStateOf(false) }
     var testingChannelId by remember { mutableStateOf<String?>(null) }
 
-    // state
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<OnlineMusicTrack>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
     var hasSearched by remember { mutableStateOf(false) }
 
-    // preview state
     var previewingTrack by remember { mutableStateOf<OnlineMusicTrack?>(null) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var isLoadingPreview by remember { mutableStateOf(false) }
@@ -105,7 +101,6 @@ fun OnlineMusicSearchDialog(
     var previewDuration by remember { mutableLongStateOf(0L) }
     var isPreviewPlaying by remember { mutableStateOf(false) }
 
-    // downloadstate
     var downloadingTrackId by remember { mutableStateOf<String?>(null) }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
     var downloadedTrackIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -113,10 +108,8 @@ fun OnlineMusicSearchDialog(
     var showDownloadLog by remember { mutableStateOf(false) }
     var downloadSpeed by remember { mutableStateOf("") }
 
-    // Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // preview update
     LaunchedEffect(isPreviewPlaying) {
         while (isPreviewPlaying) {
             mediaPlayer?.let { mp ->
@@ -128,7 +121,6 @@ fun OnlineMusicSearchDialog(
         }
     }
 
-    // initializecheck state
     LaunchedEffect(Unit) {
         val cached = mutableMapOf<String, ChannelStatus>()
         OnlineMusicApi.channels.forEach { ch ->
@@ -137,14 +129,12 @@ fun OnlineMusicSearchDialog(
         channelStatuses = cached
     }
 
-    // Cleanup
     DisposableEffect(Unit) {
         onDispose {
             mediaPlayer?.release()
         }
     }
 
-    // Note
     fun formatDuration(ms: Long): String {
         val totalSeconds = ms / 1000
         val minutes = totalSeconds / 60
@@ -152,14 +142,13 @@ fun OnlineMusicSearchDialog(
         return "%d:%02d".format(minutes, seconds)
     }
 
-    // Note
     fun performSearch() {
         if (searchQuery.isBlank()) return
         scope.launch {
             isSearching = true
             searchError = null
             hasSearched = true
-            // preview
+
             mediaPlayer?.release()
             mediaPlayer = null
             previewingTrack = null
@@ -170,9 +159,9 @@ fun OnlineMusicSearchDialog(
             result.onSuccess { response ->
                 searchResults = response.tracks
                 if (response.tracks.isEmpty()) {
-                    searchError = AppStringsProvider.current().noMusicResults
+                    searchError = Strings.noMusicResults
                 }
-                // check download
+
                 val downloaded = mutableSetOf<String>()
                 response.tracks.forEach { track ->
                     if (track.playUrl != null && OnlineMusicDownloader.isMusicDownloaded(context, track)) {
@@ -182,21 +171,20 @@ fun OnlineMusicSearchDialog(
                 downloadedTrackIds = downloaded
             }.onFailure { e ->
                 searchResults = emptyList()
-                searchError = "${AppStringsProvider.current().searchFailed}: ${e.message}"
+                searchError = "${Strings.searchFailed}: ${e.message}"
             }
             isSearching = false
         }
     }
 
-    // preview
     fun previewTrack(track: OnlineMusicTrack) {
         if (previewingTrack?.id == track.id && isPreviewPlaying) {
-            // Note
+
             mediaPlayer?.pause()
             isPreviewPlaying = false
             return
         } else if (previewingTrack?.id == track.id && !isPreviewPlaying && isPlayerPrepared) {
-            // Note
+
             mediaPlayer?.start()
             isPreviewPlaying = true
             return
@@ -214,7 +202,7 @@ fun OnlineMusicSearchDialog(
             previewDuration = 0L
 
             try {
-                // Note
+
                 val detailedTrack = if (track.playUrl.isNullOrBlank()) {
                     AppLogger.i("OnlineMusicSearch", "Getting track detail for: ${track.name}")
                     val detailResult = OnlineMusicApi.getTrackDetail(track)
@@ -226,7 +214,7 @@ fun OnlineMusicSearchDialog(
                 val playUrl = detailedTrack?.playUrl
                 if (playUrl.isNullOrBlank()) {
                     AppLogger.e("OnlineMusicSearch", "No play URL for: ${track.name}")
-                    snackbarHostState.showSnackbar(AppStringsProvider.current().searchFailed)
+                    snackbarHostState.showSnackbar(Strings.searchFailed)
                     isLoadingPreview = false
                     loadingPreviewTrackId = null
                     return@launch
@@ -234,7 +222,6 @@ fun OnlineMusicSearchDialog(
 
                 AppLogger.i("OnlineMusicSearch", "Playing: $playUrl")
 
-                // update in
                 searchResults = searchResults.map {
                     if (it.id == track.id) detailedTrack else it
                 }
@@ -242,8 +229,7 @@ fun OnlineMusicSearchDialog(
                 withContext(Dispatchers.Main) {
                     try {
                         val mp = MediaPlayer()
-                        
-                        // settings, call prepareAsync
+
                         mp.setOnPreparedListener { player ->
                             AppLogger.i("OnlineMusicSearch", "MediaPlayer prepared, duration: ${player.duration}ms")
                             player.start()
@@ -254,12 +240,12 @@ fun OnlineMusicSearchDialog(
                             isLoadingPreview = false
                             loadingPreviewTrackId = null
                         }
-                        
+
                         mp.setOnCompletionListener {
                             isPreviewPlaying = false
                             previewCurrentPosition = 0L
                         }
-                        
+
                         mp.setOnErrorListener { _, what, extra ->
                             AppLogger.e("OnlineMusicSearch", "MediaPlayer error: what=$what, extra=$extra")
                             isPreviewPlaying = false
@@ -268,28 +254,27 @@ fun OnlineMusicSearchDialog(
                             loadingPreviewTrackId = null
                             previewingTrack = null
                             scope.launch {
-                                snackbarHostState.showSnackbar(AppStringsProvider.current().playbackFailedWithCode.format(what))
+                                snackbarHostState.showSnackbar(Strings.playbackFailedWithCode.format(what))
                             }
                             true
                         }
-                        
+
                         mp.setDataSource(playUrl)
                         mediaPlayer = mp
                         mp.prepareAsync()
-                        
-                        // 15 if load, resetstate
+
                         scope.launch {
                             delay(15000)
                             if (isLoadingPreview && loadingPreviewTrackId == track.id) {
                                 AppLogger.w("OnlineMusicSearch", "Preview load timeout for: ${track.name}")
                                 isLoadingPreview = false
                                 loadingPreviewTrackId = null
-                                snackbarHostState.showSnackbar(AppStringsProvider.current().loadingTimeout)
+                                snackbarHostState.showSnackbar(Strings.loadingTimeout)
                             }
                         }
                     } catch (e: Exception) {
                         AppLogger.e("OnlineMusicSearch", "Preview failed: ${e.message}", e)
-                        snackbarHostState.showSnackbar("${AppStringsProvider.current().playbackFailed}: ${e.message}")
+                        snackbarHostState.showSnackbar("${Strings.playbackFailed}: ${e.message}")
                         isLoadingPreview = false
                         loadingPreviewTrackId = null
                     }
@@ -298,17 +283,15 @@ fun OnlineMusicSearchDialog(
                 AppLogger.e("OnlineMusicSearch", "Preview failed: ${e.message}", e)
                 isLoadingPreview = false
                 loadingPreviewTrackId = null
-                snackbarHostState.showSnackbar("${AppStringsProvider.current().loadFailed}: ${e.message}")
+                snackbarHostState.showSnackbar("${Strings.loadFailed}: ${e.message}")
             }
         }
     }
 
-    // Note
     fun addLog(message: String, type: DownloadLogEntry.LogType = DownloadLogEntry.LogType.INFO) {
         downloadLogs = downloadLogs + DownloadLogEntry(message = message, type = type)
     }
 
-    // download
     fun downloadTrack(track: OnlineMusicTrack) {
         scope.launch {
             downloadingTrackId = track.id
@@ -317,12 +300,12 @@ fun OnlineMusicSearchDialog(
             showDownloadLog = true
             downloadSpeed = ""
 
-            addLog("${AppStringsProvider.current().startDownload}: ${track.name} - ${track.artist}")
-            addLog("${AppStringsProvider.current().musicChannelLabel}: ${OnlineMusicApi.getChannel(track.sourceChannelId)?.displayName ?: track.sourceChannelId}")
+            addLog("${Strings.startDownload}: ${track.name} - ${track.artist}")
+            addLog("${Strings.musicChannelLabel}: ${OnlineMusicApi.getChannel(track.sourceChannelId)?.displayName ?: track.sourceChannelId}")
 
             try {
-                // Note
-                addLog(AppStringsProvider.current().gettingMusicDetails)
+
+                addLog(Strings.gettingMusicDetails)
                 val detailedTrack = if (track.playUrl.isNullOrBlank()) {
                     val detailResult = OnlineMusicApi.getTrackDetail(track)
                     detailResult.getOrNull()
@@ -331,16 +314,15 @@ fun OnlineMusicSearchDialog(
                 }
 
                 if (detailedTrack?.playUrl.isNullOrBlank()) {
-                    addLog(AppStringsProvider.current().getPlayUrlFailed, DownloadLogEntry.LogType.ERROR)
-                    snackbarHostState.showSnackbar(AppStringsProvider.current().searchFailed)
+                    addLog(Strings.getPlayUrlFailed, DownloadLogEntry.LogType.ERROR)
+                    snackbarHostState.showSnackbar(Strings.searchFailed)
                     downloadingTrackId = null
                     return@launch
                 }
 
-                addLog(AppStringsProvider.current().getPlayUrlSuccess, DownloadLogEntry.LogType.SUCCESS)
-                addLog(AppStringsProvider.current().startDownloadMusic)
+                addLog(Strings.getPlayUrlSuccess, DownloadLogEntry.LogType.SUCCESS)
+                addLog(Strings.startDownloadMusic)
 
-                // update
                 searchResults = searchResults.map {
                     if (it.id == track.id) detailedTrack!! else it
                 }
@@ -350,23 +332,21 @@ fun OnlineMusicSearchDialog(
                 val bgmItem = OnlineMusicDownloader.downloadMusic(context, detailedTrack!!) { progress ->
                     downloadProgress = progress
 
-                    // download
                     val now = System.currentTimeMillis()
                     val elapsed = now - lastProgressTime
                     if (elapsed > 500) {
                         lastProgressTime = now
                     }
 
-                    // update
                     val percent = (progress * 100).toInt()
                     if (percent > 0 && percent % 20 == 0) {
                         val logMsg = when {
-                            progress <= 0.8f -> "${AppStringsProvider.current().musicDownloading} ${percent}%"
-                            progress <= 0.85f -> AppStringsProvider.current().downloadingCoverImage
-                            progress <= 0.95f -> "${AppStringsProvider.current().coverDownloading} ${((progress - 0.8f) / 0.2f * 100).toInt()}%"
-                            else -> AppStringsProvider.current().finishing
+                            progress <= 0.8f -> "${Strings.musicDownloading} ${percent}%"
+                            progress <= 0.85f -> Strings.downloadingCoverImage
+                            progress <= 0.95f -> "${Strings.coverDownloading} ${((progress - 0.8f) / 0.2f * 100).toInt()}%"
+                            else -> Strings.finishing
                         }
-                        // Avoid duplicate logs
+
                         if (downloadLogs.lastOrNull()?.message != logMsg) {
                             addLog(logMsg)
                         }
@@ -375,20 +355,20 @@ fun OnlineMusicSearchDialog(
 
                 if (bgmItem != null) {
                     downloadedTrackIds = downloadedTrackIds + track.id
-                    addLog(AppStringsProvider.current().downloadCompleteSaved, DownloadLogEntry.LogType.SUCCESS)
+                    addLog(Strings.downloadCompleteSaved, DownloadLogEntry.LogType.SUCCESS)
                     if (bgmItem.coverPath != null) {
-                        addLog(AppStringsProvider.current().coverImageSaved, DownloadLogEntry.LogType.SUCCESS)
+                        addLog(Strings.coverImageSaved, DownloadLogEntry.LogType.SUCCESS)
                     }
                     onMusicDownloaded(bgmItem)
-                    snackbarHostState.showSnackbar(AppStringsProvider.current().downloadSuccess)
+                    snackbarHostState.showSnackbar(Strings.downloadSuccess)
                 } else {
-                    addLog(AppStringsProvider.current().downloadFailed, DownloadLogEntry.LogType.ERROR)
-                    snackbarHostState.showSnackbar(AppStringsProvider.current().searchFailed)
+                    addLog(Strings.downloadFailed, DownloadLogEntry.LogType.ERROR)
+                    snackbarHostState.showSnackbar(Strings.searchFailed)
                 }
             } catch (e: Exception) {
                 AppLogger.e("OnlineMusicSearch", "Download failed", e)
-                addLog("${AppStringsProvider.current().downloadError}: ${e.message}", DownloadLogEntry.LogType.ERROR)
-                snackbarHostState.showSnackbar("${AppStringsProvider.current().searchFailed}: ${e.message}")
+                addLog("${Strings.downloadError}: ${e.message}", DownloadLogEntry.LogType.ERROR)
+                snackbarHostState.showSnackbar("${Strings.searchFailed}: ${e.message}")
             }
             downloadingTrackId = null
         }
@@ -414,17 +394,23 @@ fun OnlineMusicSearchDialog(
                 modifier = Modifier.systemBarsPadding().padding(bottom = 64.dp),
                 topBar = {
                     TopAppBar(
-                        title = { Text(AppStringsProvider.current().onlineMusic) },
+                        title = { Text(Strings.onlineMusic) },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                            titleContentColor = MaterialTheme.colorScheme.onSurface,
+                            actionIconContentColor = MaterialTheme.colorScheme.onSurface
+                        ),
                         navigationIcon = {
                             IconButton(onClick = {
                                 mediaPlayer?.release()
                                 onDismiss()
                             }) {
-                                Icon(Icons.Default.Close, AppStringsProvider.current().close)
+                                Icon(Icons.Default.Close, Strings.close)
                             }
                         },
                         actions = {
-                            // download button
+
                             if (downloadLogs.isNotEmpty()) {
                                 IconButton(onClick = { showDownloadLog = !showDownloadLog }) {
                                     BadgedBox(
@@ -436,7 +422,7 @@ fun OnlineMusicSearchDialog(
                                     ) {
                                         Icon(
                                             Icons.Outlined.Terminal,
-                                            AppStringsProvider.current().downloadLog,
+                                            Strings.downloadLog,
                                             tint = if (showDownloadLog)
                                                 MaterialTheme.colorScheme.primary
                                             else
@@ -446,7 +432,6 @@ fun OnlineMusicSearchDialog(
                                 }
                             }
 
-                            // all button
                             TextButton(
                                 onClick = {
                                     scope.launch {
@@ -458,13 +443,10 @@ fun OnlineMusicSearchDialog(
                                 enabled = !testingChannels
                             ) {
                                 if (testingChannels) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp
-                                    )
+                                    WtaLoadingIndicator(size = 16.dp)
                                     Spacer(modifier = Modifier.width(4.dp))
                                 }
-                                Text(AppStringsProvider.current().testAllChannels)
+                                Text(Strings.testAllChannels)
                             }
                         }
                     )
@@ -476,9 +458,9 @@ fun OnlineMusicSearchDialog(
                         .fillMaxSize()
                         .padding(padding)
                 ) {
-                    // ===== select =====
+
                     Text(
-                        AppStringsProvider.current().musicChannel,
+                        Strings.musicChannel,
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                     )
@@ -510,7 +492,6 @@ fun OnlineMusicSearchDialog(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Note
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -521,7 +502,7 @@ fun OnlineMusicSearchDialog(
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = { Text(AppStringsProvider.current().searchSongName) },
+                            placeholder = { Text(Strings.searchSongName) },
                             modifier = Modifier.weight(weight = 1f, fill = true),
                             singleLine = true,
                             leadingIcon = {
@@ -539,31 +520,28 @@ fun OnlineMusicSearchDialog(
                             shape = RoundedCornerShape(12.dp)
                         )
 
-                        // button
                         FilledIconButton(
                             onClick = { performSearch() },
                             enabled = searchQuery.isNotBlank() && !isSearching,
                             modifier = Modifier.size(48.dp)
                         ) {
                             if (isSearching) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
+                                WtaLoadingIndicator(
+                                    size = 20.dp,
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                             } else {
-                                Icon(Icons.Default.Search, AppStringsProvider.current().search)
+                                Icon(Icons.Default.Search, Strings.search)
                             }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // ===== download panel =====
                     AnimatedVisibility(
                         visible = showDownloadLog && downloadLogs.isNotEmpty(),
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
+                        enter = WtaExpandIn,
+                        exit = WtaShrinkOut
                     ) {
                         DownloadLogPanel(
                             logs = downloadLogs,
@@ -574,7 +552,6 @@ fun OnlineMusicSearchDialog(
                         )
                     }
 
-                    // Note
                     if (isSearching) {
                         Box(
                             modifier = Modifier
@@ -583,10 +560,10 @@ fun OnlineMusicSearchDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                CircularProgressIndicator()
+                                WtaLoadingIndicator()
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
-                                    AppStringsProvider.current().searchingText,
+                                    Strings.searchingText,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -630,7 +607,7 @@ fun OnlineMusicSearchDialog(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    AppStringsProvider.current().searchOnlineMusic,
+                                    Strings.searchOnlineMusic,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -644,7 +621,7 @@ fun OnlineMusicSearchDialog(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            // hint
+
                             item {
                                 val channel = OnlineMusicApi.getChannel(selectedChannelId)
                                 if (channel != null) {
@@ -662,7 +639,7 @@ fun OnlineMusicSearchDialog(
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            "${channel.displayName} · ${searchResults.size} ${AppStringsProvider.current().results}",
+                                            "${channel.displayName} · ${searchResults.size} ${Strings.results}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -687,11 +664,10 @@ fun OnlineMusicSearchDialog(
                         }
                     }
 
-                    // ===== bottom =====
                     AnimatedVisibility(
                         visible = previewingTrack != null && isPlayerPrepared,
-                        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+                        enter = slideInVertically(initialOffsetY = { it }) + WtaFadeIn,
+                        exit = slideOutVertically(targetOffsetY = { it }) + WtaFadeOut
                     ) {
                         previewingTrack?.let { track ->
                             EnhancedMiniPlayer(
@@ -732,9 +708,6 @@ fun OnlineMusicSearchDialog(
     }
 }
 
-/**
- * select
- */
 @Composable
 private fun ChannelChip(
     channel: MusicChannel,
@@ -752,50 +725,21 @@ private fun ChannelChip(
     }
 
     val statusText = when {
-        isTesting -> AppStringsProvider.current().channelTesting
-        status == null -> AppStringsProvider.current().channelUntested
-        status.isAvailable -> "${AppStringsProvider.current().channelAvailable} ${status.latencyMs}ms"
-        else -> AppStringsProvider.current().channelUnavailable
+        isTesting -> Strings.channelTesting
+        status == null -> Strings.channelUntested
+        status.isAvailable -> "${Strings.channelAvailable} ${status.latencyMs}ms"
+        else -> Strings.channelUnavailable
     }
 
     val isRecommended = channel.id == "netease_official"
 
-    PremiumFilterChip(
+    WtaChip(
         selected = isSelected,
         onClick = onClick,
-        label = {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(channel.displayName, fontSize = 13.sp)
-                    if (isRecommended) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 2.dp)
-                        ) {
-                            Text(
-                                AppStringsProvider.current().recommendedLabel,
-                                fontSize = 8.sp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
-                }
-                Text(
-                    statusText,
-                    fontSize = 10.sp,
-                    color = statusColor
-                )
-            }
-        },
-        leadingIcon = if (isTesting) {
+        showSelectedCheck = false,
+        leadingContent = if (isTesting) {
             {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(14.dp),
-                    strokeWidth = 1.5.dp
-                )
+                WtaLoadingIndicator(size = 14.dp)
             }
         } else {
             {
@@ -807,12 +751,35 @@ private fun ChannelChip(
                 )
             }
         }
-    )
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(channel.displayName, fontSize = 13.sp)
+                if (isRecommended) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 2.dp)
+                    ) {
+                        Text(
+                            Strings.recommendedLabel,
+                            fontSize = 8.sp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
+            Text(
+                statusText,
+                fontSize = 10.sp,
+                color = statusColor
+            )
+        }
+    }
 }
 
-/**
- * ( enhanced)
- */
 @Composable
 private fun OnlineMusicTrackItem(
     track: OnlineMusicTrack,
@@ -848,7 +815,7 @@ private fun OnlineMusicTrackItem(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Note
+
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -875,7 +842,6 @@ private fun OnlineMusicTrackItem(
                         )
                     }
 
-                    // state
                     if (isPlaying || isPaused || isLoadingPreview) {
                         Box(
                             modifier = Modifier
@@ -884,9 +850,8 @@ private fun OnlineMusicTrackItem(
                             contentAlignment = Alignment.Center
                         ) {
                             if (isLoadingPreview) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
+                                WtaLoadingIndicator(
+                                    size = 20.dp,
                                     color = Color.White
                                 )
                             } else {
@@ -903,7 +868,6 @@ private fun OnlineMusicTrackItem(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // Note
                 Column(
                     modifier = Modifier.weight(weight = 1f, fill = true)
                 ) {
@@ -938,7 +902,7 @@ private fun OnlineMusicTrackItem(
                     }
                     if (isItunes) {
                         Text(
-                            AppStringsProvider.current().previewListen,
+                            Strings.previewListen,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.tertiary,
                             fontSize = 10.sp
@@ -948,16 +912,12 @@ private fun OnlineMusicTrackItem(
 
                 Spacer(modifier = Modifier.width(4.dp))
 
-                // button
                 IconButton(
                     onClick = onPlay,
                     enabled = !isLoadingPreview
                 ) {
                     if (isLoadingPreview) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp
-                        )
+                        WtaLoadingIndicator(size = 20.dp)
                     } else {
                         Icon(
                             when {
@@ -965,7 +925,7 @@ private fun OnlineMusicTrackItem(
                                 isPaused -> Icons.Filled.PlayCircle
                                 else -> Icons.Filled.PlayCircle
                             },
-                            AppStringsProvider.current().previewListen,
+                            Strings.previewListen,
                             tint = when {
                                 isPlaying -> MaterialTheme.colorScheme.primary
                                 isPaused -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
@@ -976,11 +936,10 @@ private fun OnlineMusicTrackItem(
                     }
                 }
 
-                // downloadbutton
                 if (isDownloaded) {
                     Icon(
                         Icons.Filled.CheckCircle,
-                        AppStringsProvider.current().downloadSuccess,
+                        Strings.downloadSuccess,
                         tint = AppColors.Success,
                         modifier = Modifier
                             .size(24.dp)
@@ -991,17 +950,15 @@ private fun OnlineMusicTrackItem(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.size(36.dp)
                     ) {
-                        CircularProgressIndicator(
-                            progress = { downloadProgress },
-                            modifier = Modifier.size(28.dp),
-                            strokeWidth = 2.5.dp,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        WtaLoadingIndicator(
+                            size = 28.dp,
+                            progress = { downloadProgress }
                         )
                         Text(
                             "${(downloadProgress * 100).toInt()}",
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -1009,30 +966,27 @@ private fun OnlineMusicTrackItem(
                     IconButton(onClick = onDownload) {
                         Icon(
                             Icons.Outlined.Download,
-                            AppStringsProvider.current().downloadToBgm,
+                            Strings.downloadToBgm,
                             modifier = Modifier.size(24.dp)
                         )
                     }
                 }
             }
 
-            // download( )
             if (isDownloading) {
                 LinearProgressIndicator(
                     progress = { downloadProgress },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(3.dp),
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize
                 )
             }
         }
     }
 }
 
-/**
- * Note
- */
 private fun formatTrackDuration(ms: Long): String {
     val totalSeconds = ms / 1000
     val minutes = totalSeconds / 60
@@ -1040,9 +994,6 @@ private fun formatTrackDuration(ms: Long): String {
     return "%d:%02d".format(minutes, seconds)
 }
 
-/**
- * enhanced( , seek, display)
- */
 @Composable
 private fun EnhancedMiniPlayer(
     track: OnlineMusicTrack,
@@ -1061,12 +1012,12 @@ private fun EnhancedMiniPlayer(
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            // Note
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Note
+
                 Box(
                     modifier = Modifier
                         .size(40.dp)
@@ -1095,7 +1046,7 @@ private fun EnhancedMiniPlayer(
                     Text(
                         track.name,
                         style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1108,7 +1059,6 @@ private fun EnhancedMiniPlayer(
                     )
                 }
 
-                // / button
                 IconButton(onClick = onPlayPause) {
                     Icon(
                         if (isPlaying) Icons.Filled.PauseCircleFilled
@@ -1119,18 +1069,16 @@ private fun EnhancedMiniPlayer(
                     )
                 }
 
-                // button
                 IconButton(onClick = onStop) {
                     Icon(
                         Icons.Filled.StopCircle,
-                        AppStringsProvider.current().stop,
+                        Strings.stop,
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(28.dp)
                     )
                 }
             }
 
-            // Note
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -1164,9 +1112,6 @@ private fun EnhancedMiniPlayer(
     }
 }
 
-/**
- * download panel
- */
 @Composable
 private fun DownloadLogPanel(
     logs: List<DownloadLogEntry>,
@@ -1178,7 +1123,6 @@ private fun DownloadLogPanel(
     val logListState = rememberLazyListState()
     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
-    // scroll
     LaunchedEffect(logs.size) {
         if (logs.isNotEmpty()) {
             logListState.animateScrollToItem(logs.size - 1)
@@ -1196,7 +1140,7 @@ private fun DownloadLogPanel(
         shape = RoundedCornerShape(12.dp)
     ) {
         Column {
-            // Note
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1211,9 +1155,9 @@ private fun DownloadLogPanel(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    AppStringsProvider.current().downloadLog,
+                    Strings.downloadLog,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
 
                 Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
@@ -1222,7 +1166,7 @@ private fun DownloadLogPanel(
                     Text(
                         "${(progress * 100).toInt()}%",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -1235,7 +1179,7 @@ private fun DownloadLogPanel(
                     ) {
                         Icon(
                             Icons.Outlined.Delete,
-                            AppStringsProvider.current().clearText,
+                            Strings.clearText,
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1248,13 +1192,12 @@ private fun DownloadLogPanel(
                 ) {
                     Icon(
                         Icons.Default.ExpandLess,
-                        AppStringsProvider.current().collapseText,
+                        Strings.collapseText,
                         modifier = Modifier.size(16.dp)
                     )
                 }
             }
 
-            // download
             if (isDownloading) {
                 LinearProgressIndicator(
                     progress = { progress },
@@ -1262,12 +1205,12 @@ private fun DownloadLogPanel(
                         .fillMaxWidth()
                         .height(3.dp)
                         .padding(horizontal = 12.dp),
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize
                 )
                 Spacer(modifier = Modifier.height(4.dp))
             }
 
-            // list
             LazyColumn(
                 state = logListState,
                 modifier = Modifier
@@ -1285,13 +1228,6 @@ private fun DownloadLogPanel(
                         DownloadLogEntry.LogType.INFO -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
 
-                    val logIcon = when (log.type) {
-                        DownloadLogEntry.LogType.SUCCESS -> "✓"
-                        DownloadLogEntry.LogType.ERROR -> "✗"
-                        DownloadLogEntry.LogType.WARNING -> "⚠"
-                        DownloadLogEntry.LogType.INFO -> "›"
-                    }
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Top
@@ -1304,13 +1240,15 @@ private fun DownloadLogPanel(
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                             modifier = Modifier.padding(top = 1.dp)
                         )
-                        Text(
-                            " $logIcon ",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 10.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = logColor
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(logColor)
                         )
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             log.message,
                             style = MaterialTheme.typography.labelSmall,
@@ -1328,7 +1266,3 @@ private fun DownloadLogPanel(
 
     Spacer(modifier = Modifier.height(8.dp))
 }
-
-
-
-

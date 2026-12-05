@@ -1,6 +1,5 @@
 package com.webtoapp.ui.components
 
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,54 +29,48 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.webtoapp.core.ai.AiApiClient
 import com.webtoapp.core.ai.AiConfigManager
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.data.model.AiFeature
 import com.webtoapp.data.model.SavedModel
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaLoadingIndicator
 import com.webtoapp.util.IconLibraryStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * AI icon dialog
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IconGeneratorDialog(
     onDismiss: () -> Unit,
-    onIconGenerated: (String) -> Unit // Iconfilepath( save icon)
+    onIconGenerated: (String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val configManager = remember { AiConfigManager(context) }
     val aiClient = remember { AiApiClient(context) }
-    
-    // Note
+
     val savedModels by configManager.savedModelsFlow.collectAsState(initial = emptyList())
     val apiKeys by configManager.apiKeysFlow.collectAsState(initial = emptyList())
-    
-    // filtersupporticon success
+
     val imageGenModels = savedModels.filter { model ->
         model.supportsFeature(AiFeature.ICON_GENERATION)
     }
-    
-    // state
+
     var selectedModel by remember { mutableStateOf<SavedModel?>(null) }
     var prompt by remember { mutableStateOf("") }
     var referenceImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var isGenerating by remember { mutableStateOf(false) }
-    var generatedIcon by remember { mutableStateOf<String?>(null) }  // Base64
-    var savedIconPath by remember { mutableStateOf<String?>(null) }  // Save filepath
+    var generatedIcon by remember { mutableStateOf<String?>(null) }
+    var savedIconPath by remember { mutableStateOf<String?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    
-    // Autoselect
+
     LaunchedEffect(imageGenModels) {
         if (selectedModel == null && imageGenModels.isNotEmpty()) {
             selectedModel = imageGenModels.first()
         }
     }
-    
-    // Imageselect
+
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
     ) { uris ->
@@ -85,37 +78,20 @@ fun IconGeneratorDialog(
             referenceImages = (referenceImages + uris).take(3)
         }
     }
-    
-    AlertDialog(
+
+    WtaAlertDialog(
         onDismissRequest = { if (!isGenerating) onDismiss() },
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Outlined.AutoAwesome,
-                        null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(AppStringsProvider.current().aiGenerateIcon)
-            }
-        },
-        text = {
+        icon = Icons.Outlined.AutoAwesome,
+        iconTint = MaterialTheme.colorScheme.primary,
+        title = Strings.aiGenerateIcon,
+        content = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // select
+
                 if (imageGenModels.isEmpty()) {
                     Surface(
                         shape = MaterialTheme.shapes.small,
@@ -123,21 +99,21 @@ fun IconGeneratorDialog(
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text(
-                                AppStringsProvider.current().noImageGenModel,
+                                Strings.noImageGenModel,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.error
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                AppStringsProvider.current().addImageGenModelHint,
+                                Strings.addImageGenModelHint,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 } else {
-                    Text(AppStringsProvider.current().selectModel, style = MaterialTheme.typography.labelMedium)
-                    
+                    Text(Strings.selectModel, style = MaterialTheme.typography.labelMedium)
+
                     var expanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(
                         expanded = expanded,
@@ -150,7 +126,7 @@ fun IconGeneratorDialog(
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                .menuAnchor()
                         )
                         ExposedDropdownMenu(
                             expanded = expanded,
@@ -168,24 +144,22 @@ fun IconGeneratorDialog(
                         }
                     }
                 }
-                
-                // hint input
-                Text(AppStringsProvider.current().describeIcon, style = MaterialTheme.typography.labelMedium)
+
+                Text(Strings.describeIcon, style = MaterialTheme.typography.labelMedium)
                 OutlinedTextField(
                     value = prompt,
                     onValueChange = { prompt = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(AppStringsProvider.current().iconDescriptionExample) },
+                    placeholder = { Text(Strings.iconDescriptionExample) },
                     minLines = 2,
                     maxLines = 4
                 )
-                
-                // Note
+
                 Text(
-                    AppStringsProvider.current().referenceImages,
+                    Strings.referenceImages,
                     style = MaterialTheme.typography.labelMedium
                 )
-                
+
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -217,7 +191,7 @@ fun IconGeneratorDialog(
                             }
                         }
                     }
-                    
+
                     if (referenceImages.size < 3) {
                         item {
                             Box(
@@ -234,17 +208,16 @@ fun IconGeneratorDialog(
                             ) {
                                 Icon(
                                     Icons.Default.Add,
-                                    AppStringsProvider.current().addImage,
+                                    Strings.addImage,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     }
                 }
-                
-                // Generate
+
                 generatedIcon?.let { base64 ->
-                    Text(AppStringsProvider.current().generationResult, style = MaterialTheme.typography.labelMedium)
+                    Text(Strings.generationResult, style = MaterialTheme.typography.labelMedium)
                     Box(
                         modifier = Modifier
                             .size(128.dp)
@@ -255,21 +228,20 @@ fun IconGeneratorDialog(
                         val bitmap = remember(base64) {
                             try {
                                 val bytes = Base64.decode(base64, Base64.DEFAULT)
-                                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                com.webtoapp.util.BoundedBitmaps.decodeBoundedBitmapBytes(bytes)
                             } catch (e: Exception) { null }
                         }
                         bitmap?.let {
                             Image(
                                 bitmap = it.asImageBitmap(),
-                                contentDescription = AppStringsProvider.current().generatedIcon,
+                                contentDescription = Strings.generatedIcon,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop
                             )
                         }
                     }
                 }
-                
-                // Error
+
                 errorMessage?.let {
                     Text(
                         it,
@@ -277,15 +249,14 @@ fun IconGeneratorDialog(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-                
-                // Generate
+
                 if (isGenerating) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        WtaLoadingIndicator(size = 20.dp)
                     }
                 }
             }
@@ -293,40 +264,40 @@ fun IconGeneratorDialog(
         confirmButton = {
             if (generatedIcon != null && savedIconPath != null) {
                 PremiumButton(onClick = { onIconGenerated(savedIconPath!!) }) {
-                    Text(AppStringsProvider.current().useThisIcon)
+                    Text(Strings.useThisIcon)
                 }
             } else if (generatedIcon != null) {
-                // Comment
+
                 PremiumButton(enabled = false, onClick = {}) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    WtaLoadingIndicator(size = 16.dp)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(AppStringsProvider.current().saving)
+                    Text(Strings.saving)
                 }
             } else {
                 PremiumButton(
                     onClick = {
                         val model = selectedModel ?: return@PremiumButton
                         val apiKey = apiKeys.find { it.id == model.apiKeyId } ?: return@PremiumButton
-                        
+
                         isGenerating = true
                         errorMessage = null
-                        
+
                         scope.launch {
                             val imagePaths = referenceImages.map { it.toString() }
                             val result = aiClient.generateAppIcon(
                                 context, prompt, imagePaths, apiKey, model
                             )
-                            
+
                             withContext(Dispatchers.Main) {
                                 isGenerating = false
                                 result.fold(
                                     onSuccess = { base64 ->
                                         generatedIcon = base64
-                                        // Auto
+
                                         scope.launch {
                                             val item = IconLibraryStorage.saveFromBase64(
-                                                context, base64, 
-                                                prompt.take(20).ifBlank { "AIIcon" }
+                                                context, base64,
+                                                prompt.take(20).ifBlank { Strings.aiIconFallbackName }
                                             )
                                             savedIconPath = item?.path
                                         }
@@ -338,26 +309,23 @@ fun IconGeneratorDialog(
                     },
                     enabled = selectedModel != null && prompt.isNotBlank() && !isGenerating
                 ) {
-                    Text(AppStringsProvider.current().generateIcon)
+                    Text(Strings.generateIcon)
                 }
             }
         },
         dismissButton = {
             if (generatedIcon != null) {
-                TextButton(onClick = { 
-                    generatedIcon = null 
+                TextButton(onClick = {
+                    generatedIcon = null
                     savedIconPath = null
                 }) {
-                    Text(AppStringsProvider.current().regenerate)
+                    Text(Strings.regenerate)
                 }
             } else {
                 TextButton(onClick = onDismiss, enabled = !isGenerating) {
-                    Text(AppStringsProvider.current().btnCancel)
+                    Text(Strings.btnCancel)
                 }
             }
         }
     )
 }
-
-
-

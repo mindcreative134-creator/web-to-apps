@@ -10,10 +10,6 @@ import com.webtoapp.core.webview.WebViewCallbacks
 import com.webtoapp.core.webview.WebViewManager
 import com.webtoapp.data.model.WebViewConfig
 
-/**
- *  WebView 
- *  WebViewManager，
- */
 class SystemWebViewEngine(
     private val context: Context,
     private val adBlocker: AdBlocker
@@ -29,34 +25,31 @@ class SystemWebViewEngine(
         config: WebViewConfig,
         callback: BrowserEngineCallback
     ): View {
-        val wv = WebView(context)
-        val engineCallback = callback
+        val wv = com.webtoapp.core.webview.WtaWebView(context)
 
-        //  BrowserEngineCallback → WebViewCallbacks
         val bridgeCallbacks = object : WebViewCallbacks {
-            override fun onPageStarted(url: String?) = engineCallback.onPageStarted(url)
-            override fun onPageFinished(url: String?) = engineCallback.onPageFinished(url)
-            override fun onProgressChanged(progress: Int) = engineCallback.onProgressChanged(progress)
-            override fun onTitleChanged(title: String?) = engineCallback.onTitleChanged(title)
-            override fun onIconReceived(icon: Bitmap?) = engineCallback.onIconReceived(icon)
-            override fun onError(errorCode: Int, description: String) = engineCallback.onError(errorCode, description)
-            override fun onSslError(error: String) = engineCallback.onSslError(error)
-            override fun onExternalLink(url: String) = engineCallback.onExternalLink(url)
+            override fun onPageStarted(url: String?) = callback.onPageStarted(url)
+            override fun onPageFinished(url: String?) = callback.onPageFinished(url)
+            override fun onProgressChanged(progress: Int) = callback.onProgressChanged(progress)
+            override fun onTitleChanged(title: String?) = callback.onTitleChanged(title)
+            override fun onIconReceived(icon: Bitmap?) = callback.onIconReceived(icon)
+            override fun onError(errorCode: Int, description: String) = callback.onError(errorCode, description)
+            override fun onSslError(error: String) = callback.onSslError(error)
+            override fun onExternalLink(url: String) = callback.onExternalLink(url)
 
-            override fun onShowCustomView(view: View?, callback: WebChromeClient.CustomViewCallback?) {
-                engineCallback.onShowCustomView(view, callback)
+            override fun onShowCustomView(view: View?, cb: WebChromeClient.CustomViewCallback?) {
+                callback.onShowCustomView(view, cb)
             }
 
-            override fun onHideCustomView() = engineCallback.onHideCustomView()
+            override fun onHideCustomView() = callback.onHideCustomView()
 
-            override fun onGeolocationPermission(origin: String?, callback: GeolocationPermissions.Callback?) {
-                // GeckoView ， SystemWebView 
-                // （）
-                callback?.invoke(origin, true, false)
+            override fun onGeolocationPermission(origin: String?, cb: GeolocationPermissions.Callback?) {
+
+                cb?.invoke(origin, true, false)
             }
 
             override fun onPermissionRequest(request: PermissionRequest?) {
-                // ：
+
                 request?.grant(request.resources)
             }
 
@@ -64,22 +57,22 @@ class SystemWebViewEngine(
                 filePathCallback: ValueCallback<Array<Uri>>?,
                 fileChooserParams: WebChromeClient.FileChooserParams?
             ): Boolean {
-                // Default（ Activity ）
+
                 return false
             }
 
-            override fun onDownloadStart(url: String, userAgent: String, contentDisposition: String, mimeType: String, contentLength: Long) {
-                engineCallback.onDownloadStart(url, userAgent, contentDisposition, mimeType, contentLength)
+            override fun onDownloadStart(url: String, userAgent: String, contentDisposition: String, mimeType: String, contentLength: Long, referrer: String?) {
+                callback.onDownloadStart(url, userAgent, contentDisposition, mimeType, contentLength, referrer)
             }
 
             override fun onLongPress(webView: WebView, x: Float, y: Float): Boolean = false
 
             override fun onConsoleMessage(level: Int, message: String, sourceId: String, lineNumber: Int) {
-                engineCallback.onConsoleMessage(level, message, sourceId, lineNumber)
+                callback.onConsoleMessage(level, message, sourceId, lineNumber)
             }
 
-            override fun onNewWindow(resultMsg: android.os.Message?) {
-                engineCallback.onNewWindow(resultMsg)
+            override fun onNewWindow(resultMsg: android.os.Message?): Boolean {
+                return callback.onNewWindow(resultMsg)
             }
         }
 
@@ -126,49 +119,7 @@ class SystemWebViewEngine(
         webView?.clearHistory()
     }
 
-    override fun getShields(): com.webtoapp.core.engine.shields.BrowserShields? {
-        return webViewManager.getShields()
-    }
-
-    override fun toggleReaderMode(enabled: Boolean) {
-        val shields = getShields() ?: return
-        if (enabled) {
-            evaluateJavascript(shields.readerMode.generateExtractScript()) { result ->
-                if (result != null && result != "null" && result != "\"null\"") {
-                    try {
-                        val jsonStr = com.webtoapp.util.GsonProvider.gson.fromJson(result, String::class.java)
-                        val obj = com.google.gson.JsonParser.parseString(jsonStr).asJsonObject
-                        val title = obj.get("title")?.asString ?: ""
-                        val siteName = obj.get("siteName")?.asString ?: ""
-                        val author = obj.get("author")?.asString ?: ""
-                        val content = obj.get("content")?.asString ?: ""
-                        val url = obj.get("url")?.asString ?: ""
-                        
-                        val readerHtml = shields.readerMode.generateReaderHtml(
-                            title, siteName, author, content, url
-                        )
-                        webView?.loadDataWithBaseURL(url, readerHtml, "text/html", "UTF-8", url)
-                    } catch (e: Exception) {
-                        com.webtoapp.core.logging.AppLogger.e("SystemWebViewEngine", "Reader mode parse failed", e)
-                    }
-                }
-            }
-        } else {
-            webView?.reload()
-        }
-    }
-
-    /**
-     *  WebViewManager（，Extension Modules）
-     */
     fun getWebViewManager(): WebViewManager = webViewManager
 
-    /**
-     *  WebView 
-     */
     fun getWebView(): WebView? = webView
 }
-
-
-
-

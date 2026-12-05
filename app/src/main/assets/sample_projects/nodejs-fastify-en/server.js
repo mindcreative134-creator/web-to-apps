@@ -1,7 +1,7 @@
-/**
- * System Monitor Dashboard — Dark Theme
- * Node.js built-in modules, zero dependencies
- */
+
+
+
+
 const http = require('http');
 const os = require('os');
 const PORT = process.env.PORT || 3000;

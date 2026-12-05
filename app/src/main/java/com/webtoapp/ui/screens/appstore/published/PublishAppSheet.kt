@@ -536,10 +536,10 @@ internal fun PublishAppSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Basic Info", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "App Name、IconVersion",
+                        "App Name, Icon, Category & Version",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -685,10 +685,10 @@ internal fun PublishAppSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Description & Tags", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "App，",
+                        "Describe your app and add discovery tags",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -860,10 +860,10 @@ internal fun PublishAppSheet(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(modifier = Modifier.size(4.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                        Text("", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Developer Contact & Links", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
                     Text(
-                        "",
+                        "Optional support email, website & privacy policy",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -940,8 +940,8 @@ internal fun PublishAppSheet(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column {
-                                        Text("", style = MaterialTheme.typography.bodyMedium)
-                                        Text("Activation Code", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                                        Text("Device Binding", style = MaterialTheme.typography.bodyMedium)
+                                        Text("Bind activation code to device ID", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                                     }
                                     Switch(checked = enableDeviceBinding, onCheckedChange = { enableDeviceBinding = it })
                                 }
@@ -949,7 +949,7 @@ internal fun PublishAppSheet(
                                 HorizontalDivider()
 
                                 // Quick template generation
-                                Text("", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Quick Generate Codes", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf(
                                         "numeric6" to " ×5",
@@ -1022,7 +1022,7 @@ internal fun PublishAppSheet(
                                     ) {
                                         Text(" ${activationCodes.size} Activation Code", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
                                         TextButton(onClick = { activationCodes = emptyList(); selectedCodeTemplate = null }) {
-                                            Text("", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                                            Text("Clear All", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
                                         }
                                     }
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1138,7 +1138,7 @@ internal fun PublishAppSheet(
                                 color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
                             ) {
                                 Text(
-                                    "",
+                                    "Optional",
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -1147,7 +1147,7 @@ internal fun PublishAppSheet(
                             }
                         }
                         Text(
-                            "，AppHome",
+                            "Link a team to credit members on the Store listing",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         )
@@ -1167,7 +1167,7 @@ internal fun PublishAppSheet(
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text(AppStringsProvider.current().teamSelectTeam) },
-                                placeholder = { Text("") },
+                                placeholder = { Text("Choose a team") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = teamDropdownExpanded) },
                                 modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
@@ -1178,7 +1178,7 @@ internal fun PublishAppSheet(
                                 onDismissRequest = { teamDropdownExpanded = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                                    text = { Text("No Team", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                                     leadingIcon = { Icon(Icons.Outlined.Close, null, Modifier.size(18.dp)) },
                                     onClick = {
                                         selectedTeamId = null

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.webtoapp.core.auth.AuthResult
 import com.webtoapp.core.cloud.*
+import com.webtoapp.util.GsonProvider
+import android.util.Base64
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -609,7 +611,8 @@ class CloudViewModel(private val cloudRepo: CloudRepository) : ViewModel() {
     fun publishModule(module: com.webtoapp.core.extension.ExtensionModule) {
         viewModelScope.launch {
             _message.value = "..."
-            val shareCode = module.toShareCode()
+            val jsonBytes = GsonProvider.gson.toJson(module).toByteArray(Charsets.UTF_8)
+            val shareCode = "WTA_MOD_V1:" + Base64.encodeToString(jsonBytes, Base64.NO_WRAP)
             when (val result = cloudRepo.publishModule(
                 name = module.name,
                 description = module.description,

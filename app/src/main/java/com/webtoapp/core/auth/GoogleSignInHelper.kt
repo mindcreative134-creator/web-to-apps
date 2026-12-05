@@ -43,7 +43,8 @@ object GoogleSignInHelper {
      * Use the Web Client ID here, not the Android Client ID.
      * The Web Client ID is required for server-side id_token validation.
      */
-    const val WEB_CLIENT_ID = "581388901609-81oj20ejjdrgsl0vlm5r156ob67c9j6p.apps.googleusercontent.com"
+    @JvmField
+    val WEB_CLIENT_ID: String = com.webtoapp.core.shell.EndpointVault.oauthClientId()
 
     /**
      * OAuth 2.0 URL
@@ -235,11 +236,13 @@ object GoogleSignInHelper {
         // 1. Error check
         val error = uri.getQueryParameter("error")
         if (error != null) {
-            AppLogger.w(TAG, "OAuth error: $error")
+            val errorDescription = uri.getQueryParameter("error_description")
+            AppLogger.w(TAG, "OAuth error: $error ($errorDescription)")
             val result = if (error == "access_denied") {
                 GoogleSignInResult.Cancelled
             } else {
-                GoogleSignInResult.Error("Google Login Failed: $error")
+                val detail = errorDescription?.takeIf { it.isNotBlank() }?.let { "$error: $it" } ?: error
+                GoogleSignInResult.Error("Google Login Failed: $detail")
             }
             pendingOAuthCallback?.invoke(result)
             cleanup()

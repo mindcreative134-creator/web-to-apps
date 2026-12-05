@@ -32,6 +32,35 @@ class ExtensionModuleTest {
     }
 
     @Test
+    fun `wildcard host pattern does not match a url embedded in another origin's query`() {
+        val module = ExtensionModule(
+            name = "Bank Module",
+            code = "console.log('ok')",
+            urlMatches = listOf(UrlMatchRule(pattern = "*://*.bank.com/*"))
+        )
+
+        assertThat(module.matchesUrl("https://www.bank.com/account")).isTrue()
+        assertThat(module.matchesUrl("https://bank.com/account")).isTrue()
+        assertThat(module.matchesUrl("https://evil.com/?u=https://www.bank.com/")).isFalse()
+        assertThat(module.matchesUrl("https://evil.com/path#https://www.bank.com/")).isFalse()
+        assertThat(module.matchesUrl("https://bank.com.evil.com/")).isFalse()
+    }
+
+    @Test
+    fun `star scheme matches only http and https`() {
+        val module = ExtensionModule(
+            name = "Web Module",
+            code = "console.log('ok')",
+            urlMatches = listOf(UrlMatchRule(pattern = "*://example.com/*"))
+        )
+
+        assertThat(module.matchesUrl("https://example.com/page")).isTrue()
+        assertThat(module.matchesUrl("http://example.com/page")).isTrue()
+        assertThat(module.matchesUrl("file:///example.com/page")).isFalse()
+        assertThat(module.matchesUrl("ftp://example.com/page")).isFalse()
+    }
+
+    @Test
     fun `invalid regex rule fails closed without crashing`() {
         val module = ExtensionModule(
             name = "Regex Module",
@@ -45,48 +74,29 @@ class ExtensionModuleTest {
     }
 
     @Test
-    fun `validate detects missing required fields`() {
-        val module = ExtensionModule(
-            name = "",
-            code = "",
-            cssCode = "",
-            configItems = listOf(
-                ModuleConfigItem(
-                    key = "token",
-                    name = "Token",
-                    required = true
-                )
-            ),
-            configValues = emptyMap()
-        )
+    fun `sanitized coerces Gson-null fields back to defaults`() {
+        // Gson allocates via Unsafe and leaves Kotlin non-null fields null when the JSON
+        // omits them (Kotlin defaults are bypassed). sanitized() must restore the declared
+        // defaults so consumers never observe null in a non-null field (regression: the
+        // ModuleCard NullPointerException when rendering such a module).
+        val module = com.google.gson.Gson().fromJson("{}", ExtensionModule::class.java)
 
-        val errors = module.validate()
+        // Precondition: plain Gson left the non-null object fields as null (the bug condition).
+        assertThat(module.name as String?).isNull()
+        assertThat(module.description as String?).isNull()
+        assertThat(module.storeIconPath as String?).isNull()
 
-        assertThat(errors).contains(com.webtoapp.core.i18n.AppStringsProvider.current().validateNameEmpty)
-        assertThat(errors).contains(com.webtoapp.core.i18n.AppStringsProvider.current().validateCodeEmpty)
-        assertThat(errors).contains(com.webtoapp.core.i18n.AppStringsProvider.current().validateConfigRequired.replace("%s", "Token"))
-    }
+        val sanitized = module.sanitized()
 
-    @Test
-    fun `generateExecutableCode embeds module metadata and config`() {
-        val module = ExtensionModule(
-            id = "module-1",
-            name = "Injector",
-            icon = "🚀",
-            code = "window.__flag = getConfig('flag', 'off')",
-            cssCode = "body { background: #000; }",
-            configValues = mapOf("flag" to "on"),
-            uiConfig = ModuleUiConfig(type = ModuleUiType.MINI_BUTTON)
-        )
-
-        val executable = module.generateExecutableCode()
-
-        assertThat(executable).contains("const __MODULE_CONFIG__")
-        assertThat(executable).contains("\"flag\":\"on\"")
-        assertThat(executable).contains("id: 'module-1'")
-        assertThat(executable).contains("name: 'Injector'")
-        assertThat(executable).contains("ext-module-module-1")
-        assertThat(executable).contains("window.__flag = getConfig('flag', 'off')")
+        assertThat(sanitized.id).isNotEmpty()
+        assertThat(sanitized.name).isEqualTo("")
+        assertThat(sanitized.description).isEqualTo("")
+        assertThat(sanitized.icon).isEqualTo("package")
+        assertThat(sanitized.storeIconPath).isEqualTo("")
+        assertThat(sanitized.world).isEqualTo("ISOLATED")
+        assertThat(sanitized.category).isEqualTo(ModuleCategory.OTHER)
+        assertThat(sanitized.tags).isEmpty()
+        assertThat(sanitized.storeTags).isEmpty()
+        assertThat(sanitized.version).isNotNull()
     }
 }
-

@@ -1,37 +1,9 @@
 package com.webtoapp.core.perf
 
 import android.content.Context
-import android.os.Build
 import android.webkit.WebView
 import com.webtoapp.core.logging.AppLogger
 
-/**
- * C 
- *
- *  WebToApp Edit Shell APK :
- *
- * ## 1.  (JavaScript )
- * - : touch/scroll  passive, 
- * - : IntersectionObserver , 
- * - content-visibility: auto , 
- * - DNS : , 
- * - :  <30fps Disable/
- * - : 
- *
- * ## 2.  (C )
- * - URL host :  C ,  URI.parse()  10x
- * - MIME : O(n)  scan,  JNI HashMap 
- * - : Ad/map tile 
- * - URL scheme :  JNI  startsWith
- *
- * ## 3. I/O 
- * - mmap : ,  FileInputStream + BufferedReader 
- * - :  malloc/free 
- *
- * ## 4. 
- * - /proc/meminfo : 
- * - OOM :  WebView 
- */
 object NativePerfEngine {
 
     private const val TAG = "PerfEngine"
@@ -42,7 +14,6 @@ object NativePerfEngine {
     @Volatile
     private var isAvailable = false
 
-    //  JS/CSS  —  C  JNI
     @Volatile
     private var cachedPerfJsStart: String? = null
 
@@ -63,7 +34,7 @@ object NativePerfEngine {
             AppLogger.w(TAG, "Performance engine not available: ${e.message}")
             isLoaded = true
             isAvailable = false
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             AppLogger.e(TAG, "Failed to initialize perf engine", e)
             isLoaded = true
             isAvailable = false
@@ -72,18 +43,12 @@ object NativePerfEngine {
 
     fun isAvailable(): Boolean = isAvailable
 
-    // ====================  ====================
-
-    /**
-     *  DOCUMENT_START  JS
-     * : , 
-     */
     fun getPerfJsStart(): String {
         cachedPerfJsStart?.let { return it }
         return if (isAvailable) {
             try {
                 nativeGetPerfJsStart().also { cachedPerfJsStart = it }
-            } catch (e: Throwable) {
+            } catch (e: Exception) {
                 AppLogger.w(TAG, "Failed to get perf JS start", e)
                 getFallbackPerfJsStart()
             }
@@ -92,16 +57,12 @@ object NativePerfEngine {
         }
     }
 
-    /**
-     *  DOCUMENT_END  JS
-     * : , content-visibility, DNS , 
-     */
     fun getPerfJsEnd(): String {
         cachedPerfJsEnd?.let { return it }
         return if (isAvailable) {
             try {
                 nativeGetPerfJsEnd().also { cachedPerfJsEnd = it }
-            } catch (e: Throwable) {
+            } catch (e: Exception) {
                 AppLogger.w(TAG, "Failed to get perf JS end", e)
                 getFallbackPerfJsEnd()
             }
@@ -110,15 +71,12 @@ object NativePerfEngine {
         }
     }
 
-    /**
-     *  CSS
-     */
     fun getPerfCss(): String {
         cachedPerfCss?.let { return it }
         return if (isAvailable) {
             try {
                 nativeGetPerfCss().also { cachedPerfCss = it }
-            } catch (e: Throwable) {
+            } catch (e: Exception) {
                 AppLogger.w(TAG, "Failed to get perf CSS", e)
                 ""
             }
@@ -127,10 +85,6 @@ object NativePerfEngine {
         }
     }
 
-    /**
-     *  WebView
-     *  onPageStarted  onPageFinished 
-     */
     fun injectPerfOptimizations(webView: WebView, phase: Phase) {
         try {
             when (phase) {
@@ -145,7 +99,7 @@ object NativePerfEngine {
                     if (js.isNotEmpty()) {
                         webView.evaluateJavascript(js, null)
                     }
-                    //  CSS
+
                     val css = getPerfCss()
                     if (css.isNotEmpty()) {
                         val cssInjection = "(function(){" +
@@ -156,147 +110,66 @@ object NativePerfEngine {
                     }
                 }
             }
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             AppLogger.w(TAG, "Perf injection failed (phase=$phase)", e)
         }
     }
 
-    // ====================  ====================
-
-    /**
-     * C  URL host 
-     * : shouldInterceptRequest 
-     */
     fun extractHost(url: String): String? {
         if (!isAvailable) return extractHostFallback(url)
         return try {
             nativeExtractHost(url)
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             extractHostFallback(url)
         }
     }
 
-    /**
-     * C  MIME 
-     */
     fun getMimeType(path: String): String {
         if (!isAvailable) return getMimeTypeFallback(path)
         return try {
             nativeGetMimeType(path) ?: "application/octet-stream"
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             getMimeTypeFallback(path)
         }
     }
 
-    /**
-     * URL scheme 
-     * @return 1=http, 2=https, 3=file, 4=data, 5=javascript, 6=chrome-extension, 0=other
-     */
     fun checkUrlScheme(url: String): Int {
         if (!isAvailable) return checkUrlSchemeFallback(url)
         return try {
             nativeCheckUrlScheme(url)
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             checkUrlSchemeFallback(url)
         }
     }
 
-    /**
-     * 
-     * @return , -1 = 
-     */
     fun matchHostSuffix(url: String, suffixes: Array<String>): Int {
         if (!isAvailable) return -1
         return try {
             nativeMatchHostSuffix(url, suffixes)
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             -1
         }
     }
 
-    // ==================== I/O  ====================
-
-    /**
-     * mmap 
-     *  HTML/CSS/JS ,  Java Copy
-     */
     fun mmapRead(path: String): ByteArray? {
         if (!isAvailable) return null
         return try {
             nativeMmapRead(path)
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             AppLogger.w(TAG, "mmap read failed: $path", e)
             null
         }
     }
 
-    // ====================  ====================
-
-    /**
-     * 
-     * @return [totalRAM, availRAM, oomThreshold] (bytes), null if unavailable
-     */
     fun getMemoryInfo(): LongArray? {
         if (!isAvailable) return null
         return try {
             nativeGetMemoryInfo()
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             null
         }
     }
 
-    /**
-     * 
-     */
-    fun isLowMemory(): Boolean {
-        val info = getMemoryInfo() ?: return false
-        return info[1] < info[2]  // availRAM < threshold
-    }
-
-    // ==================== WebView  ====================
-
-    /**
-     *  WebView 
-     *  WebViewManager.configureWebView() 
-     */
-    fun optimizeWebViewSettings(webView: WebView) {
-        try {
-            webView.settings.apply {
-                // Note
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    safeBrowsingEnabled = false  // Disable ()
-                }
-
-                // Note
-                @Suppress("DEPRECATION")
-                setRenderPriority(android.webkit.WebSettings.RenderPriority.HIGH)
-
-                // Note
-                cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-
-                // Note
-                if (isLowMemory()) {
-                    blockNetworkImage = false  // 
-                    loadsImagesAutomatically = true
-                    AppLogger.w(TAG, "Low memory mode: image optimization active")
-                }
-
-                // offscreen pre-raster ()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    offscreenPreRaster = true
-                }
-            }
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "WebView optimization failed", e)
-        }
-    }
-
-    // ==================== Build ====================
-
-    /**
-     *  ( APK Build)
-     *  DOCUMENT_START + DOCUMENT_END JS
-     */
     fun generateBuildTimePerformanceScript(): String {
         val startJs = getPerfJsStart()
         val endJs = getPerfJsEnd()
@@ -317,8 +190,6 @@ object NativePerfEngine {
             appendLine("</script>")
         }
     }
-
-    // ==================== Fallback  ====================
 
     private fun extractHostFallback(url: String): String? {
         return try {
@@ -383,7 +254,7 @@ object NativePerfEngine {
                         }
                     }
                 },{rootMargin:'200px 0px'});
-                document.querySelectorAll('img:not([loading])').forEach(function(img){img.loading='lazy';io.observe(img);});
+                document.querySelectorAll('img[data-src]').forEach(function(img){io.observe(img);});
             }
         })();""".trimIndent()
     }
@@ -401,8 +272,6 @@ object NativePerfEngine {
         DOCUMENT_END
     }
 
-    // ==================== Native  ====================
-
     private external fun nativeInit(): Boolean
     private external fun nativeGetPerfJsStart(): String
     private external fun nativeGetPerfJsEnd(): String
@@ -414,4 +283,3 @@ object NativePerfEngine {
     private external fun nativeMmapRead(path: String): ByteArray?
     private external fun nativeGetMemoryInfo(): LongArray?
 }
-

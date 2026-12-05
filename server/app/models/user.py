@@ -57,6 +57,12 @@ class User(Base):
 
     verification_code = Column(String(10), nullable=True)
 
+    # Refer & Earn
+    referral_code = Column(String(32), unique=True, index=True, nullable=True)
+    referred_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    referral_count = Column(Integer, default=0)
+    referral_reward_days = Column(Integer, default=0)
+
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 

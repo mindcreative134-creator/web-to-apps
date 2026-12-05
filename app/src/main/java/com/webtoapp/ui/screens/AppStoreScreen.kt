@@ -170,7 +170,9 @@ fun AppStoreScreen(
                             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.45f)
                         ) {
                             Row(
-                                modifier = Modifier.padding(2.dp),
+                                modifier = Modifier
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(2.dp),
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 tabTitles.forEachIndexed { index, title ->
@@ -193,6 +195,8 @@ fun AppStoreScreen(
                                                 title,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                 fontSize = 13.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                                 color = if (isSelected)
                                                     MaterialTheme.colorScheme.onPrimary
                                                 else MaterialTheme.colorScheme.onSurfaceVariant

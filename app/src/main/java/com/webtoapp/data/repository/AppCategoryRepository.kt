@@ -4,12 +4,11 @@ import com.webtoapp.data.dao.AppCategoryDao
 import com.webtoapp.data.model.AppCategory
 import kotlinx.coroutines.flow.Flow
 
-/**
- * App category repository.
- */
 class AppCategoryRepository(private val categoryDao: AppCategoryDao) {
 
     val allCategories: Flow<List<AppCategory>> = categoryDao.getAllCategories()
+
+    suspend fun getCategoryById(id: Long): AppCategory? = categoryDao.getCategoryById(id)
 
     suspend fun createCategory(category: AppCategory): Long {
         return categoryDao.insert(category)
@@ -22,4 +21,10 @@ class AppCategoryRepository(private val categoryDao: AppCategoryDao) {
     suspend fun deleteCategory(category: AppCategory) {
         categoryDao.delete(category)
     }
+
+    suspend fun deleteCategoryById(id: Long) {
+        categoryDao.deleteById(id)
+    }
+
+    suspend fun getCategoryCount(): Int = categoryDao.getCategoryCount()
 }

@@ -1,5 +1,6 @@
 package com.webtoapp.core.bgm
 
+import com.webtoapp.core.i18n.Strings
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.webtoapp.util.GsonProvider
@@ -10,11 +11,6 @@ import kotlinx.coroutines.withContext
 import com.webtoapp.core.network.NetworkModule
 import okhttp3.Request
 
-// ==================== Data Models ====================
-
-/**
- * 
- */
 data class OnlineMusicTrack(
     val id: String,
     val name: String,
@@ -29,26 +25,18 @@ data class OnlineMusicTrack(
     val resultIndex: Int = 0
 )
 
-/**
- * 
- */
 data class MusicSearchResponse(
     val tracks: List<OnlineMusicTrack>,
     val hasMore: Boolean = false,
     val total: Int = 0
 )
 
-/**
- * 
- */
 data class ChannelStatus(
     val channelId: String,
     val isAvailable: Boolean,
     val latencyMs: Long = 0,
     val errorMessage: String? = null
 )
-
-// ==================== Backward Compatibility ====================
 
 data class OnlineMusicData(
     @SerializedName("name") val name: String,
@@ -75,11 +63,6 @@ fun OnlineMusicTrack.toOnlineMusicData(): OnlineMusicData {
     )
 }
 
-// ==================== Channel Interface ====================
-
-/**
- * 
- */
 abstract class MusicChannel {
     abstract val id: String
     abstract val displayName: String
@@ -124,15 +107,9 @@ abstract class MusicChannel {
     }
 }
 
-// ==================== Channel: NetEase Cloud Music (oiapi.net) ====================
-
-/**
- * （oiapi.net ）
- * ，Back
- */
 class NetEaseChannel : MusicChannel() {
     override val id = "netease"
-    override val displayName = ""
+    override val displayName = "网易云音乐"
     override val description = "NetEase Cloud Music"
     private val baseUrl = "https://oiapi.net/api/Music_163"
 
@@ -141,10 +118,10 @@ class NetEaseChannel : MusicChannel() {
             try {
                 val encoded = java.net.URLEncoder.encode(query, "UTF-8")
                 val body = executeRequest("$baseUrl?name=$encoded")
-                    ?: return@withContext Result.failure(Exception("Failed"))
+                    ?: return@withContext Result.failure(Exception(Strings.musicNetworkRequestFailed))
                 val json = JsonParser.parseString(body).asJsonObject
                 if (json.get("code")?.asInt != 0)
-                    return@withContext Result.failure(Exception(json.get("message")?.asString ?: "Failed"))
+                    return@withContext Result.failure(Exception(json.get("message")?.asString ?: Strings.musicSearchFailed))
 
                 val tracks = mutableListOf<OnlineMusicTrack>()
                 val data = json.get("data")
@@ -153,8 +130,8 @@ class NetEaseChannel : MusicChannel() {
                         val obj = el.asJsonObject
                         val songName = obj.get("name")?.asString ?: ""
                         val artistNames = obj.getAsJsonArray("singers")
-                            ?.joinToString("、") { it.asJsonObject.get("name")?.asString ?: "" }
-                            ?: "Unknown"
+                            ?.joinToString(Strings.chineseSeparator) { it.asJsonObject.get("name")?.asString ?: "" }
+                            ?: Strings.musicUnknownArtist
                         tracks.add(OnlineMusicTrack(
                             id = obj.get("id")?.asString ?: "$idx",
                             name = songName,
@@ -170,8 +147,8 @@ class NetEaseChannel : MusicChannel() {
                     val obj = data.asJsonObject
                     val songName = obj.get("name")?.asString ?: ""
                     val artistNames = obj.getAsJsonArray("singers")
-                        ?.joinToString("、") { it.asJsonObject.get("name")?.asString ?: "" }
-                        ?: "Unknown"
+                        ?.joinToString(Strings.chineseSeparator) { it.asJsonObject.get("name")?.asString ?: "" }
+                        ?: Strings.musicUnknownArtist
                     tracks.add(OnlineMusicTrack(
                         id = obj.get("id")?.asString ?: "0",
                         name = songName,
@@ -184,7 +161,6 @@ class NetEaseChannel : MusicChannel() {
                     ))
                 }
 
-                // ：Height
                 val sortedTracks = smartSort(tracks, query)
                 Result.success(MusicSearchResponse(sortedTracks, total = sortedTracks.size))
             } catch (e: Exception) {
@@ -204,18 +180,18 @@ class NetEaseChannel : MusicChannel() {
                 }
                 AppLogger.i("NetEaseChannel", "Getting detail: $url")
                 val body = executeRequest(url)
-                    ?: return@withContext Result.failure(Exception("Failed"))
+                    ?: return@withContext Result.failure(Exception(Strings.musicNetworkRequestFailed))
                 val json = JsonParser.parseString(body).asJsonObject
                 if (json.get("code")?.asInt != 0)
-                    return@withContext Result.failure(Exception("Failed"))
+                    return@withContext Result.failure(Exception(Strings.musicGetDetailFailed))
                 val data = json.getAsJsonObject("data")
-                    ?: return@withContext Result.failure(Exception(""))
-                
+                    ?: return@withContext Result.failure(Exception(Strings.musicDataEmpty))
+
                 val playUrl = data.get("url")?.asString
                 if (playUrl.isNullOrBlank()) {
-                    return@withContext Result.failure(Exception("NoneLink（）"))
+                    return@withContext Result.failure(Exception(Strings.musicCannotGetPlayUrlPaid))
                 }
-                
+
                 Result.success(track.copy(
                     playUrl = playUrl,
                     coverUrl = data.get("picurl")?.asString ?: track.coverUrl
@@ -234,16 +210,9 @@ class NetEaseChannel : MusicChannel() {
     }
 }
 
-// ==================== Channel: NetEase Official Search API ====================
-
-/**
- *   API
- *  music.163.com/api/search ，
- * ，
- */
 class NetEaseOfficialChannel : MusicChannel() {
     override val id = "netease_official"
-    override val displayName = "()"
+    override val displayName = "网易云(精准)"
     override val description = "NetEase Official Search (Accurate)"
     private val searchUrl = "https://music.163.com/api/search/get/web"
     private val detailBaseUrl = "https://oiapi.net/api/Music_163"
@@ -256,11 +225,11 @@ class NetEaseOfficialChannel : MusicChannel() {
                 val url = "$searchUrl?s=$encoded&type=1&offset=$offset&limit=20"
                 val body = executeRequest(url, mapOf(
                     "Referer" to "https://music.163.com/"
-                )) ?: return@withContext Result.failure(Exception("Failed"))
+                )) ?: return@withContext Result.failure(Exception(Strings.musicNetworkRequestFailed))
 
                 val json = JsonParser.parseString(body).asJsonObject
                 val result = json.getAsJsonObject("result")
-                    ?: return@withContext Result.failure(Exception("None"))
+                    ?: return@withContext Result.failure(Exception(Strings.musicSearchNoResult))
                 val songs = result.getAsJsonArray("songs")
                     ?: return@withContext Result.success(MusicSearchResponse(emptyList()))
 
@@ -269,8 +238,8 @@ class NetEaseOfficialChannel : MusicChannel() {
                     val obj = el.asJsonObject
                     val songName = obj.get("name")?.asString ?: ""
                     val artists = obj.getAsJsonArray("artists")
-                        ?.joinToString("、") { it.asJsonObject.get("name")?.asString ?: "" }
-                        ?: "Unknown"
+                        ?.joinToString(Strings.chineseSeparator) { it.asJsonObject.get("name")?.asString ?: "" }
+                        ?: Strings.musicUnknownArtist
                     val album = obj.getAsJsonObject("album")?.get("name")?.asString ?: ""
                     val songId = obj.get("id")?.asString ?: "$idx"
                     val duration = obj.get("duration")?.asLong ?: 0L
@@ -280,7 +249,7 @@ class NetEaseOfficialChannel : MusicChannel() {
                         name = songName,
                         artist = artists,
                         album = album,
-                        coverUrl = null, //  API Back，
+                        coverUrl = null,
                         playUrl = null,
                         duration = duration,
                         sourceChannelId = id,
@@ -303,7 +272,7 @@ class NetEaseOfficialChannel : MusicChannel() {
     override suspend fun getTrackDetail(track: OnlineMusicTrack): Result<OnlineMusicTrack> =
         withContext(Dispatchers.IO) {
             try {
-                //  oiapi.net  id Link
+
                 val url = "$detailBaseUrl?id=${track.id}"
                 AppLogger.i("NetEaseOfficialChannel", "Getting detail: $url")
                 val body = executeRequest(url)
@@ -332,22 +301,21 @@ class NetEaseOfficialChannel : MusicChannel() {
                     }
                 }
 
-                // ： name 
                 val fallbackQuery = "${track.name} ${track.artist.split("、").firstOrNull() ?: ""}"
                 val encoded = java.net.URLEncoder.encode(fallbackQuery.trim(), "UTF-8")
                 val fallbackUrl = "$detailBaseUrl?name=$encoded&n=1"
                 AppLogger.i("NetEaseOfficialChannel", "Fallback detail: $fallbackUrl")
                 val fallbackBody = executeRequest(fallbackUrl)
-                    ?: return@withContext Result.failure(Exception("Failed"))
+                    ?: return@withContext Result.failure(Exception(Strings.musicGetDetailFailed))
                 val fbJson = JsonParser.parseString(fallbackBody).asJsonObject
                 if (fbJson.get("code")?.asInt != 0)
-                    return@withContext Result.failure(Exception("Failed"))
+                    return@withContext Result.failure(Exception(Strings.musicGetDetailFailed))
                 val fbData = fbJson.getAsJsonObject("data")
-                    ?: return@withContext Result.failure(Exception(""))
+                    ?: return@withContext Result.failure(Exception(Strings.musicDataEmpty))
 
                 val playUrl = fbData.get("url")?.asString
                 if (playUrl.isNullOrBlank()) {
-                    return@withContext Result.failure(Exception("NoneLink（/VIP）"))
+                    return@withContext Result.failure(Exception(Strings.musicCannotGetPlayUrl))
                 }
 
                 Result.success(track.copy(
@@ -371,16 +339,9 @@ class NetEaseOfficialChannel : MusicChannel() {
     }
 }
 
-// ==================== Channel: QiShui Music (/) ====================
-
-/**
- * 
- * ： API Back， n 
- * 
- */
 class QiShuiChannel : MusicChannel() {
     override val id = "qishui"
-    override val displayName = ""
+    override val displayName = "汽水音乐"
     override val description = "QiShui Music (Douyin)"
     private val baseUrl = "https://api.cenguigui.cn/api/qishui"
 
@@ -389,7 +350,7 @@ class QiShuiChannel : MusicChannel() {
             try {
                 val encoded = java.net.URLEncoder.encode(query, "UTF-8")
                 val tracks = mutableListOf<OnlineMusicTrack>()
-                //  8 
+
                 val startN = (page - 1) * 8 + 1
                 val endN = startN + 7
                 for (n in startN..endN) {
@@ -399,23 +360,22 @@ class QiShuiChannel : MusicChannel() {
                         val json = JsonParser.parseString(body).asJsonObject
                         if (json.get("code")?.asInt != 200) continue
                         val data = json.getAsJsonObject("data") ?: continue
-                        
+
                         val title = data.get("title")?.asString ?: continue
-                        val singer = data.get("singer")?.asString ?: "Unknown"
+                        val singer = data.get("singer")?.asString ?: "未知歌手"
                         val musicUrl = data.get("music")?.asString
                         val cover = data.get("cover")?.asString
                         val lrc = data.get("lrc")?.asString
                         val isPay = data.get("pay")?.asString == "pay"
-                        
-                        // None（）
+
                         if (!isRelevant(title, singer, query)) {
                             AppLogger.d("QiShuiChannel", "Skipping irrelevant: $title - $singer (query=$query)")
                             continue
                         }
-                        
+
                         tracks.add(OnlineMusicTrack(
                             id = "qishui_${n}_${title.hashCode()}",
-                            name = title + if (isPay) " ()" else "",
+                            name = title + if (isPay) " (替换源)" else "",
                             artist = singer,
                             coverUrl = cover,
                             playUrl = musicUrl,
@@ -428,9 +388,9 @@ class QiShuiChannel : MusicChannel() {
                         AppLogger.w("QiShuiChannel", "Failed to get result $n: ${e.message}")
                     }
                 }
-                
+
                 if (tracks.isEmpty()) {
-                    return@withContext Result.failure(Exception(""))
+                    return@withContext Result.failure(Exception("未找到相关歌曲"))
                 }
                 Result.success(MusicSearchResponse(tracks, total = tracks.size))
             } catch (e: Exception) {
@@ -440,24 +400,24 @@ class QiShuiChannel : MusicChannel() {
 
     override suspend fun getTrackDetail(track: OnlineMusicTrack): Result<OnlineMusicTrack> {
         if (!track.playUrl.isNullOrBlank()) return Result.success(track)
-        
+
         return withContext(Dispatchers.IO) {
             try {
-                val query = track.searchQuery ?: return@withContext Result.failure(Exception("None"))
+                val query = track.searchQuery ?: return@withContext Result.failure(Exception(Strings.musicNoSearchKeyword))
                 val encoded = java.net.URLEncoder.encode(query, "UTF-8")
                 val body = executeRequest("$baseUrl/?msg=$encoded&type=json&n=${track.resultIndex}")
-                    ?: return@withContext Result.failure(Exception("Failed"))
+                    ?: return@withContext Result.failure(Exception(Strings.musicNetworkRequestFailed))
                 val json = JsonParser.parseString(body).asJsonObject
                 if (json.get("code")?.asInt != 200)
-                    return@withContext Result.failure(Exception("Failed"))
+                    return@withContext Result.failure(Exception(Strings.musicGetDetailFailed))
                 val data = json.getAsJsonObject("data")
-                    ?: return@withContext Result.failure(Exception(""))
-                
+                    ?: return@withContext Result.failure(Exception(Strings.musicDataEmpty))
+
                 val musicUrl = data.get("music")?.asString
                 if (musicUrl.isNullOrBlank()) {
-                    return@withContext Result.failure(Exception("NoneLink"))
+                    return@withContext Result.failure(Exception(Strings.musicCannotGetPlayUrlShort))
                 }
-                
+
                 Result.success(track.copy(
                     playUrl = musicUrl,
                     coverUrl = data.get("cover")?.asString ?: track.coverUrl,
@@ -478,12 +438,6 @@ class QiShuiChannel : MusicChannel() {
     }
 }
 
-// ==================== Channel: iTunes Search ====================
-
-/**
- * iTunes 
- * （Apple ）， 30 
- */
 class ITunesChannel : MusicChannel() {
     override val id = "itunes"
     override val displayName = "iTunes"
@@ -495,7 +449,7 @@ class ITunesChannel : MusicChannel() {
             try {
                 val encoded = java.net.URLEncoder.encode(query, "UTF-8")
                 val body = executeRequest("$baseUrl?term=$encoded&media=music&limit=20")
-                    ?: return@withContext Result.failure(Exception("Failed"))
+                    ?: return@withContext Result.failure(Exception(Strings.musicNetworkRequestFailed))
                 val json = JsonParser.parseString(body).asJsonObject
                 val results = json.getAsJsonArray("results") ?: return@withContext Result.success(
                     MusicSearchResponse(emptyList())
@@ -521,7 +475,7 @@ class ITunesChannel : MusicChannel() {
         }
 
     override suspend fun getTrackDetail(track: OnlineMusicTrack): Result<OnlineMusicTrack> {
-        // iTunes  previewUrl 
+
         return Result.success(track)
     }
 
@@ -535,12 +489,6 @@ class ITunesChannel : MusicChannel() {
     }
 }
 
-// ==================== Utility: Smart Sorting & Relevance ====================
-
-/**
- * 
- * ： >  >  > 
- */
 private fun smartSort(tracks: List<OnlineMusicTrack>, query: String): List<OnlineMusicTrack> {
     val queryLower = query.lowercase().trim()
     val queryParts = queryLower.split(" ", "　").filter { it.isNotBlank() }
@@ -550,26 +498,20 @@ private fun smartSort(tracks: List<OnlineMusicTrack>, query: String): List<Onlin
         val artistLower = track.artist.lowercase()
         var score = 0
 
-        // Note
         if (nameLower == queryLower) score += 1000
 
-        // Note
         if (nameLower.startsWith(queryLower)) score += 500
 
-        // Note
         if (nameLower.contains(queryLower)) score += 200
 
-        // Note
         if (artistLower == queryLower || artistLower.contains(queryLower)) score += 100
 
-        // Note
         queryParts.forEach { part ->
             if (nameLower.contains(part)) score += 50
             if (artistLower.contains(part)) score += 30
         }
 
-        // /Cover Version（）
-        val coverKeywords = listOf("cover", "", "", "", "dj", "remix", "live", "", "")
+        val coverKeywords = listOf("cover", "翻唱", "女声版", "男声版", "dj版", "remix", "live", "钢琴版", "吉他版")
         if (coverKeywords.any { nameLower.contains(it) }) {
             score -= 80
         }
@@ -578,47 +520,28 @@ private fun smartSort(tracks: List<OnlineMusicTrack>, query: String): List<Onlin
     }
 }
 
-/**
- * 
- *  API BackNone
- */
 private fun isRelevant(songName: String, artist: String, query: String): Boolean {
     val q = query.lowercase().trim()
     val name = songName.lowercase()
     val art = artist.lowercase()
 
-    // （），
-    // ，
     val queryChars = q.toSet()
 
-    //  30% 
     val matchCount = queryChars.count { c -> name.contains(c) || art.contains(c) }
     val matchRatio = if (queryChars.isNotEmpty()) matchCount.toFloat() / queryChars.size else 0f
 
     return matchRatio >= 0.3f
 }
 
-// ==================== API Manager ====================
-
-/**
- *  API 
- * 、、
- * 
- * V2 ：
- * -  cenguigui kuwo/kugou/netease_alt （）
- * -  API （，）
- * - ：
- * - ：None
- */
 object OnlineMusicApi {
 
     private const val TAG = "OnlineMusicApi"
 
     val channels: List<MusicChannel> = listOf(
-        NetEaseOfficialChannel(),   // （）
-        QiShuiChannel(),            // 
-        NetEaseChannel(),           // （oiapi ）
-        ITunesChannel()             // iTunes（30）
+        NetEaseOfficialChannel(),
+        QiShuiChannel(),
+        NetEaseChannel(),
+        ITunesChannel()
     )
 
     private val channelMap: Map<String, MusicChannel> = channels.associateBy { it.id }
@@ -626,9 +549,6 @@ object OnlineMusicApi {
 
     fun getChannel(channelId: String): MusicChannel? = channelMap[channelId]
 
-    /**
-     * 
-     */
     suspend fun testAllChannels(): Map<String, ChannelStatus> {
         val results = mutableMapOf<String, ChannelStatus>()
         for (channel in channels) {
@@ -646,39 +566,25 @@ object OnlineMusicApi {
         return results
     }
 
-    /**
-     * 
-     */
     suspend fun testChannel(channelId: String): ChannelStatus {
         val channel = channelMap[channelId]
-            ?: return ChannelStatus(channelId, false, 0, "")
+            ?: return ChannelStatus(channelId, false, 0, "渠道不存在")
         val status = channel.testConnection()
         channelStatusCache[channelId] = status
         return status
     }
 
-    /**
-     * 
-     */
     fun getCachedStatus(channelId: String): ChannelStatus? = channelStatusCache[channelId]
 
-    /**
-     * 
-     */
     suspend fun search(channelId: String, query: String, page: Int = 1): Result<MusicSearchResponse> {
         val channel = channelMap[channelId]
-            ?: return Result.failure(Exception(": $channelId"))
+            ?: return Result.failure(Exception(Strings.musicChannelNotFound.format(channelId)))
         return channel.search(query, page)
     }
 
-    /**
-     * （Link）
-     */
     suspend fun getTrackDetail(track: OnlineMusicTrack): Result<OnlineMusicTrack> {
         val channel = channelMap[track.sourceChannelId]
-            ?: return Result.failure(Exception(": ${track.sourceChannelId}"))
+            ?: return Result.failure(Exception(Strings.musicChannelNotFound.format(track.sourceChannelId)))
         return channel.getTrackDetail(track)
     }
 }
-
-

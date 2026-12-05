@@ -9,9 +9,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
-/**
- * Icon storage helper -
- */
 object IconStorage {
 
     private const val TAG = "IconStorage"
@@ -19,26 +16,18 @@ object IconStorage {
     private const val DEFAULT_ICON_SIZE = 512
     private const val BUFFER_SIZE = 8192
 
-    /**
-     * content:// URI
-     * inSampleSize
-     * @return result
-     */
     fun saveIconFromUri(context: Context, uri: Uri): String? {
         return try {
             val iconsDir = getIconsDir(context)
 
-            // ：，
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, options)
             }
-            
-            // ： inSampleSize
+
             options.inSampleSize = calculateInSampleSize(options, DEFAULT_ICON_SIZE, DEFAULT_ICON_SIZE)
             options.inJustDecodeBounds = false
-            
-            // ：
+
             val bitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, options)
             } ?: return null
@@ -62,38 +51,32 @@ object IconStorage {
             null
         }
     }
-    
-    /**
-     * Bitmap
-     */
+
     fun saveIconFromBitmap(context: Context, bitmap: Bitmap): String? {
         return try {
             val iconsDir = getIconsDir(context)
             val fileName = "icon_${UUID.randomUUID()}.png"
             val iconFile = File(iconsDir, fileName)
-            
+
             val scaledBitmap = scaleBitmap(bitmap, DEFAULT_ICON_SIZE)
             FileOutputStream(iconFile).use { out ->
                 scaledBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             }
-            
+
             if (scaledBitmap !== bitmap) {
                 scaledBitmap.recycle()
             }
-            
+
             iconFile.absolutePath
         } catch (e: Exception) {
             AppLogger.e(TAG, "Operation failed", e)
             null
         }
     }
-    
-    /**
-     * Note.
-     */
+
     fun saveIconFromBytes(context: Context, bytes: ByteArray): String? {
         return try {
-            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+            val bitmap = BoundedBitmaps.decodeBoundedBitmapBytes(bytes) ?: return null
             val result = saveIconFromBitmap(context, bitmap)
             bitmap.recycle()
             result
@@ -103,9 +86,6 @@ object IconStorage {
         }
     }
 
-    /**
-     * Delete icon file
-     */
     fun deleteIcon(iconPath: String?): Boolean {
         if (iconPath.isNullOrBlank()) return false
         return try {
@@ -119,10 +99,7 @@ object IconStorage {
             false
         }
     }
-    
-    /**
-     * Note.
-     */
+
     fun deleteIcons(iconPaths: List<String?>): Int {
         var deletedCount = 0
         iconPaths.forEach { path ->
@@ -131,9 +108,6 @@ object IconStorage {
         return deletedCount
     }
 
-    /**
-     * Note.
-     */
     fun iconExists(iconPath: String?): Boolean {
         if (iconPath.isNullOrBlank()) return false
         return try {
@@ -142,10 +116,7 @@ object IconStorage {
             false
         }
     }
-    
-    /**
-     * Note.
-     */
+
     private fun getIconsDir(context: Context): File {
         val iconsDir = File(context.filesDir, ICONS_DIR)
         if (!iconsDir.exists()) {
@@ -153,28 +124,22 @@ object IconStorage {
         }
         return iconsDir
     }
-    
-    /**
-     * Note.
-     */
+
     fun getStorageStats(context: Context): StorageStats {
         val iconsDir = File(context.filesDir, ICONS_DIR)
         if (!iconsDir.exists()) {
             return StorageStats(0, 0L)
         }
-        
+
         val files = iconsDir.listFiles() ?: emptyArray()
         val totalSize = files.sumOf { it.length() }
         return StorageStats(files.size, totalSize)
     }
-    
-    /**
-     * （）
-     */
+
     fun cleanupUnusedIcons(context: Context, usedIconPaths: Set<String>): Int {
         val iconsDir = File(context.filesDir, ICONS_DIR)
         if (!iconsDir.exists()) return 0
-        
+
         var deletedCount = 0
         iconsDir.listFiles()?.forEach { file ->
             if (file.absolutePath !in usedIconPaths) {
@@ -183,10 +148,7 @@ object IconStorage {
         }
         return deletedCount
     }
-    
-    /**
-     * Note.
-     */
+
     fun clearAll(context: Context): Boolean {
         return try {
             val iconsDir = File(context.filesDir, ICONS_DIR)
@@ -196,10 +158,6 @@ object IconStorage {
         }
     }
 
-    /**
-     * inSampleSize
-     * inSampleSize >=
-     */
     private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
         val (height, width) = options.outHeight to options.outWidth
         var inSampleSize = 1
@@ -212,10 +170,7 @@ object IconStorage {
         }
         return inSampleSize
     }
-    
-    /**
-     * Bitmap
-     */
+
     private fun scaleBitmap(bitmap: Bitmap, maxSize: Int): Bitmap {
         val width = bitmap.width
         val height = bitmap.height
@@ -230,10 +185,7 @@ object IconStorage {
 
         return Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
     }
-    
-    /**
-     * Note.
-     */
+
     data class StorageStats(
         val fileCount: Int,
         val totalSizeBytes: Long
@@ -241,4 +193,3 @@ object IconStorage {
         val totalSizeMB: Float get() = totalSizeBytes / (1024f * 1024f)
     }
 }
-

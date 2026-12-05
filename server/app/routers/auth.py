@@ -37,6 +37,7 @@ class RegisterRequest(BaseModel):
     username: str
     password: str
     verification_code: Optional[str] = None
+    referral_code: Optional[str] = None
 
 
 class SendCodeRequest(BaseModel):
@@ -92,7 +93,11 @@ def user_to_dict(user: User) -> dict:
         "pro_plan": user.pro_plan or "free",
         "max_devices": user.max_devices or 2,
         "apps_created": user.apps_created or 0,
-        "apks_built": user.apks_built or 0
+        "apks_built": user.apks_built or 0,
+        "referral_code": user.referral_code,
+        "referral_count": user.referral_count or 0,
+        "referral_reward_days": user.referral_reward_days or 0,
+        "has_claimed_referral": user.referred_by is not None,
     }
 
 
@@ -155,6 +160,15 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         else:
             raise HTTPException(status_code=400, detail="Username is already taken")
     
+    from app.services.referral_service import ensure_referral_code, apply_referral_code
+
+    referral_input = (payload.referral_code or "").strip().upper()
+    referrer_exists = None
+    if referral_input:
+        referrer_exists = db.query(User).filter(User.referral_code == referral_input).first()
+        if not referrer_exists:
+            raise HTTPException(status_code=400, detail="Invalid referral code. Leave empty or enter a valid code.")
+
     new_user = User(
         email=email,
         username=username,
@@ -169,8 +183,14 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
 
+    ensure_referral_code(new_user, db, commit=True)
+    message = "Account created successfully"
+    if referral_input:
+        res = apply_referral_code(new_user, referral_input, db)
+        message = f"Account created! {res['message']}"
+
     return ApiResponse(
-        message="Account created successfully",
+        message=message,
         data={
             "user": user_to_dict(new_user),
             "tokens": make_tokens_dict(new_user)
@@ -390,6 +410,8 @@ def _process_google_user(token_info: dict, db: Session) -> User:
         (User.email == email) | (User.google_email == email)
     ).first()
 
+    from app.services.referral_service import ensure_referral_code
+
     if not user:
         base_username = email.split("@")[0]
         username = base_username
@@ -420,7 +442,44 @@ def _process_google_user(token_info: dict, db: Session) -> User:
             user.is_active = True
         db.commit()
         db.refresh(user)
+
+    ensure_referral_code(user, db, commit=True)
     return user
+
+
+def _resolve_google_redirect_uri(request: Request) -> str:
+    forwarded_proto = request.headers.get("x-forwarded-proto")
+    forwarded_host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    if forwarded_host:
+        proto = forwarded_proto or ("https" if "railway.app" in forwarded_host or "vercel.app" in forwarded_host else request.url.scheme)
+        return f"{proto}://{forwarded_host}/api/v1/auth/google/callback"
+    return "https://api-server-production-61044307.up.railway.app/api/v1/auth/google/callback"
+
+
+def _verify_google_id_token(raw_token: str) -> dict:
+    from google.oauth2 import id_token as google_id_token
+    from google.auth.transport import requests as google_requests
+
+    candidate_audiences = []
+    for cid in [
+        settings.GOOGLE_CLIENT_ID,
+        "581388901609-81oj20ejjdrgsl0vlm5r156ob67c9j6p.apps.googleusercontent.com",
+        "214494117668-rqbftvn1moajfa1u57pikrhrmov7s406.apps.googleusercontent.com",
+    ]:
+        if cid and cid not in candidate_audiences:
+            candidate_audiences.append(cid)
+
+    last_error = None
+    for aud in candidate_audiences:
+        try:
+            return google_id_token.verify_oauth2_token(
+                raw_token,
+                google_requests.Request(),
+                aud,
+            )
+        except Exception as exc:
+            last_error = exc
+    raise last_error or ValueError("Invalid Google ID Token")
 
 
 @router.get("/google/callback", response_class=HTMLResponse)
@@ -438,26 +497,28 @@ async def google_oauth_callback(
     Exchanges code for id_token with Google using client_secret and redirects back to the Android app.
     """
     import httpx
-    from google.oauth2 import id_token as google_id_token
-    from google.auth.transport import requests as google_requests
+    from urllib.parse import urlencode
 
-    deep_link_params = []
+    deep_link_query: dict[str, str] = {}
 
     if error:
-        deep_link_params.append(f"error={error}")
+        deep_link_query["error"] = error
+        if error_description:
+            deep_link_query["error_description"] = error_description
         if state:
-            deep_link_params.append(f"state={state}")
+            deep_link_query["state"] = state
     elif code:
         # Server-side token exchange with Google using client_secret
         try:
-            redirect_uri = "https://api-server-production-61044307.up.railway.app/api/v1/auth/google/callback"
+            redirect_uri = _resolve_google_redirect_uri(request)
             token_data = {
                 "client_id": settings.GOOGLE_CLIENT_ID,
-                "client_secret": settings.GOOGLE_CLIENT_SECRET,
                 "code": code,
                 "grant_type": "authorization_code",
                 "redirect_uri": redirect_uri,
             }
+            if settings.GOOGLE_CLIENT_SECRET:
+                token_data["client_secret"] = settings.GOOGLE_CLIENT_SECRET
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post("https://oauth2.googleapis.com/token", data=token_data)
 
@@ -466,30 +527,26 @@ async def google_oauth_callback(
                 raw_id_token = resp_json.get("id_token")
                 if raw_id_token:
                     try:
-                        token_info = google_id_token.verify_oauth2_token(
-                            raw_id_token,
-                            google_requests.Request(),
-                            settings.GOOGLE_CLIENT_ID if settings.GOOGLE_CLIENT_ID else None
-                        )
+                        token_info = _verify_google_id_token(raw_id_token)
                         user = _process_google_user(token_info, db)
                         tokens = make_tokens_dict(user)
-                        deep_link_params.append(f"id_token={raw_id_token}")
-                        deep_link_params.append(f"access_token={tokens['access_token']}")
-                    except Exception as e:
-                        deep_link_params.append(f"id_token={raw_id_token}")
+                        deep_link_query["id_token"] = raw_id_token
+                        deep_link_query["access_token"] = tokens["access_token"]
+                    except Exception:
+                        deep_link_query["id_token"] = raw_id_token
                 else:
-                    deep_link_params.append(f"code={code}")
+                    deep_link_query["code"] = code
             else:
-                deep_link_params.append(f"code={code}")
-        except Exception as e:
-            deep_link_params.append(f"code={code}")
+                deep_link_query["code"] = code
+        except Exception:
+            deep_link_query["code"] = code
 
         if state:
-            deep_link_params.append(f"state={state}")
+            deep_link_query["state"] = state
 
-    query_params = "&".join(deep_link_params) if deep_link_params else str(request.url.query)
-    deep_link = f"com.webtoapp://oauth2callback?{query_params}"
-    deep_link_alt = f"com.creativemind.webtoapp://oauth2callback?{query_params}"
+    query_params = urlencode(deep_link_query) if deep_link_query else str(request.url.query)
+    deep_link = f"com.creativemind.webtoapp://oauth2callback?{query_params}"
+    deep_link_alt = f"com.webtoapp://oauth2callback?{query_params}"
 
     html_content = f"""<!DOCTYPE html>
 <html lang="en">
@@ -619,15 +676,8 @@ def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)):
     """
     Google OAuth 2.0 Login / Register with ID Token.
     """
-    from google.oauth2 import id_token as google_id_token
-    from google.auth.transport import requests as google_requests
-
     try:
-        token_info = google_id_token.verify_oauth2_token(
-            payload.id_token,
-            google_requests.Request(),
-            settings.GOOGLE_CLIENT_ID if settings.GOOGLE_CLIENT_ID else None
-        )
+        token_info = _verify_google_id_token(payload.id_token)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -653,19 +703,22 @@ async def exchange_google_code(payload: GoogleExchangeRequest, db: Session = Dep
     Supports PKCE code_verifier and server client_secret.
     """
     import httpx
-    from google.oauth2 import id_token as google_id_token
-    from google.auth.transport import requests as google_requests
 
     redirect_uri = payload.redirect_uri or "https://api-server-production-61044307.up.railway.app/api/v1/auth/google/callback"
 
+    if not settings.GOOGLE_CLIENT_SECRET:
+        raise HTTPException(
+            status_code=503,
+            detail="Google OAuth server client secret is not configured (set GOOGLE_CLIENT_SECRET on backend)"
+        )
+
     token_data = {
         "client_id": settings.GOOGLE_CLIENT_ID,
+        "client_secret": settings.GOOGLE_CLIENT_SECRET,
         "code": payload.code,
         "grant_type": "authorization_code",
         "redirect_uri": redirect_uri,
     }
-    if settings.GOOGLE_CLIENT_SECRET:
-        token_data["client_secret"] = settings.GOOGLE_CLIENT_SECRET
     if payload.code_verifier:
         token_data["code_verifier"] = payload.code_verifier
 
@@ -684,11 +737,7 @@ async def exchange_google_code(payload: GoogleExchangeRequest, db: Session = Dep
         raise HTTPException(status_code=400, detail="No id_token received from Google")
 
     try:
-        token_info = google_id_token.verify_oauth2_token(
-            raw_id_token,
-            google_requests.Request(),
-            settings.GOOGLE_CLIENT_ID if settings.GOOGLE_CLIENT_ID else None
-        )
+        token_info = _verify_google_id_token(raw_id_token)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

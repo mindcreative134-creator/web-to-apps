@@ -6,23 +6,13 @@ import com.webtoapp.core.logging.AppLogger
 import java.io.File
 import java.util.UUID
 
-/**
- * HTML
- * HTML
- */
 object HtmlStorage {
-    
+
     private const val TAG = "HtmlStorage"
     private const val HTML_DIR = "html_projects"
-    
-    /**
-     * HTML Uri
-     * @param context parameter
-     * @param uri parameter
-     * @param fileName parameter
-     * @param projectId parameter
-     * @return result
-     */
+
+    private const val MIRROR_PARENT = "WebToApp"
+
     fun saveHtmlFile(
         context: Context,
         uri: Uri,
@@ -32,31 +22,24 @@ object HtmlStorage {
         return try {
             val projectDir = getProjectDir(context, projectId)
             val targetFile = File(projectDir, fileName)
-            
-            // （ css/style.css）
+
             targetFile.parentFile?.mkdirs()
-            
+
             context.contentResolver.openInputStream(uri)?.use { input ->
                 targetFile.outputStream().use { output ->
                     input.copyTo(output)
                 }
             }
-            
+
+            mirrorToExternal(context, projectId, fileName, targetFile)
+
             targetFile.absolutePath
         } catch (e: Exception) {
             AppLogger.e(TAG, "Operation failed", e)
             null
         }
     }
-    
-    /**
-     * Note.
-     * @param context parameter
-     * @param tempPath parameter
-     * @param fileName parameter
-     * @param projectId parameter
-     * @return result
-     */
+
     fun saveFromTempFile(
         context: Context,
         tempPath: String,
@@ -66,29 +49,23 @@ object HtmlStorage {
         return try {
             val tempFile = File(tempPath)
             if (!tempFile.exists()) return null
-            
+
             val projectDir = getProjectDir(context, projectId)
             val targetFile = File(projectDir, fileName)
-            
-            // Note.
+
             targetFile.parentFile?.mkdirs()
-            
+
             tempFile.copyTo(targetFile, overwrite = true)
+
+            mirrorToExternal(context, projectId, fileName, targetFile)
+
             targetFile.absolutePath
         } catch (e: Exception) {
             AppLogger.e(TAG, "Operation failed", e)
             null
         }
     }
-    
-    /**
-     * HTML
-     * @param context parameter
-     * @param htmlContent parameter
-     * @param fileName parameter
-     * @param projectId parameter
-     * @return result
-     */
+
     fun saveProcessedHtml(
         context: Context,
         htmlContent: String,
@@ -98,34 +75,31 @@ object HtmlStorage {
         return try {
             val projectDir = getProjectDir(context, projectId)
             val targetFile = File(projectDir, fileName)
-            
-            // Note.
+
             targetFile.parentFile?.mkdirs()
-            
-            // HTML
+
             targetFile.writeText(htmlContent, Charsets.UTF_8)
+
+            mirrorToExternal(context, projectId, fileName, targetFile)
+
             targetFile.absolutePath
         } catch (e: Exception) {
             AppLogger.e(TAG, "Operation failed", e)
             null
         }
     }
-    
-    /**
-     * Note.
-     */
+
     fun deleteProject(context: Context, projectId: String) {
         try {
             val projectDir = getProjectDir(context, projectId)
             projectDir.deleteRecursively()
+
+            externalMirrorDir(context, projectId)?.deleteRecursively()
         } catch (e: Exception) {
             AppLogger.e(TAG, "Operation failed", e)
         }
     }
-    
-    /**
-     * HTML
-     */
+
     fun clearTempFiles(context: Context) {
         try {
             val tempDir = File(context.cacheDir, "html_temp")
@@ -136,17 +110,11 @@ object HtmlStorage {
             AppLogger.e(TAG, "Operation failed", e)
         }
     }
-    
-    /**
-     * ID
-     */
+
     fun generateProjectId(): String {
         return UUID.randomUUID().toString().take(8)
     }
-    
-    /**
-     * Get project directory
-     */
+
     private fun getProjectDir(context: Context, projectId: String): File {
         val htmlDir = File(context.filesDir, HTML_DIR)
         val projectDir = File(htmlDir, projectId)
@@ -155,5 +123,26 @@ object HtmlStorage {
         }
         return projectDir
     }
-}
 
+    private fun externalMirrorDir(context: Context, projectId: String): File? {
+        val externalRoot = context.getExternalFilesDir(MIRROR_PARENT) ?: return null
+        return File(File(externalRoot, HTML_DIR), projectId)
+    }
+
+    private fun mirrorToExternal(
+        context: Context,
+        projectId: String,
+        relativeName: String,
+        sourceFile: File
+    ) {
+        try {
+            val mirrorDir = externalMirrorDir(context, projectId) ?: return
+            val target = File(mirrorDir, relativeName)
+            target.parentFile?.mkdirs()
+            sourceFile.copyTo(target, overwrite = true)
+        } catch (e: Exception) {
+
+            AppLogger.w(TAG, "External mirror failed for $relativeName: ${e.message}")
+        }
+    }
+}

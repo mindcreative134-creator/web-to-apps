@@ -5,19 +5,22 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "0.10.0"
-}
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
         mavenCentral()
-        // GeckoView artifacts
-        maven { url = uri("https://maven.mozilla.org/maven2") }
+
     }
+}
+
+val fdroid = providers.gradleProperty("fdroid").orNull?.trim()?.lowercase()
+if (fdroid == null || fdroid in setOf("false", "0", "no")) {
+    apply(from = "gradle/geckoview-repository.settings.gradle.kts")
 }
 
 rootProject.name = "WebToApp"
 include(":app")
+include(":shell")
+include(":clone-host")

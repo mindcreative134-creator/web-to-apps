@@ -2,9 +2,6 @@ package com.webtoapp.core.ai
 
 import com.google.gson.JsonObject
 
-/**
- * Streaming event types
- */
 sealed class StreamEvent {
     object Started : StreamEvent()
     data class Thinking(val content: String) : StreamEvent()
@@ -13,9 +10,6 @@ sealed class StreamEvent {
     data class Error(val message: String) : StreamEvent()
 }
 
-/**
- * Tool calling response
- */
 data class ToolCallResponse(
     val textContent: String = "",
     val thinking: String = "",
@@ -28,9 +22,6 @@ data class ToolCallData(
     val arguments: Map<String, Any?>
 )
 
-/**
- * Streaming tool invocation events
- */
 sealed class ToolStreamEvent {
     object Started : ToolStreamEvent()
     data class TextDelta(val delta: String, val accumulated: String) : ToolStreamEvent()
@@ -42,18 +33,12 @@ sealed class ToolStreamEvent {
     data class Error(val message: String) : ToolStreamEvent()
 }
 
-/**
- * Tool call information
- */
 data class ToolCallInfo(
     val id: String,
     val name: String,
     val arguments: String
 )
 
-/**
- * Extract text from a content element (supports multiple JSON formats)
- */
 internal fun extractTextFromContentElement(elem: com.google.gson.JsonElement?): String? {
     if (elem == null || elem.isJsonNull) return null
     return when {
@@ -68,7 +53,7 @@ internal fun extractTextFromContentElement(elem: com.google.gson.JsonElement?): 
                     append(part.asString)
                 }
             }
-        }.ifEmpty { null }  // Use ifEmpty instead of ifBlank so spaces are kept
+        }.ifEmpty { null }
         elem.isJsonObject -> {
             val obj = elem.asJsonObject
             obj.get("text")?.asString ?: obj.get("content")?.asString
@@ -77,9 +62,6 @@ internal fun extractTextFromContentElement(elem: com.google.gson.JsonElement?): 
     }
 }
 
-/**
- * Extract reasoning/thinking content from a streamed choice
- */
 internal fun extractReasoningFrom(choiceObj: JsonObject?, deltaObj: JsonObject?): String? {
     val fromDelta = sequenceOf(
         deltaObj?.get("reasoning_content"),
@@ -107,13 +89,10 @@ internal fun extractReasoningFrom(choiceObj: JsonObject?, deltaObj: JsonObject?)
     }.firstOrNull()
 }
 
-/**
- * Extract the text content from a streamed choice
- */
 internal fun extractContentFrom(choiceObj: JsonObject?): String? {
     if (choiceObj == null) return null
     val delta = choiceObj.getAsJsonObject("delta")
-    // Note: avoid isNotBlank() because whitespace (e.g., CSS) may be meaningful
+
     extractTextFromContentElement(delta?.get("content"))?.let { if (it.isNotEmpty()) return it }
     val message = choiceObj.getAsJsonObject("message")
     extractTextFromContentElement(message?.get("content"))?.let { if (it.isNotEmpty()) return it }

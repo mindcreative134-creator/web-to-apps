@@ -7,26 +7,29 @@ class RandomAppNameGeneratorTest {
 
     @Test
     fun `generate language overload returns non blank names`() {
-        val hi = RandomAppNameGenerator.generate(AppLanguage.HINDI)
+        val zh = RandomAppNameGenerator.generate(AppLanguage.CHINESE)
         val en = RandomAppNameGenerator.generate(AppLanguage.ENGLISH)
+        val ar = RandomAppNameGenerator.generate(AppLanguage.ARABIC)
 
-        assertThat(hi).isNotEmpty()
+        assertThat(zh).isNotEmpty()
         assertThat(en).isNotEmpty()
+        assertThat(ar).isNotEmpty()
+        assertThat(ar).contains(" ")
     }
 
     @Test
-    fun `generate uses current language from app strings provider state`() {
-        val original = AppStringsProvider.currentLanguage
+    fun `generate uses current language from Strings state`() {
+        val original = Strings.currentLanguage.value
         try {
-            AppStringsProvider.setRuntimeLanguage(AppLanguage.ENGLISH)
+            Strings.setLanguage(AppLanguage.ENGLISH)
             val english = RandomAppNameGenerator.generate()
 
-            AppStringsProvider.setRuntimeLanguage(AppLanguage.HINDI)
-            val hindi = RandomAppNameGenerator.generate()
+            Strings.setLanguage(AppLanguage.CHINESE)
+            val chinese = RandomAppNameGenerator.generate()
 
-            assertThat(english).isNotEqualTo(hindi)
+            assertThat(english).isNotEqualTo(chinese)
         } finally {
-            AppStringsProvider.setRuntimeLanguage(original)
+            Strings.setLanguage(original)
         }
     }
 }

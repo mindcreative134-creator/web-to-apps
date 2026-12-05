@@ -1,6 +1,5 @@
 package com.webtoapp.ui.components
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -14,14 +13,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import com.webtoapp.util.SvgIconMapper
 
-/**
- * unified moduleicon
- * 
- * support icon
- * 1. `drawable: xxx`- Android drawable( drawable: ic_ext_bewlycat)
- * 2. `asset: xxx`- assets directory file( asset: extensions/bewlycat/assets/icon- 512.
- * 3. - SvgIconMapper Material Icon( "extension", "shield", "🐱")
- */
 @Composable
 fun ModuleIcon(
     iconId: String,
@@ -30,7 +21,7 @@ fun ModuleIcon(
     tint: Color = MaterialTheme.colorScheme.primary
 ) {
     when {
-        // 1. drawable: "drawable: ic_ext_bewlycat"
+
         iconId.startsWith("drawable:") -> {
             val resName = iconId.removePrefix("drawable:")
             val context = LocalContext.current
@@ -39,13 +30,13 @@ fun ModuleIcon(
             }
             if (resId != 0) {
                 Icon(
-                    painter = coil.compose.rememberAsyncImagePainter(resId),
+                    painter = painterResource(id = resId),
                     contentDescription = contentDescription,
                     modifier = modifier,
-                    tint = Color.Unspecified  // , tint
+                    tint = Color.Unspecified
                 )
             } else {
-                // Fallback: drawable, defaulticon
+
                 Icon(
                     SvgIconMapper.getIcon("extension"),
                     contentDescription = contentDescription,
@@ -54,15 +45,14 @@ fun ModuleIcon(
                 )
             }
         }
-        
-        // 2. assets: "asset: extensions/bewlycat/assets/icon- 512. png"
+
         iconId.startsWith("asset:") -> {
             val assetPath = iconId.removePrefix("asset:")
             val context = LocalContext.current
             val bitmap = remember(assetPath) {
                 try {
                     context.assets.open(assetPath).use { inputStream ->
-                        BitmapFactory.decodeStream(inputStream)
+                        com.webtoapp.util.BoundedBitmaps.decodeBoundedBitmapStream(inputStream)
                     }
                 } catch (e: Exception) {
                     null
@@ -84,8 +74,7 @@ fun ModuleIcon(
                 )
             }
         }
-        
-        // 3. SvgIconMapper( Material Icon ID or emoji)
+
         else -> {
             Icon(
                 SvgIconMapper.getIcon(iconId),
@@ -96,4 +85,3 @@ fun ModuleIcon(
         }
     }
 }
-

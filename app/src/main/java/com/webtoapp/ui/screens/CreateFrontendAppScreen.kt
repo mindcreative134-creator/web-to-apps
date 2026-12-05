@@ -3,10 +3,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.webtoapp.ui.components.PremiumButton
 import com.webtoapp.ui.components.PremiumOutlinedButton
 
-import com.webtoapp.ui.theme.AppColors
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.documentfile.provider.DocumentFile
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -14,10 +15,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,32 +26,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.webtoapp.core.frontend.*
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.theme.LocalShowDescriptions
 import com.webtoapp.core.linux.*
 import com.webtoapp.ui.components.*
+import com.webtoapp.ui.design.WtaAlertDialog
+import com.webtoapp.ui.design.WtaLoadingIndicator
+import com.webtoapp.ui.design.WtaStatusBanner
+import com.webtoapp.ui.design.WtaStatusTone
+import com.webtoapp.ui.screens.create.WtaCreateFlowScaffold
+import com.webtoapp.ui.screens.create.WtaCreateFlowSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.webtoapp.util.ZipProjectImporter
 import java.io.File
-import com.webtoapp.ui.components.ThemedBackgroundBox
-import org.koin.compose.koinInject
 
-/**
- * create/edit itemapp
- * 
- * support mode
- * 1. import dist directory
- * 2. ( Linux)
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateFrontendAppScreen(
-    webAppRepository: com.webtoapp.data.repository.WebAppRepository,
     onBack: () -> Unit,
     onCreated: (
         name: String,
@@ -58,37 +62,34 @@ fun CreateFrontendAppScreen(
         iconUri: Uri?,
         framework: FrontendFramework
     ) -> Unit,
+    @Suppress("UNUSED_PARAMETER")
     onNavigateToLinuxEnv: () -> Unit = {},
     existingAppId: Long? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val scrollState = rememberScrollState()
-    
-    // editmode
     val isEditMode = existingAppId != null
-    
-    // Linux
-    val linuxEnv: LinuxEnvironmentManager = koinInject()
+
+    val linuxEnv = remember { LinuxEnvironmentManager.getInstance(context) }
     val linuxState by linuxEnv.state.collectAsStateWithLifecycle()
-    
-    // Buildmode
+
     var buildMode by remember { mutableStateOf(BuildMode.IMPORT_DIST) }
-    
-    // item
+
     var projectPath by remember { mutableStateOf<String?>(null) }
+    var folderImportPath by remember { mutableStateOf<String?>(null) }
     var projectName by remember { mutableStateOf("") }
     var appIcon by remember { mutableStateOf<Uri?>(null) }
     var existingApp by remember { mutableStateOf<com.webtoapp.data.model.WebApp?>(null) }
-    
-    // Load app( editmode)
+
     LaunchedEffect(existingAppId) {
         if (existingAppId != null) {
-            existingApp = webAppRepository.getWebAppById(existingAppId).first()
+            existingApp = org.koin.java.KoinJavaComponent.get<com.webtoapp.data.repository.WebAppRepository>(com.webtoapp.data.repository.WebAppRepository::class.java)
+                .getWebAppById(existingAppId)
+                .first()
             existingApp?.let { app ->
                 projectName = app.name
                 app.iconPath?.let { path -> appIcon = Uri.parse(path) }
-                // FRONTEND app file htmlConfig
+
                 app.htmlConfig?.files?.firstOrNull()?.path?.let { firstFilePath ->
                     val projectDir = File(firstFilePath).parentFile?.absolutePath
                     if (projectDir != null) {
@@ -98,22 +99,20 @@ fun CreateFrontendAppScreen(
             }
         }
     }
-    
-    // Note
+
     var detectionResult by remember { mutableStateOf<ProjectDetectionResult?>(null) }
     var isDetecting by remember { mutableStateOf(false) }
-    
-    // Build
+
     val importBuilder = remember { FrontendProjectBuilder(context) }
     val nodeBuilder = remember { NodeProjectBuilder(context) }
-    
+    val githubFetcher = remember { GitHubRepoFetcher(context) }
+
     val importState by importBuilder.buildState.collectAsStateWithLifecycle()
     val importLogs by importBuilder.buildLogs.collectAsStateWithLifecycle()
-    
+
     val nodeBuildState by nodeBuilder.buildState.collectAsStateWithLifecycle()
     val nodeBuildLogs by nodeBuilder.buildLogs.collectAsStateWithLifecycle()
-    
-    // current state
+
     val currentBuildState = if (buildMode == BuildMode.FULL_BUILD) {
         when (val state = nodeBuildState) {
             is NodeBuildState.Idle -> BuildState.Idle
@@ -128,525 +127,547 @@ fun CreateFrontendAppScreen(
     } else {
         importState
     }
-    
+
     val currentLogs = if (buildMode == BuildMode.FULL_BUILD) nodeBuildLogs else importLogs
-    
-    // Show dialog
+
     var showLogsDialog by remember { mutableStateOf(false) }
-    
-    // Check Linux
+    var showErrorReportDialog by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         linuxEnv.checkEnvironment()
     }
-    
-    // Iconselect
+
     val iconPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri -> uri?.let { appIcon = it } }
-    
-    // File select
+
     val folderPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         uri?.let {
-            val path = getPathFromUri(context, it)
-            if (path != null) {
-                projectPath = path
-                projectName = File(path).name
-                
-                // Auto item
-                scope.launch {
-                    isDetecting = true
-                    detectionResult = ProjectDetector.detectProject(path)
+            scope.launch {
+                isDetecting = true
+                try {
+                    folderImportPath?.let { path -> File(path).deleteRecursively() }
+                    val importedDir = copyFrontendDocumentTreeToCache(context, it)
+                    folderImportPath = importedDir.parentFile?.absolutePath ?: importedDir.absolutePath
+                    projectPath = importedDir.absolutePath
+                    projectName = importedDir.name
+                    detectionResult = ProjectDetector.detectProject(importedDir.absolutePath)
+                } catch (e: Exception) {
+                    detectionResult = ProjectDetectionResult(
+                        framework = FrontendFramework.UNKNOWN,
+                        frameworkVersion = null,
+                        packageManager = PackageManager.NPM,
+                        hasTypeScript = false,
+                        databases = emptyList(),
+                        dependencies = emptyList(),
+                        devDependencies = emptyList(),
+                        scripts = emptyMap(),
+                        buildCommand = null,
+                        devCommand = null,
+                        outputDir = "",
+                        issues = listOf(
+                            ProjectIssue(
+                                severity = IssueSeverity.ERROR,
+                                type = IssueType.MISSING_CONFIG,
+                                message = e.message ?: Strings.projectImportFailed
+                            )
+                        ),
+                        suggestions = emptyList()
+                    )
+                } finally {
                     isDetecting = false
                 }
             }
         }
     }
-    
-    // Note
-    val canImport = projectPath != null && 
-                   detectionResult != null && 
+
+    var zipImporting by remember { mutableStateOf(false) }
+    var zipError by remember { mutableStateOf<String?>(null) }
+
+    val zipPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let { zipUri ->
+            zipImporting = true
+            zipError = null
+            scope.launch {
+                try {
+                    val analysis = withContext(Dispatchers.IO) {
+                        ZipProjectImporter.importZip(context, zipUri)
+                    }
+                    val importedDir = File(analysis.extractDir)
+                    folderImportPath?.let { path -> File(path).deleteRecursively() }
+                    folderImportPath = importedDir.parentFile?.absolutePath ?: importedDir.absolutePath
+                    projectPath = importedDir.absolutePath
+                    projectName = importedDir.name
+                    isDetecting = true
+                    detectionResult = ProjectDetector.detectProject(importedDir.absolutePath)
+                    isDetecting = false
+                } catch (e: ZipProjectImporter.ZipImportException) {
+                    zipError = e.message
+                } catch (e: Exception) {
+                    zipError = e.message ?: Strings.zipImportFailed.format("")
+                } finally {
+                    zipImporting = false
+                }
+            }
+        }
+    }
+
+    val canImport = projectPath != null &&
+                   detectionResult != null &&
                    detectionResult?.issues?.none { it.severity == IssueSeverity.ERROR } == true &&
                    currentBuildState is BuildState.Idle
-    
+
     val canBuild = projectPath != null &&
                   detectionResult != null &&
                   linuxState is EnvironmentState.Ready &&
                   currentBuildState is BuildState.Idle
-    
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            TopAppBar(
-                title = { Text(if (isEditMode) AppStringsProvider.current().editFrontendApp else AppStringsProvider.current().createFrontendApp) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, AppStringsProvider.current().back)
-                    }
-                },
-                actions = {
-                    if (currentLogs.isNotEmpty()) {
-                        IconButton(onClick = { showLogsDialog = true }) {
-                            Icon(Icons.Outlined.Terminal, AppStringsProvider.current().logs)
-                        }
-                    }
+
+    WtaCreateFlowScaffold(
+        title = if (isEditMode) Strings.editFrontendApp else Strings.createFrontendApp,
+        onBack = onBack,
+        actions = {
+            if (currentLogs.isNotEmpty()) {
+                IconButton(onClick = { showLogsDialog = true }) {
+                    Icon(Icons.Outlined.Terminal, Strings.logs)
                 }
-            )
+            }
         }
-    ) { padding ->
-        ThemedBackgroundBox(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
+    ) {
         Column(
-            modifier = Modifier.fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ========== modeselect ==========
-            BuildModeSelector(
-                selectedMode = buildMode,
-                onModeSelected = { buildMode = it },
-                linuxState = linuxState,
-                onSetupLinux = onNavigateToLinuxEnv
-            )
 
+            WtaCreateFlowSection(title = Strings.importProject) {
+                BuildModeSelector(
+                )
 
-            // ========== item ==========
-            SampleProjectsCard(
-                onSelectSample = { sample ->
-                    scope.launch {
-                        val result = SampleProjectManager.extractSampleProject(context, sample.id)
-                        result.onSuccess { path ->
-                            projectPath = path
-                            projectName = sample.name
+                GitHubImportCard(
+                    fetcher = githubFetcher,
+                    onFetched = { result ->
+                        projectPath = result.localPath
+                        projectName = result.subPath
+                            ?.substringAfterLast('/')
+                            ?.takeIf { it.isNotBlank() }
+                            ?: result.repo
+                        scope.launch {
                             isDetecting = true
-                            detectionResult = ProjectDetector.detectProject(path)
+                            val detection = ProjectDetector.detectProject(result.localPath)
+                            detectionResult = detection
+                            if (detection.issues.any { it.type == IssueType.NO_DIST_FOLDER }) {
+                                buildMode = BuildMode.FULL_BUILD
+                            }
                             isDetecting = false
                         }
                     }
-                }
-            )
+                )
 
-            // ========== selectitem ==========
-            EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Outlined.Folder,
-                                null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
+                SampleProjectsCard(
+                    onSelectSample = { sample ->
+                        scope.launch {
+                            val result = SampleProjectManager.extractSampleProject(context, sample.id)
+                            result.onSuccess { path ->
+                                projectPath = path
+                                projectName = sample.name
+                                isDetecting = true
+                                detectionResult = ProjectDetector.detectProject(path)
+                                isDetecting = false
+                            }
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            AppStringsProvider.current().selectProject,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
                     }
-                    
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    if (projectPath == null) {
-                        PremiumOutlinedButton(
-                            onClick = { folderPickerLauncher.launch(null) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Outlined.FolderOpen, null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(AppStringsProvider.current().selectProjectFolder)
-                        }
-                        
-                        Spacer(modifier = Modifier.height(8.dp))
-                        
-                        Text(
-                            AppStringsProvider.current().selectProjectHint,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        RuntimeSectionHeader(
+                            icon = Icons.Outlined.Folder,
+                            title = Strings.selectProject
                         )
-                    } else {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        if (projectPath == null) {
+                            PremiumOutlinedButton(
+                                onClick = { folderPickerLauncher.launch(null) },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(
-                                    Icons.Filled.Folder,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(32.dp)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-                                    Text(
-                                        projectName,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        projectPath ?: "",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                Icon(Icons.Outlined.FolderOpen, null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(Strings.selectProjectFolder)
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            PremiumOutlinedButton(
+                                onClick = { zipPickerLauncher.launch("application/zip") },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !zipImporting
+                            ) {
+                                if (zipImporting) {
+                                    WtaLoadingIndicator(size = 18.dp)
+                                } else {
+                                    Icon(Icons.Outlined.FolderZip, null)
                                 }
-                                IconButton(onClick = {
-                                    projectPath = null
-                                    detectionResult = null
-                                    importBuilder.reset()
-                                    nodeBuilder.reset()
-                                }) {
-                                    Icon(Icons.Default.Close, AppStringsProvider.current().remove)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(if (zipImporting) Strings.zipImporting else Strings.phpImportZip)
+                            }
+
+                            if (zipError != null) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    zipError!!,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+
+                            if (LocalShowDescriptions.current) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    Strings.selectProjectHint,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Folder,
+                                        null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
+                                        Text(
+                                            projectName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            projectPath ?: "",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    IconButton(onClick = {
+                                        folderImportPath?.let { path -> File(path).deleteRecursively() }
+                                        folderImportPath = null
+                                        projectPath = null
+                                        detectionResult = null
+                                        importBuilder.reset()
+                                        nodeBuilder.reset()
+                                    }) {
+                                        Icon(Icons.Default.Close, Strings.remove)
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-            
-            // ========== item ==========
-            AnimatedVisibility(visible = isDetecting || detectionResult != null) {
-                EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center
+
+            WtaCreateFlowSection(title = Strings.appConfig) {
+                AnimatedVisibility(visible = isDetecting || detectionResult != null) {
+                    EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            RuntimeSectionHeader(
+                                icon = Icons.Outlined.Analytics,
+                                title = Strings.projectAnalysis,
+                                brandColor = MaterialTheme.colorScheme.onSurface
                             ) {
-                                Icon(
-                                    Icons.Outlined.Analytics,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                if (isDetecting) {
+                                    WtaLoadingIndicator(size = 16.dp)
+                                }
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                AppStringsProvider.current().projectAnalysis,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            
-                            if (isDetecting) {
-                                Spacer(modifier = Modifier.width(12.dp))
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            }
-                        }
-                        
-                        if (detectionResult != null) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // Note
-                            DetectionInfoRow(
-                                icon = Icons.Outlined.Code,
-                                label = AppStringsProvider.current().frameworkLabel,
-                                value = getFrameworkDisplayName(detectionResult!!.framework),
-                                valueColor = getFrameworkColor(detectionResult!!.framework)
-                            )
-                            
-                            if (detectionResult!!.frameworkVersion != null) {
+
+                            if (detectionResult != null) {
+                                Spacer(modifier = Modifier.height(16.dp))
+
                                 DetectionInfoRow(
-                                    icon = Icons.Outlined.Tag,
-                                    label = AppStringsProvider.current().versionLabel,
-                                    value = detectionResult!!.frameworkVersion!!
+                                    icon = Icons.Outlined.Code,
+                                    label = Strings.frameworkLabel,
+                                    value = getFrameworkDisplayName(detectionResult!!.framework),
+                                    valueColor = getAccentColor(detectionResult!!.framework)
                                 )
-                            }
-                            
-                            DetectionInfoRow(
-                                icon = Icons.Outlined.Inventory,
-                                label = AppStringsProvider.current().packageManagerLabel,
-                                value = detectionResult!!.packageManager.name
-                            )
-                            
-                            if (detectionResult!!.hasTypeScript) {
+
+                                DetectionInfoRow(
+                                    icon = Icons.Outlined.Inventory,
+                                    label = Strings.packageManagerLabel,
+                                    value = detectionResult!!.packageManager.name
+                                )
+
+                                if (detectionResult!!.frameworkVersion != null) {
+                                    DetectionInfoRow(
+                                        icon = Icons.Outlined.Tag,
+                                        label = Strings.versionLabel,
+                                        value = detectionResult!!.frameworkVersion!!
+                                    )
+                                }
+
+                                if (detectionResult!!.hasTypeScript) {
                                 DetectionInfoRow(
                                     icon = Icons.Outlined.Code,
                                     label = "TypeScript",
-                                    value = AppStringsProvider.current().enabled,
-                                    valueColor = Color(0xFF3178C6)
+                                    value = Strings.enabled,
+                                    valueColor = MaterialTheme.colorScheme.onSurface
                                 )
-                            }
-                            
-                            // Note
-                            val totalDeps = detectionResult!!.dependencies.size + 
-                                           detectionResult!!.devDependencies.size
-                            if (totalDeps > 0) {
-                                DetectionInfoRow(
-                                    icon = Icons.Outlined.Extension,
-                                    label = AppStringsProvider.current().dependencyCountLabel,
-                                    value = AppStringsProvider.current().dependencyCountValue.format(totalDeps)
-                                )
-                            }
-                            
-                            // outputdirectory
-                            DetectionInfoRow(
-                                icon = Icons.Outlined.FolderOpen,
-                                label = AppStringsProvider.current().outputDirLabel,
-                                value = File(detectionResult!!.outputDir).name
-                            )
+                                }
 
-                            
-                            // Note
-                            if (detectionResult!!.issues.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(12.dp))
-                                detectionResult!!.issues.forEach { issue ->
-                                    IssueItem(issue)
+                                val totalDeps = detectionResult!!.dependencies.size +
+                                               detectionResult!!.devDependencies.size
+                                if (totalDeps > 0) {
+                                    DetectionInfoRow(
+                                        icon = Icons.Outlined.Extension,
+                                        label = Strings.dependencyCountLabel,
+                                        value = Strings.dependencyCountValue.format(totalDeps)
+                                    )
                                 }
-                            }
-                            
-                            if (detectionResult!!.suggestions.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                detectionResult!!.suggestions.forEach { suggestion ->
-                                    Row(
-                                        modifier = Modifier.padding(vertical = 2.dp),
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        Text(
-                                            suggestion,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            
-            // ========== appconfig ==========
-            AnimatedVisibility(visible = detectionResult != null && 
-                detectionResult?.issues?.none { it.severity == IssueSeverity.ERROR } == true) {
-                EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Settings,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.size(22.dp)
+
+                                DetectionInfoRow(
+                                    icon = Icons.Outlined.FolderOpen,
+                                    label = Strings.outputDirLabel,
+                                    value = File(detectionResult!!.outputDir).name
                                 )
+
+                                val visibleIssues = detectionResult!!.issues.filter {
+                                    it.severity == IssueSeverity.ERROR || it.severity == IssueSeverity.WARNING
+                                }
+                                if (visibleIssues.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    visibleIssues.forEach { issue ->
+                                        IssueItem(issue)
+                                    }
+                                }
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                AppStringsProvider.current().appConfig,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
                         }
-                        
-                        Spacer(modifier = Modifier.height(16.dp))
-                        
-                        // App( button)
-                        AppNameTextFieldSimple(
-                            value = projectName,
-                            onValueChange = { projectName = it }
-                        )
-                        
-                        Spacer(modifier = Modifier.height(12.dp))
-                        
-                        // Appicon
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                AppStringsProvider.current().labelIcon,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
-                            IconPickerWithLibrary(
-                                iconUri = appIcon,
-                                onSelectFromGallery = { iconPickerLauncher.launch("image/*") },
-                                onSelectFromLibrary = { path -> 
-                                    appIcon = Uri.parse(path)
+                    }
+                }
+
+                if (!isEditMode) {
+                    AnimatedVisibility(visible = detectionResult != null &&
+                        detectionResult?.issues?.none { it.severity == IssueSeverity.ERROR } == true) {
+                        EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                RuntimeSectionHeader(
+                                    icon = Icons.Outlined.Settings,
+                                    title = Strings.appConfig,
+                                    brandColor = MaterialTheme.colorScheme.onSurface
+                                )
+
+                                Spacer(modifier = Modifier.height(16.dp))
+
+                                AppNameTextFieldSimple(
+                                    value = projectName,
+                                    onValueChange = { projectName = it }
+                                )
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        Strings.labelIcon,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
+                                    IconPickerWithLibrary(
+                                        iconUri = appIcon,
+                                        onSelectFromGallery = { iconPickerLauncher.launch("image/*") },
+                                        onSelectFromLibrary = { path ->
+                                            appIcon = Uri.parse(path)
+                                        }
+                                    )
                                 }
-                            )
+                            }
                         }
                     }
                 }
             }
-            
-            // ========== Build Status ==========
+
             AnimatedVisibility(visible = currentBuildState !is BuildState.Idle) {
-                BuildStatusCard(currentBuildState, currentLogs.size) {
-                    showLogsDialog = true
-                }
-            }
-            
-            // ========== Action Buttons ==========
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            // Edit mode: show save button (name/icon only)
-            if (isEditMode && currentBuildState is BuildState.Idle) {
-                PremiumButton(
-                    onClick = {
-                        // Pass null outputPath to skip file update
-                        onCreated(
-                            projectName,
-                            "", // Empty string means no file update
-                            appIcon,
-                            existingApp?.let { FrontendFramework.UNKNOWN } ?: FrontendFramework.UNKNOWN
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = projectName.isNotBlank()
-                ) {
-                    Icon(Icons.Default.Save, null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(AppStringsProvider.current().btnSave)
-                }
-                
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-            
-            when (val state = currentBuildState) {
-                is BuildState.Idle -> {
-                    if (buildMode == BuildMode.IMPORT_DIST) {
-                        PremiumButton(
-                            onClick = {
-                                scope.launch {
-                                    val result = importBuilder.importProject(projectPath!!)
-                                    result.onSuccess { importResult ->
-                                        onCreated(
-                                            projectName,
-                                            importResult.outputPath,
-                                            appIcon,
-                                            importResult.framework
-                                        )
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = canImport
-                        ) {
-                            Icon(Icons.Default.Download, null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (isEditMode) AppStringsProvider.current().reimportProject else AppStringsProvider.current().importProject)
-                        }
-                    } else {
-                        PremiumButton(
-                            onClick = {
-                                scope.launch {
-                                    val result = nodeBuilder.buildProject(projectPath!!)
-                                    result.onSuccess { buildResult ->
-                                        onCreated(
-                                            projectName,
-                                            buildResult.outputPath,
-                                            appIcon,
-                                            buildResult.framework
-                                        )
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = canBuild
-                        ) {
-                            Icon(Icons.Default.Build, null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (isEditMode) AppStringsProvider.current().rebuildProject else AppStringsProvider.current().buildProject)
-                        }
+                WtaCreateFlowSection(title = Strings.preview) {
+                    BuildStatusCard(currentBuildState, currentLogs.size) {
+                        showLogsDialog = true
                     }
                 }
-                is BuildState.Success -> {
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            WtaCreateFlowSection(title = Strings.save) {
+                if (isEditMode && currentBuildState is BuildState.Idle) {
                     PremiumButton(
                         onClick = {
+
                             onCreated(
                                 projectName,
-                                state.outputPath,
+                                "",
                                 appIcon,
-                                detectionResult!!.framework
+                                existingApp?.let { FrontendFramework.UNKNOWN } ?: FrontendFramework.UNKNOWN
                             )
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = projectName.isNotBlank()
                     ) {
-                        Icon(Icons.Default.Check, null)
+                        Icon(Icons.Default.Save, null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (isEditMode) AppStringsProvider.current().btnSave else AppStringsProvider.current().btnCreate)
+                        Text(Strings.btnSave)
                     }
+
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
-                is BuildState.Error -> {
-                    Column {
+
+                when (val state = currentBuildState) {
+                    is BuildState.Idle -> {
+                        if (buildMode == BuildMode.IMPORT_DIST) {
+                            PremiumButton(
+                                onClick = {
+                                    scope.launch {
+                                        val result = importBuilder.importProject(projectPath!!)
+                                        result.onSuccess { importResult ->
+                                            onCreated(
+                                                projectName,
+                                                importResult.outputPath,
+                                                appIcon,
+                                                importResult.framework
+                                            )
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = canImport
+                            ) {
+                                Icon(Icons.Default.Download, null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(if (isEditMode) Strings.reimportProject else Strings.importProject)
+                            }
+                        } else {
+                            PremiumButton(
+                                onClick = {
+                                    scope.launch {
+                                        val result = nodeBuilder.buildProject(
+                                            projectPath!!,
+                                            NodeBuildConfig(allowBuiltinPackagerFallback = false)
+                                        )
+                                        result.onSuccess { buildResult ->
+                                            onCreated(
+                                                projectName,
+                                                buildResult.outputPath,
+                                                appIcon,
+                                                buildResult.framework
+                                            )
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = canBuild
+                            ) {
+                                Icon(Icons.Default.Build, null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(if (isEditMode) Strings.rebuildProject else Strings.buildProject)
+                            }
+                        }
+                    }
+                    is BuildState.Success -> {
                         PremiumButton(
-                            onClick = { 
+                            onClick = {
+                                onCreated(
+                                    projectName,
+                                    state.outputPath,
+                                    appIcon,
+                                    detectionResult!!.framework
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Check, null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(if (isEditMode) Strings.btnSave else Strings.btnCreate)
+                        }
+                    }
+                    is BuildState.Error -> {
+                        Column {
+                            PremiumOutlinedButton(
+                                onClick = { showErrorReportDialog = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Outlined.BugReport, null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(Strings.viewFullError)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            PremiumButton(
+                                onClick = {
+                                    importBuilder.reset()
+                                    nodeBuilder.reset()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.Refresh, null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(Strings.btnRetry)
+                            }
+                        }
+                    }
+                    else -> {
+                        PremiumOutlinedButton(
+                            onClick = {
                                 importBuilder.reset()
                                 nodeBuilder.reset()
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Default.Refresh, null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(AppStringsProvider.current().btnRetry)
+                            Text(Strings.btnCancel)
                         }
                     }
                 }
-                else -> {
-                    PremiumOutlinedButton(
-                        onClick = { 
-                            importBuilder.reset()
-                            nodeBuilder.reset()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(AppStringsProvider.current().btnCancel)
-                    }
-                }
             }
-            
+
             Spacer(modifier = Modifier.height(32.dp))
         }
-    }
-    
-    // Log dialog
+
     if (showLogsDialog) {
         BuildLogsDialog(
             logs = currentLogs,
             onDismiss = { showLogsDialog = false }
         )
     }
-        }
+
+    if (showErrorReportDialog && currentBuildState is BuildState.Error) {
+        FullErrorReportDialog(
+            title = Strings.fullErrorReport,
+            summary = currentBuildState.message,
+            report = buildFrontendErrorReport(
+                mode = buildMode,
+                projectPath = projectPath,
+                detectionResult = detectionResult,
+                logs = currentLogs,
+                summary = currentBuildState.message
+            ),
+            onDismiss = { showErrorReportDialog = false }
+        )
+    }
+    }
 }
 
-
-/**
- * modeselect
- */
 @Composable
 private fun BuildModeSelector(
-    selectedMode: BuildMode,
-    onModeSelected: (BuildMode) -> Unit,
-    linuxState: EnvironmentState,
-    onSetupLinux: () -> Unit
 ) {
     EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -668,74 +689,36 @@ private fun BuildModeSelector(
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
                     Text(
-                        AppStringsProvider.current().importFrontendProject,
+                        Strings.importFrontendProject,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        AppStringsProvider.current().supportVueReactVite,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            // Note
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
-                color = if (com.webtoapp.ui.theme.LocalIsDarkTheme.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.72f)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        AppStringsProvider.current().usageSteps,
-                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        AppStringsProvider.current().usageStepsContent,
+                        Strings.supportVueReactVite,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            
-            // Built- in
+
             Spacer(modifier = Modifier.height(12.dp))
-            
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
-                color = AppColors.Success.copy(alpha = 0.1f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        Icons.Outlined.CheckCircle,
-                        null,
-                        tint = AppColors.Success,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        AppStringsProvider.current().builtInEngineReady,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+
+            WtaStatusBanner(
+                title = Strings.usageSteps,
+                message = Strings.usageStepsContent,
+                tone = WtaStatusTone.Info
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            WtaStatusBanner(
+                message = Strings.builtInEngineReady,
+                tone = WtaStatusTone.Success
+            )
         }
     }
 }
 
-/**
- * Note
- */
 @Composable
 private fun DetectionInfoRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -771,17 +754,14 @@ private fun DetectionInfoRow(
     }
 }
 
-/**
- * Note
- */
 @Composable
 private fun IssueItem(issue: ProjectIssue) {
     val (icon, color) = when (issue.severity) {
-        IssueSeverity.ERROR -> Icons.Filled.Error to AppColors.Error
-        IssueSeverity.WARNING -> Icons.Filled.Warning to Color(0xFFFFA726)
-        IssueSeverity.INFO -> Icons.Filled.Info to Color(0xFF42A5F5)
+        IssueSeverity.ERROR -> Icons.Filled.Error to MaterialTheme.colorScheme.onSurface
+        IssueSeverity.WARNING -> Icons.Filled.Warning to MaterialTheme.colorScheme.onSurface
+        IssueSeverity.INFO -> Icons.Filled.Info to MaterialTheme.colorScheme.onSurface
     }
-    
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -812,9 +792,6 @@ private fun IssueItem(issue: ProjectIssue) {
     }
 }
 
-/**
- * statecard
- */
 @Composable
 private fun BuildStatusCard(
     state: BuildState,
@@ -823,11 +800,7 @@ private fun BuildStatusCard(
 ) {
     EnhancedElevatedCard(
         modifier = Modifier.fillMaxWidth(),
-        containerColor = when (state) {
-            is BuildState.Success -> AppColors.Success.copy(alpha = 0.1f)
-            is BuildState.Error -> AppColors.Error.copy(alpha = 0.1f)
-            else -> MaterialTheme.colorScheme.surfaceVariant
-        }
+        containerColor = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -836,18 +809,15 @@ private fun BuildStatusCard(
             ) {
                 when (state) {
                     is BuildState.Scanning -> {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        WtaLoadingIndicator(size = 24.dp)
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text(AppStringsProvider.current().scanningProject)
+                        Text(Strings.scanningProject)
                     }
                     is BuildState.Importing -> {
-                        CircularProgressIndicator(
-                            progress = { state.progress },
-                            modifier = Modifier.size(24.dp)
-                        )
+                        WtaLoadingIndicator(size = 24.dp, progress = { state.progress })
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text(AppStringsProvider.current().importing)
+                            Text(Strings.importing)
                             Text(
                                 state.message,
                                 style = MaterialTheme.typography.bodySmall,
@@ -856,18 +826,15 @@ private fun BuildStatusCard(
                         }
                     }
                     is BuildState.CheckingEnvironment -> {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        WtaLoadingIndicator(size = 24.dp)
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text(AppStringsProvider.current().checkingEnv)
+                        Text(Strings.checkingEnv)
                     }
                     is BuildState.CopyingProject -> {
-                        CircularProgressIndicator(
-                            progress = { state.progress },
-                            modifier = Modifier.size(24.dp)
-                        )
+                        WtaLoadingIndicator(size = 24.dp, progress = { state.progress })
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text(AppStringsProvider.current().copyingProjectFiles)
+                            Text(Strings.copyingProjectFiles)
                             Text(
                                 "${(state.progress * 100).toInt()}%",
                                 style = MaterialTheme.typography.bodySmall,
@@ -876,13 +843,10 @@ private fun BuildStatusCard(
                         }
                     }
                     is BuildState.InstallingDependencies -> {
-                        CircularProgressIndicator(
-                            progress = { state.progress },
-                            modifier = Modifier.size(24.dp)
-                        )
+                        WtaLoadingIndicator(size = 24.dp, progress = { state.progress })
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text(AppStringsProvider.current().installingDeps)
+                            Text(Strings.installingDeps)
                             if (state.currentPackage.isNotEmpty()) {
                                 Text(
                                     state.currentPackage,
@@ -895,13 +859,10 @@ private fun BuildStatusCard(
                         }
                     }
                     is BuildState.BuildingProject -> {
-                        CircularProgressIndicator(
-                            progress = { state.progress },
-                            modifier = Modifier.size(24.dp)
-                        )
+                        WtaLoadingIndicator(size = 24.dp, progress = { state.progress })
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text(AppStringsProvider.current().building)
+                            Text(Strings.building)
                             Text(
                                 state.stage,
                                 style = MaterialTheme.typography.bodySmall,
@@ -910,22 +871,22 @@ private fun BuildStatusCard(
                         }
                     }
                     is BuildState.ProcessingOutput -> {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        WtaLoadingIndicator(size = 24.dp)
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text(AppStringsProvider.current().processingOutput)
+                        Text(Strings.processingOutput)
                     }
                     is BuildState.Success -> {
                         Icon(
                             Icons.Filled.CheckCircle,
                             null,
-                            tint = AppColors.Success,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text(AppStringsProvider.current().completed, color = AppColors.Success)
+                            Text(Strings.completed, color = MaterialTheme.colorScheme.onSurface)
                             Text(
-                                AppStringsProvider.current().totalFiles.replace("%d", state.fileCount.toString()),
+                                Strings.totalFiles.replace("%d", state.fileCount.toString()),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -935,12 +896,12 @@ private fun BuildStatusCard(
                         Icon(
                             Icons.Filled.Error,
                             null,
-                            tint = AppColors.Error,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-                            Text(AppStringsProvider.current().failed, color = AppColors.Error)
+                            Text(Strings.failed, color = MaterialTheme.colorScheme.onSurface)
                             Text(
                                 state.message,
                                 style = MaterialTheme.typography.bodySmall,
@@ -952,64 +913,169 @@ private fun BuildStatusCard(
                     }
                     else -> {}
                 }
-                
+
                 Spacer(modifier = Modifier.weight(weight = 1f, fill = true))
-                
+
                 TextButton(onClick = onViewLogs) {
-                    Text("${AppStringsProvider.current().logs} ($logCount)")
+                    Text("${Strings.logs} ($logCount)")
                 }
             }
         }
     }
 }
 
-
-/**
- * dialog
- */
 @Composable
 private fun BuildLogsDialog(
     logs: List<BuildLogEntry>,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
+    WtaAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(AppStringsProvider.current().importLogs) },
-        text = {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 400.dp)
-            ) {
-                items(logs) { entry ->
-                    val color = when (entry.level) {
-                        LogLevel.ERROR -> AppColors.Error
-                        LogLevel.WARNING -> Color(0xFFFFA726)
-                        LogLevel.INFO -> MaterialTheme.colorScheme.onSurface
-                        LogLevel.DEBUG -> MaterialTheme.colorScheme.onSurfaceVariant
+        title = Strings.importLogs,
+        content = {
+
+            SelectionContainer {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 400.dp)
+                ) {
+                    items(logs) { entry ->
+                        val color = when (entry.level) {
+                            LogLevel.ERROR -> MaterialTheme.colorScheme.onSurface
+                            LogLevel.WARNING -> MaterialTheme.colorScheme.onSurface
+                            LogLevel.INFO -> MaterialTheme.colorScheme.onSurface
+                            LogLevel.DEBUG -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+
+                        Text(
+                            text = entry.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = color,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
                     }
-                    
-                    Text(
-                        text = entry.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = color,
-                        modifier = Modifier.padding(vertical = 2.dp)
-                    )
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(AppStringsProvider.current().close)
+                Text(Strings.close)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                val full = logs.joinToString(separator = "\n") { "[${it.level}] ${it.message}" }
+                clipboardManager.setText(AnnotatedString(full))
+                Toast.makeText(context, Strings.copiedAllLogs, Toast.LENGTH_SHORT).show()
+            }) {
+                Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(Strings.copyAll)
             }
         }
     )
 }
 
-/**
- * display
- */
+private fun buildFrontendErrorReport(
+    mode: BuildMode,
+    projectPath: String?,
+    detectionResult: ProjectDetectionResult?,
+    logs: List<BuildLogEntry>,
+    summary: String
+): String {
+    return buildString {
+        appendLine("WebToApp Frontend Build Failure")
+        appendLine("mode: ${mode.name}")
+        appendLine("projectPath: ${projectPath ?: "null"}")
+        appendLine("framework: ${detectionResult?.framework ?: "unknown"}")
+        appendLine("outputDir: ${detectionResult?.outputDir ?: "unknown"}")
+        appendLine("summary: $summary")
+        appendLine()
+        appendLine("issues:")
+        if (detectionResult?.issues.isNullOrEmpty()) {
+            appendLine("none")
+        } else {
+            detectionResult!!.issues.forEach { issue ->
+                appendLine("- ${issue.severity}: ${issue.message}")
+                issue.suggestion?.let { appendLine("  suggestion: $it") }
+            }
+        }
+        appendLine()
+        appendLine("logs:")
+        if (logs.isEmpty()) {
+            appendLine("no logs")
+        } else {
+            logs.forEach { entry ->
+                appendLine("[${entry.level}] ${entry.message}")
+            }
+        }
+    }
+}
+
+@Composable
+private fun FullErrorReportDialog(
+    title: String,
+    summary: String,
+    report: String,
+    onDismiss: () -> Unit
+) {
+    val clipboardManager = LocalClipboardManager.current
+
+    WtaAlertDialog(
+        onDismissRequest = onDismiss,
+        title = title,
+        content = {
+            Text(
+                summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = report,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp)
+                            .padding(bottom = 48.dp)
+                            .verticalScroll(rememberScrollState()),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            lineHeight = 18.sp
+                        )
+                    )
+
+                    FilledTonalButton(
+                        onClick = { clipboardManager.setText(AnnotatedString(report)) },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(12.dp)
+                    ) {
+                        Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(Strings.copy)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(Strings.close)
+            }
+        }
+    )
+}
+
 private fun getFrameworkDisplayName(framework: FrontendFramework): String {
     return when (framework) {
         FrontendFramework.VUE -> "Vue.js"
@@ -1019,49 +1085,263 @@ private fun getFrameworkDisplayName(framework: FrontendFramework): String {
         FrontendFramework.ANGULAR -> "Angular"
         FrontendFramework.SVELTE -> "Svelte"
         FrontendFramework.VITE -> "Vite"
-        FrontendFramework.UNKNOWN -> "Website"
+        FrontendFramework.UNKNOWN -> Strings.staticWebsite
     }
 }
 
+private fun getAccentColor(framework: FrontendFramework): Color {
 
-/**
- * color
- */
-private fun getFrameworkColor(framework: FrontendFramework): Color {
-    return when (framework) {
-        FrontendFramework.VUE -> Color(0xFF42B883)
-        FrontendFramework.REACT -> Color(0xFF61DAFB)
-        FrontendFramework.NEXT -> Color(0xFF000000)
-        FrontendFramework.NUXT -> Color(0xFF00DC82)
-        FrontendFramework.ANGULAR -> Color(0xFFDD0031)
-        FrontendFramework.SVELTE -> Color(0xFFFF3E00)
-        FrontendFramework.VITE -> Color(0xFF646CFF)
-        FrontendFramework.UNKNOWN -> Color.Gray
-    }
+    return com.webtoapp.ui.theme.AppColors.NeutralAccent
 }
 
-/**
- * from Uri path
- */
-private fun getPathFromUri(context: android.content.Context, uri: Uri): String? {
-    return try {
-        val docId = android.provider.DocumentsContract.getTreeDocumentId(uri)
-        val split = docId.split(":")
-        if (split.size >= 2) {
-            val type = split[0]
-            val path = split[1]
-            when (type) {
-                "primary" -> "/storage/emulated/0/$path"
-                else -> "/storage/$type/$path"
+private fun copyFrontendDocumentTreeToCache(context: android.content.Context, uri: Uri): File {
+    val rootDoc = DocumentFile.fromTreeUri(context, uri)
+        ?: throw IllegalArgumentException(Strings.dirNotExists)
+    if (!rootDoc.exists() || !rootDoc.isDirectory) {
+        throw IllegalArgumentException(Strings.dirNotExists)
+    }
+
+    val rootName = rootDoc.name?.takeIf { it.isNotBlank() } ?: "frontend_project"
+    val targetRoot = File(context.cacheDir, "frontend_saf_import_${System.currentTimeMillis()}/$rootName")
+    targetRoot.mkdirs()
+
+    val skipDirs = com.webtoapp.util.ZipProjectImporter.WEB_CONTENT_EXCLUDED_DIRS
+    var copiedCount = 0
+
+    fun copyDocTree(doc: DocumentFile, targetDir: File) {
+        doc.listFiles().forEach { child ->
+            val name = child.name ?: return@forEach
+            if (name.startsWith("._") || name == ".DS_Store") return@forEach
+            if (child.isDirectory) {
+                if (name in skipDirs) return@forEach
+                val childDir = File(targetDir, name)
+                childDir.mkdirs()
+                copyDocTree(child, childDir)
+            } else if (child.isFile) {
+                val outFile = File(targetDir, name)
+                context.contentResolver.openInputStream(child.uri)?.use { input ->
+                    outFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                copiedCount++
             }
-        } else {
-            uri.path
         }
-    } catch (e: Exception) {
-        uri.path
+    }
+
+    copyDocTree(rootDoc, targetRoot)
+    if (copiedCount == 0) {
+        targetRoot.parentFile?.deleteRecursively()
+        throw IllegalArgumentException(Strings.dirNotExists)
+    }
+    return targetRoot
+}
+
+@Composable
+private fun GitHubImportCard(
+    fetcher: GitHubRepoFetcher,
+    onFetched: (GitHubFetchResult) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val fetchState by fetcher.state.collectAsStateWithLifecycle()
+    val fetchLogs by fetcher.logs.collectAsStateWithLifecycle()
+
+    var url by remember { mutableStateOf("") }
+    var branch by remember { mutableStateOf("") }
+    var subPath by remember { mutableStateOf("") }
+    var showLogs by remember { mutableStateOf(false) }
+
+    val isFetching = fetchState is GitHubFetchState.Resolving ||
+        fetchState is GitHubFetchState.Downloading ||
+        fetchState is GitHubFetchState.Extracting
+    val canFetch = url.isNotBlank() && !isFetching
+
+    EnhancedElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            RuntimeSectionHeader(
+                icon = Icons.Outlined.CloudDownload,
+                title = Strings.githubImportTitle,
+                brandColor = MaterialTheme.colorScheme.onSurface
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                Strings.githubImportSubtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            PremiumTextField(
+                value = url,
+                onValueChange = { url = it },
+                label = { Text(Strings.githubUrlLabel) },
+                placeholder = { Text(Strings.githubUrlPlaceholder) },
+                leadingIcon = { Icon(Icons.Outlined.Link, null) },
+                singleLine = true,
+                enabled = !isFetching,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PremiumTextField(
+                    value = branch,
+                    onValueChange = { branch = it },
+                    label = { Text(Strings.githubBranchLabel) },
+                    placeholder = { Text(Strings.githubBranchPlaceholder) },
+                    singleLine = true,
+                    enabled = !isFetching,
+                    modifier = Modifier.weight(1f)
+                )
+                PremiumTextField(
+                    value = subPath,
+                    onValueChange = { subPath = it },
+                    label = { Text(Strings.githubSubPathLabel) },
+                    placeholder = { Text(Strings.githubSubPathPlaceholder) },
+                    singleLine = true,
+                    enabled = !isFetching,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            when (val state = fetchState) {
+                is GitHubFetchState.Resolving -> GitHubStatusRow(
+                    text = Strings.githubResolving,
+                    indeterminate = true
+                )
+                is GitHubFetchState.Downloading -> GitHubStatusRow(
+                    text = Strings.githubDownloading,
+                    progress = state.progress,
+                    indeterminate = state.progress <= 0f
+                )
+                is GitHubFetchState.Extracting -> GitHubStatusRow(
+                    text = Strings.githubExtracting,
+                    indeterminate = true
+                )
+                is GitHubFetchState.Success -> {
+                    Text(
+                        Strings.githubFetchSuccess,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+                is GitHubFetchState.Error -> {
+                    Text(
+                        Strings.githubFetchFailed.format(state.message),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+                else -> {}
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PremiumButton(
+                    onClick = {
+                        scope.launch {
+                            val result = fetcher.fetch(
+                                input = url.trim(),
+                                explicitBranch = branch.trim().takeIf { it.isNotBlank() },
+                                explicitSubPath = subPath.trim().takeIf { it.isNotBlank() }
+                            )
+                            result.onSuccess(onFetched)
+                        }
+                    },
+                    enabled = canFetch,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.CloudDownload, null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(Strings.githubFetchAndAnalyze)
+                }
+                if (fetchLogs.isNotEmpty()) {
+                    PremiumOutlinedButton(
+                        onClick = { showLogs = true }
+                    ) {
+                        Icon(Icons.Outlined.Terminal, null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("${fetchLogs.size}")
+                    }
+                }
+            }
+        }
+    }
+
+    if (showLogs) {
+
+        val context = LocalContext.current
+        val clipboardManager = LocalClipboardManager.current
+        WtaAlertDialog(
+            onDismissRequest = { showLogs = false },
+            title = Strings.logs,
+            content = {
+                SelectionContainer {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp)
+                    ) {
+                        items(fetchLogs) { line ->
+                            Text(
+                                line,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.padding(vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLogs = false }) { Text(Strings.close) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    val full = fetchLogs.joinToString(separator = "\n")
+                    clipboardManager.setText(AnnotatedString(full))
+                    Toast.makeText(context, Strings.copiedAllLogs, Toast.LENGTH_SHORT).show()
+                }) {
+                    Icon(Icons.Outlined.ContentCopy, null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(Strings.copyAll)
+                }
+            }
+        )
     }
 }
 
-
-
-
+@Composable
+private fun GitHubStatusRow(
+    text: String,
+    progress: Float = 0f,
+    indeterminate: Boolean = false
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (indeterminate) {
+            WtaLoadingIndicator(size = 16.dp)
+        } else {
+            WtaLoadingIndicator(size = 16.dp, progress = { progress })
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall)
+    }
+}

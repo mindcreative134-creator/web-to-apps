@@ -8,21 +8,16 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import com.webtoapp.core.host.previewPreferences
 import com.webtoapp.core.logging.AppLogger
-import com.webtoapp.R
+import com.webtoapp.core.i18n.Strings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.security.MessageDigest
 import java.security.SecureRandom
 
-/**
- * Activation Code Manager
- *
- * Handles local activation code verification, lockout, and status persistence.
- */
-private val Context.activationDataStore: DataStore<Preferences> by preferencesDataStore(name = "activation")
+internal val Context.activationDataStore: DataStore<Preferences> by previewPreferences(name = "activation")
 
 class ActivationManager(private val context: Context) {
 
@@ -32,10 +27,8 @@ class ActivationManager(private val context: Context) {
         private const val MAX_FAILED_ATTEMPTS = 5
         private const val LOCKOUT_DURATION_MS = 2 * 60 * 1000L
 
-        // Character pool for activation code generation (unambiguous chars)
         private const val CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-        // Activation code length constraints
         const val MIN_CODE_LENGTH = 4
         const val MAX_CODE_LENGTH = 16
         const val DEFAULT_CODE_LENGTH = 8
@@ -43,18 +36,100 @@ class ActivationManager(private val context: Context) {
 
     private val secureRandom = SecureRandom()
 
-    // ═══════════════════════════════════════════
-    // VERIFICATION (unified entry point)
-    // ═══════════════════════════════════════════
+    private val usageConsumedThisProcess = java.util.Collections.synchronizedSet(mutableSetOf<Long>())
 
-    /**
-     * Verify activation code (supports both raw [String] list and [ActivationCode] objects).
-     *
-     * @param appId App ID
-     * @param inputCode User input activation code
-     * @param validCodes Valid activation code list (supports JSON-encoded ActivationCode or plain strings)
-     * @return Verification result
-     */
+    private val remoteVerifier by lazy { RemoteActivationVerifier(context) }
+
+    suspend fun verifyRemoteActivation(
+        appId: Long,
+        inputCode: String,
+        request: RemoteActivationVerifier.RemoteRequest
+    ): ActivationResult {
+        if (inputCode.isBlank()) {
+            return ActivationResult.Empty
+        }
+
+        val lockoutRemaining = getLockoutRemainingMs(appId)
+        if (lockoutRemaining > 0) {
+            return ActivationResult.Invalid(
+                Strings.tooManyAttemptsWithCountdown(formatLockoutRemaining(lockoutRemaining))
+            )
+        }
+
+        val result = remoteVerifier.verify(appId, request.copy(code = normalizeCode(inputCode)))
+        if (result is ActivationResult.Success) {
+            clearFailedAttempts(appId)
+            saveActivationStatus(appId, true)
+        } else if (result is ActivationResult.Invalid && !result.offline) {
+            recordFailedAttempt(appId)
+        }
+        return result
+    }
+
+    suspend fun isRemoteStartupAllowed(
+        appId: Long,
+        request: RemoteActivationVerifier.RemoteRequest
+    ): Boolean {
+        return remoteVerifier.resolveCachedStartup(appId, request)
+    }
+
+    suspend fun reverifyRemoteWithCachedCode(
+        appId: Long,
+        request: RemoteActivationVerifier.RemoteRequest
+    ): ActivationResult {
+        val cachedCode = getCachedRemoteCode(appId)
+        if (cachedCode.isNullOrBlank()) {
+            return ActivationResult.Invalid("")
+        }
+        return verifyRemoteActivation(appId, cachedCode, request)
+    }
+
+    private suspend fun getCachedRemoteCode(appId: Long): String? {
+        return context.activationDataStore.data.first()
+            .let { it[stringPreferencesKey("remote_code_$appId")] }
+    }
+
+    fun buildRemoteRequest(
+        verifyUrl: String,
+        publicKeyBase64: String,
+        offlinePolicy: com.webtoapp.data.model.RemoteActivationOfflinePolicy,
+        deliverUrl: Boolean = false,
+        encryptUrl: Boolean = false,
+        aesKeyBase64: String = "",
+        deviceBound: Boolean = false,
+        trustMode: com.webtoapp.data.model.RemoteActivationTrustMode =
+            com.webtoapp.data.model.RemoteActivationTrustMode.SYSTEM,
+        pinnedCertificate: String = "",
+        pinnedCertHost: String = "",
+        packageName: String? = null
+    ): RemoteActivationVerifier.RemoteRequest {
+        val requestPackage = packageName?.takeIf { it.isNotBlank() } ?: context.packageName
+        val requestDeviceId = if (requestPackage == context.packageName) {
+            DeviceIdGenerator.getDeviceId(context)
+        } else {
+            DeviceIdGenerator.previewDeviceId(context, requestPackage)
+        }
+        return RemoteActivationVerifier.RemoteRequest(
+            verifyUrl = verifyUrl,
+            publicKeyBase64 = publicKeyBase64,
+            offlinePolicy = offlinePolicy,
+            code = "",
+            deviceId = requestDeviceId,
+            packageName = requestPackage,
+            deliverUrl = deliverUrl,
+            encryptUrl = encryptUrl,
+            aesKeyBase64 = aesKeyBase64,
+            deviceBound = deviceBound,
+            trustMode = trustMode,
+            pinnedCertificate = pinnedCertificate,
+            pinnedCertHost = pinnedCertHost
+        )
+    }
+
+    suspend fun getCachedRemoteUrl(appId: Long): String? {
+        return remoteVerifier.getCachedRemoteUrl(appId)
+    }
+
     suspend fun verifyActivationCode(
         appId: Long,
         inputCode: String,
@@ -68,13 +143,12 @@ class ActivationManager(private val context: Context) {
         if (lockoutRemaining > 0) {
             AppLogger.w(TAG, "Verification blocked: app=$appId is locked out for ${formatLockoutRemaining(lockoutRemaining)}")
             return ActivationResult.Invalid(
-                context.getString(R.string.too_many_attempts_with_countdown, formatLockoutRemaining(lockoutRemaining))
+                Strings.tooManyAttemptsWithCountdown(formatLockoutRemaining(lockoutRemaining))
             )
         }
 
         val normalizedInput = normalizeCode(inputCode)
 
-        // Parse each entry as ActivationCode (JSON) or legacy plain string
         val parsedCodes = validCodes.map { raw ->
             ActivationCode.fromJson(raw) ?: ActivationCode.fromLegacyString(raw)
         }
@@ -82,9 +156,6 @@ class ActivationManager(private val context: Context) {
         return verifyAgainstCodes(appId, normalizedInput, parsedCodes)
     }
 
-    /**
-     * Verify activation code directly with [ActivationCode] objects.
-     */
     suspend fun verifyActivationCodeWithObjects(
         appId: Long,
         inputCode: String,
@@ -98,7 +169,7 @@ class ActivationManager(private val context: Context) {
         if (lockoutRemaining > 0) {
             AppLogger.w(TAG, "Verification blocked: app=$appId is locked out")
             return ActivationResult.Invalid(
-                context.getString(R.string.too_many_attempts_with_countdown, formatLockoutRemaining(lockoutRemaining))
+                Strings.tooManyAttemptsWithCountdown(formatLockoutRemaining(lockoutRemaining))
             )
         }
 
@@ -106,19 +177,17 @@ class ActivationManager(private val context: Context) {
         return verifyAgainstCodes(appId, normalizedInput, validActivationCodes)
     }
 
-    /**
-     * Core verification logic (single implementation used by both entry points).
-     */
     private suspend fun verifyAgainstCodes(
         appId: Long,
         normalizedInput: String,
         validCodes: List<ActivationCode>
     ): ActivationResult {
-        // Find matching activation code using constant-time comparison
+
+        val inputDigest = sha256Hash(normalizedInput)
         val matchedCode = validCodes.firstOrNull { code ->
             val normalizedCode = normalizeCode(code.code)
             constantTimeEquals(normalizedInput, normalizedCode) ||
-                constantTimeEquals(sha256Hash(normalizedInput), normalizedCode)
+                constantTimeEquals(inputDigest, normalizedCode.lowercase())
         }
 
         if (matchedCode == null) {
@@ -126,21 +195,21 @@ class ActivationManager(private val context: Context) {
             AppLogger.w(TAG, "Verification failed: app=$appId, lockout=${newLockout}ms")
             return if (newLockout > 0) {
                 ActivationResult.Invalid(
-                    context.getString(R.string.too_many_attempts_with_countdown, formatLockoutRemaining(newLockout))
+                    Strings.tooManyAttemptsWithCountdown(formatLockoutRemaining(newLockout))
                 )
             } else {
-                ActivationResult.Invalid(context.getString(R.string.invalid_activation_code))
+                ActivationResult.Invalid(Strings.invalidActivationCode)
             }
         }
 
-        // Check if already activated
         val currentStatus = getActivationStatus(appId)
-        if (currentStatus.isActivated && currentStatus.isValid) {
+        if (currentStatus.isActivated && currentStatus.isValid &&
+            isGrantCode(appId, matchedCode)
+        ) {
             AppLogger.i(TAG, "Already activated: app=$appId")
             return ActivationResult.AlreadyActivated
         }
 
-        // Validate activation code type restrictions
         val deviceId = DeviceIdGenerator.getDeviceId(context)
         val validationResult = validateActivationCode(matchedCode, appId, deviceId)
 
@@ -155,71 +224,46 @@ class ActivationManager(private val context: Context) {
         return validationResult
     }
 
-    // ═══════════════════════════════════════════
-    // VALIDATION
-    // ═══════════════════════════════════════════
-
-    /**
-     * Validate activation code restrictions.
-     */
     private suspend fun validateActivationCode(
         code: ActivationCode,
         appId: Long,
         deviceId: String
     ): ActivationResult {
+        if (code.isExpiredAt()) {
+            AppLogger.w(TAG, "Activation rejected: code expired (absolute), app=$appId")
+            return ActivationResult.Expired
+        }
+
         val currentStatus = getActivationStatus(appId)
 
-        // If already activated, check if still valid
-        if (currentStatus.isActivated) {
+        if (currentStatus.isActivated && isGrantCode(appId, code)) {
             if (currentStatus.isExpired) {
                 return ActivationResult.Expired
             }
             if (currentStatus.isUsageExceeded) {
                 return ActivationResult.UsageExceeded
             }
-            if (code.type == ActivationCodeType.DEVICE_BOUND &&
-                currentStatus.deviceId != null &&
-                currentStatus.deviceId != deviceId
-            ) {
-                return ActivationResult.DeviceMismatch
-            }
         }
 
-        // Check device binding
-        if (code.type == ActivationCodeType.DEVICE_BOUND && code.allowDeviceBinding) {
-            if (currentStatus.deviceId != null && currentStatus.deviceId != deviceId) {
-                return ActivationResult.DeviceMismatch
-            }
-        }
-
-        // Check time limit config
         if (code.type == ActivationCodeType.TIME_LIMITED ||
             code.type == ActivationCodeType.COMBINED
         ) {
             if (code.timeLimitMs == null || code.timeLimitMs <= 0) {
-                return ActivationResult.Invalid(context.getString(R.string.invalid_time_limit_config))
+                return ActivationResult.Invalid(Strings.invalidTimeLimitConfig)
             }
         }
 
-        // Check usage limit config
         if (code.type == ActivationCodeType.USAGE_LIMITED ||
             code.type == ActivationCodeType.COMBINED
         ) {
             if (code.usageLimit == null || code.usageLimit <= 0) {
-                return ActivationResult.Invalid(context.getString(R.string.invalid_usage_limit_config))
+                return ActivationResult.Invalid(Strings.invalidUsageLimitConfig)
             }
         }
 
-        return ActivationResult.Success
+        return ActivationResult.Success()
     }
 
-    // ═══════════════════════════════════════════
-    // STATUS
-    // ═══════════════════════════════════════════
-
-    /**
-     * Check if app is activated.
-     */
     fun isActivated(appId: Long): Flow<Boolean> {
         return context.activationDataStore.data.map { preferences ->
             val activated = preferences[booleanPreferencesKey("activated_$appId")] ?: false
@@ -232,18 +276,74 @@ class ActivationManager(private val context: Context) {
         }
     }
 
-    /**
-     * Get activation status details.
-     */
+    suspend fun resolveStartupActivation(appId: Long): Boolean {
+        val status = getActivationStatus(appId)
+        if (!status.isActivated || !status.isValid) {
+            return false
+        }
+        if (status.usageLimit != null && usageConsumedThisProcess.add(appId)) {
+            incrementUsageCount(appId)
+            AppLogger.i(TAG, "Usage consumed for launch: app=$appId, used=${status.usageCount + 1}/${status.usageLimit}")
+        }
+        return true
+    }
+
+    suspend fun resolveRelaunchActivation(
+        appId: Long,
+        validCodes: List<ActivationCode>
+    ): Boolean {
+        val status = getActivationStatus(appId)
+        if (!status.isActivated || !status.isValid) {
+            return false
+        }
+        val usedCode = getUsedCode(appId)
+        if (usedCode == null || !isCodeListed(usedCode, validCodes)) {
+            AppLogger.w(TAG, "Relaunch denied: remembered code no longer configured, app=$appId")
+            return false
+        }
+        return resolveStartupActivation(appId)
+    }
+
+    suspend fun resolveRemoteStartup(
+        appId: Long,
+        request: RemoteActivationVerifier.RemoteRequest,
+        reverifyEveryLaunch: Boolean
+    ): Boolean {
+        if (!reverifyEveryLaunch &&
+            isActivated(appId).first() &&
+            isRemoteStartupAllowed(appId, request)
+        ) {
+            return true
+        }
+        return when (reverifyRemoteWithCachedCode(appId, request)) {
+            is ActivationResult.Success, is ActivationResult.AlreadyActivated -> true
+            else -> false
+        }
+    }
+
+    private suspend fun getUsedCode(appId: Long): String? {
+        return context.activationDataStore.data.first()
+            .let { it[stringPreferencesKey("used_code_$appId")] }
+    }
+
+    private suspend fun isGrantCode(appId: Long, code: ActivationCode): Boolean {
+        val used = getUsedCode(appId) ?: return false
+        return constantTimeEquals(normalizeCode(used), normalizeCode(code.code))
+    }
+
+    private fun isCodeListed(usedCode: String, validCodes: List<ActivationCode>): Boolean {
+        val normalizedUsed = normalizeCode(usedCode)
+        return validCodes.any { candidate ->
+            constantTimeEquals(normalizedUsed, normalizeCode(candidate.code))
+        }
+    }
+
     suspend fun getActivationStatus(appId: Long): ActivationStatus {
         return context.activationDataStore.data.first().let { preferences ->
             getActivationStatusSync(appId, preferences)
         }
     }
 
-    /**
-     * Synchronously get activation status (internal use).
-     */
     private fun getActivationStatusSync(appId: Long, preferences: Preferences): ActivationStatus {
         val isActivated = preferences[booleanPreferencesKey("activated_$appId")] ?: false
         val activatedTime = preferences[longPreferencesKey("activated_time_$appId")]
@@ -271,43 +371,55 @@ class ActivationManager(private val context: Context) {
         )
     }
 
-    // ═══════════════════════════════════════════
-    // PERSISTENCE
-    // ═══════════════════════════════════════════
+    suspend fun remainingDaysNoticeForLaunch(
+        appId: Long,
+        codes: List<ActivationCode>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): RemainingDaysNotice? {
+        val used = getUsedCode(appId) ?: return null
+        val normalizedUsed = normalizeCode(used)
+        val code = codes.firstOrNull { candidate ->
+            constantTimeEquals(normalizedUsed, normalizeCode(candidate.code))
+        } ?: return null
+        return remainingDaysNotice(getActivationStatus(appId), code, nowMs)
+    }
 
-    /**
-     * Save activation status (new version - supports multiple types).
-     */
     suspend fun saveActivationStatus(appId: Long, code: ActivationCode, deviceId: String) {
         val currentTime = System.currentTimeMillis()
-        val expireTime = when (code.type) {
+        val relativeExpiry = when (code.type) {
             ActivationCodeType.TIME_LIMITED, ActivationCodeType.COMBINED -> {
                 code.timeLimitMs?.let { currentTime + it }
             }
             else -> null
         }
+        val expireTime = listOfNotNull(relativeExpiry, code.expiresAt).minOrNull()
 
         context.activationDataStore.edit { preferences ->
             preferences[booleanPreferencesKey("activated_$appId")] = true
             preferences[longPreferencesKey("activated_time_$appId")] = currentTime
-            expireTime?.let {
-                preferences[longPreferencesKey("expire_time_$appId")] = it
+            if (expireTime != null) {
+                preferences[longPreferencesKey("expire_time_$appId")] = expireTime
+            } else {
+                preferences.remove(longPreferencesKey("expire_time_$appId"))
             }
-            code.usageLimit?.let {
-                preferences[intPreferencesKey("usage_limit_$appId")] = it
+            if (code.usageLimit != null) {
+                preferences[intPreferencesKey("usage_limit_$appId")] = code.usageLimit
                 preferences[intPreferencesKey("usage_count_$appId")] = 0
-            }
-            if (code.type == ActivationCodeType.DEVICE_BOUND && code.allowDeviceBinding) {
-                preferences[stringPreferencesKey("device_id_$appId")] = deviceId
+            } else {
+                preferences.remove(intPreferencesKey("usage_limit_$appId"))
+                preferences.remove(intPreferencesKey("usage_count_$appId"))
             }
             preferences[stringPreferencesKey("code_type_$appId")] = code.type.name
+            preferences[stringPreferencesKey("used_code_$appId")] = code.code
+            preferences[stringPreferencesKey("device_id_$appId")] = deviceId
         }
-        AppLogger.i(TAG, "Activation status saved: app=$appId, type=${code.type}")
+        AppLogger.i(
+            TAG,
+            "Activation status saved: app=$appId, type=${code.type}, " +
+                "expireTime=$expireTime, absoluteExpiry=${code.expiresAt}"
+        )
     }
 
-    /**
-     * Save activation status (old version - compatibility).
-     */
     suspend fun saveActivationStatus(appId: Long, activated: Boolean) {
         context.activationDataStore.edit { preferences ->
             preferences[booleanPreferencesKey("activated_$appId")] = activated
@@ -315,12 +427,15 @@ class ActivationManager(private val context: Context) {
                 preferences[longPreferencesKey("activated_time_$appId")] =
                     System.currentTimeMillis()
             }
+            preferences.remove(stringPreferencesKey("used_code_$appId"))
+            preferences.remove(longPreferencesKey("expire_time_$appId"))
+            preferences.remove(intPreferencesKey("usage_limit_$appId"))
+            preferences.remove(intPreferencesKey("usage_count_$appId"))
+            preferences.remove(stringPreferencesKey("code_type_$appId"))
         }
+        usageConsumedThisProcess.remove(appId)
     }
 
-    /**
-     * Increment usage count.
-     */
     suspend fun incrementUsageCount(appId: Long) {
         context.activationDataStore.edit { preferences ->
             val currentCount = preferences[intPreferencesKey("usage_count_$appId")] ?: 0
@@ -328,10 +443,8 @@ class ActivationManager(private val context: Context) {
         }
     }
 
-    /**
-     * Reset activation status.
-     */
     suspend fun resetActivation(appId: Long) {
+        usageConsumedThisProcess.remove(appId)
         context.activationDataStore.edit { preferences ->
             preferences.remove(booleanPreferencesKey("activated_$appId"))
             preferences.remove(longPreferencesKey("activated_time_$appId"))
@@ -340,20 +453,17 @@ class ActivationManager(private val context: Context) {
             preferences.remove(intPreferencesKey("usage_limit_$appId"))
             preferences.remove(stringPreferencesKey("device_id_$appId"))
             preferences.remove(stringPreferencesKey("code_type_$appId"))
+            preferences.remove(stringPreferencesKey("used_code_$appId"))
             preferences.remove(intPreferencesKey("failed_attempts_$appId"))
             preferences.remove(longPreferencesKey("lockout_until_$appId"))
+            preferences.remove(stringPreferencesKey("remote_code_$appId"))
+            preferences.remove(longPreferencesKey("remote_expires_$appId"))
+            preferences.remove(longPreferencesKey("remote_verified_at_$appId"))
+            preferences.remove(stringPreferencesKey("remote_url_$appId"))
         }
         AppLogger.i(TAG, "Activation reset: app=$appId")
     }
 
-    // ═══════════════════════════════════════════
-    // CODE GENERATION
-    // ═══════════════════════════════════════════
-
-    /**
-     * Generate a single activation code string using [SecureRandom].
-     * Supports variable length (4-16 characters, default 8).
-     */
     fun generateActivationCode(
         length: Int = DEFAULT_CODE_LENGTH,
         @Suppress("UNUSED_PARAMETER") seed: String = ""
@@ -363,15 +473,14 @@ class ActivationManager(private val context: Context) {
         return String(chars)
     }
 
-    /**
-     * Generate activation code object (new version).
-     */
     fun generateActivationCode(
         type: ActivationCodeType = ActivationCodeType.PERMANENT,
         timeLimitMs: Long? = null,
         usageLimit: Int? = null,
         note: String? = null,
-        length: Int = DEFAULT_CODE_LENGTH
+        length: Int = DEFAULT_CODE_LENGTH,
+        expiresAt: Long? = null,
+        showRemainingDays: Boolean = false
     ): ActivationCode {
         val code = generateActivationCode(length)
         return ActivationCode(
@@ -379,46 +488,38 @@ class ActivationManager(private val context: Context) {
             type = type,
             timeLimitMs = timeLimitMs,
             usageLimit = usageLimit,
-            allowDeviceBinding = type == ActivationCodeType.DEVICE_BOUND,
-            note = note
+            note = note,
+            expiresAt = expiresAt,
+            showRemainingDays = showRemainingDays && type.offersRemainingDays()
         )
     }
 
-    /**
-     * Batch generate activation codes.
-     */
     fun generateActivationCodes(count: Int, length: Int = DEFAULT_CODE_LENGTH): List<String> {
         return (1..count).map { generateActivationCode(length) }
     }
 
-    /**
-     * Batch generate activation code objects (new version).
-     */
     fun generateActivationCodes(
         count: Int,
         type: ActivationCodeType = ActivationCodeType.PERMANENT,
         timeLimitMs: Long? = null,
         usageLimit: Int? = null,
-        length: Int = DEFAULT_CODE_LENGTH
+        length: Int = DEFAULT_CODE_LENGTH,
+        expiresAt: Long? = null,
+        showRemainingDays: Boolean = false
     ): List<ActivationCode> {
         return (1..count).map { index ->
             generateActivationCode(
                 type = type,
                 timeLimitMs = timeLimitMs,
                 usageLimit = usageLimit,
-                note = "${context.getString(R.string.batch_generated_note)} #$index",
-                length = length
+                note = "${Strings.batchGeneratedNote} #$index",
+                length = length,
+                expiresAt = expiresAt,
+                showRemainingDays = showRemainingDays
             )
         }
     }
 
-    // ═══════════════════════════════════════════
-    // CRYPTO UTILITIES
-    // ═══════════════════════════════════════════
-
-    /**
-     * Normalize activation code (remove spaces, dashes, convert to uppercase).
-     */
     private fun normalizeCode(code: String): String {
         return code.replace("-", "")
             .replace(" ", "")
@@ -426,18 +527,12 @@ class ActivationManager(private val context: Context) {
             .trim()
     }
 
-    /**
-     * SHA-256 hash with salt.
-     */
     private fun sha256Hash(input: String): String {
         val bytes = MessageDigest.getInstance("SHA-256")
             .digest((input + SALT).toByteArray())
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
-    /**
-     * Constant-time string comparison to prevent timing attacks.
-     */
     private fun constantTimeEquals(a: String, b: String): Boolean {
         if (a.length != b.length) return false
         var result = 0
@@ -446,10 +541,6 @@ class ActivationManager(private val context: Context) {
         }
         return result == 0
     }
-
-    // ═══════════════════════════════════════════
-    // LOCKOUT
-    // ═══════════════════════════════════════════
 
     private suspend fun getLockoutRemainingMs(appId: Long): Long {
         val now = System.currentTimeMillis()
@@ -466,7 +557,7 @@ class ActivationManager(private val context: Context) {
             val currentLockoutUntil = preferences[lockoutKey] ?: 0L
 
             if (currentLockoutUntil > now) {
-                return@edit  // still locked out, don't change anything
+                return@edit
             }
 
             val failedAttempts = (preferences[attemptsKey] ?: 0) + 1
@@ -481,7 +572,6 @@ class ActivationManager(private val context: Context) {
             }
         }
 
-        // Re-read to get the actual lockout value (avoids race condition with closure variable)
         return getLockoutRemainingMs(appId)
     }
 
@@ -506,16 +596,11 @@ class ActivationManager(private val context: Context) {
     }
 }
 
-/**
- * Activation result
- */
 sealed class ActivationResult {
-    data object Success : ActivationResult()
-    data class Invalid(val message: String = "") : ActivationResult()
+    data class Success(val url: String? = null) : ActivationResult()
+    data class Invalid(val message: String = "", val offline: Boolean = false) : ActivationResult()
     data object Empty : ActivationResult()
     data object AlreadyActivated : ActivationResult()
-    data object DeviceMismatch : ActivationResult()
     data object Expired : ActivationResult()
     data object UsageExceeded : ActivationResult()
 }
-

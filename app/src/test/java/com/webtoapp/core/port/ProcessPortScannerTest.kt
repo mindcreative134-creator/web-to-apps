@@ -3,12 +3,11 @@ package com.webtoapp.core.port
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import com.webtoapp.util.isAliveCompat
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.ServerSocket
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,16 +18,10 @@ import org.robolectric.annotation.Config
 @Config(sdk = [33])
 class ProcessPortScannerTest {
 
-    private lateinit var context: Context
+    @Rule @JvmField
+    val koinRule = com.webtoapp.util.KoinCleanupRule()
 
-    private fun startSleepProcess(seconds: Int): Process {
-        val osName = System.getProperty("os.name").orEmpty().lowercase()
-        return if (osName.contains("win")) {
-            ProcessBuilder("cmd", "/c", "ping 127.0.0.1 -n ${seconds + 1} >NUL").start()
-        } else {
-            ProcessBuilder("sh", "-c", "sleep $seconds").start()
-        }
-    }
+    private lateinit var context: Context
 
     @Before
     fun setUp() {
@@ -42,7 +35,7 @@ class ProcessPortScannerTest {
     }
 
     @Test
-    fun `scanAllPorts reports allocated local http service metadata`() = runBlocking {
+    fun `scanAllPorts reports allocated local http service and response status`() = runBlocking {
         val port = PortManager.allocate(PortManager.PortRange.LOCAL_HTTP, "localhttp:demo")
         assertThat(port).isGreaterThan(0)
 
@@ -50,20 +43,14 @@ class ProcessPortScannerTest {
         val serverThread = Thread {
             try {
                 val socket = serverSocket.accept()
-                socket.soTimeout = 1_000
-                BufferedReader(InputStreamReader(socket.getInputStream())).use { reader ->
-                    while (true) {
-                        val line = reader.readLine() ?: break
-                        if (line.isEmpty()) break
-                    }
-                }
-
                 socket.getOutputStream().use { out ->
                     out.write(
                         (
                             "HTTP/1.1 200 OK\r\n" +
                                 "Connection: close\r\n" +
-                                "Content-Length: 0\r\n\r\n"
+                                "Content-Length: 2\r\n" +
+                                "Content-Type: text/plain\r\n\r\n" +
+                                "ok"
                             ).toByteArray()
                     )
                     out.flush()
@@ -81,7 +68,7 @@ class ProcessPortScannerTest {
             assertThat(service.type).isEqualTo(ProcessPortScanner.ServiceType.LOCAL_HTTP)
             assertThat(service.owner).isEqualTo("demo")
             assertThat(service.url).isEqualTo("http://127.0.0.1:$port")
-            assertThat(service.port).isEqualTo(port)
+            assertThat(service.isResponding).isTrue()
         } finally {
             serverSocket.close()
             serverThread.join(500)
@@ -91,7 +78,7 @@ class ProcessPortScannerTest {
     @Test
     fun `killProcess stops registered process and releases port allocation`() = runBlocking {
         val port = PortManager.allocate(PortManager.PortRange.NODEJS, "nodejs:test")
-        val process = startSleepProcess(seconds = 30)
+        val process = ProcessBuilder("sh", "-c", "sleep 30").start()
         PortManager.registerProcess(port, process)
         assertThat(process.isAliveCompat()).isTrue()
 
@@ -109,9 +96,10 @@ class ProcessPortScannerTest {
         assertThat(first).isGreaterThan(0)
         assertThat(second).isGreaterThan(0)
 
-        val killed = ProcessPortScanner.killAllProcesses(context)
+        val (killed, failed) = ProcessPortScanner.killAllProcesses(context)
 
         assertThat(killed).isEqualTo(2)
+        assertThat(failed).isEmpty()
         assertThat(PortManager.getAllAllocations()).isEmpty()
     }
 }

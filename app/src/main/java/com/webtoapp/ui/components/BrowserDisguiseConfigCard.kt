@@ -1,6 +1,7 @@
 package com.webtoapp.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import com.webtoapp.ui.design.WtaSwitch
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,24 +17,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.webtoapp.core.disguise.BrowserDisguiseConfig
-import com.webtoapp.core.disguise.BrowserDisguisePreset
-import com.webtoapp.core.disguise.WebGLRenderer
-import com.webtoapp.core.disguise.ScreenProfile
-import com.webtoapp.core.i18n.AppStringsProvider
+import com.webtoapp.core.appearance.BrowserDisguiseConfig
+import com.webtoapp.core.appearance.BrowserDisguisePreset
+import com.webtoapp.core.appearance.WebGLRenderer
+import com.webtoapp.core.appearance.ScreenProfile
+import com.webtoapp.core.i18n.Strings
+import com.webtoapp.ui.theme.LocalShowDescriptions
 
-/**
- * configcard v2. 0
- * 
- * 🕶️ Browser Disguise Engine UI
- * 5 select
- * 22
- * Note
- * WebGL/Screen configselect
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowserDisguiseConfigCard(
@@ -42,13 +37,11 @@ fun BrowserDisguiseConfigCard(
 ) {
     var expanded by remember { mutableStateOf(config?.enabled == true) }
     var showAdvanced by remember { mutableStateOf(false) }
-    
-    // configordefault
+
     val currentConfig = config ?: BrowserDisguiseConfig.DISABLED
     var enabled by remember(config) { mutableStateOf(currentConfig.enabled) }
     var preset by remember(config) { mutableStateOf(currentConfig.preset) }
-    
-    // Note
+
     var canvasNoise by remember(config) { mutableStateOf(currentConfig.canvasNoise) }
     var webglSpoof by remember(config) { mutableStateOf(currentConfig.webglSpoof) }
     var webglRenderer by remember(config) { mutableStateOf(currentConfig.webglRenderer) }
@@ -67,7 +60,7 @@ fun BrowserDisguiseConfigCard(
     var batteryShield by remember(config) { mutableStateOf(currentConfig.batteryShield) }
     var nativeToStringProtection by remember(config) { mutableStateOf(currentConfig.nativeToStringProtection) }
     var iframeDisguisePropagation by remember(config) { mutableStateOf(currentConfig.iframeDisguisePropagation) }
-    
+
     fun buildConfig(): BrowserDisguiseConfig? {
         if (!enabled) return null
         return BrowserDisguiseConfig(
@@ -100,11 +93,11 @@ fun BrowserDisguiseConfigCard(
             errorStackCleaning = true
         )
     }
-    
+
     fun updateConfig() {
         onConfigChange(buildConfig())
     }
-    
+
     fun applyPreset(p: BrowserDisguisePreset) {
         preset = p
         if (p == BrowserDisguisePreset.OFF) {
@@ -134,29 +127,28 @@ fun BrowserDisguiseConfigCard(
         iframeDisguisePropagation = c.iframeDisguisePropagation
         updateConfig()
     }
-    
-    // Note
+
     val coverage = BrowserDisguiseConfig.calculateCoverage(buildConfig() ?: BrowserDisguiseConfig.DISABLED)
     val level = BrowserDisguiseConfig.getDisguiseLevel(coverage)
-    
+
     val levelColor by animateColorAsState(
         targetValue = when {
             !enabled -> MaterialTheme.colorScheme.surfaceVariant
-            coverage < 0.3f -> Color(0xFF4CAF50)
-            coverage < 0.5f -> Color(0xFF2196F3)
-            coverage < 0.75f -> Color(0xFF9C27B0)
-            coverage < 0.95f -> Color(0xFFFF5722)
-            else -> Color(0xFFE91E63)
+            coverage < 0.3f -> com.webtoapp.ui.design.WtaColors.semantic.success
+            coverage < 0.5f -> com.webtoapp.ui.design.WtaColors.semantic.info
+            coverage < 0.75f -> MaterialTheme.colorScheme.tertiary
+            coverage < 0.95f -> com.webtoapp.ui.design.WtaColors.semantic.warning
+            else -> com.webtoapp.ui.design.WtaColors.semantic.error
         },
         label = "levelColor"
     )
-    
+
     EnhancedElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Note
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -164,7 +156,10 @@ fun BrowserDisguiseConfigCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Box(
                         modifier = Modifier
                             .size(40.dp)
@@ -191,20 +186,18 @@ fun BrowserDisguiseConfigCard(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            AppStringsProvider.current().browserDisguiseTitle,
-                            style = MaterialTheme.typography.titleMedium
+                            Strings.browserDisguiseTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         if (enabled) {
                             Text(
-                                "${level} · ${"%.0f".format(coverage * 100)}% ${AppStringsProvider.current().browserDisguiseCoverage}",
+                                "${level} · ${"%.0f".format(coverage * 100)}% ${Strings.browserDisguiseCoverage}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = levelColor
-                            )
-                        } else {
-                            Text(
-                                AppStringsProvider.current().notEnabled,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = levelColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -214,20 +207,22 @@ fun BrowserDisguiseConfigCard(
                     contentDescription = null
                 )
             }
-            
+
             AnimatedVisibility(visible = expanded) {
                 Column(modifier = Modifier.padding(top = 16.dp)) {
-                    // ===== Enable =====
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
-                            Text(AppStringsProvider.current().browserDisguiseEnable, style = MaterialTheme.typography.bodyLarge)
-                            Text(AppStringsProvider.current().browserDisguiseEnableDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(Strings.browserDisguiseEnable, style = MaterialTheme.typography.bodyLarge)
+                            if (LocalShowDescriptions.current) {
+                                Text(Strings.browserDisguiseEnableDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
-                        PremiumSwitch(
+                        WtaSwitch(
                             checked = enabled,
                             onCheckedChange = {
                                 enabled = it
@@ -241,16 +236,15 @@ fun BrowserDisguiseConfigCard(
                             }
                         )
                     }
-                    
+
                     AnimatedVisibility(visible = enabled) {
                         Column {
                             Spacer(modifier = Modifier.height(16.dp))
                             HorizontalDivider()
                             Spacer(modifier = Modifier.height(16.dp))
-                            
-                            // ===== select =====
-                            Text(AppStringsProvider.current().browserDisguisePreset, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 8.dp))
-                            
+
+                            Text(Strings.browserDisguisePreset, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 8.dp))
+
                             val presets = BrowserDisguisePreset.entries.filter { it != BrowserDisguisePreset.OFF }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -259,13 +253,13 @@ fun BrowserDisguiseConfigCard(
                                 presets.forEach { p ->
                                     val isSelected = preset == p
                                     val chipColor = when (p.level) {
-                                        1 -> Color(0xFF4CAF50)
-                                        2 -> Color(0xFF2196F3)
-                                        3 -> Color(0xFF9C27B0)
-                                        4 -> Color(0xFFE91E63)
+                                        1 -> com.webtoapp.ui.design.WtaColors.semantic.success
+                                        2 -> com.webtoapp.ui.design.WtaColors.semantic.info
+                                        3 -> MaterialTheme.colorScheme.tertiary
+                                        4 -> com.webtoapp.ui.design.WtaColors.semantic.error
                                         else -> MaterialTheme.colorScheme.primary
                                     }
-                                    
+
                                     Surface(
                                         modifier = Modifier
                                             .weight(1f)
@@ -279,14 +273,14 @@ fun BrowserDisguiseConfigCard(
                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
-                                            Text(
-                                                p.displayName.split(" ").first(),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                textAlign = TextAlign.Center,
-                                                color = if (isSelected) chipColor else MaterialTheme.colorScheme.onSurfaceVariant
+                                            Icon(
+                                                imageVector = disguisePresetIcon(p),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp),
+                                                tint = if (isSelected) chipColor else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Text(
-                                                p.displayName.split(" ").getOrElse(1) { "" },
+                                                p.displayName,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                                 textAlign = TextAlign.Center,
@@ -297,20 +291,18 @@ fun BrowserDisguiseConfigCard(
                                     }
                                 }
                             }
-                            
+
                             Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // Note
+
                             CoverageDashboard(
                                 coverage = coverage,
                                 level = level,
                                 levelColor = levelColor,
                                 activeVectors = countActiveVectors(buildConfig() ?: BrowserDisguiseConfig.DISABLED)
                             )
-                            
+
                             Spacer(modifier = Modifier.height(12.dp))
-                            
-                            // ===== advanced expand =====
+
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -328,7 +320,7 @@ fun BrowserDisguiseConfigCard(
                                         Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            AppStringsProvider.current().browserDisguiseAdvanced,
+                                            Strings.browserDisguiseAdvanced,
                                             style = MaterialTheme.typography.bodyMedium
                                         )
                                     }
@@ -339,82 +331,78 @@ fun BrowserDisguiseConfigCard(
                                     )
                                 }
                             }
-                            
+
                             AnimatedVisibility(visible = showAdvanced) {
                                 Column(modifier = Modifier.padding(top = 8.dp)) {
-                                    // Level 2
-                                    SectionHeader(AppStringsProvider.current().browserDisguiseL2Title)
-                                    
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseCanvasNoise, AppStringsProvider.current().browserDisguiseCanvasNoiseDesc, canvasNoise) {
+
+                                    SectionHeader(Strings.browserDisguiseL2Title)
+
+                                    VectorSwitch(Strings.browserDisguiseCanvasNoise, Strings.browserDisguiseCanvasNoiseDesc, canvasNoise) {
                                         canvasNoise = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseWebGL, AppStringsProvider.current().browserDisguiseWebGLDesc, webglSpoof) {
+                                    VectorSwitch(Strings.browserDisguiseWebGL, Strings.browserDisguiseWebGLDesc, webglSpoof) {
                                         webglSpoof = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseAudio, AppStringsProvider.current().browserDisguiseAudioDesc, audioNoise) {
+                                    VectorSwitch(Strings.browserDisguiseAudio, Strings.browserDisguiseAudioDesc, audioNoise) {
                                         audioNoise = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseScreen, AppStringsProvider.current().browserDisguiseScreenDesc, screenSpoof) {
+                                    VectorSwitch(Strings.browserDisguiseScreen, Strings.browserDisguiseScreenDesc, screenSpoof) {
                                         screenSpoof = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseClientRects, AppStringsProvider.current().browserDisguiseClientRectsDesc, clientRectsNoise) {
+                                    VectorSwitch(Strings.browserDisguiseClientRects, Strings.browserDisguiseClientRectsDesc, clientRectsNoise) {
                                         clientRectsNoise = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    
+
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    
-                                    // Level 3
-                                    SectionHeader(AppStringsProvider.current().browserDisguiseL3Title)
-                                    
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseTimezone, AppStringsProvider.current().browserDisguiseTimezoneDesc, timezoneSpoof) {
+
+                                    SectionHeader(Strings.browserDisguiseL3Title)
+
+                                    VectorSwitch(Strings.browserDisguiseTimezone, Strings.browserDisguiseTimezoneDesc, timezoneSpoof) {
                                         timezoneSpoof = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseLanguage, AppStringsProvider.current().browserDisguiseLanguageDesc, languageSpoof) {
+                                    VectorSwitch(Strings.browserDisguiseLanguage, Strings.browserDisguiseLanguageDesc, languageSpoof) {
                                         languageSpoof = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    VectorSwitch(AppStringsProvider.current().browserDisguisePlatform, AppStringsProvider.current().browserDisguisePlatformDesc, platformSpoof) {
+                                    VectorSwitch(Strings.browserDisguisePlatform, Strings.browserDisguisePlatformDesc, platformSpoof) {
                                         platformSpoof = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseHardware, AppStringsProvider.current().browserDisguiseHardwareDesc, hardwareConcurrencySpoof) {
+                                    VectorSwitch(Strings.browserDisguiseHardware, Strings.browserDisguiseHardwareDesc, hardwareConcurrencySpoof) {
                                         hardwareConcurrencySpoof = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseMemory, AppStringsProvider.current().browserDisguiseMemoryDesc, deviceMemorySpoof) {
+                                    VectorSwitch(Strings.browserDisguiseMemory, Strings.browserDisguiseMemoryDesc, deviceMemorySpoof) {
                                         deviceMemorySpoof = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    
+
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    
-                                    // Level 4
-                                    SectionHeader(AppStringsProvider.current().browserDisguiseL4Title)
-                                    
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseMediaDevices, AppStringsProvider.current().browserDisguiseMediaDevicesDesc, mediaDevicesSpoof) {
+
+                                    SectionHeader(Strings.browserDisguiseL4Title)
+
+                                    VectorSwitch(Strings.browserDisguiseMediaDevices, Strings.browserDisguiseMediaDevicesDesc, mediaDevicesSpoof) {
                                         mediaDevicesSpoof = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseWebRTC, AppStringsProvider.current().browserDisguiseWebRTCDesc, webrtcIpShield) {
+                                    VectorSwitch(Strings.browserDisguiseWebRTC, Strings.browserDisguiseWebRTCDesc, webrtcIpShield) {
                                         webrtcIpShield = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseFonts, AppStringsProvider.current().browserDisguiseFontsDesc, fontEnumerationBlock) {
+                                    VectorSwitch(Strings.browserDisguiseFonts, Strings.browserDisguiseFontsDesc, fontEnumerationBlock) {
                                         fontEnumerationBlock = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseBattery, AppStringsProvider.current().browserDisguiseBatteryDesc, batteryShield) {
+                                    VectorSwitch(Strings.browserDisguiseBattery, Strings.browserDisguiseBatteryDesc, batteryShield) {
                                         batteryShield = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    
+
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    
-                                    // Level 5
-                                    SectionHeader(AppStringsProvider.current().browserDisguiseL5Title)
-                                    
-                                    VectorSwitch(AppStringsProvider.current().browserDisguisePrototype, AppStringsProvider.current().browserDisguisePrototypeDesc, nativeToStringProtection) {
+
+                                    SectionHeader(Strings.browserDisguiseL5Title)
+
+                                    VectorSwitch(Strings.browserDisguisePrototype, Strings.browserDisguisePrototypeDesc, nativeToStringProtection) {
                                         nativeToStringProtection = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
-                                    VectorSwitch(AppStringsProvider.current().browserDisguiseIframe, AppStringsProvider.current().browserDisguiseIframeDesc, iframeDisguisePropagation) {
+                                    VectorSwitch(Strings.browserDisguiseIframe, Strings.browserDisguiseIframeDesc, iframeDisguisePropagation) {
                                         iframeDisguisePropagation = it; preset = BrowserDisguisePreset.CUSTOM; updateConfig()
                                     }
                                 }
                             }
-                            
-                            // Note
+
                             Spacer(modifier = Modifier.height(12.dp))
                             Surface(
                                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
@@ -432,7 +420,7 @@ fun BrowserDisguiseConfigCard(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        AppStringsProvider.current().browserDisguiseTip,
+                                        Strings.browserDisguiseTip,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
@@ -472,14 +460,16 @@ private fun VectorSwitch(
     ) {
         Column(modifier = Modifier.weight(weight = 1f, fill = true)) {
             Text(title, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2
-            )
+            if (LocalShowDescriptions.current) {
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
+                )
+            }
         }
-        PremiumSwitch(
+        WtaSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange
         )
@@ -504,7 +494,7 @@ private fun CoverageDashboard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    AppStringsProvider.current().browserDisguiseCoverageTitle,
+                    Strings.browserDisguiseCoverageTitle,
                     style = MaterialTheme.typography.labelMedium,
                     color = levelColor
                 )
@@ -516,15 +506,14 @@ private fun CoverageDashboard(
                         level,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = levelColor
                     )
                 }
             }
-            
+
             Spacer(modifier = Modifier.height(8.dp))
-            
-            // Note
+
             LinearProgressIndicator(
                 progress = { coverage },
                 modifier = Modifier
@@ -532,38 +521,39 @@ private fun CoverageDashboard(
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp)),
                 color = levelColor,
-                trackColor = levelColor.copy(alpha = 0.15f)
+                trackColor = levelColor.copy(alpha = 0.15f),
+                gapSize = ProgressIndicatorDefaults.LinearIndicatorTrackGapSize
             )
-            
+
             Spacer(modifier = Modifier.height(8.dp))
-            
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
                     Text(
-                        AppStringsProvider.current().browserDisguiseActiveVectors,
+                        Strings.browserDisguiseActiveVectors,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         "$activeVectors / 22",
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = levelColor
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        AppStringsProvider.current().browserDisguiseCoverage,
+                        Strings.browserDisguiseCoverage,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         "${"%.0f".format(coverage * 100)}%",
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = levelColor
                     )
                 }
@@ -600,5 +590,11 @@ private fun countActiveVectors(config: BrowserDisguiseConfig): Int {
     return count
 }
 
-
-
+private fun disguisePresetIcon(preset: BrowserDisguisePreset): ImageVector = when (preset) {
+    BrowserDisguisePreset.OFF -> Icons.Outlined.Block
+    BrowserDisguisePreset.STEALTH -> Icons.Outlined.VisibilityOff
+    BrowserDisguisePreset.GHOST -> Icons.Outlined.Fingerprint
+    BrowserDisguisePreset.PHANTOM -> Icons.Outlined.Masks
+    BrowserDisguisePreset.SPECTER -> Icons.Outlined.Security
+    BrowserDisguisePreset.CUSTOM -> Icons.Outlined.Tune
+}
