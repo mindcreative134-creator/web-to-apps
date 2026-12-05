@@ -82,10 +82,7 @@ fun CommunityScreen(
         "html", "css", "javascript", "typescript", "vue", "react", "angular",
         "svelte", "nextjs", "nuxtjs", "nodejs", "python", "php", "go",
         "webtoapp", "pwa", "responsive", "animation", "game", "tool",
-        "", "", "", "", "",
-        "", "", "", "", "",
-        "Ad", "Dark Mode", "", "", "CustomIcon",
-        "", "", "", "", "",
+        "Ad", "Dark Mode", "CustomIcon"
     ) }
 
     // Phase 1 v2: 3 tab definitions

@@ -73,7 +73,7 @@
         <div class="module-info">
           <h3>{{ mod.name }}</h3>
           <p>{{ mod.description || $t('projects.no_desc') }}</p>
-          <span class="module-author">{{ $t('moderation.modules.author') }}: {{ mod.author_name }}</span>
+          <span class="module-author">{{ $t('moderation.modules.author') }}: {{ mod.author_username || mod.author_name || 'Unknown' }}</span>
         </div>
         <div class="module-actions">
           <button class="btn btn-sm btn-success" @click="approveModule(mod.id)">{{ $t('store.batch.approve') }}</button>
@@ -109,8 +109,8 @@ const tabs = computed(() => [
 
 async function loadReports() {
   try {
-    const { data } = await moderationApi.listReports({ status: 'pending' })
-    reports.value = data?.data?.reports || []
+    const res = await moderationApi.listReports({ status: 'pending' })
+    reports.value = res?.data?.reports || []
   } catch {
     reports.value = []
   }
@@ -118,8 +118,8 @@ async function loadReports() {
 
 async function loadPendingModules() {
   try {
-    const { data } = await moderationApi.listPendingModules({ status: 'pending' })
-    pendingModules.value = data?.data?.modules || []
+    const res = await moderationApi.listPendingModules({ status: 'pending' })
+    pendingModules.value = res?.data?.modules || []
   } catch {
     pendingModules.value = []
   }
@@ -127,8 +127,8 @@ async function loadPendingModules() {
 
 async function loadStats() {
   try {
-    const { data } = await moderationApi.stats()
-    const d = data?.data || data || {}
+    const res = await moderationApi.stats()
+    const d = res?.data || res || {}
     stats.pendingReports = d.pending_reports || 0
     stats.pendingModules = d.pending_modules || 0
     stats.resolvedToday = d.resolved_today || 0
@@ -140,7 +140,8 @@ async function loadStats() {
 
 async function resolveReport(id, resolution) {
   try {
-    await moderationApi.resolveReport(id, { resolution })
+    const action = resolution === 'dismissed' ? 'dismissed' : 'resolved'
+    await moderationApi.resolveReport(id, { action })
     showToast(t('common.active'))
     loadReports()
     loadStats()

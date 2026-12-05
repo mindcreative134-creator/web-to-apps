@@ -17,11 +17,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,39 +87,86 @@ fun AppCard(
     com.webtoapp.ui.components.GlassmorphicCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
         elevation = 4.dp
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            AppCardIcon(
-                app = app,
-                healthStatus = healthStatus
-            )
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = app.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppCardIcon(
+                    app = app,
+                    healthStatus = healthStatus
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = appCardSubtitle(app),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = app.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = appCardSubtitle(app),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                AppCardPreview(
+                    app = app,
+                    previewImageLoader = previewImageLoader,
+                    screenshotPath = screenshotPath,
+                    screenshotVersion = screenshotVersion,
+                    isScreenshotLoading = isScreenshotLoading,
+                    onCaptureScreenshot = onCaptureScreenshot
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+
+                Box {
+                    IconButton(onClick = { expanded = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = AppStringsProvider.current().more)
+                    }
+
+                    AppCardMenu(
+                        expanded = expanded,
+                        appType = app.appType,
+                        onDismiss = { expanded = false },
+                        onEdit = onEdit,
+                        onEditCore = onEditCore,
+                        onCreateShortcut = onCreateShortcut,
+                        onBuildApk = onBuildApk,
+                        onBuildAab = onBuildAab,
+                        onShareApk = onShareApk,
+                        onExport = onExport,
+                        onMoveToCategory = onMoveToCategory,
+                        onDelete = onDelete
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     AppTypeChip(appType = app.appType)
                     if (app.activationEnabled) {
                         FeatureChip(icon = Icons.Outlined.Key, label = AppStringsProvider.current().activationCodeVerify)
@@ -126,38 +178,60 @@ fun AppCard(
                         FeatureChip(icon = Icons.Outlined.Info, label = AppStringsProvider.current().popupAnnouncement)
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(8.dp))
 
-            AppCardPreview(
-                app = app,
-                previewImageLoader = previewImageLoader,
-                screenshotPath = screenshotPath,
-                screenshotVersion = screenshotVersion,
-                isScreenshotLoading = isScreenshotLoading,
-                onCaptureScreenshot = onCaptureScreenshot
-            )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        onClick = onClick,
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PlayArrow,
+                                contentDescription = AppStringsProvider.current().btnPreview,
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = AppStringsProvider.current().btnPreview,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
 
-            Box {
-                IconButton(onClick = { expanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = AppStringsProvider.current().more)
+                    Surface(
+                        onClick = onBuildApk,
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Build,
+                                contentDescription = AppStringsProvider.current().buildDialogTitle,
+                                modifier = Modifier.size(13.dp),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "APK",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
                 }
-
-                AppCardMenu(
-                    expanded = expanded,
-                    appType = app.appType,
-                    onDismiss = { expanded = false },
-                    onEdit = onEdit,
-                    onEditCore = onEditCore,
-                    onCreateShortcut = onCreateShortcut,
-                    onBuildApk = onBuildApk,
-                    onBuildAab = onBuildAab,
-                    onShareApk = onShareApk,
-                    onExport = onExport,
-                    onMoveToCategory = onMoveToCategory,
-                    onDelete = onDelete
-                )
             }
         }
     }

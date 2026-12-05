@@ -170,7 +170,7 @@ def list_reports(
             {
                 "id": r.id, "reporter_id": r.reporter_id,
                 "module_id": r.module_id, "comment_id": r.comment_id,
-                "reason": r.reason, "description": r.description,
+                "reason": r.reason, "details": r.details, "description": r.details,
                 "status": r.status,
                 "created_at": r.created_at.isoformat() if r.created_at else None,
             }

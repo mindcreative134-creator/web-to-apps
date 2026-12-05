@@ -290,7 +290,7 @@ internal fun ModuleStoreDetailSheet(
                     scope.launch {
                         when (val result = apiClient.reviewStoreModule(module.id, reviewRating, reviewComment.ifBlank { null })) {
                             is com.webtoapp.core.auth.AuthResult.Success -> { isSubmittingReview = false; showReviewDialog = false; apiClient.getModuleReviews(module.id, page = 1, size = 5).onSuccess { reviews = it.reviews; reviewsTotal = it.total }; snackbarHostState.showSnackbar(AppStringsProvider.current().storeReviewSuccess) }
-                            is com.webtoapp.core.auth.AuthResult.Error -> { isSubmittingReview = false; snackbarHostState.showSnackbar(AppStringsProvider.current().storeReviewFailed + ": \${result.message}") }
+                            is com.webtoapp.core.auth.AuthResult.Error -> { isSubmittingReview = false; snackbarHostState.showSnackbar(AppStringsProvider.current().storeReviewFailed + ": ${result.message}") }
                         }
                     }
                 }, enabled = !isSubmittingReview, shape = RoundedCornerShape(10.dp)) {

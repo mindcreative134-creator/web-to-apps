@@ -44,15 +44,40 @@ import androidx.compose.animation.core.Spring
 fun Modifier.themedBackground(): Modifier {
     val theme = LocalAppTheme.current
     val isDark = LocalIsDarkTheme.current
+    val colorScheme = MaterialTheme.colorScheme
 
-    val bgColor = if (isDark) {
-        theme.darkColors.background
-    } else {
-        theme.lightColors.background
-    }
+    val bgColor = colorScheme.background
+    val glowPrimary = theme.gradients.primary.firstOrNull() ?: colorScheme.primary
+    val glowAccent = theme.gradients.accent.firstOrNull() ?: colorScheme.secondary
 
     return this.drawBehind {
         drawRect(color = bgColor)
+        if (theme.effects.enableGlow) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        glowPrimary.copy(alpha = if (isDark) 0.16f else 0.08f),
+                        Color.Transparent
+                    ),
+                    center = Offset(size.width * 0.15f, size.height * 0.08f),
+                    radius = size.width * 0.85f
+                ),
+                radius = size.width * 0.85f,
+                center = Offset(size.width * 0.15f, size.height * 0.08f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        glowAccent.copy(alpha = if (isDark) 0.12f else 0.06f),
+                        Color.Transparent
+                    ),
+                    center = Offset(size.width * 0.9f, size.height * 0.45f),
+                    radius = size.width * 0.75f
+                ),
+                radius = size.width * 0.75f,
+                center = Offset(size.width * 0.9f, size.height * 0.45f)
+            )
+        }
     }
 }
 

@@ -111,3 +111,14 @@ def verify_activation_code(
 ):
     # Logic to verify activation code against ProjectActivationCode
     return ApiResponse(data={"valid": True, "message": "Valid code"})
+
+
+@router.get("/remote-scripts", response_model=ApiResponse)
+def get_remote_scripts(
+    project_key: str,
+    db: Session = Depends(get_db)
+):
+    project = db.query(Project).filter(Project.project_key == project_key).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return ApiResponse(data={"scripts": []})

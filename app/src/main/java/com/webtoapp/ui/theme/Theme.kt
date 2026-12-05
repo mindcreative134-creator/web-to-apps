@@ -141,10 +141,12 @@ fun WebToAppTheme(
     // Get current theme
     val currentTheme = AppThemes.getTheme(themeType)
     
-    // Resolve color scheme
+    // Resolve color scheme (Material 3 theme supports Android 12+ dynamic wallpaper colors)
+    val shouldUseDynamic = (dynamicColor || currentTheme.useDynamicColor) &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (useDarkTheme) dynamicDarkColorScheme(context) 
+        shouldUseDynamic -> {
+            if (useDarkTheme) dynamicDarkColorScheme(context)
             else dynamicLightColorScheme(context)
         }
         useDarkTheme -> currentTheme.darkColors
@@ -213,18 +215,15 @@ val Typography = Typography()
  */
 @Composable
 fun ShellTheme(
-    themeTypeName: String = "KIMI_NO_NAWA",
+    themeTypeName: String = AppThemeType.OBSIDIAN_GLASS.name,
     darkModeSetting: String = "SYSTEM",
     content: @Composable () -> Unit
 ) {
     val systemDarkTheme = isSystemInDarkTheme()
+    val context = LocalContext.current
     
-    // Parse theme type
-    val themeType = try {
-        AppThemeType.valueOf(themeTypeName)
-    } catch (e: Exception) {
-        AppThemeType.KIMI_NO_NAWA
-    }
+    // Parse theme type safely (maps legacy KIMI_NO_NAWA -> OBSIDIAN_GLASS)
+    val themeType = AppThemeType.fromName(themeTypeName)
     
     // Resolve whether to use dark mode
     val useDarkTheme = when (darkModeSetting) {
@@ -237,7 +236,14 @@ fun ShellTheme(
     val currentTheme = AppThemes.getTheme(themeType)
     
     // Resolve color scheme
-    val colorScheme = if (useDarkTheme) currentTheme.darkColors else currentTheme.lightColors
+    val colorScheme = when {
+        currentTheme.useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (useDarkTheme) dynamicDarkColorScheme(context)
+            else dynamicLightColorScheme(context)
+        }
+        useDarkTheme -> currentTheme.darkColors
+        else -> currentTheme.lightColors
+    }
     
     // Animation settings (Shell mode uses defaults)
     val animationSettings = AnimationSettings(

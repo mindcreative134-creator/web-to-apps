@@ -16,8 +16,11 @@ router = APIRouter()
 
 class GlobalPushRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
-    body: str = Field(..., min_length=1, max_length=1000)
-    topic: str = Field("all_users", description="FCM topic to send to")
+    body: Optional[str] = Field(None, min_length=1, max_length=1000)
+    content: Optional[str] = Field(None, min_length=1, max_length=1000)
+    topic: Optional[str] = Field(None, description="FCM topic to send to")
+    target: Optional[str] = Field(None, description="Admin UI target alias")
+    type: Optional[str] = Field("info", description="Notification type label")
     data: dict = Field(default_factory=dict, description="Optional data payload")
 
 
@@ -34,33 +37,38 @@ async def send_global_push(
     db: Session = Depends(get_db),
 ):
     """Send a push notification to ALL users via FCM topic."""
+    msg_body = (req.body or req.content or "").strip()
+    if not msg_body:
+        raise HTTPException(422, "Notification body is required")
+    topic = req.topic or (f"tier_{req.target}" if req.target and req.target != "all" else "all_users")
+
     try:
         from app.services.fcm_service import fcm_service
         if not fcm_service.is_available:
             raise HTTPException(503, "FCM service is not configured on the server")
 
         result = await fcm_service.send_to_topic(
-            topic=req.topic, title=req.title,
-            body=req.body, data={**req.data, "type": "global_push"},
+            topic=topic, title=req.title,
+            body=msg_body, data={**req.data, "type": req.type or "global_push"},
         )
 
         from app.models.notification import PushHistory
         db.add(PushHistory(
-            project_id=None, sender_id=admin.id,
-            title=req.title, body=req.body, topic=req.topic,
-            message_id=result if result else None,
+            target_id=None,
+            title=req.title,
+            body=msg_body,
             status="sent" if result else "failed",
         ))
 
         audit(db, admin.id, "global_push", details={
-            "title": req.title, "topic": req.topic, "message_id": result,
+            "title": req.title, "topic": topic, "message_id": result,
         })
         db.commit()
 
         if result:
             return ApiResponse(
-                message=f"Global push sent to topic '{req.topic}'",
-                data={"message_id": result, "topic": req.topic},
+                message=f"Global push sent to topic '{topic}'",
+                data={"message_id": result, "topic": topic},
             )
         else:
             raise HTTPException(500, "Failed to send push notification")
@@ -108,8 +116,21 @@ def get_push_history(
     history = db.query(PushHistory).order_by(PushHistory.created_at.desc())\
                 .offset((page - 1) * page_size).limit(page_size).all()
     
-    # Map target_id to user info if needed, but for now return raw
-    return ApiResponse(data=history, meta={"total": total})
+    items = [
+        {
+            "id": h.id,
+            "target_id": h.target_id,
+            "title": h.title,
+            "body": h.body,
+            "status": h.status,
+            "type": "info",
+            "target": "all",
+            "delivered_count": 1 if h.status == "sent" else 0,
+            "created_at": h.created_at.isoformat() if h.created_at else None,
+        }
+        for h in history
+    ]
+    return ApiResponse(data=items, meta={"total": total})
 
 
 @router.get("/push/stats", response_model=ApiResponse)

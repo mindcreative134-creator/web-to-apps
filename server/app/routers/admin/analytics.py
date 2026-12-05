@@ -54,6 +54,10 @@ def _fill_yearly(rows_dict: dict, now) -> list:
     return result
 
 
+def _month_key(yr, mo) -> str:
+    return f"{int(yr):04d}-{int(mo):02d}"
+
+
 @router.get("/analytics/trends", response_model=ApiResponse)
 def analytics_trends(
     admin: User = Depends(get_current_admin),
@@ -114,37 +118,46 @@ def analytics_trends(
 
         # ── Active users trend (monthly) ──
         active_rows = db.query(
-            func.date_format(LoginLog.created_at, '%Y-%m').label("month"),
+            extract("year", LoginLog.created_at).label("yr"),
+            extract("month", LoginLog.created_at).label("mo"),
             func.count(func.distinct(LoginLog.user_id)).label("cnt"),
         ).filter(
             LoginLog.created_at >= since, LoginLog.success == True
-        ).group_by(func.date_format(LoginLog.created_at, '%Y-%m')).all()
-        active_dict = {r.month: r.cnt for r in active_rows}
+        ).group_by(
+            extract("year", LoginLog.created_at), extract("month", LoginLog.created_at)
+        ).all()
+        active_dict = {_month_key(r.yr, r.mo): r.cnt for r in active_rows}
         data["active"] = _fill_monthly(active_dict, months, now)
 
         # ── Pro subscribers trend (monthly) ──
         pro_rows = db.query(
-            func.date_format(User.pro_since, '%Y-%m').label("month"),
+            extract("year", User.pro_since).label("yr"),
+            extract("month", User.pro_since).label("mo"),
             func.count(case((User.pro_plan.in_(["pro_monthly", "pro_yearly", "pro_lifetime", "lifetime"]), 1))).label("pro_cnt"),
             func.count(case((User.pro_plan.in_(["ultra_monthly", "ultra_yearly", "ultra_lifetime"]), 1))).label("ultra_cnt"),
         ).filter(
             User.pro_since >= since, User.is_pro == True
-        ).group_by(func.date_format(User.pro_since, '%Y-%m')).all()
-        pro_dict = {r.month: r.pro_cnt for r in pro_rows}
-        ultra_dict = {r.month: r.ultra_cnt for r in pro_rows}
+        ).group_by(
+            extract("year", User.pro_since), extract("month", User.pro_since)
+        ).all()
+        pro_dict = {_month_key(r.yr, r.mo): r.pro_cnt for r in pro_rows}
+        ultra_dict = {_month_key(r.yr, r.mo): r.ultra_cnt for r in pro_rows}
         data["pro_subscribers"] = _fill_monthly(pro_dict, months, now)
         data["ultra_subscribers"] = _fill_monthly(ultra_dict, months, now)
 
         # ── Store modules trend (monthly) ──
         app_rows = db.query(
-            func.date_format(StoreModule.created_at, '%Y-%m').label("month"),
+            extract("year", StoreModule.created_at).label("yr"),
+            extract("month", StoreModule.created_at).label("mo"),
             func.count(case((StoreModule.module_type == "app", 1))).label("app_cnt"),
             func.count(case((StoreModule.module_type != "app", 1))).label("mod_cnt"),
         ).filter(
             StoreModule.created_at >= since, StoreModule.is_approved == True
-        ).group_by(func.date_format(StoreModule.created_at, '%Y-%m')).all()
-        app_dict = {r.month: r.app_cnt for r in app_rows}
-        mod_dict = {r.month: r.mod_cnt for r in app_rows}
+        ).group_by(
+            extract("year", StoreModule.created_at), extract("month", StoreModule.created_at)
+        ).all()
+        app_dict = {_month_key(r.yr, r.mo): r.app_cnt for r in app_rows}
+        mod_dict = {_month_key(r.yr, r.mo): r.mod_cnt for r in app_rows}
         data["store_apps"] = _fill_monthly(app_dict, months, now)
         data["store_modules"] = _fill_monthly(mod_dict, months, now)
 
@@ -182,36 +195,39 @@ def analytics_trends(
     else:  # scope == "all" — cumulative from start ──
         # ── Cumulative active users (monthly granularity, all time) ──
         active_rows = db.query(
-            func.date_format(LoginLog.created_at, '%Y-%m').label("month"),
+            extract("year", LoginLog.created_at).label("yr"),
+            extract("month", LoginLog.created_at).label("mo"),
             func.count(func.distinct(LoginLog.user_id)).label("cnt"),
         ).filter(LoginLog.success == True).group_by(
-            func.date_format(LoginLog.created_at, '%Y-%m')
-        ).order_by(func.date_format(LoginLog.created_at, '%Y-%m')).all()
-        data["active"] = [{"date": r.month, "label": r.month, "value": r.cnt} for r in active_rows]
+            extract("year", LoginLog.created_at), extract("month", LoginLog.created_at)
+        ).order_by(extract("year", LoginLog.created_at), extract("month", LoginLog.created_at)).all()
+        data["active"] = [{"date": _month_key(r.yr, r.mo), "label": _month_key(r.yr, r.mo), "value": r.cnt} for r in active_rows]
 
         # ── Cumulative Pro / Ultra subscribers ──
         pro_rows = db.query(
-            func.date_format(User.pro_since, '%Y-%m').label("month"),
+            extract("year", User.pro_since).label("yr"),
+            extract("month", User.pro_since).label("mo"),
             func.count(case((User.pro_plan.in_(["pro_monthly", "pro_yearly", "pro_lifetime", "lifetime"]), 1))).label("pro_cnt"),
             func.count(case((User.pro_plan.in_(["ultra_monthly", "ultra_yearly", "ultra_lifetime"]), 1))).label("ultra_cnt"),
         ).filter(
             User.is_pro == True, User.pro_since.isnot(None)
-        ).group_by(func.date_format(User.pro_since, '%Y-%m')).order_by(
-            func.date_format(User.pro_since, '%Y-%m')
-        ).all()
-        data["pro_subscribers"] = [{"date": r.month, "label": r.month, "value": r.pro_cnt} for r in pro_rows]
-        data["ultra_subscribers"] = [{"date": r.month, "label": r.month, "value": r.ultra_cnt} for r in pro_rows]
+        ).group_by(
+            extract("year", User.pro_since), extract("month", User.pro_since)
+        ).order_by(extract("year", User.pro_since), extract("month", User.pro_since)).all()
+        data["pro_subscribers"] = [{"date": _month_key(r.yr, r.mo), "label": _month_key(r.yr, r.mo), "value": r.pro_cnt} for r in pro_rows]
+        data["ultra_subscribers"] = [{"date": _month_key(r.yr, r.mo), "label": _month_key(r.yr, r.mo), "value": r.ultra_cnt} for r in pro_rows]
 
         # ── Cumulative store items ──
         app_rows = db.query(
-            func.date_format(StoreModule.created_at, '%Y-%m').label("month"),
+            extract("year", StoreModule.created_at).label("yr"),
+            extract("month", StoreModule.created_at).label("mo"),
             func.count(case((StoreModule.module_type == "app", 1))).label("app_cnt"),
             func.count(case((StoreModule.module_type != "app", 1))).label("mod_cnt"),
         ).filter(StoreModule.is_approved == True).group_by(
-            func.date_format(StoreModule.created_at, '%Y-%m')
-        ).order_by(func.date_format(StoreModule.created_at, '%Y-%m')).all()
-        data["store_apps"] = [{"date": r.month, "label": r.month, "value": r.app_cnt} for r in app_rows]
-        data["store_modules"] = [{"date": r.month, "label": r.month, "value": r.mod_cnt} for r in app_rows]
+            extract("year", StoreModule.created_at), extract("month", StoreModule.created_at)
+        ).order_by(extract("year", StoreModule.created_at), extract("month", StoreModule.created_at)).all()
+        data["store_apps"] = [{"date": _month_key(r.yr, r.mo), "label": _month_key(r.yr, r.mo), "value": r.app_cnt} for r in app_rows]
+        data["store_modules"] = [{"date": _month_key(r.yr, r.mo), "label": _month_key(r.yr, r.mo), "value": r.mod_cnt} for r in app_rows]
 
     # ── Current totals for summary cards ──
     totals = db.query(

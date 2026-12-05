@@ -52,3 +52,11 @@ def intelligence_abuse(n: int = Query(50, ge=1, le=200), admin = Depends(get_cur
 @router.get("/advanced", response_model=ApiResponse)
 def intelligence_advanced(admin = Depends(get_current_admin)):
     return ApiResponse(data=adv_intel.get_full_status())
+
+
+@router.post("/circuits/{name}/reset", response_model=ApiResponse)
+def reset_circuit_breaker(name: str, admin = Depends(get_current_admin)):
+    breakers = getattr(circuit_manager, "_breakers", None)
+    if isinstance(breakers, dict) and name in breakers:
+        breakers.pop(name, None)
+    return ApiResponse(message=f"Circuit breaker '{name}' reset")

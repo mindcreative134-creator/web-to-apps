@@ -285,7 +285,7 @@ internal fun DownloadManagerSheet(
                                     color = MaterialTheme.colorScheme.primaryContainer
                                 ) {
                                     Text(
-                                        "\${activeTasks.size} " + AppStringsProvider.current().inProgress,
+                                        "${activeTasks.size} " + AppStringsProvider.current().inProgress,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -299,7 +299,7 @@ internal fun DownloadManagerSheet(
                                     color = MaterialTheme.colorScheme.surfaceContainerHighest
                                 ) {
                                     Text(
-                                        "\${downloadedApps.size} " + AppStringsProvider.current().storeModulesInstalled,
+                                        "${downloadedApps.size} " + AppStringsProvider.current().storeModulesInstalled,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -542,7 +542,7 @@ internal fun DownloadManagerSheet(
                                 color = MaterialTheme.colorScheme.surfaceContainerHighest
                             ) {
                                 Text(
-                                    "\${allUserModules.size} " + AppStringsProvider.current().storeModulesInstalled,
+                                    "${allUserModules.size} " + AppStringsProvider.current().storeModulesInstalled,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -631,7 +631,7 @@ internal fun DownloadManagerSheet(
                                                     color = MaterialTheme.colorScheme.surfaceContainerHighest
                                                 ) {
                                                     Text(
-                                                        "v\${module.version.name}",
+                                                        "v${module.version.name}",
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                                         fontSize = 10.sp,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)

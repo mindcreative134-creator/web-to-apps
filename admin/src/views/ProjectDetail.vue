@@ -364,7 +364,10 @@ const tabs = computed(() => [
   { key: 'backups', icon: '💾', label: t('projects.details.tabs.backups') },
 ])
 
-const shareUrl = computed(() => `http://localhost:8000/s/${project.value?.project_key || ''}`)
+const apiOrigin = (import.meta.env.VITE_API_URL || 'https://api-server-production-61044307.up.railway.app/api/v1')
+  .replace(/\/api\/v1\/?$/, '')
+  .replace(/\/+$/, '')
+const shareUrl = computed(() => `${apiOrigin}/api/v1/distill/download/android?key=${project.value?.project_key || ''}`)
 
 const chartData = computed(() => ({
   labels: (analytics.value?.trend || []).map(d => d.date),

@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.webtoapp.ui.theme.AppColors
+import com.webtoapp.ui.theme.LocalAppTheme
+import com.webtoapp.ui.theme.LocalIsDarkTheme
 
 /**
  * Modern Glassmorphic Card Container for WebToApp UI.
@@ -36,21 +38,24 @@ fun GlassmorphicCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
+    val theme = LocalAppTheme.current
+    val effectiveRadius = if (cornerRadius == 20.dp) theme.shapes.cardRadius else cornerRadius
 
-    val defaultBg = backgroundColor ?: if (isDark) {
-        Color(0xEE1E1E2E)
+    val defaultBg = backgroundColor ?: if (theme.effects.enableGlassmorphism) {
+        if (isDark) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f)
+        else MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
     } else {
-        Color(0xF8FFFFFF)
+        MaterialTheme.colorScheme.surfaceContainerLow
     }
 
-    val border = borderColor ?: if (isDark) {
-        AppColors.GlassBorderDark
+    val border = borderColor ?: if (theme.effects.enableGlassmorphism) {
+        if (isDark) Color.White.copy(alpha = 0.10f) else MaterialTheme.colorScheme.outlineVariant
     } else {
-        AppColors.GlassBorderLight
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
     }
 
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = RoundedCornerShape(effectiveRadius)
 
     val cardModifier = modifier
         .shadow(
@@ -82,13 +87,11 @@ fun GlassmorphicHeader(
     icon: (@Composable () -> Unit)? = null,
     action: (@Composable () -> Unit)? = null
 ) {
-    val isDark = isSystemInDarkTheme()
+    val theme = LocalAppTheme.current
 
     val gradient = Brush.horizontalGradient(
-        colors = if (isDark) {
-            listOf(Color(0xFF1E1B4B), Color(0xFF311B92))
-        } else {
-            listOf(AppColors.GradientPrimaryStart, AppColors.GradientPrimaryEnd)
+        colors = theme.gradients.primary.ifEmpty {
+            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)
         }
     )
 
@@ -154,9 +157,12 @@ fun StepProgressIndicator(
     currentStep: Int,
     totalSteps: Int,
     stepTitles: List<String>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onStepClick: ((Int) -> Unit)? = null
 ) {
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val inactiveTrack = MaterialTheme.colorScheme.surfaceContainerHighest
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -169,24 +175,25 @@ fun StepProgressIndicator(
                 val isCurrent = i == currentStep
 
                 val circleBg = when {
-                    isCurrent || isCompleted -> AppColors.GradientPrimaryStart
-                    else -> if (isDark) Color(0xFF2D2D3F) else Color(0xFFE2E8F0)
+                    isCurrent || isCompleted -> primaryColor
+                    else -> inactiveTrack
                 }
 
                 val textColor = when {
-                    isCurrent || isCompleted -> Color.White
-                    else -> if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+                    isCurrent || isCompleted -> MaterialTheme.colorScheme.onPrimary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f, fill = i == totalSteps)
+                    modifier = if (i < totalSteps) Modifier.weight(1f) else Modifier
                 ) {
                     Box(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(circleBg),
+                            .background(circleBg)
+                            .then(if (onStepClick != null) Modifier.clickable { onStepClick(i) } else Modifier),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -199,7 +206,7 @@ fun StepProgressIndicator(
                     }
 
                     if (i < totalSteps) {
-                        val lineBg = if (i < currentStep) AppColors.GradientPrimaryStart else if (isDark) Color(0xFF2D2D3F) else Color(0xFFE2E8F0)
+                        val lineBg = if (i < currentStep) primaryColor else if (isDark) inactiveTrack else inactiveTrack.copy(alpha = 0.8f)
                         Box(
                             modifier = Modifier
                                 .weight(1f)

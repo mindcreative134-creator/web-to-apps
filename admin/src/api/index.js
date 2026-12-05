@@ -169,8 +169,7 @@ export const maintenanceApi = {
     listBackups: () => api.get('/admin/backups'),
     downloadBackup: (filename) => {
         const token = localStorage.getItem('access_token')
-        const base = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
-        window.open(`${base}/admin/backups/${encodeURIComponent(filename)}?token=${token}`, '_blank')
+        window.open(`${resolvedBaseUrl}/admin/backups/${encodeURIComponent(filename)}?token=${token}`, '_blank')
     },
     deleteBackup: (filename) => api.delete(`/admin/backups/${encodeURIComponent(filename)}`),
     exportUsers: () => api.get('/admin/export/users', { responseType: 'blob' }),
@@ -182,6 +181,7 @@ export const intelligenceApi = {
     dashboard: () => api.get('/admin/intelligence/overview'),
     threats: (params) => api.get('/admin/intelligence/threats', { params }),
     circuitBreakers: () => api.get('/admin/intelligence/circuits'),
+    resetCircuitBreaker: (name) => api.post(`/admin/intelligence/circuits/${encodeURIComponent(name)}/reset`),
     abuse: (params) => api.get('/admin/intelligence/abuse', { params }),
     advanced: () => api.get('/admin/intelligence/advanced'),
 }

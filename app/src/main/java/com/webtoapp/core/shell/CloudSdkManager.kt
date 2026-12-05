@@ -148,7 +148,7 @@ class CloudSdkManager(
                 val response = httpGet(url)
 
                 if (response.statusCode == 200) {
-                    val json = JSONObject(response.body)
+                    val json = unwrapSdkPayload(response.body)
                     val valid = json.optBoolean("valid", false)
                     val message = json.optString("message", "")
 
@@ -166,6 +166,11 @@ class CloudSdkManager(
                 ActivationResult(false, "Network error: ${e.message}")
             }
         }
+    }
+
+    private fun unwrapSdkPayload(rawBody: String): JSONObject {
+        val root = JSONObject(rawBody)
+        return root.optJSONObject("data") ?: root
     }
 
     /**
@@ -212,7 +217,7 @@ class CloudSdkManager(
             prefs.edit().putLong(KEY_LAST_UPDATE_CHECK, now).apply()
 
             if (response.statusCode == 200) {
-                val json = JSONObject(response.body)
+                val json = unwrapSdkPayload(response.body)
                 val hasUpdate = json.optBoolean("has_update", false)
 
                 if (hasUpdate) {
@@ -313,7 +318,7 @@ class CloudSdkManager(
             val response = httpGet(url)
 
             if (response.statusCode == 200) {
-                val json = JSONObject(response.body)
+                val json = unwrapSdkPayload(response.body)
                 val announcements = json.optJSONArray("announcements") ?: return
 
                 if (announcements.length() == 0) return
@@ -373,7 +378,7 @@ class CloudSdkManager(
             val response = httpGet(url)
 
             if (response.statusCode == 200) {
-                val json = JSONObject(response.body)
+                val json = unwrapSdkPayload(response.body)
                 val configs = json.optJSONArray("configs") ?: return
 
                 val configMap = JSONObject()
@@ -543,7 +548,7 @@ class CloudSdkManager(
     fun getRemoteScriptCode(runAt: String, url: String = ""): String {
         val cached = prefs.getString(KEY_REMOTE_SCRIPTS, null) ?: return ""
         return try {
-            val json = JSONObject(cached)
+            val json = unwrapSdkPayload(cached)
             val scripts = json.optJSONArray("scripts") ?: return ""
             val code = StringBuilder()
             for (i in 0 until scripts.length()) {

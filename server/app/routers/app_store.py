@@ -43,7 +43,9 @@ class PublishAppRequest(BaseModel):
 
 class ReviewCreateRequest(BaseModel):
     rating: float = Field(..., ge=1.0, le=5.0)
-    content: str = Field(..., min_length=1, max_length=1000)
+    content: Optional[str] = Field(None, min_length=1, max_length=1000)
+    comment: Optional[str] = Field(None, min_length=1, max_length=1000)
+    device_model: Optional[str] = None
 
 
 def _format_store_app(item: StoreModule) -> dict:
@@ -108,8 +110,10 @@ def list_apps(
     sort: str = Query("latest", description="latest, popular, rating, downloads"),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
+    size: Optional[int] = Query(None, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
+    effective_limit = size or limit
     """List published applications in community app store."""
     query = db.query(StoreModule).filter(
         StoreModule.module_type == "app",
@@ -141,13 +145,13 @@ def list_apps(
         query = query.order_by(desc(StoreModule.created_at))
 
     total = query.count()
-    items = query.offset((page - 1) * limit).limit(limit).all()
+    items = query.offset((page - 1) * effective_limit).limit(effective_limit).all()
 
     return ApiResponse(data={
         "apps": [_format_store_app(i) for i in items],
         "total": total,
         "page": page,
-        "limit": limit,
+        "limit": effective_limit,
     })
 
 
@@ -296,7 +300,12 @@ def record_app_download(
     db.commit()
 
     download_url = item.apk_url_github or item.apk_url_gitee or item.storage_url_github or ""
-    return ApiResponse(data={"download_url": download_url, "downloads": item.downloads})
+    return ApiResponse(data={
+        "download_url": download_url,
+        "apk_url_github": item.apk_url_github or item.storage_url_github or download_url,
+        "apk_url_gitee": item.apk_url_gitee or item.storage_url_gitee or "",
+        "downloads": item.downloads,
+    })
 
 
 @router.post("/apps/{app_id}/like", response_model=ApiResponse)
@@ -341,10 +350,14 @@ def submit_app_review(
     if not item:
         raise HTTPException(status_code=404, detail="App not found")
 
+    review_text = (payload.content or payload.comment or "").strip()
+    if not review_text:
+        raise HTTPException(status_code=422, detail="Review content cannot be empty")
+
     comment = ModuleComment(
         module_id=app_id,
         user_id=current_user.id,
-        content=f"[{payload.rating}★] {payload.content}"
+        content=f"[{payload.rating}★] {review_text}"
     )
     db.add(comment)
 
@@ -372,11 +385,17 @@ def list_app_reviews(
     """List reviews for an app."""
     comments = db.query(ModuleComment).filter(
         ModuleComment.module_id == app_id
-    ).options(joinedload(ModuleComment.user_id)).order_by(desc(ModuleComment.created_at)).offset((page - 1) * size).limit(size).all()
+    ).order_by(desc(ModuleComment.created_at)).offset((page - 1) * size).limit(size).all()
+
+    user_ids = {c.user_id for c in comments if c.user_id}
+    users_map = {
+        u.id: (u.username or u.email.split("@")[0])
+        for u in db.query(User).filter(User.id.in_(user_ids)).all()
+    } if user_ids else {}
 
     formatted = []
     for c in comments:
-        user_name = "User"
+        user_name = users_map.get(c.user_id, "User")
         formatted.append({
             "id": c.id,
             "user_id": c.user_id,

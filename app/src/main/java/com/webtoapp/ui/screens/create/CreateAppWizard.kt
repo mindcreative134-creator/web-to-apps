@@ -26,6 +26,15 @@ fun CreateAppWizard(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
+    stepTitles: List<String> = listOf(
+        "Basic Info",
+        "Content Source",
+        "Appearance",
+        "Features & Ads",
+        "Build & Export"
+    ),
+    finishButtonText: String = "Save & Build",
+    showHeader: Boolean = true,
     step1Content: @Composable () -> Unit,
     step2Content: @Composable () -> Unit,
     step3Content: @Composable () -> Unit,
@@ -35,33 +44,29 @@ fun CreateAppWizard(
 ) {
     var currentStep by remember { mutableIntStateOf(1) }
     val totalSteps = 5
-    val stepTitles = listOf(
-        "Basic Info",
-        "Content Source",
-        "Appearance",
-        "Features & Ads",
-        "Build & Export"
-    )
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Hero Header
-        GlassmorphicHeader(
-            title = title,
-            subtitle = subtitle
-        )
+        if (showHeader) {
+            GlassmorphicHeader(
+                title = title,
+                subtitle = subtitle
+            )
+        }
 
-        // Step Progress Indicator
-        GlassmorphicCard(elevation = 2.dp, cornerRadius = 16.dp) {
+        // Step Progress Indicator (clickable to jump directly to any step)
+        GlassmorphicCard(elevation = 2.dp, cornerRadius = 18.dp) {
             StepProgressIndicator(
                 currentStep = currentStep,
                 totalSteps = totalSteps,
-                stepTitles = stepTitles
+                stepTitles = stepTitles,
+                onStepClick = { currentStep = it }
             )
         }
 
@@ -141,10 +146,10 @@ fun CreateAppWizard(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Check,
-                        contentDescription = "Build App"
+                        contentDescription = finishButtonText
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Build App")
+                    Text(finishButtonText)
                 }
             }
         }

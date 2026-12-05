@@ -31,6 +31,7 @@ class ThemeManager(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     
     companion object {
+        private val KEY_THEME_TYPE = stringPreferencesKey("theme_type")
         private val KEY_DARK_MODE = stringPreferencesKey("dark_mode")
         private val KEY_ENABLE_ANIMATIONS = booleanPreferencesKey("enable_animations")
         private val KEY_ENABLE_PARTICLES = booleanPreferencesKey("enable_particles")
@@ -75,9 +76,15 @@ class ThemeManager(private val context: Context) {
     // Use StateFlow instead of Flow to keep latest state on recomposition
     
     /**
-     * Current theme type StateFlow (fixed to default theme).
+     * Current theme type StateFlow (persisted in DataStore).
      */
-    val themeTypeFlow: StateFlow<AppThemeType> = kotlinx.coroutines.flow.MutableStateFlow(AppThemeType.KIMI_NO_NAWA)
+    val themeTypeFlow: StateFlow<AppThemeType> = context.themeDataStore.data.map { prefs ->
+        AppThemeType.fromName(prefs[KEY_THEME_TYPE])
+    }.stateIn(
+        scope = scope,
+        started = SharingStarted.Eagerly,
+        initialValue = AppThemeType.OBSIDIAN_GLASS
+    )
     
     /**
      * Dark mode StateFlow.
@@ -156,6 +163,15 @@ class ThemeManager(private val context: Context) {
     )
     
     // ==================== Setters ====================
+
+    /**
+     * Set active theme template.
+     */
+    suspend fun setThemeType(type: AppThemeType) {
+        context.themeDataStore.edit { prefs ->
+            prefs[KEY_THEME_TYPE] = type.name
+        }
+    }
 
     /**
      * Set dark mode.

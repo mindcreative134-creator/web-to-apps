@@ -74,7 +74,7 @@ fun FavoritesScreen(
             BookmarkShimmer(Modifier)
         } else if (favorites.isEmpty()) {
             // Jobs- style state
-            Box(Modifier, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(horizontal = 40.dp)
@@ -89,7 +89,7 @@ fun FavoritesScreen(
                 }
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+            LazyColumn(Modifier.fillMaxSize()) {
                 itemsIndexed(favorites, key = { _, m -> m.id }) { index, module ->
                     StaggeredItem(index = index) {
                         BookmarkRow(module, onClick = { onModuleClick(module.id) })

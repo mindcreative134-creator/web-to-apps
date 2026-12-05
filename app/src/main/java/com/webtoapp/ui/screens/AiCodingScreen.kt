@@ -754,7 +754,7 @@ fun AiCodingScreen(
         ) {
             if (isLoading) {
                 Box(
-                    modifier = Modifier,
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {

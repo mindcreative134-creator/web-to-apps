@@ -1,6 +1,9 @@
+import csv
+import io
 import secrets
 import string
 from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import List, Optional
@@ -51,6 +54,7 @@ def list_codes(
     page_size: int = Query(20, ge=1, le=100),
     batch_id: Optional[str] = None,
     status: Optional[str] = None,
+    plan_type: Optional[str] = None,
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_admin)
 ):
@@ -59,6 +63,8 @@ def list_codes(
         query = query.filter(ActivationCode.batch_id == batch_id)
     if status:
         query = query.filter(ActivationCode.status == status)
+    if plan_type:
+        query = query.filter(ActivationCode.plan_type == plan_type)
     
     total = query.count()
     codes = query.order_by(ActivationCode.created_at.desc())\
@@ -152,3 +158,36 @@ def delete_code(
     db.delete(db_code)
     db.commit()
     return ApiResponse(message="Code deleted successfully")
+
+
+@router.get("/export")
+def export_codes_csv(
+    status: Optional[str] = None,
+    plan_type: Optional[str] = None,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin),
+):
+    query = db.query(ActivationCode)
+    if status:
+        query = query.filter(ActivationCode.status == status)
+    if plan_type:
+        query = query.filter(ActivationCode.plan_type == plan_type)
+    codes = query.order_by(ActivationCode.created_at.desc()).all()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["ID", "Code", "Status", "Plan Type", "Duration Days", "Batch ID", "Created At", "Used At", "Used By"])
+    for c in codes:
+        writer.writerow([
+            c.id, c.code, c.status, c.plan_type, c.duration_days,
+            c.batch_id or "",
+            c.created_at.isoformat() if c.created_at else "",
+            c.used_at.isoformat() if c.used_at else "",
+            c.used_by or "",
+        ])
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=activation_codes.csv"},
+    )

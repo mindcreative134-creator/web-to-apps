@@ -221,6 +221,7 @@ class ShellActivity : AppCompatActivity() {
                             )
                         }
                     }
+                } else {
                     AppLogger.e("ShellActivity", "Shell mode check failed or config missing in non-shell mode")
                     setContent {
                         ShellTheme {

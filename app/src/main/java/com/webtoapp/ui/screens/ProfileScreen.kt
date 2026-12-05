@@ -376,7 +376,8 @@ fun ProfileScreen(
                     MenuItemRow(
                         icon = Icons.Outlined.Security,
                         title = AppStringsProvider.current().authMenuSecurity,
-                        subtitle = AppStringsProvider.current().authMenuSecurityDesc
+                        subtitle = AppStringsProvider.current().authMenuSecurityDesc,
+                        onClick = { showLogoutAllDialog = true }
                     )
                 }
             }

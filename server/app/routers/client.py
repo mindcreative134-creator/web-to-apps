@@ -85,9 +85,9 @@ def get_remote_config(db: Session = Depends(get_db)):
     """
     Get active remote configurations.
     """
-    configs = db.query(RemoteConfig).filter(RemoteConfig.is_active == True).all()
-    config_dict = {c.config_key: c.config_value for c in configs}
-    return ApiResponse(data=config_dict)
+    configs = db.query(RemoteConfig).all()
+    config_dict = {c.key: c.value for c in configs}
+    return ApiResponse(data={"configs": config_dict, **config_dict})
 
 
 # ─── Activation Codes ───
@@ -211,6 +211,7 @@ def get_activation_history(
     return ApiResponse(data=result)
 
 
+@router.get("/user/devices", response_model=ApiResponse)
 @router.get("/activation/devices", response_model=ApiResponse)
 def get_user_devices(
     current_user: User = Depends(get_current_user),
@@ -239,6 +240,7 @@ def get_user_devices(
     return ApiResponse(data=result)
 
 
+@router.delete("/user/devices/{device_id}", response_model=ApiResponse)
 @router.delete("/activation/devices/{device_id}", response_model=ApiResponse)
 def remove_user_device(
     device_id: int,

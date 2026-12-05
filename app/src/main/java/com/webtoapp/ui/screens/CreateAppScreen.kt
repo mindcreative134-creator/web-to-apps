@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import com.webtoapp.R
 import com.webtoapp.ui.components.EnhancedElevatedCard
+import com.webtoapp.ui.screens.create.CreateAppWizard
 import com.webtoapp.core.pwa.PwaAnalysisResult
 import com.webtoapp.core.pwa.PwaAnalysisState
 import com.webtoapp.core.pwa.PwaDataSource
@@ -103,6 +104,7 @@ fun CreateAppScreen(
 
     val coroutineScope = rememberCoroutineScope()
     var isPreviewSaving by remember { mutableStateOf(false) }
+    var useWizardMode by remember { mutableStateOf(true) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     Scaffold(
@@ -117,6 +119,12 @@ fun CreateAppScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { useWizardMode = !useWizardMode }) {
+                        Icon(
+                            imageVector = if (useWizardMode) Icons.Outlined.ViewAgenda else Icons.Outlined.ViewCarousel,
+                            contentDescription = if (useWizardMode) "Show All Cards" else "Wizard Mode"
+                        )
+                    }
                     IconButton(
                         onClick = {
                             if (isPreviewSaving) return@IconButton
@@ -176,14 +184,7 @@ fun CreateAppScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize()
-                    .fillMaxSize()
-                    .imePadding()
-                    .verticalScroll(scrollState)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
+            val stepBasicInfo: @Composable () -> Unit = {
                 BasicInfoCard(
                     editState = editState,
                     onNameChange = { viewModel.updateEditState { copy(name = it) } },
@@ -201,288 +202,324 @@ fun CreateAppScreen(
                     )
                 }
 
-            ActivationCodeCard(
-                enabled = editState.activationEnabled,
-                activationCodes = editState.activationCodeList,
-                requireEveryTime = editState.activationRequireEveryTime,
-                dialogConfig = editState.activationDialogConfig,
-                activationManager = activationManager,
-                onEnabledChange = { viewModel.updateEditState { copy(activationEnabled = it) } },
-                onCodesChange = { viewModel.updateEditState { copy(activationCodeList = it) } },
-                onRequireEveryTimeChange = { viewModel.updateEditState { copy(activationRequireEveryTime = it) } },
-                onDialogConfigChange = { viewModel.updateEditState { copy(activationDialogConfig = it) } }
-            )
+                CloudAppConfigCard(
+                    config = editState.cloudConfig,
+                    cloudViewModel = cloudViewModel,
+                    onConfigChange = { newConfig ->
+                        viewModel.updateEditState {
+                            copy(cloudConfig = newConfig)
+                        }
+                    }
+                )
+            }
 
-            AnnouncementCard(
-                editState = editState,
-                onEnabledChange = { viewModel.updateEditState { copy(announcementEnabled = it) } },
-                onAnnouncementChange = { viewModel.updateEditState { copy(announcement = it) } }
-            )
-            
-            AdMobCard(
-                editState = editState,
-                onEnabledChange = { viewModel.updateEditState { copy(adsEnabled = it) } },
-                onConfigChange = { viewModel.updateEditState { copy(adConfig = it) } }
-            )
+            val stepAppearance: @Composable () -> Unit = {
+                SplashScreenCard(
+                    editState = editState,
+                    onEnabledChange = { viewModel.updateEditState { copy(splashEnabled = it) } },
+                    onSelectImage = { splashImagePickerLauncher.launch("image/*") },
+                    onSelectVideo = { splashVideoPickerLauncher.launch("video/*") },
+                    onDurationChange = {
+                        viewModel.updateEditState {
+                            copy(splashConfig = splashConfig.copy(duration = it))
+                        }
+                    },
+                    onClickToSkipChange = {
+                        viewModel.updateEditState {
+                            copy(splashConfig = splashConfig.copy(clickToSkip = it))
+                        }
+                    },
+                    onOrientationChange = {
+                        viewModel.updateEditState {
+                            copy(splashConfig = splashConfig.copy(orientation = it))
+                        }
+                    },
+                    onFillScreenChange = {
+                        viewModel.updateEditState {
+                            copy(splashConfig = splashConfig.copy(fillScreen = it))
+                        }
+                    },
+                    onEnableAudioChange = {
+                        viewModel.updateEditState {
+                            copy(splashConfig = splashConfig.copy(enableAudio = it))
+                        }
+                    },
+                    onVideoTrimChange = { startMs, endMs, totalDurationMs ->
+                        viewModel.updateEditState {
+                            copy(splashConfig = splashConfig.copy(
+                                videoStartMs = startMs,
+                                videoEndMs = endMs,
+                                videoDurationMs = totalDurationMs
+                            ))
+                        }
+                    },
+                    onClearMedia = { viewModel.clearSplashMedia() }
+                )
 
+                StatusBarStyleCard(
+                    webViewConfig = editState.webViewConfig,
+                    onWebViewConfigChange = { newConfig ->
+                        viewModel.updateEditState {
+                            copy(webViewConfig = newConfig)
+                        }
+                    }
+                )
 
-            AdBlockCard(
-                editState = editState,
-                onEnabledChange = { viewModel.updateEditState { copy(adBlockEnabled = it) } },
-                onRulesChange = { viewModel.updateEditState { copy(adBlockRules = it) } },
-                onToggleEnabledChange = { 
-                    viewModel.updateEditState { 
-                        copy(webViewConfig = webViewConfig.copy(adBlockToggleEnabled = it)) 
-                    } 
-                }
-            )
+                FullscreenModeCard(
+                    enabled = editState.webViewConfig.hideToolbar,
+                    showStatusBar = editState.webViewConfig.showStatusBarInFullscreen,
+                    showNavigationBar = editState.webViewConfig.showNavigationBarInFullscreen,
+                    showToolbar = editState.webViewConfig.showToolbarInFullscreen,
+                    onEnabledChange = {
+                        viewModel.updateEditState {
+                            copy(webViewConfig = webViewConfig.copy(hideToolbar = it))
+                        }
+                    },
+                    onShowStatusBarChange = {
+                        viewModel.updateEditState {
+                            copy(webViewConfig = webViewConfig.copy(showStatusBarInFullscreen = it))
+                        }
+                    },
+                    onShowNavigationBarChange = {
+                        viewModel.updateEditState {
+                            copy(webViewConfig = webViewConfig.copy(showNavigationBarInFullscreen = it))
+                        }
+                    },
+                    onShowToolbarChange = {
+                        viewModel.updateEditState {
+                            copy(webViewConfig = webViewConfig.copy(showToolbarInFullscreen = it))
+                        }
+                    },
+                )
 
-            com.webtoapp.ui.components.ExtensionModuleCard(
-                enabled = editState.extensionModuleEnabled,
-                selectedModuleIds = editState.extensionModuleIds,
-                extensionFabIcon = editState.extensionFabIcon,
-                onEnabledChange = { viewModel.updateEditState { copy(extensionModuleEnabled = it) } },
-                onModuleIdsChange = { viewModel.updateEditState { copy(extensionModuleIds = it) } },
-                onFabIconChange = { viewModel.updateEditState { copy(extensionFabIcon = it) } }
-            )
+                LandscapeModeCard(
+                    enabled = editState.webViewConfig.landscapeMode,
+                    onEnabledChange = {
+                        viewModel.updateEditState {
+                            copy(webViewConfig = webViewConfig.copy(landscapeMode = it))
+                        }
+                    },
+                    orientationMode = editState.webViewConfig.orientationMode,
+                    onOrientationModeChange = { mode ->
+                        viewModel.updateEditState {
+                            copy(webViewConfig = webViewConfig.copy(
+                                orientationMode = mode,
+                                landscapeMode = mode in listOf(
+                                    com.webtoapp.data.model.OrientationMode.LANDSCAPE,
+                                    com.webtoapp.data.model.OrientationMode.REVERSE_LANDSCAPE,
+                                    com.webtoapp.data.model.OrientationMode.SENSOR_LANDSCAPE
+                                )
+                            ))
+                        }
+                    }
+                )
 
-            FullscreenModeCard(
-                enabled = editState.webViewConfig.hideToolbar,
-                showStatusBar = editState.webViewConfig.showStatusBarInFullscreen,
-                showNavigationBar = editState.webViewConfig.showNavigationBarInFullscreen,
-                showToolbar = editState.webViewConfig.showToolbarInFullscreen,
-                onEnabledChange = {
-                    viewModel.updateEditState {
-                        copy(webViewConfig = webViewConfig.copy(hideToolbar = it))
+                KeepScreenOnCard(
+                    screenAwakeMode = editState.webViewConfig.screenAwakeMode,
+                    onScreenAwakeModeChange = { mode ->
+                        viewModel.updateEditState {
+                            copy(webViewConfig = webViewConfig.copy(
+                                screenAwakeMode = mode,
+                                keepScreenOn = mode != com.webtoapp.data.model.ScreenAwakeMode.OFF
+                            ))
+                        }
+                    },
+                    screenAwakeTimeoutMinutes = editState.webViewConfig.screenAwakeTimeoutMinutes,
+                    onScreenAwakeTimeoutChange = { minutes ->
+                        viewModel.updateEditState {
+                            copy(webViewConfig = webViewConfig.copy(screenAwakeTimeoutMinutes = minutes))
+                        }
+                    },
+                    screenBrightness = editState.webViewConfig.screenBrightness,
+                    onScreenBrightnessChange = { brightness ->
+                        viewModel.updateEditState {
+                            copy(webViewConfig = webViewConfig.copy(screenBrightness = brightness))
+                        }
                     }
-                },
-                onShowStatusBarChange = {
-                    viewModel.updateEditState {
-                        copy(webViewConfig = webViewConfig.copy(showStatusBarInFullscreen = it))
-                    }
-                },
-                onShowNavigationBarChange = {
-                    viewModel.updateEditState {
-                        copy(webViewConfig = webViewConfig.copy(showNavigationBarInFullscreen = it))
-                    }
-                },
-                onShowToolbarChange = {
-                    viewModel.updateEditState {
-                        copy(webViewConfig = webViewConfig.copy(showToolbarInFullscreen = it))
-                    }
-                },
-            )
+                )
 
-            StatusBarStyleCard(
-                webViewConfig = editState.webViewConfig,
-                onWebViewConfigChange = { newConfig ->
-                    viewModel.updateEditState {
-                        copy(webViewConfig = newConfig)
-                    }
-                }
-            )
+                BgmCard(
+                    enabled = editState.bgmEnabled,
+                    config = editState.bgmConfig,
+                    onEnabledChange = { viewModel.updateEditState { copy(bgmEnabled = it) } },
+                    onConfigChange = { viewModel.updateEditState { copy(bgmConfig = it) } }
+                )
+            }
 
-            LandscapeModeCard(
-                enabled = editState.webViewConfig.landscapeMode,
-                onEnabledChange = {
-                    viewModel.updateEditState {
-                        copy(webViewConfig = webViewConfig.copy(landscapeMode = it))
-                    }
-                },
-                orientationMode = editState.webViewConfig.orientationMode,
-                onOrientationModeChange = { mode ->
-                    viewModel.updateEditState {
-                        copy(webViewConfig = webViewConfig.copy(
-                            orientationMode = mode,
-                            landscapeMode = mode in listOf(
-                                com.webtoapp.data.model.OrientationMode.LANDSCAPE,
-                                com.webtoapp.data.model.OrientationMode.REVERSE_LANDSCAPE,
-                                com.webtoapp.data.model.OrientationMode.SENSOR_LANDSCAPE
-                            )
-                        ))
-                    }
-                }
-            )
-            
-            KeepScreenOnCard(
-                screenAwakeMode = editState.webViewConfig.screenAwakeMode,
-                onScreenAwakeModeChange = { mode ->
-                    viewModel.updateEditState {
-                        copy(webViewConfig = webViewConfig.copy(
-                            screenAwakeMode = mode,
-                            keepScreenOn = mode != com.webtoapp.data.model.ScreenAwakeMode.OFF
-                        ))
-                    }
-                },
-                screenAwakeTimeoutMinutes = editState.webViewConfig.screenAwakeTimeoutMinutes,
-                onScreenAwakeTimeoutChange = { minutes ->
-                    viewModel.updateEditState {
-                        copy(webViewConfig = webViewConfig.copy(screenAwakeTimeoutMinutes = minutes))
-                    }
-                },
-                screenBrightness = editState.webViewConfig.screenBrightness,
-                onScreenBrightnessChange = { brightness ->
-                    viewModel.updateEditState {
-                        copy(webViewConfig = webViewConfig.copy(screenBrightness = brightness))
-                    }
-                }
-            )
-            
-            FloatingWindowConfigCard(
-                config = editState.webViewConfig.floatingWindowConfig,
-                onConfigChange = { newConfig ->
-                    viewModel.updateEditState {
-                        copy(webViewConfig = webViewConfig.copy(floatingWindowConfig = newConfig))
-                    }
-                }
-            )
+            val stepControlsAndDisguise: @Composable () -> Unit = {
+                TranslateCard(
+                    enabled = editState.translateEnabled,
+                    config = editState.translateConfig,
+                    onEnabledChange = { viewModel.updateEditState { copy(translateEnabled = it) } },
+                    onConfigChange = { viewModel.updateEditState { copy(translateConfig = it) } }
+                )
 
-            SplashScreenCard(
-                editState = editState,
-                onEnabledChange = { viewModel.updateEditState { copy(splashEnabled = it) } },
-                onSelectImage = { splashImagePickerLauncher.launch("image/*") },
-                onSelectVideo = { splashVideoPickerLauncher.launch("video/*") },
-                onDurationChange = { 
-                    viewModel.updateEditState { 
-                        copy(splashConfig = splashConfig.copy(duration = it)) 
-                    } 
-                },
-                onClickToSkipChange = {
-                    viewModel.updateEditState {
-                        copy(splashConfig = splashConfig.copy(clickToSkip = it))
+                FloatingWindowConfigCard(
+                    config = editState.webViewConfig.floatingWindowConfig,
+                    onConfigChange = { newConfig ->
+                        viewModel.updateEditState {
+                            copy(webViewConfig = webViewConfig.copy(floatingWindowConfig = newConfig))
+                        }
                     }
-                },
-                onOrientationChange = {
-                    viewModel.updateEditState {
-                        copy(splashConfig = splashConfig.copy(orientation = it))
+                )
+
+                LongPressMenuCard(
+                    style = editState.webViewConfig.longPressMenuStyle,
+                    onStyleChange = {
+                        viewModel.updateEditState {
+                            copy(webViewConfig = webViewConfig.copy(
+                                longPressMenuEnabled = it != LongPressMenuStyle.DISABLED,
+                                longPressMenuStyle = it
+                            ))
+                        }
                     }
-                },
-                onFillScreenChange = {
-                    viewModel.updateEditState {
-                        copy(splashConfig = splashConfig.copy(fillScreen = it))
+                )
+
+                DeviceDisguiseCard(
+                    config = editState.deviceDisguiseConfig,
+                    onConfigChange = { newConfig ->
+                        viewModel.updateEditState {
+                            copy(deviceDisguiseConfig = newConfig)
+                        }
                     }
-                },
-                onEnableAudioChange = {
-                    viewModel.updateEditState {
-                        copy(splashConfig = splashConfig.copy(enableAudio = it))
+                )
+
+                com.webtoapp.ui.components.BrowserDisguiseConfigCard(
+                    config = editState.browserDisguiseConfig,
+                    onConfigChange = { newConfig ->
+                        viewModel.updateEditState {
+                            copy(browserDisguiseConfig = newConfig)
+                        }
                     }
-                },
-                onVideoTrimChange = { startMs, endMs, totalDurationMs ->
-                    viewModel.updateEditState {
-                        copy(splashConfig = splashConfig.copy(
-                            videoStartMs = startMs,
-                            videoEndMs = endMs,
-                            videoDurationMs = totalDurationMs
-                        ))
+                )
+
+                com.webtoapp.ui.components.DisguiseConfigCard(
+                    config = editState.disguiseConfig,
+                    onConfigChange = { viewModel.updateEditState { copy(disguiseConfig = it) } }
+                )
+
+                com.webtoapp.ui.components.BlackTechConfigCard(
+                    config = editState.blackTechConfig,
+                    onConfigChange = { viewModel.updateEditState { copy(blackTechConfig = it) } }
+                )
+            }
+
+            val stepAdsAndAccess: @Composable () -> Unit = {
+                AdMobCard(
+                    editState = editState,
+                    onEnabledChange = { viewModel.updateEditState { copy(adsEnabled = it) } },
+                    onConfigChange = { viewModel.updateEditState { copy(adConfig = it) } }
+                )
+
+                AdBlockCard(
+                    editState = editState,
+                    onEnabledChange = { viewModel.updateEditState { copy(adBlockEnabled = it) } },
+                    onRulesChange = { viewModel.updateEditState { copy(adBlockRules = it) } },
+                    onToggleEnabledChange = {
+                        viewModel.updateEditState {
+                            copy(webViewConfig = webViewConfig.copy(adBlockToggleEnabled = it))
+                        }
                     }
-                },
-                onClearMedia = { viewModel.clearSplashMedia() }
-            )
+                )
 
-            BgmCard(
-                enabled = editState.bgmEnabled,
-                config = editState.bgmConfig,
-                onEnabledChange = { viewModel.updateEditState { copy(bgmEnabled = it) } },
-                onConfigChange = { viewModel.updateEditState { copy(bgmConfig = it) } }
-            )
+                ActivationCodeCard(
+                    enabled = editState.activationEnabled,
+                    activationCodes = editState.activationCodeList,
+                    requireEveryTime = editState.activationRequireEveryTime,
+                    dialogConfig = editState.activationDialogConfig,
+                    activationManager = activationManager,
+                    onEnabledChange = { viewModel.updateEditState { copy(activationEnabled = it) } },
+                    onCodesChange = { viewModel.updateEditState { copy(activationCodeList = it) } },
+                    onRequireEveryTimeChange = { viewModel.updateEditState { copy(activationRequireEveryTime = it) } },
+                    onDialogConfigChange = { viewModel.updateEditState { copy(activationDialogConfig = it) } }
+                )
 
-            TranslateCard(
-                enabled = editState.translateEnabled,
-                config = editState.translateConfig,
-                onEnabledChange = { viewModel.updateEditState { copy(translateEnabled = it) } },
-                onConfigChange = { viewModel.updateEditState { copy(translateConfig = it) } }
-            )
-            
-            AutoStartCard(
-                config = editState.autoStartConfig,
-                onConfigChange = { viewModel.updateEditState { copy(autoStartConfig = it) } }
-            )
-            
+                AnnouncementCard(
+                    editState = editState,
+                    onEnabledChange = { viewModel.updateEditState { copy(announcementEnabled = it) } },
+                    onAnnouncementChange = { viewModel.updateEditState { copy(announcement = it) } }
+                )
 
-            com.webtoapp.ui.components.BlackTechConfigCard(
-                config = editState.blackTechConfig,
-                onConfigChange = { viewModel.updateEditState { copy(blackTechConfig = it) } }
-            )
-            
-            com.webtoapp.ui.components.DisguiseConfigCard(
-                config = editState.disguiseConfig,
-                onConfigChange = { viewModel.updateEditState { copy(disguiseConfig = it) } }
-            )
+                AutoStartCard(
+                    config = editState.autoStartConfig,
+                    onConfigChange = { viewModel.updateEditState { copy(autoStartConfig = it) } }
+                )
+            }
 
-            com.webtoapp.ui.components.BrowserDisguiseConfigCard(
-                config = editState.browserDisguiseConfig,
-                onConfigChange = { newConfig ->
-                    viewModel.updateEditState {
-                        copy(browserDisguiseConfig = newConfig)
-                    }
-                }
-            )
+            val stepEngineAndExport: @Composable () -> Unit = {
+                com.webtoapp.ui.components.ExtensionModuleCard(
+                    enabled = editState.extensionModuleEnabled,
+                    selectedModuleIds = editState.extensionModuleIds,
+                    extensionFabIcon = editState.extensionFabIcon,
+                    onEnabledChange = { viewModel.updateEditState { copy(extensionModuleEnabled = it) } },
+                    onModuleIdsChange = { viewModel.updateEditState { copy(extensionModuleIds = it) } },
+                    onFabIconChange = { viewModel.updateEditState { copy(extensionFabIcon = it) } }
+                )
 
-            DeviceDisguiseCard(
-                config = editState.deviceDisguiseConfig,
-                onConfigChange = { newConfig ->
-                    viewModel.updateEditState {
-                        copy(deviceDisguiseConfig = newConfig)
-                    }
-                }
-            )
+                WebViewConfigCard(
+                    config = editState.webViewConfig,
+                    onConfigChange = { viewModel.updateEditState { copy(webViewConfig = it) } },
+                    apkExportConfig = editState.apkExportConfig,
+                    onApkExportConfigChange = { viewModel.updateEditState { copy(apkExportConfig = it) } }
+                )
 
-            CloudAppConfigCard(
-                config = editState.cloudConfig,
-                cloudViewModel = cloudViewModel,
-                onConfigChange = { newConfig ->
-                    viewModel.updateEditState {
-                        copy(cloudConfig = newConfig)
-                    }
-                }
-            )
-
-            LongPressMenuCard(
-                style = editState.webViewConfig.longPressMenuStyle,
-                onStyleChange = { 
-                    viewModel.updateEditState { 
-                        copy(webViewConfig = webViewConfig.copy(
-                            longPressMenuEnabled = it != LongPressMenuStyle.DISABLED,
-                            longPressMenuStyle = it
-                        )) 
-                    } 
-                }
-            )
-
-            WebViewConfigCard(
-                config = editState.webViewConfig,
-                onConfigChange = { viewModel.updateEditState { copy(webViewConfig = it) } },
-                apkExportConfig = editState.apkExportConfig,
-                onApkExportConfigChange = { viewModel.updateEditState { copy(apkExportConfig = it) } }
-            )
-
-            if (uiState is UiState.Error) {
-                EnhancedElevatedCard(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                if (uiState is UiState.Error) {
+                    EnhancedElevatedCard(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer
+                        )
                     ) {
-                        Icon(
-                            Icons.Default.Error,
-                            null,
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = (uiState as UiState.Error).message,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Error,
+                                null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = (uiState as UiState.Error).message,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            if (useWizardMode) {
+                CreateAppWizard(
+                    title = if (isEdit) AppStringsProvider.current().editApp else AppStringsProvider.current().createApp,
+                    subtitle = editState.name.ifBlank { editState.url.ifBlank { "5-Step WebToApp Studio Builder" } },
+                    stepTitles = listOf("Basics & Source", "Splash & UI", "Controls & UA", "Ads & Security", "Engine & Save"),
+                    finishButtonText = AppStringsProvider.current().btnSave,
+                    showHeader = true,
+                    step1Content = stepBasicInfo,
+                    step2Content = stepAppearance,
+                    step3Content = stepControlsAndDisguise,
+                    step4Content = stepAdsAndAccess,
+                    step5Content = stepEngineAndExport,
+                    onCreateApp = { viewModel.saveApp() }
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding()
+                        .verticalScroll(scrollState)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    stepBasicInfo()
+                    stepAdsAndAccess()
+                    stepAppearance()
+                    stepControlsAndDisguise()
+                    stepEngineAndExport()
+                    Spacer(modifier = Modifier.height(32.dp))
+                }
             }
         }
     }

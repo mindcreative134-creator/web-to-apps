@@ -144,6 +144,7 @@ fun HomeScreen(
     var buildFormat by remember { mutableStateOf("APK") }
     var showFabMenu by remember { mutableStateOf(false) }
     var showBatchImportDialog by remember { mutableStateOf(false) }
+    var showThemeSelector by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -197,76 +198,29 @@ fun HomeScreen(
                         )
                     } else {
                         val theme = LocalAppTheme.current
-                        val gradientColors = theme.gradients.accent.ifEmpty { 
-                            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
+                        val gradientColors = theme.gradients.primary.ifEmpty {
+                            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)
                         }
-                        
-                        val typewriterTexts = listOf(AppStringsProvider.current().preparing, AppStringsProvider.current().previewUi, AppStringsProvider.current().splashPreview)
-                        var textIndex by remember { mutableIntStateOf(0) }
-                        var charIndex by remember { mutableIntStateOf(0) }
-                        var userPaused by remember { mutableStateOf(false) }
-                        var loopTick by remember { mutableIntStateOf(0) }
-                        
-                        val currentFullText = typewriterTexts[textIndex]
-                        val displayText = currentFullText.substring(0, charIndex.coerceAtMost(currentFullText.length))
-                        
-                        var cursorVisible by remember { mutableStateOf(true) }
-                        LaunchedEffect(Unit) {
-                            while (true) {
-                                delay(530)
-                                cursorVisible = !cursorVisible
-                            }
-                        }
-                        
-                        LaunchedEffect(loopTick) {
-                            charIndex = 0
-                            val fullText = typewriterTexts[textIndex]
-                            for (i in 1..fullText.length) {
-                                delay(100)
-                                charIndex = i
-                            }
-                            
-                            delay(2000)
-                            
-                            if (userPaused) {
-                                delay(3000)
-                                userPaused = false
-                            }
-                            
-                            for (i in fullText.length - 1 downTo 0) {
-                                delay(50)
-                                charIndex = i
-                            }
-                            
-                            delay(400)
-                            
-                            textIndex = (textIndex + 1) % typewriterTexts.size
-                            loopTick++
-                        }
-                        
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable {
-                                userPaused = true
-                            }
-                        ) {
+
+                        Column {
                             Text(
-                                text = displayText,
-                                style = MaterialTheme.typography.titleMedium.merge(
+                                text = "WebToApp Studio",
+                                style = MaterialTheme.typography.titleLarge.merge(
                                     TextStyle(
+                                        fontWeight = FontWeight.ExtraBold,
                                         brush = Brush.linearGradient(gradientColors)
                                     )
-                                )
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            if (cursorVisible) {
-                                Spacer(modifier = Modifier.width(1.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .width(2.dp)
-                                        .height(18.dp)
-                                        .background(AppColors.Warning)
-                                )
-                            }
+                            Text(
+                                text = "${apps.size} Projects · ${theme.type.getDisplayName()}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 },
@@ -330,6 +284,26 @@ fun HomeScreen(
                             } else {
                                 stringResource(com.webtoapp.R.string.theme_light)
                             },
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { showThemeSelector = true },
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Palette,
+                            contentDescription = "Theme Studio",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { showBatchImportDialog = true },
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PlaylistAdd,
+                            contentDescription = "Batch Import",
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -517,6 +491,15 @@ fun HomeScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    item(key = "studio_quick_launch") {
+                        StudioQuickCreateStrip(
+                            onCreateWeb = onCreateApp,
+                            onCreateHtml = onCreateHtmlApp,
+                            onCreateFrontend = onCreateFrontendApp,
+                            onOpenAi = onOpenAiCoding,
+                            onShowAllTypes = { showFabMenu = true }
+                        )
+                    }
                     itemsIndexed(apps, key = { _, app -> app.id }) { index, app ->
                         val exporter = sharedExporter
                         val scope = sharedScope
@@ -845,8 +828,12 @@ fun HomeScreen(
                 showDeleteDialog = false
                 selectedApp = null
             },
-            title = { Text(AppStringsProvider.current().deleteCategory) },
-            text = { Text(AppStringsProvider.current().deleteCategoryConfirm) },
+            title = {
+                Text("${AppStringsProvider.current().legacyScope.deleteConfirmTitle}: ${selectedApp?.name.orEmpty()}")
+            },
+            text = {
+                Text(AppStringsProvider.current().legacyScope.deleteConfirmMessage)
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -914,6 +901,70 @@ fun HomeScreen(
                 batchImportService.importEntries(entries)
             }
         )
+    }
+    if (showThemeSelector) {
+        com.webtoapp.ui.components.ThemeSelectorDialog(
+            onDismiss = { showThemeSelector = false }
+        )
+    }
+}
+
+@Composable
+private fun StudioQuickCreateStrip(
+    onCreateWeb: () -> Unit,
+    onCreateHtml: () -> Unit,
+    onCreateFrontend: () -> Unit,
+    onOpenAi: () -> Unit,
+    onShowAllTypes: () -> Unit
+) {
+    val quickItems = listOf(
+        Triple(AppStringsProvider.current().appTypeWeb, Icons.Outlined.Language, onCreateWeb),
+        Triple(AppStringsProvider.current().appTypeHtml, Icons.Outlined.Code, onCreateHtml),
+        Triple(AppStringsProvider.current().appTypeFrontend, Icons.Outlined.Web, onCreateFrontend),
+        Triple(AppStringsProvider.current().menuAiCoding, Icons.Outlined.AutoAwesome, onOpenAi),
+        Triple("+12", Icons.Outlined.Apps, onShowAllTypes)
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        quickItems.forEach { (label, icon, action) ->
+            Surface(
+                onClick = action,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                border = androidx.compose.foundation.BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
     }
 }
 
