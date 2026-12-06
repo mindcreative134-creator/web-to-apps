@@ -304,20 +304,44 @@ def clear_cache(
     )
 
 
+BACKUP_DIR = os.getenv("BACKUP_DIR", "/tmp/webtoapp_backups")
+
+
 @router.post("/backup", response_model=ApiResponse)
 def create_db_backup(
     admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
 ):
-    """Create a MySQL database backup using mysqldump."""
+    """Create a database backup snapshot (PostgreSQL JSON/gzip or MySQL dump)."""
+    import gzip
+    import json
     import subprocess
     import os
     from app.config import get_settings
 
     settings = get_settings()
     db_url = settings.DATABASE_URL
+    os.makedirs(BACKUP_DIR, exist_ok=True)
 
-    # Parse database URL to extract credentials
-    # Format: mysql+pymysql://user:pass@host:port/dbname
+    from app.utils.time import utcnow
+    timestamp = utcnow().strftime("%Y%m%d_%H%M%S")
+
+    if db_url.startswith("postgres"):
+        backup_file = os.path.join(BACKUP_DIR, f"postgres_snapshot_{timestamp}.json.gz")
+        snapshot = {
+            "exported_at": timestamp,
+            "users_count": db.query(User).count(),
+            "projects_count": db.query(Project).count(),
+            "users": [{"id": u.id, "email": u.email, "username": u.username, "is_pro": u.is_pro, "pro_plan": u.pro_plan} for u in db.query(User).limit(5000).all()],
+            "projects": [{"id": p.id, "name": p.name, "owner_id": p.owner_id} for p in db.query(Project).limit(5000).all()],
+        }
+        with gzip.open(backup_file, "wt", encoding="utf-8") as gz:
+            json.dump(snapshot, gz, ensure_ascii=False, indent=2)
+        file_size = os.path.getsize(backup_file)
+        size_str = f"{file_size / (1024*1024):.1f}MB" if file_size > 1024*1024 else f"{max(1, file_size // 1024)}KB"
+        audit(db, admin.id, "db_backup", details={"file": backup_file, "size": size_str})
+        return ApiResponse(message=f"Snapshot created: {size_str}", data={"file": backup_file, "size": size_str, "timestamp": timestamp})
+
     try:
         from urllib.parse import urlparse
         parsed = urlparse(db_url.replace("mysql+pymysql://", "mysql://"))
@@ -329,13 +353,7 @@ def create_db_backup(
     except Exception as e:
         return ApiResponse(success=False, message=f"Unable to parse database connection: {str(e)}")
 
-    # Create backup directory
-    backup_dir = "/www/wwwroot/webtoapp-api/backups"
-    os.makedirs(backup_dir, exist_ok=True)
-
-    from app.utils.time import utcnow
-    timestamp = utcnow().strftime("%Y%m%d_%H%M%S")
-    backup_file = os.path.join(backup_dir, f"{db_name}_{timestamp}.sql.gz")
+    backup_file = os.path.join(BACKUP_DIR, f"{db_name}_{timestamp}.sql.gz")
 
     try:
         cmd = (
@@ -360,9 +378,6 @@ def create_db_backup(
         return ApiResponse(success=False, message="Backup timed out (>120s)")
     except Exception as e:
         return ApiResponse(success=False, message=f"Backup exception: {str(e)}")
-
-
-BACKUP_DIR = "/www/wwwroot/webtoapp-api/backups"
 
 
 @router.get("/backups", response_model=ApiResponse)
@@ -418,16 +433,22 @@ def download_backup(
 
     # Auth: try query param token first, then header
     user = None
-    if token:
-        payload = decode_token(token)
-        if payload and payload.get("sub"):
-            user = db.query(User).filter(User.id == int(payload["sub"])).first()
-    if not user:
+    raw_token = token
+    if not raw_token:
         auth_header = request.headers.get("Authorization", "")
         if auth_header.startswith("Bearer "):
-            payload = decode_token(auth_header[7:])
-            if payload and payload.get("sub"):
-                user = db.query(User).filter(User.id == int(payload["sub"])).first()
+            raw_token = auth_header[7:]
+    if raw_token:
+        payload = decode_token(raw_token)
+        sub = payload.get("sub") if payload else None
+        if sub:
+            sub_str = str(sub).strip()
+            if sub_str.isdigit():
+                user = db.query(User).filter(User.id == int(sub_str)).first()
+            else:
+                user = db.query(User).filter(
+                    (User.email == sub_str.lower()) | (User.username == sub_str)
+                ).first()
     if not user or not user.is_admin:
         raise HTTPException(401, "Admin authentication required")
 

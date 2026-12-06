@@ -28,9 +28,17 @@ async def get_current_user(
     except JWTError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Could not validate credentials")
 
-    user = db.query(User).filter(User.email == email).first()
+    email_raw = str(email).strip()
+    email_lower = email_raw.lower()
+    user = db.query(User).filter(
+        (User.email == email_lower) | (User.username == email_raw)
+    ).first()
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired or user not found — please log in again",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account disabled")
         

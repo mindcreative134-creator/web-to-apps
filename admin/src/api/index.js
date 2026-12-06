@@ -21,13 +21,17 @@ api.interceptors.request.use((config) => {
     return config
 })
 
-// Response interceptor — handle 401 refresh
+// Response interceptor — handle 401 refresh or invalid user session
 api.interceptors.response.use(
     (res) => res.data,
     async (error) => {
-        if (error.response?.status === 401 && !error.config._retry) {
+        const status = error.response?.status
+        const detail = String(error.response?.data?.detail || '')
+        const isStaleUser = status === 404 && detail.toLowerCase().includes('user not found')
+
+        if ((status === 401 || isStaleUser) && !error.config._retry) {
             error.config._retry = true
-            const refreshToken = localStorage.getItem('refresh_token')
+            const refreshToken = !isStaleUser ? localStorage.getItem('refresh_token') : null
             if (refreshToken) {
                 try {
                     const { data } = await axios.post(
@@ -41,11 +45,13 @@ api.interceptors.response.use(
                 } catch {
                     localStorage.removeItem('access_token')
                     localStorage.removeItem('refresh_token')
+                    localStorage.removeItem('user')
                     window.location.href = '/login'
                 }
             } else {
                 localStorage.removeItem('access_token')
                 localStorage.removeItem('refresh_token')
+                localStorage.removeItem('user')
                 window.location.href = '/login'
             }
         }

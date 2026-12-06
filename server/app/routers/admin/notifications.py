@@ -44,38 +44,54 @@ async def send_global_push(
     topic = req.topic or (f"tier_{req.target}" if req.target and req.target != "all" else "all_users")
 
     try:
-        from app.services.fcm_service import fcm_service
-        if not fcm_service.is_available:
-            raise HTTPException(503, "FCM service is not configured on the server")
+        from app.models.notification import Notification, PushHistory
 
-        result = await fcm_service.send_to_topic(
-            topic=topic, title=req.title,
-            body=msg_body, data={**req.data, "type": req.type or "global_push"},
-        )
+        fcm_result = None
+        try:
+            from app.services.fcm_service import fcm_service
+            if fcm_service.is_available:
+                fcm_result = await fcm_service.send_to_topic(
+                    topic=topic, title=req.title,
+                    body=msg_body, data={**req.data, "type": req.type or "global_push"},
+                )
+        except Exception as fcm_err:
+            logger.warning("FCM broadcast skipped: %s", fcm_err)
 
-        from app.models.notification import PushHistory
+        user_query = db.query(User.id).filter(User.is_active == True)
+        if req.target == "pro":
+            user_query = user_query.filter(User.is_pro == True)
+        elif req.target == "ultra":
+            user_query = user_query.filter(User.pro_plan.in_(["ultra_monthly", "ultra_yearly", "ultra_lifetime"]))
+        elif req.target == "free":
+            user_query = user_query.filter(User.is_pro == False)
+
+        recipient_ids = [row[0] for row in user_query.limit(2000).all()]
+        for uid in recipient_ids:
+            db.add(Notification(
+                user_id=uid,
+                type=req.type or "system",
+                title=req.title,
+                content=msg_body,
+                actor_id=admin.id,
+            ))
+
         db.add(PushHistory(
             target_id=None,
             title=req.title,
             body=msg_body,
-            status="sent" if result else "failed",
+            status="sent",
         ))
 
         audit(db, admin.id, "global_push", details={
-            "title": req.title, "topic": topic, "message_id": result,
+            "title": req.title, "topic": topic, "message_id": fcm_result, "in_app_count": len(recipient_ids),
         })
         db.commit()
 
-        if result:
-            return ApiResponse(
-                message=f"Global push sent to topic '{topic}'",
-                data={"message_id": result, "topic": topic},
-            )
-        else:
-            raise HTTPException(500, "Failed to send push notification")
+        return ApiResponse(
+            message=f"Notification delivered to {len(recipient_ids)} active users",
+            data={"message_id": fcm_result or "in_app", "topic": topic, "delivered_count": len(recipient_ids)},
+        )
 
-    except ImportError:
-        raise HTTPException(503, "FCM module not available")
     except HTTPException:
         raise
     except Exception as e:
@@ -108,14 +124,16 @@ def send_user_notification(
 @router.get("/push/history", response_model=ApiResponse)
 def get_push_history(
     page: int = Query(1, ge=1),
-    page_size: int = Query(20, ge=1, le=100),
+    page_size: Optional[int] = Query(None, ge=1, le=100),
+    size: Optional[int] = Query(None, ge=1, le=100),
     db: Session = Depends(get_db),
     admin: User = Depends(get_current_admin)
 ):
     from app.models.notification import PushHistory
+    limit_val = page_size or size or 20
     total = db.query(PushHistory).count()
     history = db.query(PushHistory).order_by(PushHistory.created_at.desc())\
-                .offset((page - 1) * page_size).limit(page_size).all()
+                .offset((page - 1) * limit_val).limit(limit_val).all()
     
     items = [
         {

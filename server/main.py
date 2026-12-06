@@ -24,11 +24,13 @@ init_db()
 def create_default_admin():
     db = SessionLocal()
     try:
-        admin_email = os.getenv("ADMIN_EMAIL", "admin@dmin.com")
+        admin_email = os.getenv("ADMIN_EMAIL", "admin@dmin.com").strip().lower()
         admin_password = os.getenv("ADMIN_PASSWORD")
         default_hash = "$pbkdf2-sha256$29000$fA9hbC2FsNbam9OaM4Zwrg$be.mrUUfDvp/rBoNLxXzQjohT4kCMqkYlG/JW8o1Vy4"
         pw_hash = get_password_hash(admin_password) if admin_password else default_hash
-        admin = db.query(User).filter(User.email == admin_email).first()
+        admin = db.query(User).filter(
+            (User.email == admin_email) | (User.username == "@dmin.com")
+        ).first()
         if not admin:
             print(f"Creating default admin user ({admin_email})...")
             new_admin = User(
@@ -36,11 +38,28 @@ def create_default_admin():
                 username="@dmin.com",
                 password_hash=pw_hash,
                 is_admin=True,
+                is_active=True,
                 is_pro=True
             )
             db.add(new_admin)
             db.commit()
             print("Default admin created successfully.")
+        else:
+            changed = False
+            if admin.email != admin_email:
+                admin.email = admin_email
+                changed = True
+            if not admin.is_admin:
+                admin.is_admin = True
+                changed = True
+            if not admin.is_active:
+                admin.is_active = True
+                changed = True
+            if not admin.is_pro:
+                admin.is_pro = True
+                changed = True
+            if changed:
+                db.commit()
     except Exception as e:
         print(f"Error creating default admin: {e}")
     finally:
