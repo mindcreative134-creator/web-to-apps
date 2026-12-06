@@ -70,13 +70,20 @@ class AabExportCoordinator(private val context: Context) {
                 .toSigningIdentity()
         } else null
 
-        return AabExporter(context, progressStart = BUILD_PROGRESS_WEIGHT).export(
+        val aabResult = AabExporter(context, progressStart = BUILD_PROGRESS_WEIGHT).export(
             sourceApk = apkToConvert,
             outputAab = outputAab,
             targetSdkOverride = ProtoManifestRewriter.DEFAULT_PLAY_TARGET_SDK,
             signingIdentity = signingIdentity,
             onProgress = onProgress
         )
+        com.webtoapp.core.export.PublicExportFolder.saveArtifact(
+            context = context,
+            sourceFile = outputAab,
+            appName = webApp.name,
+            mimeType = "application/octet-stream"
+        )
+        return aabResult
     }
 
     fun hasBuiltApk(webApp: WebApp): Boolean = findReusableApkFor(webApp) != null

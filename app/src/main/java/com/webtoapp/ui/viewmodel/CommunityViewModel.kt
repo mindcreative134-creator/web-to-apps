@@ -591,8 +591,10 @@ class CommunityViewModel(
         viewModelScope.launch {
             try {
                 val result = cloudApiClient.getUnreadNotificationCount()
-                handleResult(result, { _unreadCount.value = it })
-            } catch (e: Exception) { /* silent */ }
+                if (result is AuthResult.Success) {
+                    _unreadCount.value = result.data
+                }
+            } catch (_: Exception) { /* silent */ }
         }
     }
 
@@ -651,9 +653,10 @@ class CommunityViewModel(
             _followingLoading.value = true
             try {
                 val result = cloudApiClient.getFollowingFeed(page)
-                handleResult(result, { posts ->
-                    _followingPosts.value = posts
-                })
+                when (result) {
+                    is AuthResult.Success -> _followingPosts.value = result.data
+                    is AuthResult.Error -> _followingPosts.value = emptyList()
+                }
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Failed to load following feed", e)
             } finally {

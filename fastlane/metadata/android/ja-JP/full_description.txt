@@ -1,7 +1,7 @@
-WebToApp は、サイトやローカルの Web プロジェクトを Android アプリにする、端末上の工房です。パソコンもリモートのビルドサーバーも不要です。
+WebToAppはPCやプログラミングなしで、あらゆるWebサイトURL・HTML・フロントエンド・PWAをAndroidアプリ(APK / AAB)に変換できるモバイルスタジオです。
 
-URL を包む、HTML / フロントエンドを梱包する、ギャラリーやメディアプレイヤーにする、生成アプリ内で Node.js / PHP / Python / Go / WordPress を動かす、ができます。F-Droid 版は Android System WebView を使用します。
-
-この F-Droid ビルドには Firebase Cloud Messaging、Google ログイン、AdMob は含まれません。プッシュは Web Notification の polyfill、HTTP ポーリング、WebSocket で動作します。エンジンとランタイムのダウンロードは明示的な選択です。
-
-ライセンス: Unlicense。
+主な機能：
+• ウェブサイト・URLを数秒でAPK / AAB化
+• HTML/CSS/JS、React/Vue/Vite、Node.js・PHP・Python・Go・WordPressに対応
+• 5種類のCreativeMind Studio UIテーマ、カスタムアイコン、スプラッシュ設定
+• AIコーディングエージェント、広告ブロック、プライバシー保護、Playストアポリシーチェック搭載

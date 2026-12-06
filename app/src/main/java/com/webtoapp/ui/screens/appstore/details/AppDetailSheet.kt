@@ -408,13 +408,13 @@ internal fun AppDetailSheet(
                         }
                     }
 
-                    // ── State: Completed — gradient install button ──
+                    // ── State: Completed — share / open exported package ──
                     isCompleted -> {
                         val filePath = currentTask?.filePath ?: downloadedApp?.filePath
                         Button(
                             onClick = {
                                 if (filePath != null) {
-                                    downloadManager?.installApk(filePath)
+                                    downloadManager?.shareApk(filePath)
                                 }
                             },
                             modifier = Modifier
@@ -426,9 +426,9 @@ internal fun AppDetailSheet(
                                 contentColor = Color.White
                             )
                         ) {
-                            Icon(Icons.Filled.InstallMobile, null, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Filled.Share, null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(AppStringsProvider.current().storeInstallApp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                            Text(com.webtoapp.core.i18n.Strings.shareApk, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
                         }
                     }
 

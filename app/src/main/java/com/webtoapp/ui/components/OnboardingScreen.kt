@@ -22,28 +22,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.webtoapp.core.i18n.AppLanguage
 import com.webtoapp.core.i18n.Strings
 import kotlinx.coroutines.launch
 
@@ -55,21 +46,10 @@ private data class OnboardingPage(
 
 @Composable
 fun OnboardingScreen(onFinished: () -> Unit) {
-    val isHindi = Strings.lang == AppLanguage.HINDI
-    var showGuideHub by remember { mutableStateOf(false) }
-
     val pages = listOf(
         OnboardingPage(Icons.Outlined.PhoneAndroid, Strings.onboardingPage1Title, Strings.onboardingPage1Body),
         OnboardingPage(Icons.Outlined.Android, Strings.onboardingPage2Title, Strings.onboardingPage2Body),
-        OnboardingPage(Icons.Outlined.Extension, Strings.onboardingPage3Title, Strings.onboardingPage3Body),
-        OnboardingPage(
-            Icons.Outlined.PlayCircle,
-            if (isHindi) "इंटरैक्टिव डेमो और स्मार्ट गाइड" else "Interactive Demos & Tab Hints",
-            if (isHindi)
-                "हर टैब और नई स्क्रीन पर आपको त्वरित निर्देश मिलेंगे। नीचे क्लिक करके कभी भी पूरा इंटरैक्टिव डेमो और आर्टिकल पढ़ें।"
-            else
-                "Helpful tips guide you automatically on each new tab or screen. Explore full interactive demos and articles anytime."
-        )
+        OnboardingPage(Icons.Outlined.Extension, Strings.onboardingPage3Title, Strings.onboardingPage3Body)
     )
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
@@ -90,22 +70,9 @@ fun OnboardingScreen(onFinished: () -> Unit) {
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = { showGuideHub = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.MenuBook,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = if (isHindi) "डेमो और आर्टिकल" else "Demos & Articles",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
                 TextButton(onClick = onFinished) {
                     Text(Strings.onboardingSkip, maxLines = 1)
                 }
@@ -177,26 +144,6 @@ fun OnboardingScreen(onFinished: () -> Unit) {
             Spacer(Modifier.height(16.dp))
 
             val isLastPage = pagerState.currentPage == pages.lastIndex
-            if (isLastPage) {
-                OutlinedButton(
-                    onClick = { showGuideHub = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PlayCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (isHindi) "इंटरैक्टिव डेमो और आर्टिकल खोलें" else "Open Interactive Demo & Articles",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
 
             PremiumButton(
                 onClick = {
@@ -219,9 +166,5 @@ fun OnboardingScreen(onFinished: () -> Unit) {
 
             Spacer(Modifier.height(8.dp))
         }
-    }
-
-    if (showGuideHub) {
-        FeatureGuideHubDialog(onDismiss = { showGuideHub = false })
     }
 }

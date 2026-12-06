@@ -1323,7 +1323,7 @@ fun AppNavigation() {
         val activeRouteTip = remember(currentRoute, isHindi) {
             contextualTipForRoute(currentRoute, isHindi)
         }
-        val showTipBanner = guideHintsEnabled &&
+        val showTipBanner = false && guideHintsEnabled &&
             activeRouteTip != null &&
             activeRouteTip.key !in seenRouteHints &&
             !showFeatureGuideHub

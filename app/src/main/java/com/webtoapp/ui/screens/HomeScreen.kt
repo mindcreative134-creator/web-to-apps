@@ -201,6 +201,7 @@ fun HomeScreen(
     var shareApkFailureReport by remember { mutableStateOf<BuildFailureReport?>(null) }
     var showDataBackupDialog by remember { mutableStateOf(false) }
     var showFabMenu by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -340,130 +341,16 @@ fun HomeScreen(
                         )
                     }
 
-                    var showMoreMenu by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(
-                            onClick = { showMoreMenu = true },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.MoreVert,
-                                contentDescription = Strings.more,
-                                modifier = Modifier.size(22.dp),
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = showMoreMenu,
-                            onDismissRequest = { showMoreMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(Strings.menuAgent) },
-                                onClick = { showMoreMenu = false; onOpenAgent() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.SmartToy, 0) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(Strings.menuAiSettings) },
-                                onClick = { showMoreMenu = false; onOpenAiSettings() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.AutoAwesome, 2) }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(Strings.pluginsManageTitle) },
-                                onClick = { showMoreMenu = false; onOpenPlugins() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.Extension, 1) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(Strings.menuAppModifier) },
-                                onClick = { showMoreMenu = false; onOpenAppModifier() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.AppShortcut, 0) }
-                            )
-                            if (advancedFeatures) {
-                                DropdownMenuItem(
-                                    text = { Text(Strings.menuLinuxEnvironment) },
-                                    onClick = { showMoreMenu = false; onOpenLinuxEnvironment() },
-                                    leadingIcon = { MoreMenuIcon(Icons.Rounded.Terminal, 1) }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(Strings.menuRuntimeDeps) },
-                                    onClick = { showMoreMenu = false; onOpenRuntimeDeps() },
-                                    leadingIcon = { MoreMenuIcon(Icons.Rounded.Memory, 2) }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(Strings.menuPortManager) },
-                                    onClick = { showMoreMenu = false; onOpenPortManager() },
-                                    leadingIcon = { MoreMenuIcon(Icons.Rounded.Router, 0) }
-                                )
-                            }
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(Strings.menuBrowserKernel) },
-                                onClick = { showMoreMenu = false; onOpenBrowserKernel() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.Public, 1) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(Strings.menuHostsAdBlock) },
-                                onClick = { showMoreMenu = false; onOpenHostsAdBlock() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.Shield, 2) }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(Strings.menuStats) },
-                                onClick = { showMoreMenu = false; onOpenStats() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.Analytics, 0) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(Strings.menuGooglePlay) },
-                                onClick = { showMoreMenu = false; onOpenPlayStore() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.Shop, 1) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(Strings.menuFileManager) },
-                                onClick = { showMoreMenu = false; onOpenFileManager() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.Folder, 2) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(Strings.dataBackupTitle) },
-                                onClick = { showMoreMenu = false; showDataBackupDialog = true },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.Backup, 0) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(Strings.uiConfig) },
-                                onClick = { showMoreMenu = false; onOpenSettings() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.Palette, 1) }
-                            )
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        if (Strings.lang == com.webtoapp.core.i18n.AppLanguage.HINDI) {
-                                            "डायग्नोस्टिक डंप लॉग"
-                                        } else {
-                                            "Diagnostic Dump Log"
-                                        }
-                                    )
-                                },
-                                onClick = { showMoreMenu = false; onOpenDiagnosticDump() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.BugReport, 2) }
-                            )
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        if (Strings.lang == com.webtoapp.core.i18n.AppLanguage.HINDI) {
-                                            "फ़ीचर गाइड और डेमो"
-                                        } else {
-                                            "Feature Guide & Demos"
-                                        }
-                                    )
-                                },
-                                onClick = { showMoreMenu = false; onOpenFeatureGuide() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.MenuBook, 1) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(Strings.menuAbout) },
-                                onClick = { showMoreMenu = false; onOpenAbout() },
-                                leadingIcon = { MoreMenuIcon(Icons.Rounded.Info, 0) }
-                            )
-                        }
+                    IconButton(
+                        onClick = { showMoreMenu = true },
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.MoreVert,
+                            contentDescription = Strings.more,
+                            modifier = Modifier.size(22.dp),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     }
         }
     ) {
@@ -472,16 +359,7 @@ fun HomeScreen(
                 .fillMaxSize()
         ) {
 
-            AnimatedVisibility(visible = !isSearchActive) {
-                StudioCommandDeckCard(
-                    appCount = apps.size,
-                    themeName = currentStudioTheme.getDisplayName(),
-                    onCreateNew = { showFabMenu = true },
-                    onOpenAgent = onOpenAgent,
-                    onOpenThemeStudio = onOpenSettings,
-                    onOpenFeatureGuide = onOpenFeatureGuide
-                )
-            }
+            // Clean workspace layout without top CreativeMind Studio banner card
 
             AnimatedVisibility(visible = isSearchActive) {
                 DockedSearchBar(
@@ -573,7 +451,6 @@ fun HomeScreen(
                         modifier = Modifier
                             .align(Alignment.Center)
                             .padding(bottom = HomeCreateButtonBottomSpace)
-                            .verticalScroll(rememberScrollState())
                     )
                 } else {
 
@@ -724,10 +601,22 @@ fun HomeScreen(
                                 val fullApp = viewModel.getWebApp(app.id) ?: return@launch
                                 val packed = withContext(Dispatchers.IO) {
                                     runCatching {
-                                        com.webtoapp.core.export.AppSourcePackager(listContext).pack(fullApp)
+                                        val zip = com.webtoapp.core.export.AppSourcePackager(listContext).pack(fullApp)
+                                        com.webtoapp.core.export.PublicExportFolder.saveArtifact(
+                                            context = listContext,
+                                            sourceFile = zip,
+                                            appName = fullApp.name,
+                                            mimeType = "application/zip"
+                                        )
+                                        zip
                                     }
                                 }
                                 val file = packed.getOrNull()
+                                if (file != null) {
+                                    snackbarHostState.showSnackbar(
+                                        "Saved: ${com.webtoapp.core.export.PublicExportFolder.displayFolderPath(fullApp.name)}/${file.name}"
+                                    )
+                                }
                                 val shared = file != null &&
                                     com.webtoapp.core.export.AppSourcePackager(listContext).share(file)
                                 if (!shared) {
@@ -1301,6 +1190,68 @@ fun HomeScreen(
         DataBackupDialog(onDismiss = { showDataBackupDialog = false })
     }
 
+    if (showMoreMenu) {
+        val toolsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val isHindi = Strings.lang == com.webtoapp.core.i18n.AppLanguage.HINDI
+        val toolItems = buildList {
+            add(StudioToolGridItem(Strings.menuAgent, Icons.Rounded.SmartToy, Color(0xFF6334C5), onOpenAgent))
+            add(StudioToolGridItem(Strings.menuAiSettings, Icons.Rounded.AutoAwesome, Color(0xFF0EA5E9), onOpenAiSettings))
+            add(StudioToolGridItem(Strings.pluginsManageTitle, Icons.Rounded.Extension, Color(0xFF8B5CF6), onOpenPlugins))
+            add(StudioToolGridItem(Strings.menuAppModifier, Icons.Rounded.AppShortcut, Color(0xFF10B981), onOpenAppModifier))
+            if (advancedFeatures) {
+                add(StudioToolGridItem(Strings.menuLinuxEnvironment, Icons.Rounded.Terminal, Color(0xFF059669), onOpenLinuxEnvironment))
+                add(StudioToolGridItem(Strings.menuRuntimeDeps, Icons.Rounded.Memory, Color(0xFFD97706), onOpenRuntimeDeps))
+                add(StudioToolGridItem(Strings.menuPortManager, Icons.Rounded.Router, Color(0xFF2563EB), onOpenPortManager))
+            }
+            add(StudioToolGridItem(Strings.menuBrowserKernel, Icons.Rounded.Public, Color(0xFF0891B2), onOpenBrowserKernel))
+            add(StudioToolGridItem(Strings.menuHostsAdBlock, Icons.Rounded.Shield, Color(0xFFE11D48), onOpenHostsAdBlock))
+            add(StudioToolGridItem(Strings.menuStats, Icons.Rounded.Analytics, Color(0xFF7C3AED), onOpenStats))
+            add(StudioToolGridItem(Strings.menuGooglePlay, Icons.Rounded.Shop, Color(0xFF0D9488), onOpenPlayStore))
+            add(StudioToolGridItem(Strings.menuFileManager, Icons.Rounded.Folder, Color(0xFFF59E0B), onOpenFileManager))
+            add(StudioToolGridItem(Strings.dataBackupTitle, Icons.Rounded.Backup, Color(0xFF4F46E5)) { showDataBackupDialog = true })
+            add(StudioToolGridItem(Strings.uiConfig, Icons.Rounded.Palette, Color(0xFFEC4899), onOpenSettings))
+            add(StudioToolGridItem(if (isHindi) "डायग्नोस्टिक लॉग" else "Diagnostic Log", Icons.Rounded.BugReport, Color(0xFFEF4444), onOpenDiagnosticDump))
+            add(StudioToolGridItem(Strings.menuAbout, Icons.Rounded.Info, Color(0xFF64748B), onOpenAbout))
+        }
+        ModalBottomSheet(
+            onDismissRequest = { showMoreMenu = false },
+            sheetState = toolsSheetState
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp)
+            ) {
+                Text(
+                    text = if (isHindi) "स्टूडियो टूल्स" else "Studio Tools",
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 460.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(toolItems.size) { index ->
+                        val item = toolItems[index]
+                        StudioToolBentoTile(
+                            item = item,
+                            onClick = {
+                                showMoreMenu = false
+                                item.onClick()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
 }
 
 private fun isExternalBrowserUrl(url: String): Boolean {
@@ -1438,10 +1389,18 @@ fun AppCard(
 
             Box(
                 modifier = Modifier
-                    .width(44.dp)
+                    .width(48.dp)
                     .height(64.dp)
                     .clip(RoundedCornerShape(WtaRadius.Control))
-                    .background(colors.surfaceContainerHigh)
+                    .background(
+                        if (screenshotPath != null) colors.surfaceContainerHigh
+                        else Color(0xFF0E0D20)
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = colors.primary.copy(alpha = 0.25f),
+                        shape = RoundedCornerShape(WtaRadius.Control)
+                    )
                     .clickable(enabled = onCaptureScreenshot != null) {
                         onCaptureScreenshot?.invoke()
                     },
@@ -1461,23 +1420,18 @@ fun AppCard(
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
-                    if (isScreenshotLoading) {
-                        WtaLoadingIndicator(size = 14.dp, color = colors.onSurfaceVariant)
-                    }
-                } else if (isScreenshotLoading) {
-                    WtaLoadingIndicator(size = 14.dp, color = colors.onSurfaceVariant)
-                } else if (onCaptureScreenshot != null) {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = Strings.btnPreview,
-                        modifier = Modifier.size(18.dp),
-                        tint = colors.onSurfaceVariant
+                } else if (app.iconPath != null) {
+                    AppIconImage(
+                        model = app.iconPath,
+                        contentDescription = app.name,
+                        modifier = Modifier.size(34.dp)
                     )
                 } else {
-                    WtaAppTypeIcon(
-                        type = app.appType,
-                        modifier = Modifier.size(18.dp),
-                        color = colors.onSurfaceVariant
+                    androidx.compose.foundation.Image(
+                        painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                        contentDescription = app.name,
+                        modifier = Modifier.size(36.dp),
+                        contentScale = ContentScale.Fit
                     )
                 }
             }
@@ -1824,27 +1778,29 @@ fun AppTypeChip(appType: com.webtoapp.data.model.AppType) {
 private fun HomeEmptyState(modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Column(
-        modifier = modifier.padding(horizontal = 32.dp, vertical = WtaSpacing.ScreenVertical),
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 32.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier.size(232.dp),
+            modifier = Modifier.size(164.dp),
             contentAlignment = Alignment.Center
         ) {
             WtaMorphingShape(
                 startPolygon = MaterialShapes.Cookie9Sided,
                 endPolygon = MaterialShapes.Sunny,
                 color = colors.secondaryContainer,
-                modifier = Modifier.size(164.dp)
+                modifier = Modifier.size(126.dp)
             )
             Icon(
                 imageVector = Icons.Outlined.AppShortcut,
                 contentDescription = null,
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier.size(46.dp),
                 tint = colors.onSecondaryContainer
             )
         }
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = Strings.msgNoApps,
             style = MaterialTheme.typography.titleLargeEmphasized,
@@ -1860,6 +1816,7 @@ private fun HomeEmptyState(modifier: Modifier = Modifier) {
                 textAlign = TextAlign.Center
             )
         }
+        Spacer(modifier = Modifier.height(80.dp))
     }
 }
 
@@ -1884,158 +1841,6 @@ private fun studioTypeColor(appType: AppType): Color = when (appType) {
     AppType.NODEJS_APP -> Color(0xFF059669)
     AppType.PYTHON_APP -> Color(0xFFD97706)
     AppType.GO_APP -> Color(0xFF0284C7)
-}
-
-@Composable
-private fun StudioCommandDeckCard(
-    appCount: Int,
-    themeName: String,
-    onCreateNew: () -> Unit,
-    onOpenAgent: () -> Unit,
-    onOpenThemeStudio: () -> Unit,
-    onOpenFeatureGuide: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    val isDark = LocalIsDarkTheme.current
-    val isHindi = Strings.lang == com.webtoapp.core.i18n.AppLanguage.HINDI
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        colors.primary.copy(alpha = if (isDark) 0.24f else 0.12f),
-                        colors.secondary.copy(alpha = if (isDark) 0.14f else 0.08f),
-                        colors.surfaceContainerHigh
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.linearGradient(
-                    listOf(
-                        colors.primary.copy(alpha = 0.35f),
-                        colors.secondary.copy(alpha = 0.25f)
-                    )
-                ),
-                shape = RoundedCornerShape(20.dp)
-            )
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isHindi) "क्रिएटिवमाइंड स्टूडियो" else "CreativeMind Studio",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (isHindi) "$appCount ऐप प्रोजेक्ट्स • $themeName" else "$appCount Projects • $themeName",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(colors.primaryContainer)
-                        .clickable(onClick = onOpenThemeStudio)
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Palette,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = if (isHindi) "थीम" else "Themes",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.onPrimaryContainer
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                StudioQuickPill(
-                    icon = Icons.Rounded.AddCircleOutline,
-                    label = Strings.createApp,
-                    tint = colors.primary,
-                    onClick = onCreateNew
-                )
-                StudioQuickPill(
-                    icon = Icons.Rounded.SmartToy,
-                    label = Strings.menuAgent,
-                    tint = colors.secondary,
-                    onClick = onOpenAgent
-                )
-                StudioQuickPill(
-                    icon = Icons.Rounded.AutoAwesome,
-                    label = if (isHindi) "डेमो और गाइड" else "Demos & Guide",
-                    tint = colors.tertiary,
-                    onClick = onOpenFeatureGuide
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StudioQuickPill(
-    icon: ImageVector,
-    label: String,
-    tint: Color,
-    onClick: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surface.copy(alpha = 0.88f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = 0.28f))
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(15.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
 }
 
 @Composable
@@ -2088,6 +1893,56 @@ private fun CreateActionTile(
                     modifier = Modifier.height(32.dp)
                 )
             }
+        }
+    }
+}
+
+private data class StudioToolGridItem(
+    val title: String,
+    val icon: ImageVector,
+    val accent: Color,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun StudioToolBentoTile(
+    item: StudioToolGridItem,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    WtaCard(
+        onClick = onClick,
+        tone = WtaCardTone.Elevated,
+        border = androidx.compose.foundation.BorderStroke(1.dp, item.accent.copy(alpha = 0.24f)),
+        pressScale = 0.96f,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            WtaIconPlate(
+                containerColor = item.accent.copy(alpha = 0.14f),
+                modifier = Modifier
+                    .size(36.dp)
+                    .border(1.dp, item.accent.copy(alpha = 0.28f), RoundedCornerShape(WtaRadius.Control))
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = null,
+                    tint = item.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

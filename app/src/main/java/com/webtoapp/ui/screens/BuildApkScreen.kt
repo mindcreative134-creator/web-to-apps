@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GetApp
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PieChart
@@ -395,6 +396,16 @@ private fun BuildApkContent(
             }
             when (result) {
                 is BuildResult.Success -> {
+                    result.analysisReport?.apkFile?.let { builtApkFile ->
+                        withContext(Dispatchers.IO) {
+                            com.webtoapp.core.export.PublicExportFolder.saveArtifact(
+                                context = context,
+                                sourceFile = builtApkFile,
+                                appName = webApp.name,
+                                mimeType = "application/vnd.android.package-archive"
+                            )
+                        }
+                    }
                     analysisReport = result.analysisReport
                     lastBuildMode = result.buildMode
                     lastBuildReason = result.buildReason.takeIf { it.isNotBlank() }
@@ -522,11 +533,7 @@ private fun BuildApkContent(
         }
     }
 
-    if (showInstallPermissionDialog) {
-        com.webtoapp.ui.components.InstallPermissionDialog(
-            onDismiss = { showInstallPermissionDialog = false }
-        )
-    }
+    // Policy-safe export: no in-app INSTALL_PACKAGES dialog needed; artifacts save directly to Downloads/WebToApp/
 
     WtaScreen(
         title = Strings.buildDialogTitle,
@@ -581,29 +588,32 @@ private fun BuildApkContent(
                         PremiumButton(
                             onClick = {
                                 if (builtApk != null) {
-                                    if (!com.webtoapp.core.apkbuilder.ApkInstaller.canInstallFromThisApp(context)) {
-                                        showInstallPermissionDialog = true
+                                    val opened = com.webtoapp.core.export.PublicExportFolder.openExportFolder(
+                                        context,
+                                        webApp.name
+                                    )
+                                    val msg = if (opened) {
+                                        com.webtoapp.core.export.PublicExportFolder.displayFolderPath(webApp.name)
                                     } else {
-                                        val installStarted = apkBuilderState?.installApk(builtApk) ?: false
-                                        android.widget.Toast.makeText(
-                                            context,
-                                            if (installStarted) Strings.fileManagerInstallStarted
-                                            else Strings.fileManagerInstallFailed,
-                                            android.widget.Toast.LENGTH_SHORT
-                                        ).show()
+                                        "Saved: ${com.webtoapp.core.export.PublicExportFolder.displayFolderPath(webApp.name)}"
                                     }
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        msg,
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
                                 } else {
                                     launchBuild()
                                 }
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            val icon = if (builtApk != null) Icons.Outlined.GetApp else Icons.Outlined.Build
+                            val icon = if (builtApk != null) Icons.Outlined.FolderOpen else Icons.Outlined.Build
                             Icon(icon, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 when {
-                                    builtApk != null -> Strings.install
+                                    builtApk != null -> "View Folder"
                                     buildFailureReport != null -> Strings.btnRetry
                                     else -> Strings.btnStartBuild
                                 },
@@ -980,17 +990,17 @@ private fun BuildApkContent(
                             onInstall = { entry ->
                                 val file = entry.apkPath?.let { java.io.File(it) }
                                 if (file != null && file.exists()) {
-                                    if (!com.webtoapp.core.apkbuilder.ApkInstaller.canInstallFromThisApp(context)) {
-                                        showInstallPermissionDialog = true
-                                    } else {
-                                        val started = apkBuilderState?.installApk(file) ?: false
-                                        android.widget.Toast.makeText(
-                                            context,
-                                            if (started) Strings.fileManagerInstallStarted
-                                            else Strings.fileManagerInstallFailed,
-                                            android.widget.Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
+                                    com.webtoapp.core.export.PublicExportFolder.saveArtifact(
+                                        context = context,
+                                        sourceFile = file,
+                                        appName = webApp.name,
+                                        mimeType = "application/vnd.android.package-archive"
+                                    )
+                                    val opened = com.webtoapp.core.export.PublicExportFolder.openExportFolder(
+                                        context,
+                                        webApp.name
+                                    )
+                                    if (!opened) openApkWithChooser(context, file)
                                 }
                             },
                             onShare = { entry ->
@@ -1280,7 +1290,7 @@ private fun BuildSummaryCard(
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                Strings.buildSummaryLocation,
+                "${Strings.buildSummaryLocation} · ${com.webtoapp.core.export.PublicExportFolder.displayFolderPath(webApp.name)}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1294,19 +1304,25 @@ private fun BuildSummaryCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.FilledTonalButton(
                     onClick = {
-                        clipboardManager.setText(AnnotatedString(apkFile.absolutePath))
-                        android.widget.Toast.makeText(
-                            context, Strings.copiedToClipboard,
-                            android.widget.Toast.LENGTH_SHORT
-                        ).show()
+                        val opened = com.webtoapp.core.export.PublicExportFolder.openExportFolder(
+                            context,
+                            webApp.name
+                        )
+                        if (!opened) {
+                            clipboardManager.setText(AnnotatedString(apkFile.absolutePath))
+                            android.widget.Toast.makeText(
+                                context, Strings.copiedToClipboard,
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     },
                     contentPadding = PaddingValues(
                         horizontal = 12.dp, vertical = 6.dp
                     )
                 ) {
-                    Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp))
+                    Icon(Icons.Outlined.FolderOpen, null, Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(Strings.buildSummaryCopyPath, style = MaterialTheme.typography.labelMedium)
+                    Text("View Folder", style = MaterialTheme.typography.labelMedium)
                 }
                 androidx.compose.material3.FilledTonalButton(
                     onClick = { openApkWithChooser(context, apkFile) },
@@ -1325,7 +1341,16 @@ private fun BuildSummaryCard(
                     exportingSource = true
                     scope.launch {
                         val packed = withContext(Dispatchers.IO) {
-                            runCatching { com.webtoapp.core.export.AppSourcePackager(context).pack(webApp) }
+                            runCatching {
+                                val zipFile = com.webtoapp.core.export.AppSourcePackager(context).pack(webApp)
+                                com.webtoapp.core.export.PublicExportFolder.saveArtifact(
+                                    context = context,
+                                    sourceFile = zipFile,
+                                    appName = webApp.name,
+                                    mimeType = "application/zip"
+                                )
+                                zipFile
+                            }
                         }
                         exportingSource = false
                         val file = packed.getOrNull()

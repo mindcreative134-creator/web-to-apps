@@ -90,7 +90,7 @@ fun LanguageSelectorButton(
     val languageManager = remember { LanguageManager.getInstance(context) }
     val scope = rememberCoroutineScope()
 
-    val currentLanguage by languageManager.currentLanguageFlow.collectAsState(initial = AppLanguage.CHINESE)
+    val currentLanguage by languageManager.currentLanguageFlow.collectAsState(initial = AppLanguage.ENGLISH)
     var showDialog by remember { mutableStateOf(false) }
 
     IconButton(
@@ -141,7 +141,7 @@ fun LanguageSelectionDialog(
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                AppLanguage.entries.forEachIndexed { index, language ->
+                AppLanguage.entries.filter { it != AppLanguage.CHINESE }.forEachIndexed { index, language ->
                     LanguageOption(
                         language = language,
                         isSelected = language == currentLanguage,
@@ -277,7 +277,7 @@ fun FirstLaunchLanguageScreen() {
     val languageManager = remember { LanguageManager.getInstance(context) }
     val scope = rememberCoroutineScope()
 
-    var selectedLanguage by rememberSaveable { mutableStateOf<AppLanguage?>(null) }
+    var selectedLanguage by rememberSaveable { mutableStateOf<AppLanguage?>(AppLanguage.ENGLISH) }
     val scrollState = rememberScrollState()
     val isTv = isRunningOnTv()
     val confirmFocusRequester = remember { FocusRequester() }
@@ -347,7 +347,7 @@ fun FirstLaunchLanguageScreen() {
                     AppLanguage.JAPANESE -> "ようこそ"
                     AppLanguage.KOREAN -> "환영합니다"
                     AppLanguage.HINDI -> "स्वागत है"
-                    null -> "Welcome / 欢迎 / مرحبا"
+                    null -> "Welcome"
                 },
                 style = welcomeHeadlineStyle,
                 textAlign = TextAlign.Center,
@@ -369,7 +369,7 @@ fun FirstLaunchLanguageScreen() {
                     AppLanguage.JAPANESE -> "言語を選択"
                     AppLanguage.KOREAN -> "언어 선택"
                     AppLanguage.HINDI -> "भाषा चुनें"
-                    null -> "Select Language / 选择语言 / اختر اللغة"
+                    null -> "Select Language"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -383,7 +383,7 @@ fun FirstLaunchLanguageScreen() {
                     .then(if (isTv) Modifier.widthIn(max = 500.dp) else Modifier.fillMaxWidth()),
                 verticalArrangement = Arrangement.spacedBy(cardSpacing)
             ) {
-                AppLanguage.entries.forEach { language ->
+                AppLanguage.entries.filter { it != AppLanguage.CHINESE }.forEach { language ->
                     FirstLaunchLanguageOption(
                         language = language,
                         isSelected = language == selectedLanguage,
@@ -423,7 +423,7 @@ fun FirstLaunchLanguageScreen() {
                         AppLanguage.JAPANESE -> "確認"
                         AppLanguage.KOREAN -> "확인"
                         AppLanguage.HINDI -> "पुष्टि करें"
-                        null -> "Confirm / 确认 / تأكيد"
+                        null -> "Confirm"
                     },
                     style = MaterialTheme.typography.titleMedium
                 )
@@ -518,7 +518,7 @@ fun LanguageSettingsCard(
     val languageManager = remember { LanguageManager.getInstance(context) }
     val scope = rememberCoroutineScope()
 
-    val currentLanguage by languageManager.currentLanguageFlow.collectAsState(initial = AppLanguage.CHINESE)
+    val currentLanguage by languageManager.currentLanguageFlow.collectAsState(initial = AppLanguage.ENGLISH)
     var expanded by remember { mutableStateOf(false) }
 
     EnhancedElevatedCard(

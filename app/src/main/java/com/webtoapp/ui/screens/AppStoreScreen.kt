@@ -505,9 +505,17 @@ private fun AppsTabContent(
                 Text(
                     "${AppStringsProvider.current().storeAppsCount}: $totalApps",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     sortOptions.forEach { (key, label) ->
                         val isSelected = selectedSort == key
                         PremiumFilterChip(
@@ -525,7 +533,7 @@ private fun AppsTabContent(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Text(label, fontSize = 11.sp)
+                                    Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false)
                                     if (isSelected) {
                                         Icon(
                                             if (sortOrder == "desc") Icons.Filled.KeyboardArrowDown
@@ -826,11 +834,19 @@ private fun ModulesTabContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "$total ",
+                    "Modules: $total",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     moduleSorts.forEach { (key, label) ->
                         val isSelected = selectedSort == key
                         FilterChip(
@@ -843,7 +859,7 @@ private fun ModulesTabContent(
                                     sortOrder = "desc"
                                 }
                             },
-                            label = { Text(label, fontSize = 11.sp) },
+                            label = { Text(label, fontSize = 11.sp, maxLines = 1, softWrap = false) },
                             trailingIcon = if (isSelected) {{
                                 Icon(
                                     if (sortOrder == "desc") Icons.Filled.KeyboardArrowDown

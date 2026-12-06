@@ -104,7 +104,9 @@ fun CommunityScreen(
     // Initial load
     LaunchedEffect(Unit) {
         communityViewModel.loadDiscover()
-        communityViewModel.loadUnreadCount()
+        if (tokenManager.isLoggedIn()) {
+            communityViewModel.loadUnreadCount()
+        }
     }
 
     // P3 #16: Detect scroll to bottom → load more
@@ -117,9 +119,9 @@ fun CommunityScreen(
         }
     }
 
-    // P3 #17: Periodic heartbeat (every 2 minutes) — only when tab is visible
+    // P3 #17: Periodic heartbeat (every 2 minutes) — only when tab is visible and signed in
     LaunchedEffect(isTabVisible) {
-        if (!isTabVisible) return@LaunchedEffect
+        if (!isTabVisible || !tokenManager.isLoggedIn()) return@LaunchedEffect
         while (true) {
             try { apiClient.sendHeartbeat() } catch (_: Exception) {}
             kotlinx.coroutines.delay(120_000L)

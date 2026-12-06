@@ -1,1 +1,1 @@
-WebToApp
+WebToApp: サイトをアプリ化 APK

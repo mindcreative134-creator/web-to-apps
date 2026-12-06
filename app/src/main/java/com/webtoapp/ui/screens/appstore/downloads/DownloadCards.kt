@@ -377,9 +377,9 @@ internal fun DownloadedAppCard(
                     }
                 }
             }
-            // Install button
+            // Share exported package button
             Button(
-                onClick = { downloadManager.installApk(app.filePath) },
+                onClick = { downloadManager.shareApk(app.filePath) },
                 modifier = Modifier.height(34.dp),
                 shape = RoundedCornerShape(10.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp),
@@ -388,9 +388,9 @@ internal fun DownloadedAppCard(
                     contentColor = Color.White
                 )
             ) {
-                Icon(Icons.Outlined.InstallMobile, null, modifier = Modifier.size(14.dp))
+                Icon(Icons.Outlined.Share, null, modifier = Modifier.size(14.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(AppStringsProvider.current().installApp, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(com.webtoapp.core.i18n.Strings.shareApk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(modifier = Modifier.width(4.dp))
             // Delete button

@@ -280,27 +280,9 @@ class AppDownloadManager(private val context: Context) {
         }
     }
 
-    /** Open / Install an APK safely */
+    /** Share or open exported APK externally without requesting in-app install permissions */
     fun installApk(filePath: String) {
-        try {
-            val file = File(filePath)
-            if (!file.exists()) return
-
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                file
-            )
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Install APK direct action failed, sharing instead", e)
-            shareApk(filePath)
-        }
+        shareApk(filePath)
     }
 
 

@@ -21,8 +21,8 @@ enum class AppLanguage(
     val isRtl: Boolean = false,
     val translationInProgress: Boolean = false
 ) {
-    CHINESE("zh", "Chinese", "中文", Locale.CHINESE),
     ENGLISH("en", "English", "English", Locale.ENGLISH),
+    HINDI("hi", "Hindi", "हिन्दी", Locale("hi")),
     ARABIC("ar", "Arabic", "العربية", Locale("ar"), isRtl = true),
     PORTUGUESE("pt", "Portuguese", "Português", Locale("pt")),
     SPANISH("es", "Spanish", "Español", Locale("es")),
@@ -31,11 +31,11 @@ enum class AppLanguage(
     RUSSIAN("ru", "Russian", "Русский", Locale("ru")),
     JAPANESE("ja", "Japanese", "日本語", Locale.JAPANESE),
     KOREAN("ko", "Korean", "한국어", Locale.KOREAN),
-    HINDI("hi", "Hindi", "हिन्दी", Locale("hi"));
+    CHINESE("zh", "Chinese", "中文", Locale.CHINESE);
 
     companion object {
         fun fromCode(code: String): AppLanguage {
-            return entries.find { it.code == code } ?: CHINESE
+            return entries.find { it.code == code } ?: ENGLISH
         }
     }
 }

@@ -6,12 +6,12 @@ import org.junit.Test
 class AppLanguageTest {
 
     @Test
-    fun `fromCode resolves supported languages and defaults to chinese`() {
+    fun `fromCode resolves supported languages and defaults to english`() {
         assertThat(AppLanguage.fromCode("zh")).isEqualTo(AppLanguage.CHINESE)
         assertThat(AppLanguage.fromCode("en")).isEqualTo(AppLanguage.ENGLISH)
         assertThat(AppLanguage.fromCode("ar")).isEqualTo(AppLanguage.ARABIC)
         assertThat(AppLanguage.fromCode("hi")).isEqualTo(AppLanguage.HINDI)
-        assertThat(AppLanguage.fromCode("unknown")).isEqualTo(AppLanguage.CHINESE)
+        assertThat(AppLanguage.fromCode("unknown")).isEqualTo(AppLanguage.ENGLISH)
     }
 
     @Test

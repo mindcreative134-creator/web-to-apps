@@ -1003,14 +1003,6 @@ private fun FeatureTourCard() {
         contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
     ) {
         WtaSettingRow(
-            iconContent = { AboutTonalIcon(icon = Icons.Rounded.MenuBook, shapeIndex = 3, plateSize = 40.dp, iconSize = 20.dp) },
-            showIconPlate = false,
-            title = if (isHindi) "इंटरैक्टिव डेमो और आर्टिकल" else "Interactive Demo & Feature Articles",
-            subtitle = if (isHindi) "सभी फ़ीचर्स के स्टेप-बाय-स्टेप गाइड और लाइव डेमो देखें" else "Step-by-step guides, interactive simulator & articles",
-            onClick = { showGuideHub = true }
-        )
-        WtaSectionDivider()
-        WtaSettingRow(
             iconContent = { AboutTonalIcon(icon = Icons.Rounded.History, shapeIndex = 1, plateSize = 40.dp, iconSize = 20.dp) },
             showIconPlate = false,
             title = Strings.featureTourTitle,

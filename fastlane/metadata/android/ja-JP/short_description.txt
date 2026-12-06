@@ -1,1 +1,1 @@
-スマホ上でサイトやローカルWebプロジェクトからAndroid APKを作れます。
+あらゆるWebサイト・URL・HTMLをスマホだけでAndroidアプリとAPKに変換。
