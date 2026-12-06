@@ -37,6 +37,7 @@ android {
 
     namespace = "com.webtoapp"
     compileSdk = 36
+    ndkVersion = "27.3.13750724"
 
     defaultConfig {
         applicationId = "com.webtoapp"

@@ -418,7 +418,6 @@ JNI_FUNC(nativeBuildChromeUserAgent)(JNIEnv *env, jobject thiz, jstring jUa) {
     }
 
     char result[1200];
-    int len = (int)strlen(sanitized);
 
     char *safari_pos = strstr(sanitized, "Safari/");
     if (safari_pos) {
