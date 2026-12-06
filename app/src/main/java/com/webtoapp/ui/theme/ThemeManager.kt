@@ -52,6 +52,7 @@ class ThemeManager(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     companion object {
+        private val KEY_THEME_TYPE = stringPreferencesKey("theme_type")
         private val KEY_DARK_MODE = stringPreferencesKey("dark_mode")
         private val KEY_ACCENT = stringPreferencesKey("accent_color")
         private val KEY_ENABLE_ANIMATIONS = booleanPreferencesKey("enable_animations")
@@ -129,7 +130,24 @@ class ThemeManager(private val context: Context) {
         GRID
     }
 
-    val themeTypeFlow: StateFlow<AppThemeType> = kotlinx.coroutines.flow.MutableStateFlow(AppThemeType.KIMI_NO_NAWA)
+    val themeTypeFlow: StateFlow<AppThemeType> = context.themeDataStore.data.map { prefs ->
+        val name = prefs[KEY_THEME_TYPE] ?: AppThemeType.AURORA_STUDIO.name
+        try {
+            AppThemeType.valueOf(name)
+        } catch (e: Exception) {
+            AppThemeType.AURORA_STUDIO
+        }
+    }.stateIn(
+        scope = scope,
+        started = SharingStarted.Eagerly,
+        initialValue = AppThemeType.AURORA_STUDIO
+    )
+
+    suspend fun setThemeType(type: AppThemeType) {
+        context.themeDataStore.edit { prefs ->
+            prefs[KEY_THEME_TYPE] = type.name
+        }
+    }
 
     val darkModeFlow: StateFlow<DarkModeSettings> = context.themeDataStore.data.map { prefs ->
         val modeName = prefs[KEY_DARK_MODE] ?: DarkModeSettings.SYSTEM.name
@@ -145,16 +163,16 @@ class ThemeManager(private val context: Context) {
     )
 
     val accentFlow: StateFlow<AppAccent> = context.themeDataStore.data.map { prefs ->
-        val accentName = prefs[KEY_ACCENT] ?: AppAccent.DYNAMIC.name
+        val accentName = prefs[KEY_ACCENT] ?: AppAccent.THEME_DEFAULT.name
         try {
             AppAccent.valueOf(accentName)
         } catch (e: Exception) {
-            AppAccent.DYNAMIC
+            AppAccent.THEME_DEFAULT
         }
     }.stateIn(
         scope = scope,
         started = SharingStarted.Eagerly,
-        initialValue = AppAccent.DYNAMIC
+        initialValue = AppAccent.THEME_DEFAULT
     )
 
     val enableAnimationsFlow: StateFlow<Boolean> = context.themeDataStore.data.map { prefs ->

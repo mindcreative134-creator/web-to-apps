@@ -2,7 +2,9 @@ package com.webtoapp.ui.design
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +47,7 @@ fun WtaTabRow(
         label = "wtaTabIndicatorIndex"
     )
     val indicatorColor by animateColorAsState(
-        targetValue = colors.surface,
+        targetValue = colors.primaryContainer,
         animationSpec = WtaMotion.standardTween(WtaMotion.DurationMedium),
         label = "wtaTabIndicatorColor"
     )
@@ -54,6 +56,7 @@ fun WtaTabRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(WtaRadius.Control))
             .background(colors.surfaceContainerHigh)
+            .border(1.dp, colors.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(WtaRadius.Control))
     ) {
         val innerPadding = 4.dp
         val tabGap = 4.dp
@@ -64,8 +67,13 @@ fun WtaTabRow(
                 .offset(x = (tabWidth + tabGap) * indicatorIndex)
                 .width(tabWidth)
                 .height(36.dp)
-                .clip(RoundedCornerShape(WtaRadius.Control))
+                .clip(RoundedCornerShape(WtaRadius.Control - 2.dp))
                 .background(indicatorColor)
+                .border(
+                    width = 1.dp,
+                    color = colors.primary.copy(alpha = 0.25f),
+                    shape = RoundedCornerShape(WtaRadius.Control - 2.dp)
+                )
         )
         Row(
             modifier = Modifier
@@ -76,12 +84,12 @@ fun WtaTabRow(
             tabs.forEachIndexed { index, tab ->
                 val isSelected = selectedIndex == index
                 val labelColor by animateColorAsState(
-                    targetValue = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
+                    targetValue = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
                     animationSpec = WtaMotion.standardTween(WtaMotion.DurationMedium),
                     label = "wtaTabLabelColor"
                 )
                 val badgeContainer by animateColorAsState(
-                    targetValue = if (isSelected) colors.onSurface.copy(alpha = 0.08f)
+                    targetValue = if (isSelected) colors.primary.copy(alpha = 0.16f)
                     else colors.onSurfaceVariant.copy(alpha = 0.10f),
                     animationSpec = WtaMotion.standardTween(WtaMotion.DurationMedium),
                     label = "wtaTabBadgeContainer"

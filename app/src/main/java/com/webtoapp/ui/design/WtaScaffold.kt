@@ -211,12 +211,19 @@ fun WtaTopBar(
         val fraction = scrollBehavior?.state?.overlappedFraction ?: 0f
         val dividerAlpha = (fraction * 2f).coerceIn(0f, 1f)
         if (dividerAlpha > 0f) {
+            val colors = MaterialTheme.colorScheme
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(0.5.dp)
+                    .height(1.5.dp)
                     .background(
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = dividerAlpha * 0.7f)
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                colors.primary.copy(alpha = dividerAlpha * 0.75f),
+                                colors.secondary.copy(alpha = dividerAlpha * 0.65f),
+                                colors.tertiary.copy(alpha = dividerAlpha * 0.55f)
+                            )
+                        )
                     )
             )
         }

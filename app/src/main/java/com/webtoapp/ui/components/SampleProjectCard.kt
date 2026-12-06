@@ -35,8 +35,8 @@ import androidx.compose.ui.graphics.Color
 
 @Composable
 fun VueLogo(modifier: Modifier = Modifier) {
-    val accent = MaterialTheme.colorScheme.onSurface
-    val accentMuted = MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = Color(0xFF10B981)
+    val accentMuted = MaterialTheme.colorScheme.secondary
     val infiniteTransition = rememberInfiniteTransition(label = "vue")
     val glowAlpha by infiniteTransition.animateFloat(
         initialValue = 0.3f,
@@ -92,7 +92,7 @@ fun VueLogo(modifier: Modifier = Modifier) {
 
 @Composable
 fun ReactLogo(modifier: Modifier = Modifier) {
-    val accent = MaterialTheme.colorScheme.onSurface
+    val accent = MaterialTheme.colorScheme.secondary
     val infiniteTransition = rememberInfiniteTransition(label = "react")
     val rotation by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -140,8 +140,8 @@ fun ReactLogo(modifier: Modifier = Modifier) {
 
 @Composable
 fun ViteLogo(modifier: Modifier = Modifier) {
-    val accent = MaterialTheme.colorScheme.onSurface
-    val accentMuted = MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = MaterialTheme.colorScheme.primary
+    val accentMuted = MaterialTheme.colorScheme.tertiary
     val infiniteTransition = rememberInfiniteTransition(label = "vite")
     val shimmer by infiniteTransition.animateFloat(
         initialValue = 0f,

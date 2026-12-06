@@ -13,6 +13,7 @@ import com.webtoapp.core.i18n.Strings
  * `primary`, the counterpoint color shows through `secondary`/containers.
  */
 enum class AppAccent(val swatchPrimary: Color, val swatchSecondary: Color) {
+    THEME_DEFAULT(Color(0xFF6334C5), Color(0xFF06B6D4)),
     DYNAMIC(Color(0xFF88A0F8), Color(0xFFA9E2C3)),
     PERIWINKLE_MINT(Color(0xFF88A0F8), Color(0xFFA9E2C3)),
     CHARCOAL_PINK(Color(0xFFE6397C), Color(0xFF1A1A1D)),
@@ -27,6 +28,7 @@ enum class AppAccent(val swatchPrimary: Color, val swatchSecondary: Color) {
     MOCHA_LATTE(Color(0xFF7B5445), Color(0xFFE9D5C3));
 
     fun getDisplayName(): String = when (this) {
+        THEME_DEFAULT -> if (Strings.lang == com.webtoapp.core.i18n.AppLanguage.HINDI) "स्टूडियो थीम" else "Theme Native"
         DYNAMIC -> Strings.accentDynamic
         PERIWINKLE_MINT -> Strings.accentPeriwinkleMint
         CHARCOAL_PINK -> Strings.accentCharcoalPink
@@ -332,7 +334,7 @@ object AppAccentPalettes {
     )
 
     fun scheme(accent: AppAccent, darkTheme: Boolean): AccentScheme = when (accent) {
-        AppAccent.DYNAMIC, AppAccent.PERIWINKLE_MINT -> if (darkTheme) PeriwinkleMintDark else PeriwinkleMintLight
+        AppAccent.THEME_DEFAULT, AppAccent.DYNAMIC, AppAccent.PERIWINKLE_MINT -> if (darkTheme) PeriwinkleMintDark else PeriwinkleMintLight
         AppAccent.CHARCOAL_PINK -> if (darkTheme) CharcoalPinkDark else CharcoalPinkLight
         AppAccent.ROYAL_PURPLE -> if (darkTheme) RoyalPurpleDark else RoyalPurpleLight
         AppAccent.DEEP_SEA -> if (darkTheme) DeepSeaDark else DeepSeaLight

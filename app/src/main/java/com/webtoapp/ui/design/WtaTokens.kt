@@ -62,8 +62,8 @@ object WtaSpacing {
 
     val ScreenHorizontal: Dp = 16.dp
     val ScreenVertical: Dp = 16.dp
-    val SectionGap: Dp = 16.dp
-    val CardGap: Dp = 10.dp
+    val SectionGap: Dp = 18.dp
+    val CardGap: Dp = 12.dp
     val RowHorizontal: Dp = 16.dp
     val RowVertical: Dp = 12.dp
     val ContentGap: Dp = 8.dp
@@ -72,22 +72,22 @@ object WtaSpacing {
 
 object WtaRadius {
     val Pill: Dp = 999.dp
-    val Card: Dp = 14.dp
-    val Button: Dp = 10.dp
-    val Control: Dp = 10.dp
-    val IconPlate: Dp = 10.dp
-    val Chip: Dp = 8.dp
-    val Badge: Dp = 6.dp
-    val Dialog: Dp = 20.dp
+    val Card: Dp = 18.dp
+    val Button: Dp = 14.dp
+    val Control: Dp = 14.dp
+    val IconPlate: Dp = 12.dp
+    val Chip: Dp = 10.dp
+    val Badge: Dp = 8.dp
+    val Dialog: Dp = 24.dp
 }
 
 object WtaSize {
     val Icon: Dp = 22.dp
     val IconSmall: Dp = 16.dp
     val IconLarge: Dp = 26.dp
-    val IconPlate: Dp = 40.dp
-    val IconPlateLarge: Dp = 48.dp
-    val RowMinHeight: Dp = 52.dp
+    val IconPlate: Dp = 42.dp
+    val IconPlateLarge: Dp = 50.dp
+    val RowMinHeight: Dp = 56.dp
     val RowTrailingMaxWidth: Dp = 148.dp
     val BannerActionMaxWidth: Dp = 132.dp
     val TouchTarget: Dp = 48.dp

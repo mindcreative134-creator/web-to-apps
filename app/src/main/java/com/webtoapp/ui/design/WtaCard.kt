@@ -14,6 +14,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -96,11 +97,11 @@ fun WtaCard(
     )
     val resolvedBorder = border ?: spec.border
     val interactionSource = remember { MutableInteractionSource() }
-    val cardModifier = if (pressScale != null) {
-        modifier.wtaPressScale(interactionSource, pressedScale = pressScale, enabled = true)
-    } else {
-        modifier
-    }
+    val cardModifier = modifier.wtaPressScale(
+        interactionSource,
+        pressedScale = pressScale ?: 0.98f,
+        enabled = enabled
+    )
 
     if (resolvedBorder != null) {
         OutlinedCard(
@@ -141,34 +142,42 @@ private data class WtaCardSpec(
 private fun resolveTone(tone: WtaCardTone): WtaCardSpec {
     val colors = MaterialTheme.colorScheme
     val isDark = LocalIsDarkTheme.current
-    val hairline = if (isDark) {
-        Color.White.copy(alpha = 0.08f)
-    } else {
-        Color.Black.copy(alpha = 0.06f)
-    }
+    val surfaceRim = Brush.linearGradient(
+        colors = listOf(
+            colors.primary.copy(alpha = if (isDark) 0.28f else 0.16f),
+            colors.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f),
+            colors.secondary.copy(alpha = if (isDark) 0.18f else 0.10f)
+        )
+    )
     return when (tone) {
         WtaCardTone.Surface -> WtaCardSpec(
-            container = colors.surface,
+            container = if (isDark) colors.surfaceContainer else colors.surfaceContainerLowest,
             content = colors.onSurface,
-            border = BorderStroke(1.dp, hairline),
-            elevation = WtaElevation.Level0
+            border = BorderStroke(1.dp, surfaceRim),
+            elevation = if (isDark) WtaElevation.Level1 else WtaElevation.Level1
         )
         WtaCardTone.Elevated -> WtaCardSpec(
-            container = colors.surfaceContainer,
+            container = if (isDark) colors.surfaceContainerHigh else colors.surfaceContainerLow,
             content = colors.onSurface,
-            border = null,
-            elevation = WtaElevation.Level1
+            border = BorderStroke(
+                1.dp,
+                colors.outlineVariant.copy(alpha = if (isDark) 0.42f else 0.50f)
+            ),
+            elevation = WtaElevation.Level2
         )
         WtaCardTone.Highlighted -> WtaCardSpec(
             container = colors.primaryContainer,
             content = colors.onPrimaryContainer,
-            border = null,
-            elevation = WtaElevation.Level0
+            border = BorderStroke(
+                1.dp,
+                colors.primary.copy(alpha = if (isDark) 0.36f else 0.22f)
+            ),
+            elevation = WtaElevation.Level1
         )
         WtaCardTone.Critical -> WtaCardSpec(
             container = colors.errorContainer,
             content = colors.onErrorContainer,
-            border = null,
+            border = BorderStroke(1.dp, colors.error.copy(alpha = 0.30f)),
             elevation = WtaElevation.Level0
         )
     }

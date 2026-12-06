@@ -15,6 +15,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
@@ -62,7 +63,10 @@ fun StaggeredAnimatedItem(
         enter = slideInVertically(
             initialOffsetY = { slideOffsetPx },
             animationSpec = WtaMotion.settleSpring()
-        ) + fadeIn(animationSpec = WtaMotion.enterTween(durationMillis = 180)),
+        ) + scaleIn(
+            initialScale = 0.96f,
+            animationSpec = WtaMotion.settleSpring()
+        ) + fadeIn(animationSpec = WtaMotion.enterTween(durationMillis = 220)),
         modifier = modifier
     ) {
         content()
@@ -189,4 +193,26 @@ data class RippleAnimState(
 @Composable
 fun rememberRippleAnimatable(): Animatable<Float, AnimationVector1D> {
     return remember { Animatable(0f) }
+}
+
+@Composable
+fun Modifier.studioPulseScale(
+    minScale: Float = 0.97f,
+    maxScale: Float = 1.03f,
+    durationMs: Int = 2400
+): Modifier {
+    val infiniteTransition = rememberInfiniteTransition(label = "studioPulse")
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = minScale,
+        targetValue = maxScale,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMs, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseScale"
+    )
+    return this.graphicsLayer {
+        scaleX = pulse
+        scaleY = pulse
+    }
 }

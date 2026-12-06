@@ -134,7 +134,12 @@ fun WebToAppTheme(
     val baseScheme = if (useDarkTheme) currentTheme.darkColors else currentTheme.lightColors
 
     val colorScheme = when {
-        (dynamicColor || accent == AppAccent.DYNAMIC) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (useDarkTheme) dynamicDarkColorScheme(context)
+            else dynamicLightColorScheme(context)
+        }
+        accent == AppAccent.THEME_DEFAULT -> baseScheme
+        accent == AppAccent.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (useDarkTheme) dynamicDarkColorScheme(context)
             else dynamicLightColorScheme(context)
         }
@@ -152,16 +157,11 @@ fun WebToAppTheme(
     }
 
     val themeShapes = Shapes(
-
-        extraSmall = RoundedCornerShape((6.dp * cornerStyle.scale)),
-
-        small = RoundedCornerShape((10.dp * cornerStyle.scale)),
-
-        medium = RoundedCornerShape((12.dp * cornerStyle.scale)),
-
-        large = RoundedCornerShape((14.dp * cornerStyle.scale)),
-
-        extraLarge = RoundedCornerShape((20.dp * cornerStyle.scale))
+        extraSmall = RoundedCornerShape((8.dp * cornerStyle.scale)),
+        small = RoundedCornerShape((12.dp * cornerStyle.scale)),
+        medium = RoundedCornerShape((16.dp * cornerStyle.scale)),
+        large = RoundedCornerShape((18.dp * cornerStyle.scale)),
+        extraLarge = RoundedCornerShape((24.dp * cornerStyle.scale))
     )
 
     CompositionLocalProvider(
@@ -215,7 +215,7 @@ fun WebToAppThemeSimple(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ShellTheme(
-    themeTypeName: String = "KIMI_NO_NAWA",
+    themeTypeName: String = "AURORA_STUDIO",
     darkModeSetting: String = "SYSTEM",
     content: @Composable () -> Unit
 ) {
@@ -224,7 +224,7 @@ fun ShellTheme(
     val themeType = try {
         AppThemeType.valueOf(themeTypeName)
     } catch (e: Exception) {
-        AppThemeType.KIMI_NO_NAWA
+        AppThemeType.AURORA_STUDIO
     }
 
     val useDarkTheme = when (darkModeSetting) {

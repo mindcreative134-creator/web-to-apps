@@ -8,9 +8,17 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import com.webtoapp.ui.animation.StaggeredAnimatedItem
+import com.webtoapp.ui.animation.studioPulseScale
+import com.webtoapp.ui.theme.LocalIsDarkTheme
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -216,21 +224,22 @@ fun HomeScreen(
     val advancedFeatures by HostRuntimePrefs.getInstance(context)
         .advancedFeaturesFlow
         .collectAsStateWithLifecycle()
+    val currentStudioTheme by homeThemeManager.themeTypeFlow.collectAsStateWithLifecycle()
 
     val createMenuScrollState = rememberScrollState()
     val createActionItems = listOf(
-        CreateActionItem(Strings.appTypeWeb, Strings.typeDescWeb, false, { WtaAppTypeIcon(AppType.WEB, Modifier.size(30.dp)) }, onCreateApp),
-        CreateActionItem(Strings.appTypeMultiWeb, Strings.typeDescMultiWeb, false, { WtaAppTypeIcon(AppType.MULTI_WEB, Modifier.size(30.dp)) }, onCreateMultiWebApp),
-        CreateActionItem(Strings.appTypeHtml, Strings.typeDescHtml, false, { WtaAppTypeIcon(AppType.HTML, Modifier.size(30.dp)) }, onCreateHtmlApp),
-        CreateActionItem(Strings.websiteOfflinePack, Strings.typeDescOfflinePack, false, { WtaOfflinePackTypeIcon(Modifier.size(30.dp)) }, onCreateOfflinePack),
-        CreateActionItem(Strings.appTypeFrontend, Strings.typeDescFrontend, false, { WtaAppTypeIcon(AppType.FRONTEND, Modifier.size(30.dp)) }, onCreateFrontendApp),
-        CreateActionItem(Strings.appTypeGallery, Strings.typeDescGallery, false, { WtaAppTypeIcon(AppType.GALLERY, Modifier.size(30.dp)) }, onCreateGalleryApp),
-        CreateActionItem(Strings.appTypePhp, Strings.typeDescPhp, true, { WtaAppTypeIcon(AppType.PHP_APP, Modifier.size(30.dp)) }, onCreatePhpApp),
-        CreateActionItem(Strings.appTypeWordPress, Strings.typeDescWordPress, true, { WtaAppTypeIcon(AppType.WORDPRESS, Modifier.size(30.dp)) }, onCreateWordPressApp),
-        CreateActionItem(Strings.appTypeNodeJs, Strings.typeDescNodeJs, true, { WtaAppTypeIcon(AppType.NODEJS_APP, Modifier.size(30.dp)) }, onCreateNodeJsApp),
-        CreateActionItem(Strings.appTypePython, Strings.typeDescPython, true, { WtaAppTypeIcon(AppType.PYTHON_APP, Modifier.size(30.dp)) }, onCreatePythonApp),
-        CreateActionItem(Strings.appTypeGo, Strings.typeDescGo, true, { WtaAppTypeIcon(AppType.GO_APP, Modifier.size(30.dp)) }, onCreateGoApp),
-        CreateActionItem(Strings.createMediaApp, Strings.typeDescMedia, true, { WtaAppTypeIcon(AppType.VIDEO, Modifier.size(30.dp)) }, onCreateMediaApp)
+        CreateActionItem(Strings.appTypeWeb, Strings.typeDescWeb, false, Color(0xFF6334C5), { WtaAppTypeIcon(AppType.WEB, Modifier.size(30.dp), color = Color(0xFF6334C5)) }, onCreateApp),
+        CreateActionItem(Strings.appTypeMultiWeb, Strings.typeDescMultiWeb, false, Color(0xFF4F46E5), { WtaAppTypeIcon(AppType.MULTI_WEB, Modifier.size(30.dp), color = Color(0xFF4F46E5)) }, onCreateMultiWebApp),
+        CreateActionItem(Strings.appTypeHtml, Strings.typeDescHtml, false, Color(0xFF0891B2), { WtaAppTypeIcon(AppType.HTML, Modifier.size(30.dp), color = Color(0xFF0891B2)) }, onCreateHtmlApp),
+        CreateActionItem(Strings.websiteOfflinePack, Strings.typeDescOfflinePack, false, Color(0xFF0D9488), { WtaOfflinePackTypeIcon(Modifier.size(30.dp), color = Color(0xFF0D9488)) }, onCreateOfflinePack),
+        CreateActionItem(Strings.appTypeFrontend, Strings.typeDescFrontend, false, Color(0xFF7C3AED), { WtaAppTypeIcon(AppType.FRONTEND, Modifier.size(30.dp), color = Color(0xFF7C3AED)) }, onCreateFrontendApp),
+        CreateActionItem(Strings.appTypeGallery, Strings.typeDescGallery, false, Color(0xFFDB2777), { WtaAppTypeIcon(AppType.GALLERY, Modifier.size(30.dp), color = Color(0xFFDB2777)) }, onCreateGalleryApp),
+        CreateActionItem(Strings.appTypePhp, Strings.typeDescPhp, true, Color(0xFFE11D48), { WtaAppTypeIcon(AppType.PHP_APP, Modifier.size(30.dp), color = Color(0xFFE11D48)) }, onCreatePhpApp),
+        CreateActionItem(Strings.appTypeWordPress, Strings.typeDescWordPress, true, Color(0xFF2563EB), { WtaAppTypeIcon(AppType.WORDPRESS, Modifier.size(30.dp), color = Color(0xFF2563EB)) }, onCreateWordPressApp),
+        CreateActionItem(Strings.appTypeNodeJs, Strings.typeDescNodeJs, true, Color(0xFF059669), { WtaAppTypeIcon(AppType.NODEJS_APP, Modifier.size(30.dp), color = Color(0xFF059669)) }, onCreateNodeJsApp),
+        CreateActionItem(Strings.appTypePython, Strings.typeDescPython, true, Color(0xFFD97706), { WtaAppTypeIcon(AppType.PYTHON_APP, Modifier.size(30.dp), color = Color(0xFFD97706)) }, onCreatePythonApp),
+        CreateActionItem(Strings.appTypeGo, Strings.typeDescGo, true, Color(0xFF0284C7), { WtaAppTypeIcon(AppType.GO_APP, Modifier.size(30.dp), color = Color(0xFF0284C7)) }, onCreateGoApp),
+        CreateActionItem(Strings.createMediaApp, Strings.typeDescMedia, true, Color(0xFFEC4899), { WtaAppTypeIcon(AppType.VIDEO, Modifier.size(30.dp), color = Color(0xFFEC4899)) }, onCreateMediaApp)
     ).filter { advancedFeatures || !it.advanced }
 
     WtaScreen(
@@ -262,11 +271,14 @@ fun HomeScreen(
             val createAppLabel = Strings.createApp
             ExtendedFloatingActionButton(
                 onClick = rememberHapticClick { showFabMenu = true },
-                modifier = Modifier.semantics { contentDescription = createAppLabel },
+                modifier = Modifier
+                    .semantics { contentDescription = createAppLabel }
+                    .studioPulseScale(minScale = 0.99f, maxScale = 1.02f, durationMs = 2600),
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = { Text(createAppLabel, style = MaterialTheme.typography.labelLargeEmphasized) },
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                shape = RoundedCornerShape(18.dp),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             )
         },
 
@@ -459,6 +471,17 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
         ) {
+
+            AnimatedVisibility(visible = !isSearchActive) {
+                StudioCommandDeckCard(
+                    appCount = apps.size,
+                    themeName = currentStudioTheme.getDisplayName(),
+                    onCreateNew = { showFabMenu = true },
+                    onOpenAgent = onOpenAgent,
+                    onOpenThemeStudio = onOpenSettings,
+                    onOpenFeatureGuide = onOpenFeatureGuide
+                )
+            }
 
             AnimatedVisibility(visible = isSearchActive) {
                 DockedSearchBar(
@@ -1045,6 +1068,11 @@ fun HomeScreen(
                         ) {
 
                         val actions = actionsFor(app)
+                        StaggeredAnimatedItem(
+                            index = index.coerceAtMost(8),
+                            staggerDelayMs = 24L,
+                            slideOffsetDp = 10
+                        ) {
                         AppCard(
                             app = app,
                             modifier = if (dragged) {
@@ -1079,6 +1107,7 @@ fun HomeScreen(
                                 { runCapture(app, previewSpec) }
                             } else null
                         )
+                        }
                         }
                     }
 
@@ -1334,14 +1363,17 @@ fun AppCard(
                         modifier = Modifier.size(52.dp)
                     )
                 } else {
+                    val accentColor = studioTypeColor(app.appType)
                     WtaIconPlate(
-                        containerColor = colors.secondaryContainer,
-                        modifier = Modifier.size(52.dp)
+                        containerColor = accentColor.copy(alpha = 0.14f),
+                        modifier = Modifier
+                            .size(52.dp)
+                            .border(1.dp, accentColor.copy(alpha = 0.28f), RoundedCornerShape(WtaRadius.IconPlate))
                     ) {
                         WtaAppTypeIcon(
                             type = app.appType,
                             modifier = Modifier.size(26.dp),
-                            color = colors.onSecondaryContainer
+                            color = accentColor
                         )
                     }
                 }
@@ -1638,14 +1670,17 @@ fun AppGridTile(
                         modifier = Modifier.size(56.dp)
                     )
                 } else {
+                    val accentColor = studioTypeColor(app.appType)
                     WtaIconPlate(
-                        containerColor = colors.secondaryContainer,
-                        modifier = Modifier.size(56.dp)
+                        containerColor = accentColor.copy(alpha = 0.14f),
+                        modifier = Modifier
+                            .size(56.dp)
+                            .border(1.dp, accentColor.copy(alpha = 0.28f), RoundedCornerShape(WtaRadius.IconPlate))
                     ) {
                         WtaAppTypeIcon(
                             type = app.appType,
                             modifier = Modifier.size(28.dp),
-                            color = colors.onSecondaryContainer
+                            color = accentColor
                         )
                     }
                 }
@@ -1832,9 +1867,176 @@ private data class CreateActionItem(
     val label: String,
     val description: String,
     val advanced: Boolean,
+    val accentColor: Color,
     val icon: @Composable () -> Unit,
     val onClick: () -> Unit
 )
+
+private fun studioTypeColor(appType: AppType): Color = when (appType) {
+    AppType.WEB -> Color(0xFF6334C5)
+    AppType.MULTI_WEB -> Color(0xFF4F46E5)
+    AppType.HTML -> Color(0xFF0891B2)
+    AppType.FRONTEND -> Color(0xFF7C3AED)
+    AppType.GALLERY -> Color(0xFFDB2777)
+    AppType.IMAGE, AppType.VIDEO -> Color(0xFFEC4899)
+    AppType.PHP_APP -> Color(0xFFE11D48)
+    AppType.WORDPRESS -> Color(0xFF2563EB)
+    AppType.NODEJS_APP -> Color(0xFF059669)
+    AppType.PYTHON_APP -> Color(0xFFD97706)
+    AppType.GO_APP -> Color(0xFF0284C7)
+}
+
+@Composable
+private fun StudioCommandDeckCard(
+    appCount: Int,
+    themeName: String,
+    onCreateNew: () -> Unit,
+    onOpenAgent: () -> Unit,
+    onOpenThemeStudio: () -> Unit,
+    onOpenFeatureGuide: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val isDark = LocalIsDarkTheme.current
+    val isHindi = Strings.lang == com.webtoapp.core.i18n.AppLanguage.HINDI
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        colors.primary.copy(alpha = if (isDark) 0.24f else 0.12f),
+                        colors.secondary.copy(alpha = if (isDark) 0.14f else 0.08f),
+                        colors.surfaceContainerHigh
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        colors.primary.copy(alpha = 0.35f),
+                        colors.secondary.copy(alpha = 0.25f)
+                    )
+                ),
+                shape = RoundedCornerShape(20.dp)
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isHindi) "क्रिएटिवमाइंड स्टूडियो" else "CreativeMind Studio",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = colors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (isHindi) "$appCount ऐप प्रोजेक्ट्स • $themeName" else "$appCount Projects • $themeName",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(colors.primaryContainer)
+                        .clickable(onClick = onOpenThemeStudio)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Palette,
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = if (isHindi) "थीम" else "Themes",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.onPrimaryContainer
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StudioQuickPill(
+                    icon = Icons.Rounded.AddCircleOutline,
+                    label = Strings.createApp,
+                    tint = colors.primary,
+                    onClick = onCreateNew
+                )
+                StudioQuickPill(
+                    icon = Icons.Rounded.SmartToy,
+                    label = Strings.menuAgent,
+                    tint = colors.secondary,
+                    onClick = onOpenAgent
+                )
+                StudioQuickPill(
+                    icon = Icons.Rounded.AutoAwesome,
+                    label = if (isHindi) "डेमो और गाइड" else "Demos & Guide",
+                    tint = colors.tertiary,
+                    onClick = onOpenFeatureGuide
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioQuickPill(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = colors.surface.copy(alpha = 0.88f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = 0.28f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(15.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
 
 @Composable
 private fun CreateActionTile(
@@ -1842,11 +2044,16 @@ private fun CreateActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
     WtaCard(
         onClick = onClick,
         modifier = modifier,
         tone = WtaCardTone.Elevated,
-        pressScale = 0.97f,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            item.accentColor.copy(alpha = 0.26f)
+        ),
+        pressScale = 0.96f,
         contentPadding = PaddingValues(WtaSpacing.Medium)
     ) {
         Column(
@@ -1855,15 +2062,17 @@ private fun CreateActionTile(
             verticalArrangement = Arrangement.spacedBy(WtaSpacing.Small)
         ) {
             WtaIconPlate(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.size(52.dp)
+                containerColor = item.accentColor.copy(alpha = 0.14f),
+                modifier = Modifier
+                    .size(52.dp)
+                    .border(1.dp, item.accentColor.copy(alpha = 0.30f), RoundedCornerShape(WtaRadius.IconPlate))
             ) {
                 item.icon()
             }
             Text(
                 text = item.label,
                 style = MaterialTheme.typography.titleSmallEmphasized,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center

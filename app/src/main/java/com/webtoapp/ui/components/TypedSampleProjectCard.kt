@@ -34,12 +34,19 @@ fun TypedSampleProjectsCard(
     modifier: Modifier = Modifier
 ) {
     val theme = LocalAppTheme.current
-    val accent = MaterialTheme.colorScheme.onSurface
+    val accent = MaterialTheme.colorScheme.primary
 
     val containerModifier = modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(theme.shapes.cardRadius))
-        .background(MaterialTheme.colorScheme.surface)
+        .background(
+            Brush.verticalGradient(
+                colors = listOf(
+                    MaterialTheme.colorScheme.surface,
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            )
+        )
 
     Box(modifier = containerModifier) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -55,8 +62,8 @@ fun TypedSampleProjectsCard(
                         .background(
                             Brush.linearGradient(
                                 colors = listOf(
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
                                 )
                             )
                         ),
@@ -95,14 +102,14 @@ fun TypedSampleProjectsCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(theme.shapes.buttonRadius))
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
                         Strings.quickExperience,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
-                        color = accent,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                         maxLines = 1
                     )
                 }
@@ -129,7 +136,7 @@ private fun TypedSampleProjectItem(
     onClick: () -> Unit
 ) {
     val theme = LocalAppTheme.current
-    val sampleColor = MaterialTheme.colorScheme.onSurface
+    val sampleColor = MaterialTheme.colorScheme.primary
 
     var isPressed by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(

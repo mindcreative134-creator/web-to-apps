@@ -13,10 +13,28 @@ import com.webtoapp.ui.design.WtaLoadingIndicator
 import com.webtoapp.ui.viewmodel.EditorSaveState
 import com.webtoapp.ui.viewmodel.EditorSaveViewModel
 import com.webtoapp.ui.viewmodel.OfflinePackDraftViewModel
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Home
@@ -28,11 +46,15 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -367,64 +389,15 @@ fun AppNavigation() {
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ) {
-                    NavigationBarItem(
-                        selected = currentRoute == Routes.HOME,
-                        onClick = { navigateTopLevel(Routes.HOME) },
-                        icon = {
-                            Icon(
-                                if (currentRoute == Routes.HOME) Icons.Filled.Home else Icons.Outlined.Home,
-                                contentDescription = null
-                            )
-                        },
-                        label = { Text(Strings.myApps, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    )
-                    NavigationBarItem(
-                        selected = currentRoute == Routes.APP_STORE,
-                        onClick = { navigateTopLevel(Routes.APP_STORE) },
-                        icon = {
-                            Icon(
-                                if (currentRoute == Routes.APP_STORE) Icons.Filled.Storefront else Icons.Outlined.Storefront,
-                                contentDescription = null
-                            )
-                        },
-                        label = { Text(if (isHindi) "मार्केट" else "Market", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    )
-                    NavigationBarItem(
-                        selected = currentRoute == Routes.COMMUNITY,
-                        onClick = { navigateTopLevel(Routes.COMMUNITY) },
-                        icon = {
-                            Icon(
-                                if (currentRoute == Routes.COMMUNITY) Icons.Filled.Forum else Icons.Outlined.Forum,
-                                contentDescription = null
-                            )
-                        },
-                        label = { Text(if (isHindi) "कम्युनिटी" else "Community", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    )
-                    NavigationBarItem(
-                        selected = currentRoute == Routes.ACCOUNT,
-                        onClick = { navigateTopLevel(Routes.ACCOUNT) },
-                        icon = {
-                            Icon(
-                                if (currentRoute == Routes.ACCOUNT) Icons.Filled.Person else Icons.Outlined.Person,
-                                contentDescription = null
-                            )
-                        },
-                        label = {
-                            Text(
-                                when {
-                                    authState is AuthState.LoggedIn -> if (isHindi) "प्रोफ़ाइल" else "Account"
-                                    else -> if (isHindi) "लॉगिन" else "Account"
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    )
-                }
+                StudioFloatingDock(
+                    currentRoute = currentRoute,
+                    isHindi = isHindi,
+                    accountLabel = when {
+                        authState is AuthState.LoggedIn -> if (isHindi) "प्रोफ़ाइल" else "Account"
+                        else -> if (isHindi) "लॉगिन" else "Account"
+                    },
+                    onNavigate = ::navigateTopLevel
+                )
             }
         }
     ) { innerPadding ->
@@ -1389,5 +1362,117 @@ fun AppNavigation() {
             },
             onDismiss = { showFeatureGuideHub = false }
         )
+    }
+}
+
+private data class StudioDockItem(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+)
+
+@Composable
+private fun StudioFloatingDock(
+    currentRoute: String?,
+    isHindi: Boolean,
+    accountLabel: String,
+    onNavigate: (String) -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val items = listOf(
+        StudioDockItem(Routes.HOME, Strings.myApps, Icons.Filled.Home, Icons.Outlined.Home),
+        StudioDockItem(Routes.APP_STORE, if (isHindi) "मार्केट" else "Market", Icons.Filled.Storefront, Icons.Outlined.Storefront),
+        StudioDockItem(Routes.COMMUNITY, if (isHindi) "कम्युनिटी" else "Community", Icons.Filled.Forum, Icons.Outlined.Forum),
+        StudioDockItem(Routes.ACCOUNT, accountLabel, Icons.Filled.Person, Icons.Outlined.Person)
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = colors.surfaceContainerHigh.copy(alpha = 0.96f),
+            tonalElevation = 6.dp,
+            shadowElevation = 12.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(
+                    width = 1.dp,
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            colors.primary.copy(alpha = 0.28f),
+                            colors.secondary.copy(alpha = 0.24f),
+                            colors.tertiary.copy(alpha = 0.22f)
+                        )
+                    ),
+                    shape = RoundedCornerShape(26.dp)
+                )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEach { item ->
+                    val selected = currentRoute == item.route
+                    val pillColor by animateColorAsState(
+                        targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerHigh.copy(alpha = 0f),
+                        animationSpec = com.webtoapp.ui.design.WtaMotion.standardTween(),
+                        label = "dockPillColor"
+                    )
+                    val contentColor by animateColorAsState(
+                        targetValue = if (selected) colors.primary else colors.onSurfaceVariant,
+                        animationSpec = com.webtoapp.ui.design.WtaMotion.standardTween(),
+                        label = "dockContentColor"
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.10f else 1.0f,
+                        animationSpec = com.webtoapp.ui.design.WtaMotion.bouncySpring(),
+                        label = "dockIconScale"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(pillColor)
+                            .clickable(onClick = com.webtoapp.ui.design.rememberHapticClick { onNavigate(item.route) })
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                contentDescription = item.label,
+                                tint = contentColor,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer {
+                                        scaleX = iconScale
+                                        scaleY = iconScale
+                                    }
+                            )
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                ),
+                                color = contentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
