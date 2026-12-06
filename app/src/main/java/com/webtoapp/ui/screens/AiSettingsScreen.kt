@@ -81,8 +81,19 @@ fun AiSettingsScreen(
                 addModelAfterKey = true
                 showAddApiKeyDialog = true
             } else {
+                val summary = com.webtoapp.core.ai.AiAutoSetupHelper.ensureModelsConfigured(
+                    configManager = configManager,
+                    apiClient = apiClient
+                )
                 selectedTab = 1
-                showAddModelDialog = true
+                if (summary.addedModelsCount > 0) {
+                    snackbarHostState.showSnackbar(
+                        message = "${summary.addedModelsCount} ${Strings.savedModels}",
+                        duration = SnackbarDuration.Short
+                    )
+                } else if (!summary.hasCodingModel) {
+                    showAddModelDialog = true
+                }
             }
             startModelSetup = false
         }
@@ -203,10 +214,33 @@ fun AiSettingsScreen(
                     }
                     if (saved) {
                         showAddApiKeyDialog = false
+                        var totalAdded = 0
+                        var hasCodingModel = false
+                        var lastProviderName = configs.firstOrNull()?.provider?.displayName.orEmpty()
+                        for (config in configs) {
+                            val summary = com.webtoapp.core.ai.AiAutoSetupHelper.autoSetupForApiKey(
+                                apiKey = config,
+                                configManager = configManager,
+                                apiClient = apiClient
+                            )
+                            totalAdded += summary.addedModelsCount
+                            if (summary.hasCodingModel) hasCodingModel = true
+                            lastProviderName = config.provider.displayName
+                        }
+                        if (totalAdded > 0) {
+                            snackbarHostState.showSnackbar(
+                                message = "$lastProviderName • $totalAdded ${Strings.savedModels}",
+                                duration = SnackbarDuration.Short
+                            )
+                        }
                         if (addModelAfterKey) {
                             addModelAfterKey = false
                             selectedTab = 1
-                            showAddModelDialog = true
+                            if (!hasCodingModel) {
+                                showAddModelDialog = true
+                            }
+                        } else if (totalAdded > 0) {
+                            selectedTab = 1
                         }
                     } else {
                         snackbarHostState.showSnackbar(
@@ -240,6 +274,21 @@ fun AiSettingsScreen(
                     }
                     if (saved) {
                         editingApiKey = null
+                        var totalAdded = 0
+                        for (config in configs) {
+                            val summary = com.webtoapp.core.ai.AiAutoSetupHelper.autoSetupForApiKey(
+                                apiKey = config,
+                                configManager = configManager,
+                                apiClient = apiClient
+                            )
+                            totalAdded += summary.addedModelsCount
+                        }
+                        if (totalAdded > 0) {
+                            snackbarHostState.showSnackbar(
+                                message = "${configs.firstOrNull()?.provider?.displayName.orEmpty()} • $totalAdded ${Strings.savedModels}",
+                                duration = SnackbarDuration.Short
+                            )
+                        }
                     } else {
                         snackbarHostState.showSnackbar(
                             message = Strings.saveFailed,

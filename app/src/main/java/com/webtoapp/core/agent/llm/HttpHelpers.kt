@@ -50,6 +50,11 @@ internal object HttpHelpers {
                 apiKey.provider == AiProvider.VLLM -> {
                 if (key.isNotBlank()) builder.header("Authorization", "Bearer $key")
             }
+            apiKey.provider == AiProvider.OPENROUTER -> {
+                builder.header("Authorization", "Bearer $key")
+                builder.header("HTTP-Referer", "https://github.com/mindcreative134-creator/web-to-apps")
+                builder.header("X-Title", "WebToApp")
+            }
             else -> builder.header("Authorization", "Bearer $key")
         }
     }

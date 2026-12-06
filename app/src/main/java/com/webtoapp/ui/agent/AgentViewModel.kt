@@ -67,6 +67,8 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
     private val sessionStore = SessionStore(ctx, files)
     private val skillLibrary = AgentSkillLibrary(ctx.filesDir.resolve("agent_skills"))
     private val configManager = AiConfigManager(ctx)
+    private val apiClient by lazy { com.webtoapp.core.ai.AiApiClient(ctx) }
+    private val autoSetupAttempted = java.util.concurrent.atomic.AtomicBoolean(false)
     private val todoManager = TodoManager()
 
     private val imageRegistry = com.webtoapp.core.agent.imagery.DefaultImageGenerators.create(ctx)
@@ -176,6 +178,14 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
             combine(configManager.savedModelsFlow, configManager.defaultModelIdFlow) { models, defaultId ->
                 resolveTextModel(models) to defaultId
             }.collect { (model, _) ->
+                if (model == null &&
+                    configManager.apiKeysFlow.first().isNotEmpty() &&
+                    autoSetupAttempted.compareAndSet(false, true)
+                ) {
+                    viewModelScope.launch {
+                        com.webtoapp.core.ai.AiAutoSetupHelper.ensureModelsConfigured(configManager, apiClient)
+                    }
+                }
                 val label = model?.alias?.takeIf { it.isNotBlank() }
                     ?: model?.model?.name
                     ?: Strings.agentModelChipLabel
@@ -480,10 +490,16 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openModelPicker() {
         viewModelScope.launch {
-            val all = configManager.savedModelsFlow.first()
-            val keys = configManager.apiKeysFlow.first()
+            var all = configManager.savedModelsFlow.first()
+            var keys = configManager.apiKeysFlow.first()
+            var models = all.filter { it.supportsFeature(AiFeature.AGENT) }
+            if (models.isEmpty() && keys.isNotEmpty()) {
+                com.webtoapp.core.ai.AiAutoSetupHelper.ensureModelsConfigured(configManager, apiClient)
+                all = configManager.savedModelsFlow.first()
+                keys = configManager.apiKeysFlow.first()
+                models = all.filter { it.supportsFeature(AiFeature.AGENT) }
+            }
             val keyById = keys.associateBy { it.id }
-            val models = all.filter { it.supportsFeature(AiFeature.AGENT) }
             if (models.isEmpty()) {
                 _ui.update { it.copy(error = Strings.agentMissingTextModel) }
                 return@launch
@@ -871,15 +887,18 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        if (current.modelMissing) {
-            _ui.update { it.copy(error = Strings.agentMissingTextModel) }
-            return
-        }
-
         _ui.update { it.copy(phase = AgentUiState.Phase.Connecting) }
 
         submissionJob = viewModelScope.launch {
             try {
+                if (_ui.value.modelMissing) {
+                    val summary = com.webtoapp.core.ai.AiAutoSetupHelper.ensureModelsConfigured(configManager, apiClient)
+                    if (!summary.hasCodingModel) {
+                        resetTurnUiState()
+                        _ui.update { it.copy(error = Strings.agentMissingTextModel) }
+                        return@launch
+                    }
+                }
                 val session = (current.currentSession?.let { sessionStore.get(it.id) }
                     ?: ensureActiveSession()) ?: run {
                     resetTurnUiState(); return@launch

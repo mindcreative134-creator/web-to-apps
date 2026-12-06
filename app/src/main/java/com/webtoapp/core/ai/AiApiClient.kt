@@ -34,6 +34,25 @@ class AiApiClient(private val context: Context) {
 
     private fun String.sanitize(): String = this.replace("\n", "").replace("\r", "").trim()
 
+    private fun Request.Builder.applyProviderHeaders(apiKey: ApiKeyConfig): Request.Builder = apply {
+        if (apiKey.provider == AiProvider.OPENROUTER) {
+            header("HTTP-Referer", "https://github.com/mindcreative134-creator/web-to-apps")
+            header("X-Title", "WebToApp")
+        }
+    }
+
+    private fun JsonObject.safeString(key: String): String? =
+        get(key)?.takeIf { it.isJsonPrimitive }?.asString
+
+    private fun JsonObject.safeInt(key: String): Int? =
+        runCatching { get(key)?.takeIf { it.isJsonPrimitive }?.asInt }.getOrNull()
+
+    private fun JsonObject.safeDouble(key: String): Double? =
+        runCatching { get(key)?.takeIf { it.isJsonPrimitive }?.asDouble }.getOrNull()
+
+    private fun JsonObject.safeObject(key: String): JsonObject? =
+        get(key)?.takeIf { it.isJsonObject }?.asJsonObject
+
     private val client get() = NetworkModule.streamingClient
 
     private fun buildApiUrl(baseUrl: String, endpoint: String): String {
@@ -90,6 +109,7 @@ class AiApiClient(private val context: Context) {
                     Request.Builder()
                         .url(fullUrl)
                         .header("Authorization", "Bearer ${apiKey.apiKey.sanitize()}")
+                        .applyProviderHeaders(apiKey)
                         .get()
                         .build()
                 }
@@ -223,6 +243,7 @@ class AiApiClient(private val context: Context) {
                     Request.Builder()
                         .url(fullUrl)
                         .header("Authorization", "Bearer ${apiKey.apiKey.sanitize()}")
+                        .applyProviderHeaders(apiKey)
                         .get()
                         .build()
                 }
@@ -374,15 +395,18 @@ class AiApiClient(private val context: Context) {
                 AiProvider.OPENROUTER -> {
 
                     json.getAsJsonArray("data")?.mapNotNull { modelJson ->
+                        if (!modelJson.isJsonObject) return@mapNotNull null
                         val obj = modelJson.asJsonObject
-                        val modelId = obj.get("id")?.asString ?: return@mapNotNull null
-                        val contextLength = obj.get("context_length")?.asInt ?: 4096
-                        val pricing = obj.getAsJsonObject("pricing")
-                        val inputPrice = pricing?.get("prompt")?.asString?.toDoubleOrNull()?.times(1_000_000) ?: 0.0
-                        val outputPrice = pricing?.get("completion")?.asString?.toDoubleOrNull()?.times(1_000_000) ?: 0.0
+                        val modelId = obj.safeString("id") ?: return@mapNotNull null
+                        val contextLength = obj.safeInt("context_length") ?: inferContextLength(modelId, provider)
+                        val pricing = obj.safeObject("pricing")
+                        val inputPrice = (pricing?.safeDouble("prompt")
+                            ?: pricing?.safeString("prompt")?.toDoubleOrNull())?.times(1_000_000) ?: 0.0
+                        val outputPrice = (pricing?.safeDouble("completion")
+                            ?: pricing?.safeString("completion")?.toDoubleOrNull())?.times(1_000_000) ?: 0.0
                         AiModel(
                             id = modelId,
-                            name = obj.get("name")?.asString ?: modelId,
+                            name = obj.safeString("name") ?: modelId,
                             provider = provider,
                             capabilities = inferCapabilities(modelId, provider),
                             contextLength = contextLength,
@@ -394,25 +418,30 @@ class AiApiClient(private val context: Context) {
                 else -> {
 
                     json.getAsJsonArray("data")?.mapNotNull { modelJson ->
+                        if (!modelJson.isJsonObject) return@mapNotNull null
                         val obj = modelJson.asJsonObject
-                        val modelId = obj.get("id")?.asString ?: return@mapNotNull null
+                        val modelId = obj.safeString("id") ?: return@mapNotNull null
 
-                        val contextLength = obj.get("context_length")?.asInt
-                            ?: obj.get("context_window")?.asInt
-                            ?: obj.get("max_tokens")?.asInt
-                            ?: obj.get("max_context_length")?.asInt
+                        val contextLength = obj.safeInt("context_length")
+                            ?: obj.safeInt("context_window")
+                            ?: obj.safeInt("max_tokens")
+                            ?: obj.safeInt("max_context_length")
                             ?: inferContextLength(modelId, provider)
 
-                        val pricing = obj.getAsJsonObject("pricing")
-                        val inputPrice = pricing?.get("prompt")?.asString?.toDoubleOrNull()?.times(1_000_000)
-                            ?: pricing?.get("input")?.asString?.toDoubleOrNull()?.times(1_000_000)
+                        val pricing = obj.safeObject("pricing")
+                        val inputPrice = (pricing?.safeDouble("prompt")
+                            ?: pricing?.safeString("prompt")?.toDoubleOrNull())?.times(1_000_000)
+                            ?: (pricing?.safeDouble("input")
+                                ?: pricing?.safeString("input")?.toDoubleOrNull())?.times(1_000_000)
                             ?: inferInputPrice(modelId, provider)
-                        val outputPrice = pricing?.get("completion")?.asString?.toDoubleOrNull()?.times(1_000_000)
-                            ?: pricing?.get("output")?.asString?.toDoubleOrNull()?.times(1_000_000)
+                        val outputPrice = (pricing?.safeDouble("completion")
+                            ?: pricing?.safeString("completion")?.toDoubleOrNull())?.times(1_000_000)
+                            ?: (pricing?.safeDouble("output")
+                                ?: pricing?.safeString("output")?.toDoubleOrNull())?.times(1_000_000)
                             ?: 0.0
                         AiModel(
                             id = modelId,
-                            name = obj.get("name")?.asString ?: modelId,
+                            name = obj.safeString("name") ?: modelId,
                             provider = provider,
                             capabilities = inferCapabilities(modelId, provider),
                             contextLength = contextLength,
@@ -1086,6 +1115,7 @@ class AiApiClient(private val context: Context) {
             .url(buildApiUrl(baseUrl, apiKey.getEffectiveChatEndpoint()))
             .header("Authorization", "Bearer ${apiKey.apiKey.sanitize()}")
             .header("Content-Type", "application/json")
+            .applyProviderHeaders(apiKey)
             .post(gson.toJson(body).toRequestBody("application/json".toMediaType()))
             .build()
 
