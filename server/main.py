@@ -39,7 +39,8 @@ def create_default_admin():
                 password_hash=pw_hash,
                 is_admin=True,
                 is_active=True,
-                is_pro=True
+                is_pro=True,
+                pro_plan="pro_lifetime"
             )
             db.add(new_admin)
             db.commit()
@@ -57,6 +58,9 @@ def create_default_admin():
                 changed = True
             if not admin.is_pro:
                 admin.is_pro = True
+                changed = True
+            if not admin.pro_plan or admin.pro_plan == "free":
+                admin.pro_plan = "pro_lifetime"
                 changed = True
             if changed:
                 db.commit()

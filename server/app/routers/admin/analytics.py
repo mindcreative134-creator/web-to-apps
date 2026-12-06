@@ -232,7 +232,7 @@ def analytics_trends(
     # ── Current totals for summary cards ──
     totals = db.query(
         func.count(User.id).label("total_users"),
-        func.count(case((User.pro_plan.in_(["pro_monthly", "pro_yearly", "pro_lifetime", "lifetime"]), 1))).label("pro_count"),
+        func.count(case((~User.pro_plan.in_(["ultra_monthly", "ultra_yearly", "ultra_lifetime"]), 1))).label("pro_count"),
         func.count(case((User.pro_plan.in_(["ultra_monthly", "ultra_yearly", "ultra_lifetime"]), 1))).label("ultra_count"),
     ).filter(User.is_pro == True).first()
 

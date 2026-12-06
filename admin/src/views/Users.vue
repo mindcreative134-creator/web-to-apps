@@ -65,7 +65,7 @@
                 <span v-else class="text-xs text-muted" :title="$t('users.password_hint')">{{ $t('users.password_hint') }}</span>
               </td>
               <td class="text-sm">{{ fmtDuration(u.total_online_seconds) }}</td>
-              <td><span :class="['badge', planColor(u.pro_plan)]">{{ planName(u.pro_plan) }}</span></td>
+              <td><span :class="['badge', planColor(u.pro_plan, u.is_pro)]">{{ planName(u.pro_plan, u.is_pro) }}</span></td>
               <td class="text-sm">
                 <span v-if="u.pro_expires_at">{{ fmtDate(u.pro_expires_at) }}</span>
                 <span v-else-if="u.pro_plan === 'lifetime'" class="text-success">{{ $t('users.forever') }}</span>
@@ -234,7 +234,8 @@ async function saveUser() {
 
 function togglePw(u) { u._showPw = !u._showPw }
 
-function planName(p) { 
+function planName(p, isPro = false) { 
+  if (isPro && (!p || p === 'free')) return 'Pro'
   const plans = { 
     free: 'Free',
     pro_monthly: t('users.plans.pro_monthly'),
@@ -247,7 +248,7 @@ function planName(p) {
   }
   return plans[p] || p 
 }
-function planColor(p) { if (p?.startsWith('ultra')) return 'badge-warning'; if (p?.startsWith('pro') || p === 'lifetime') return 'badge-info'; return 'badge-secondary' }
+function planColor(p, isPro = false) { if (p?.startsWith('ultra')) return 'badge-warning'; if (isPro || p?.startsWith('pro') || p === 'lifetime') return 'badge-info'; return 'badge-secondary' }
 function pLimit(u) { if (u.custom_project_limit) return u.custom_project_limit; if (u.pro_plan?.startsWith('ultra')) return 50; if (u.pro_plan?.startsWith('pro') || u.pro_plan === 'lifetime') return 10; return 0 }
 
 
@@ -284,8 +285,8 @@ onMounted(loadUsers)
 <style scoped>
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
 .filter-row { display: flex; gap: 10px; flex-wrap: wrap; }
-.search-wrap { position: relative; flex: 1; min-width: 200px; max-width: 320px; }
-.search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.search-wrap { position: relative; flex: 1; min-width: 200px; max-width: 320px; display: flex; align-items: center; }
+.search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; line-height: 0; }
 .search-input { padding-left: 36px; }
 
 .user-row { transition: background var(--t-fast); }

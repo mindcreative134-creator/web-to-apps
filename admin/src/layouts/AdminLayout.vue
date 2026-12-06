@@ -175,10 +175,16 @@ const navItems = [
 /* ─── Main ─── */
 .main-content {
   flex: 1; margin-left: 220px; padding: 32px 36px;
-  transition: margin-left 0.4s var(--ease-out);
+  transition: margin-left 0.4s var(--ease-out), width 0.4s var(--ease-out);
   min-height: 100vh;
+  min-width: 0;
+  width: calc(100% - 220px);
+  overflow-x: hidden;
 }
-.sidebar.collapsed ~ .main-content { margin-left: 64px; }
+.sidebar.collapsed ~ .main-content {
+  margin-left: 64px;
+  width: calc(100% - 64px);
+}
 
 /* ─── Transitions ─── */
 .fade-text-enter-active { transition: opacity 0.2s ease, width 0.2s ease; }

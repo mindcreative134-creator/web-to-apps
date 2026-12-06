@@ -181,12 +181,12 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.view-page { max-width: 1000px; }
+.view-page { max-width: 100%; }
 .page-header { margin-bottom: 28px; }
 .page-header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.03em; }
 .page-desc { color: var(--text-secondary); font-size: 0.87rem; margin-top: 4px; }
 
-.stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+.stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 28px; }
 .stat-card {
   padding: 20px; border-radius: var(--r-md);
   background: var(--bg-card); border: 1px solid var(--border);

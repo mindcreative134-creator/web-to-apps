@@ -118,7 +118,7 @@ onMounted(loadProjects)
 .empty-hero {
   text-align: center; padding: 80px 20px;
   background: var(--bg-card); border: 1px dashed var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--r-lg);
 }
 .empty-icon { font-size: 48px; margin-bottom: 16px; }
 .empty-hero h3 { font-size: 18px; margin-bottom: 8px; }
@@ -128,8 +128,8 @@ onMounted(loadProjects)
 
 .project-card {
   background: var(--bg-card); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 20px; cursor: pointer;
-  transition: var(--transition);
+  border-radius: var(--r-lg); padding: 20px; cursor: pointer;
+  transition: var(--t-normal);
 }
 .project-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 4px 20px rgba(99,102,241,0.1); }
 

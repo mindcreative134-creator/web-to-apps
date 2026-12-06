@@ -18,8 +18,8 @@
         <div class="form-group">
           <label class="form-label">{{ $t('activation.generate.plan_type') }}</label>
           <select v-model="genForm.plan_type" class="select">
-            <option :value="genForm.tier + '_monthly'">{{ $t('common.active') }} ({{ $t('activation.types.days_30') }})</option>
-            <option :value="genForm.tier + '_yearly'">{{ $t('users.table.duration') }} ({{ $t('activation.types.days_365') }})</option>
+            <option :value="genForm.tier + '_monthly'">Monthly ({{ $t('activation.types.days_30') }})</option>
+            <option :value="genForm.tier + '_yearly'">Yearly ({{ $t('activation.types.days_365') }})</option>
             <option :value="genForm.tier + '_lifetime'">{{ $t('activation.types.lifetime') }}</option>
           </select>
         </div>

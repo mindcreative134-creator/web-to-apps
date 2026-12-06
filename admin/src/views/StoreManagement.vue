@@ -77,7 +77,7 @@
               <td>
                 <div class="item-cell">
                   <div class="item-icon" :style="{ background: typeGradient(item.module_type) }">
-                    {{ item.icon || item.name[0]?.toUpperCase() }}
+                    {{ iconGlyph(item.icon, item.name) }}
                   </div>
                   <div class="item-info">
                     <div class="item-name">{{ item.name }}</div>
@@ -391,6 +391,23 @@ function typeGradient(t) {
     browser_extension: 'linear-gradient(135deg, #fbbf24, #d97706)',
   }[t] || 'linear-gradient(135deg, #6366f1, #4f46e5)'
 }
+function iconGlyph(icon, name) {
+  const map = {
+    moon: '🌙',
+    shield: '🛡️',
+    play: '▶️',
+    copy: '📋',
+    privacy: '🍪',
+    book: '📖',
+    extension: '🧩',
+    zap: '⚡',
+    sparkles: '✨',
+    globe: '🌐',
+  }
+  if (!icon) return name?.[0]?.toUpperCase() || '📦'
+  if (map[icon]) return map[icon]
+  return icon.length <= 2 ? icon : (name?.[0]?.toUpperCase() || '🧩')
+}
 function fmtNum(n) {
   if (n >= 1000) return (n / 1000).toFixed(1) + 'k'
   return String(n)
@@ -406,7 +423,7 @@ onMounted(() => { loadStats(); loadItems() })
 /* Stats Grid */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
 }
 .stat-card {

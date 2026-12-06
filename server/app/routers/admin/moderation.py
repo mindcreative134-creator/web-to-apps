@@ -28,7 +28,7 @@ def moderation_stats(admin: User = Depends(get_current_admin), db: Session = Dep
     pending_modules = db.query(func.count(StoreModule.id)).filter(
         StoreModule.is_approved == False).scalar() or 0
     resolved_today = db.query(func.count(ModuleReport.id)).filter(
-        ModuleReport.reviewed_at >= today_start,
+        ModuleReport.created_at >= today_start,
         ModuleReport.status != "pending").scalar() or 0
     banned_users = db.query(func.count(User.id)).filter(
         User.is_active == False).scalar() or 0
@@ -169,7 +169,7 @@ def list_reports(
         "reports": [
             {
                 "id": r.id, "reporter_id": r.reporter_id,
-                "module_id": r.module_id, "comment_id": r.comment_id,
+                "module_id": r.module_id, "comment_id": getattr(r, "comment_id", None),
                 "reason": r.reason, "details": r.details, "description": r.details,
                 "status": r.status,
                 "created_at": r.created_at.isoformat() if r.created_at else None,
@@ -191,9 +191,12 @@ def resolve_report(
     if not report:
         raise HTTPException(404, "Report not found")
     report.status = action
-    report.reviewed_by = admin.id
-    report.reviewed_at = utcnow()
-    report.resolution_note = note
+    if hasattr(report, "reviewed_by"):
+        report.reviewed_by = admin.id
+    if hasattr(report, "reviewed_at"):
+        report.reviewed_at = utcnow()
+    if hasattr(report, "resolution_note"):
+        report.resolution_note = note
     audit(db, admin.id, f"report_{action}", "report", report_id)
     db.commit()
     return ApiResponse(message=f"Report {action}")
