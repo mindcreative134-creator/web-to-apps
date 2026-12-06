@@ -48,6 +48,8 @@ def create_default_admin():
 
 # Run seeding
 create_default_admin()
+from app.seed_modules import seed_official_store_modules
+seed_official_store_modules()
 
 # ──────────────────────────────────────────────
 # 🔔 Keep-Alive: Render free tier sleep fix
