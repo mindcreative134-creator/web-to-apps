@@ -2,6 +2,7 @@
 import csv
 import io
 import logging
+import os
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
