@@ -3,6 +3,8 @@ package com.webtoapp.core.billing
 import android.app.Activity
 import android.content.Context
 import com.android.billingclient.api.*
+import com.webtoapp.core.i18n.AppLanguage
+import com.webtoapp.core.i18n.Strings
 import com.webtoapp.core.logging.AppLogger
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,12 +19,12 @@ enum class SubscriptionPlan(
     val displayName: String,
     val tierName: String
 ) {
-    PRO_MONTHLY("pro_monthly", "Pro ", "pro"),
-    PRO_QUARTERLY("pro_quarterly", "Pro ", "pro"),
-    PRO_YEARLY("pro_yearly", "Pro ", "pro"),
-    ULTRA_MONTHLY("ultra_monthly", "Ultra ", "ultra"),
-    ULTRA_QUARTERLY("ultra_quarterly", "Ultra ", "ultra"),
-    ULTRA_YEARLY("ultra_yearly", "Ultra ", "ultra");
+    PRO_MONTHLY("pro_monthly", "Pro Monthly", "pro"),
+    PRO_QUARTERLY("pro_quarterly", "Pro Quarterly", "pro"),
+    PRO_YEARLY("pro_yearly", "Pro Yearly", "pro"),
+    ULTRA_MONTHLY("ultra_monthly", "Ultra Monthly", "ultra"),
+    ULTRA_QUARTERLY("ultra_quarterly", "Ultra Quarterly", "ultra"),
+    ULTRA_YEARLY("ultra_yearly", "Ultra Yearly", "ultra");
 
     companion object {
         fun fromProductId(productId: String): SubscriptionPlan? =
@@ -194,10 +196,17 @@ class BillingManager(private val context: Context) : PurchasesUpdatedListener {
     // PURCHASE
     // ═══════════════════════════════════════════
 
+    private fun billingUnavailableMessage(): String =
+        if (Strings.lang == AppLanguage.HINDI) {
+            "Google Play बिलिंग इस बिल्ड पर उपलब्ध नहीं है। कृपया Google Play संस्करण का उपयोग करें या Activation Code से अपग्रेड करें।"
+        } else {
+            "Google Play Billing is unavailable on this build. Please install from Google Play or use an Activation Code."
+        }
+
     fun launchPurchase(activity: Activity, productDetails: ProductDetails, offerToken: String) {
         val client = billingClient
         if (client == null || !client.isReady) {
-            _purchaseState.value = PurchaseState.Error("")
+            _purchaseState.value = PurchaseState.Error(billingUnavailableMessage())
             return
         }
 
@@ -214,7 +223,8 @@ class BillingManager(private val context: Context) : PurchasesUpdatedListener {
 
         val result = client.launchBillingFlow(activity, billingFlowParams)
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-            _purchaseState.value = PurchaseState.Error("None: ${result.debugMessage}")
+            val detail = result.debugMessage.ifBlank { "Code ${result.responseCode}" }
+            _purchaseState.value = PurchaseState.Error("Billing error: $detail")
         }
     }
 
@@ -224,13 +234,13 @@ class BillingManager(private val context: Context) : PurchasesUpdatedListener {
     fun launchPurchase(activity: Activity, plan: SubscriptionPlan) {
         val productDetails = _products.value.find { it.productId == plan.productId }
         if (productDetails == null) {
-            _purchaseState.value = PurchaseState.Error("")
+            _purchaseState.value = PurchaseState.Error(billingUnavailableMessage())
             return
         }
 
         val offerToken = productDetails.subscriptionOfferDetails?.firstOrNull()?.offerToken
         if (offerToken == null) {
-            _purchaseState.value = PurchaseState.Error("None")
+            _purchaseState.value = PurchaseState.Error(billingUnavailableMessage())
             return
         }
 

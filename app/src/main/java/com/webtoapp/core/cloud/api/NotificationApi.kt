@@ -41,15 +41,15 @@ internal class NotificationApi(
             val notifications = data?.getAsJsonArray("notifications")?.map { element ->
                 val obj = element.asJsonObject
                 NotificationItem(
-                    id = obj.get("id")?.asInt ?: 0,
-                    type = obj.get("type")?.asString ?: "",
-                    title = obj.get("title")?.asString,
-                    content = obj.get("content")?.asString,
-                    refType = obj.get("ref_type")?.asString,
-                    refId = obj.get("ref_id")?.asInt,
-                    actorId = obj.get("actor_id")?.asInt,
-                    isRead = obj.get("is_read")?.asBoolean ?: false,
-                    createdAt = obj.get("created_at")?.asString,
+                    id = obj.get("id")?.takeIf { !it.isJsonNull }?.asInt ?: 0,
+                    type = obj.get("type")?.takeIf { !it.isJsonNull }?.asString ?: "",
+                    title = obj.get("title")?.takeIf { !it.isJsonNull }?.asString,
+                    content = obj.get("content")?.takeIf { !it.isJsonNull }?.asString,
+                    refType = obj.get("ref_type")?.takeIf { !it.isJsonNull }?.asString,
+                    refId = obj.get("ref_id")?.takeIf { !it.isJsonNull }?.asInt,
+                    actorId = obj.get("actor_id")?.takeIf { !it.isJsonNull }?.asInt,
+                    isRead = obj.get("is_read")?.takeIf { !it.isJsonNull }?.asBoolean ?: false,
+                    createdAt = obj.get("created_at")?.takeIf { !it.isJsonNull }?.asString,
                 )
             } ?: emptyList()
             AuthResult.Success(Pair(notifications, unreadCount))

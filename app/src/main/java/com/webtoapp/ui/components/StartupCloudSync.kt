@@ -62,6 +62,7 @@ import com.webtoapp.core.cloud.CloudApiClient
 import com.webtoapp.core.cloud.model.AnnouncementData
 import com.webtoapp.core.i18n.AppLanguage
 import com.webtoapp.core.i18n.Strings
+import com.webtoapp.core.logging.AppLogger
 import com.webtoapp.core.notification.NotificationFcmManager
 import com.webtoapp.core.notification.NotificationFcmService
 import com.webtoapp.core.notification.PushNotificationHelper
@@ -105,6 +106,7 @@ fun StartupCloudSync(
         val now = System.currentTimeMillis()
         if (!force && now - lastSyncAt < RESUME_SYNC_DEBOUNCE_MS) return
         lastSyncAt = now
+        AppLogger.i("StartupCloudSync", "triggerSync: version=${versionInfo.name}, force=$force, auth=${authState::class.simpleName}")
         cloudViewModel.loadAnnouncements(versionInfo.name)
 
         if (authState is AuthState.LoggedIn) {
@@ -193,6 +195,13 @@ fun StartupCloudSync(
 
     val activeAnnouncement = remember(announcements, dismissedIds) {
         announcements.firstOrNull { it.id !in dismissedIds }
+    }
+
+    LaunchedEffect(announcements, dismissedIds, activeAnnouncement) {
+        AppLogger.i(
+            "StartupCloudSync",
+            "announcements=${announcements.size} ids=${announcements.map { "${it.id}:${it.type}" }} dismissed=$dismissedIds active=${activeAnnouncement?.id}"
+        )
     }
 
     if (activeAnnouncement != null) {

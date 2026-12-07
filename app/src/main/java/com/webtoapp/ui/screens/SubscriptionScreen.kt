@@ -129,7 +129,10 @@ fun SubscriptionScreen(
                 billingManager.resetPurchaseState()
             }
             is PurchaseState.Error -> {
-                snackbarHostState.showSnackbar(state.message)
+                val msg = state.message.trim().ifBlank {
+                    AppStringsProvider.current().redeemWithActivationCode
+                }
+                snackbarHostState.showSnackbar(msg)
                 billingManager.resetPurchaseState()
             }
             else -> {}
