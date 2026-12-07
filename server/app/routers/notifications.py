@@ -33,15 +33,19 @@ def list_notifications(
         "unread_count": unread_count,
         "notifications": [
             {
-                "id": n.id,
-                "type": getattr(n, "type", None) or "system",
-                "title": n.title,
-                "content": n.content,
-                "ref_type": getattr(n, "ref_type", None),
-                "ref_id": getattr(n, "ref_id", None),
-                "actor_id": getattr(n, "actor_id", None),
-                "is_read": bool(n.is_read),
-                "created_at": n.created_at.isoformat() if n.created_at else None,
+                k: v
+                for k, v in {
+                    "id": n.id,
+                    "type": getattr(n, "type", None) or "system",
+                    "title": n.title,
+                    "content": n.content,
+                    "ref_type": getattr(n, "ref_type", None),
+                    "ref_id": getattr(n, "ref_id", None),
+                    "actor_id": getattr(n, "actor_id", None),
+                    "is_read": bool(n.is_read),
+                    "created_at": n.created_at.isoformat() if n.created_at else None,
+                }.items()
+                if v is not None
             }
             for n in items
         ],
