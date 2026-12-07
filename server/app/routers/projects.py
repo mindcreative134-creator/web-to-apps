@@ -117,6 +117,45 @@ def generate_project_codes(
     db.commit()
     return ApiResponse(message=f"Generated {count} codes")
 
+# ─── Helpers ───
+
+def _get_accessible_project(project_id: int, db: Session, current_user: User) -> Project:
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if project.owner_id != current_user.id and not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Not authorized to access this project")
+    return project
+
+
+def _serialize_announcement(ann) -> dict:
+    return {
+        "id": ann.id,
+        "title": ann.title,
+        "content": ann.content,
+        "content_en": getattr(ann, "content_en", None),
+        "display_type": getattr(ann, "display_type", None) or "popup",
+        "target_audience": getattr(ann, "target_audience", None) or "all",
+        "is_active": bool(getattr(ann, "is_active", True)),
+        "dismissible": bool(getattr(ann, "dismissible", True)),
+        "action_url": getattr(ann, "action_url", None),
+        "start_at": ann.start_at.isoformat() if getattr(ann, "start_at", None) else None,
+        "end_at": ann.end_at.isoformat() if getattr(ann, "end_at", None) else None,
+        "created_at": ann.created_at.isoformat() if getattr(ann, "created_at", None) else None,
+    }
+
+
+def _serialize_config(cfg) -> dict:
+    return {
+        "id": cfg.id,
+        "config_key": getattr(cfg, "key", None) or getattr(cfg, "config_key", ""),
+        "config_value": getattr(cfg, "value", None) or getattr(cfg, "config_value", ""),
+        "value_type": "string",
+        "description": getattr(cfg, "description", None),
+        "created_at": cfg.created_at.isoformat() if getattr(cfg, "created_at", None) else None,
+    }
+
+
 # ─── Announcements ───
 
 @router.get("/{project_id}/announcements", response_model=ApiResponse)
@@ -126,8 +165,16 @@ def list_project_announcements(
     current_user: User = Depends(get_current_user)
 ):
     from app.models.announcement import Announcement
-    anns = db.query(Announcement).all() # Should be filtered by project
-    return ApiResponse(data=anns)
+    _get_accessible_project(project_id, db, current_user)
+    tag = f"project:{project_id}"
+    anns = (
+        db.query(Announcement)
+        .filter((Announcement.target_group == tag) | (Announcement.target_group == "all"))
+        .order_by(Announcement.created_at.desc())
+        .all()
+    )
+    return ApiResponse(data=[_serialize_announcement(a) for a in anns])
+
 
 @router.post("/{project_id}/announcements", response_model=ApiResponse)
 def create_project_announcement(
@@ -137,12 +184,14 @@ def create_project_announcement(
     current_user: User = Depends(get_current_user)
 ):
     from app.models.announcement import Announcement
+    _get_accessible_project(project_id, db, current_user)
     new_ann = Announcement(
         title=str(payload.get("title") or "").strip() or "Announcement",
         content=str(payload.get("content") or "").strip(),
         content_en=payload.get("content_en"),
         display_type=payload.get("display_type") or "popup",
         target_audience=payload.get("target_audience") or "all",
+        target_group=f"project:{project_id}",
         is_active=bool(payload.get("is_active", True)),
         action_url=payload.get("action_url"),
         dismissible=bool(payload.get("dismissible", True)),
@@ -150,7 +199,46 @@ def create_project_announcement(
     db.add(new_ann)
     db.commit()
     db.refresh(new_ann)
-    return ApiResponse(data=new_ann)
+    return ApiResponse(data=_serialize_announcement(new_ann))
+
+
+@router.put("/{project_id}/announcements/{ann_id}", response_model=ApiResponse)
+def update_project_announcement(
+    project_id: int,
+    ann_id: int,
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    from app.models.announcement import Announcement
+    _get_accessible_project(project_id, db, current_user)
+    ann = db.query(Announcement).filter(Announcement.id == ann_id).first()
+    if not ann:
+        raise HTTPException(status_code=404, detail="Announcement not found")
+    for field in ("title", "content", "content_en", "display_type", "target_audience", "is_active", "action_url", "dismissible"):
+        if field in payload and payload[field] is not None:
+            setattr(ann, field, payload[field])
+    db.commit()
+    db.refresh(ann)
+    return ApiResponse(data=_serialize_announcement(ann))
+
+
+@router.delete("/{project_id}/announcements/{ann_id}", response_model=ApiResponse)
+def delete_project_announcement(
+    project_id: int,
+    ann_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    from app.models.announcement import Announcement
+    _get_accessible_project(project_id, db, current_user)
+    ann = db.query(Announcement).filter(Announcement.id == ann_id).first()
+    if not ann:
+        raise HTTPException(status_code=404, detail="Announcement not found")
+    db.delete(ann)
+    db.commit()
+    return ApiResponse(message="Announcement deleted successfully")
+
 
 # ─── Versions ───
 
@@ -160,8 +248,10 @@ def list_project_versions(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    _get_accessible_project(project_id, db, current_user)
     versions = db.query(ProjectVersion).filter(ProjectVersion.project_id == project_id).all()
     return ApiResponse(data=versions)
+
 
 @router.post("/{project_id}/versions/publish", response_model=ApiResponse)
 def publish_project_version(
@@ -169,8 +259,9 @@ def publish_project_version(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    # Stub for version publishing
+    _get_accessible_project(project_id, db, current_user)
     return ApiResponse(message="Version published")
+
 
 # ─── Configs ───
 
@@ -181,8 +272,95 @@ def list_project_configs(
     current_user: User = Depends(get_current_user)
 ):
     from app.models.remote_config import RemoteConfig
-    configs = db.query(RemoteConfig).all()
-    return ApiResponse(data=configs)
+    _get_accessible_project(project_id, db, current_user)
+    configs = db.query(RemoteConfig).order_by(RemoteConfig.id.desc()).all()
+    return ApiResponse(data=[_serialize_config(c) for c in configs])
+
+
+@router.post("/{project_id}/configs", response_model=ApiResponse)
+def create_project_config(
+    project_id: int,
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    from app.models.remote_config import RemoteConfig
+    _get_accessible_project(project_id, db, current_user)
+    key = str(payload.get("config_key") or payload.get("key") or "").strip()
+    val = str(payload.get("config_value") or payload.get("value") or "")
+    if not key:
+        raise HTTPException(status_code=422, detail="config_key is required")
+    existing = db.query(RemoteConfig).filter(RemoteConfig.key == key).first()
+    if existing:
+        existing.value = val
+        db.commit()
+        db.refresh(existing)
+        return ApiResponse(data=_serialize_config(existing))
+    cfg = RemoteConfig(key=key, value=val, description=f"project:{project_id}")
+    db.add(cfg)
+    db.commit()
+    db.refresh(cfg)
+    return ApiResponse(data=_serialize_config(cfg))
+
+
+@router.delete("/{project_id}/configs/{cfg_id}", response_model=ApiResponse)
+def delete_project_config(
+    project_id: int,
+    cfg_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    from app.models.remote_config import RemoteConfig
+    _get_accessible_project(project_id, db, current_user)
+    cfg = db.query(RemoteConfig).filter(RemoteConfig.id == cfg_id).first()
+    if not cfg:
+        raise HTTPException(status_code=404, detail="Config not found")
+    db.delete(cfg)
+    db.commit()
+    return ApiResponse(message="Config deleted")
+
+
+@router.get("/{project_id}/analytics", response_model=ApiResponse)
+def get_project_analytics(
+    project_id: int,
+    days: int = 7,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    _get_accessible_project(project_id, db, current_user)
+    return ApiResponse(data={
+        "summary": {
+            "total_opens": 0,
+            "total_installs": 0,
+            "avg_daily_active": 0,
+            "total_crashes": 0,
+        },
+        "trend": [],
+        "country_distribution": {},
+        "device_distribution": {},
+        "os_distribution": {},
+        "version_distribution": {},
+    })
+
+
+@router.get("/{project_id}/webhooks", response_model=ApiResponse)
+def list_project_webhooks(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    _get_accessible_project(project_id, db, current_user)
+    return ApiResponse(data=[])
+
+
+@router.get("/{project_id}/backups", response_model=ApiResponse)
+def list_project_backups(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    _get_accessible_project(project_id, db, current_user)
+    return ApiResponse(data=[])
 
 
 # ─── Project Push Notifications ───

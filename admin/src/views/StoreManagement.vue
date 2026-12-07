@@ -26,19 +26,19 @@
         <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input v-model="search" class="input search-input" :placeholder="$t('store.filters.search')" @input="debouncedLoad" />
       </div>
-      <select v-model="typeFilter" class="select" style="width:140px" @change="page=1;loadItems()">
+      <select v-model="typeFilter" class="select filter-select" @change="page=1;loadItems()">
         <option value="">{{ $t('store.filters.type_all') }}</option>
         <option value="app">{{ $t('store.types.app') }}</option>
         <option value="extension">{{ $t('store.types.extension') }}</option>
         <option value="browser_extension">{{ $t('store.types.browser_extension') }}</option>
       </select>
-      <select v-model="statusFilter" class="select" style="width:140px" @change="page=1;loadItems()">
+      <select v-model="statusFilter" class="select filter-select" @change="page=1;loadItems()">
         <option value="">{{ $t('store.filters.status_all') }}</option>
         <option value="approved">{{ $t('store.status.approved') }}</option>
         <option value="pending">{{ $t('store.status.pending') }}</option>
         <option value="featured">{{ $t('store.status.featured') }}</option>
       </select>
-      <select v-model="sortField" class="select" style="width:140px" @change="loadItems()">
+      <select v-model="sortField" class="select filter-select" @change="loadItems()">
         <option value="created_at">{{ $t('store.filters.sort_created') }}</option>
         <option value="downloads">{{ $t('store.filters.sort_downloads') }}</option>
         <option value="rating">{{ $t('store.filters.sort_rating') }}</option>
@@ -58,8 +58,8 @@
     <!-- Table -->
     <div class="card mt-16">
       <div v-if="loading" class="spinner"></div>
-      <div v-else class="table-wrap">
-        <table>
+      <div v-else class="table-wrap store-table-wrap">
+        <table class="store-table">
           <thead><tr>
             <th style="width:36px"><input type="checkbox" :checked="allSelected" @change="toggleAll" class="check-all" /></th>
             <th>{{ $t('store.table.item') }}</th>
@@ -444,6 +444,9 @@ onMounted(() => { loadStats(); loadItems() })
 
 /* Filter Row */
 .filter-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.filter-select { width: auto; min-width: 145px; white-space: nowrap; height: 40px; }
+.store-table-wrap { overflow-x: auto; max-width: 100%; }
+.store-table th, .store-table td { padding: 10px 8px; }
 .search-wrap { position: relative; flex: 1; min-width: 200px; max-width: 320px; }
 .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
 .search-input { padding-left: 36px; }

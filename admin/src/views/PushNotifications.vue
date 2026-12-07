@@ -6,11 +6,18 @@
     </div>
 
     <div class="fcm-banner" :class="fcmConfigured ? 'fcm-on' : 'fcm-sync'">
-      <span>
+      <span v-if="locale === 'hi'">
         {{
           fcmConfigured
-            ? '✅ Firebase FCM Active — Background push + In-App Sync दोनों चालू हैं।'
+            ? '✅ Firebase FCM Active — Background push और In-App Sync दोनों चालू हैं।'
             : '⚡ In-App Sync Mode Active — App खोलने/sync पर notification व Android alert दिखेगा। Closed-app background FCM के लिए Railway पर FIREBASE_SERVICE_ACCOUNT_JSON सेट करें।'
+        }}
+      </span>
+      <span v-else>
+        {{
+          fcmConfigured
+            ? '✅ Firebase FCM Active — Background push + In-App Sync are both enabled.'
+            : '⚡ In-App Sync Mode Active — Delivered on app open/sync with local Android alert. Set FIREBASE_SERVICE_ACCOUNT_JSON on Railway for closed-app background FCM.'
         }}
       </span>
     </div>
