@@ -38,6 +38,13 @@ def _run_safe_migrations(target_engine):
             ("referred_by", "ALTER TABLE users ADD COLUMN referred_by INTEGER"),
             ("referral_count", "ALTER TABLE users ADD COLUMN referral_count INTEGER DEFAULT 0"),
             ("referral_reward_days", "ALTER TABLE users ADD COLUMN referral_reward_days INTEGER DEFAULT 0"),
+            ("fcm_token", "ALTER TABLE users ADD COLUMN fcm_token VARCHAR(500)"),
+        ],
+        "push_history": [
+            ("push_type", "ALTER TABLE push_history ADD COLUMN push_type VARCHAR(50) DEFAULT 'info'"),
+            ("target_group", "ALTER TABLE push_history ADD COLUMN target_group VARCHAR(50) DEFAULT 'all'"),
+            ("delivered_count", "ALTER TABLE push_history ADD COLUMN delivered_count INTEGER DEFAULT 0"),
+            ("fcm_message_id", "ALTER TABLE push_history ADD COLUMN fcm_message_id VARCHAR(200)"),
         ],
         "store_modules": [
             ("team_id", "ALTER TABLE store_modules ADD COLUMN team_id INTEGER"),

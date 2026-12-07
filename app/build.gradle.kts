@@ -85,6 +85,35 @@ android {
         buildConfigField("boolean", "SHELL_RUNTIME_ONLY", "false")
         buildConfigField("boolean", "FDROID", isFdroidBuild.toString())
 
+        val googleServicesFile = file("google-services.json")
+        var fcmProjectId = ""
+        var fcmAppId = ""
+        var fcmApiKey = ""
+        var fcmSenderId = ""
+        if (!isFdroidBuild && googleServicesFile.isFile) {
+            runCatching {
+                @Suppress("UNCHECKED_CAST")
+                val parsed = groovy.json.JsonSlurper().parse(googleServicesFile) as Map<String, Any?>
+                @Suppress("UNCHECKED_CAST")
+                val projectInfo = parsed["project_info"] as? Map<String, Any?>
+                @Suppress("UNCHECKED_CAST")
+                val clients = parsed["client"] as? List<Map<String, Any?>>
+                val firstClient = clients?.firstOrNull()
+                @Suppress("UNCHECKED_CAST")
+                val clientInfo = firstClient?.get("client_info") as? Map<String, Any?>
+                @Suppress("UNCHECKED_CAST")
+                val apiKeys = firstClient?.get("api_key") as? List<Map<String, Any?>>
+                fcmProjectId = projectInfo?.get("project_id")?.toString().orEmpty()
+                fcmSenderId = projectInfo?.get("project_number")?.toString().orEmpty()
+                fcmAppId = clientInfo?.get("mobilesdk_app_id")?.toString().orEmpty()
+                fcmApiKey = apiKeys?.firstOrNull()?.get("current_key")?.toString().orEmpty()
+            }
+        }
+        buildConfigField("String", "STUDIO_FCM_PROJECT_ID", "\"${fcmProjectId.replace("\"", "")}\"")
+        buildConfigField("String", "STUDIO_FCM_APP_ID", "\"${fcmAppId.replace("\"", "")}\"")
+        buildConfigField("String", "STUDIO_FCM_API_KEY", "\"${fcmApiKey.replace("\"", "")}\"")
+        buildConfigField("String", "STUDIO_FCM_SENDER_ID", "\"${fcmSenderId.replace("\"", "")}\"")
+
         vectorDrawables {
             useSupportLibrary = true
         }

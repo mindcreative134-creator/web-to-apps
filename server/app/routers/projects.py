@@ -137,9 +137,19 @@ def create_project_announcement(
     current_user: User = Depends(get_current_user)
 ):
     from app.models.announcement import Announcement
-    new_ann = Announcement(**payload)
+    new_ann = Announcement(
+        title=str(payload.get("title") or "").strip() or "Announcement",
+        content=str(payload.get("content") or "").strip(),
+        content_en=payload.get("content_en"),
+        display_type=payload.get("display_type") or "popup",
+        target_audience=payload.get("target_audience") or "all",
+        is_active=bool(payload.get("is_active", True)),
+        action_url=payload.get("action_url"),
+        dismissible=bool(payload.get("dismissible", True)),
+    )
     db.add(new_ann)
     db.commit()
+    db.refresh(new_ann)
     return ApiResponse(data=new_ann)
 
 # ─── Versions ───
@@ -173,3 +183,107 @@ def list_project_configs(
     from app.models.remote_config import RemoteConfig
     configs = db.query(RemoteConfig).all()
     return ApiResponse(data=configs)
+
+
+# ─── Project Push Notifications ───
+
+@router.post("/{project_id}/push/register", response_model=ApiResponse)
+def register_project_push_token(
+    project_id: int,
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    fcm_token = (payload.get("fcm_token") or "").strip()
+    if fcm_token:
+        current_user.fcm_token = fcm_token
+        db.commit()
+    return ApiResponse(message="Push token registered")
+
+
+@router.post("/{project_id}/push/send", response_model=ApiResponse)
+async def send_project_push(
+    project_id: int,
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    from app.models.notification import Notification, PushHistory
+    from app.services.fcm_service import fcm_service
+
+    project = db.query(Project).filter(Project.id == project_id, Project.owner_id == current_user.id).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    title = (payload.get("title") or "").strip()
+    body = (payload.get("body") or payload.get("content") or "").strip()
+    target_type = (payload.get("target_type") or "all").strip()
+    if not title or not body:
+        raise HTTPException(status_code=422, detail="Title and body are required")
+
+    fcm_msg = None
+    if fcm_service.is_available:
+        try:
+            fcm_msg = await fcm_service.send_to_topic(
+                topic=f"project_{project.project_key}",
+                title=title,
+                body=body,
+                data={"project_key": project.project_key, "type": target_type},
+            )
+        except Exception:
+            pass
+
+    db.add(Notification(
+        user_id=current_user.id,
+        type="announcement",
+        title=title,
+        content=body,
+        ref_type="project",
+        ref_id=project.id,
+        actor_id=current_user.id,
+    ))
+    db.add(PushHistory(
+        target_id=current_user.id,
+        title=title,
+        body=body,
+        push_type=target_type,
+        target_group=f"project:{project.id}",
+        delivered_count=1,
+        fcm_message_id=fcm_msg,
+        status="sent",
+    ))
+    db.commit()
+    return ApiResponse(
+        message="Project notification sent",
+        data={"fcm_configured": fcm_service.is_available, "message_id": fcm_msg or "in_app"},
+    )
+
+
+@router.get("/{project_id}/push/history", response_model=ApiResponse)
+def get_project_push_history(
+    project_id: int,
+    page: int = 1,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    from app.models.notification import PushHistory
+    target_tag = f"project:{project_id}"
+    q = db.query(PushHistory).filter(PushHistory.target_group == target_tag)
+    total = q.count()
+    items = q.order_by(PushHistory.created_at.desc()).offset((page - 1) * 20).limit(20).all()
+    return ApiResponse(data={
+        "total": total,
+        "page": page,
+        "records": [
+            {
+                "id": h.id,
+                "title": h.title,
+                "body": h.body,
+                "target_type": h.push_type or "all",
+                "sent_count": h.delivered_count or 1,
+                "status": h.status,
+                "created_at": h.created_at.isoformat() if h.created_at else None,
+            }
+            for h in items
+        ],
+    })

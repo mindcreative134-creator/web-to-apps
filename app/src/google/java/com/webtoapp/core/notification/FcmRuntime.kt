@@ -31,6 +31,35 @@ internal object FcmRuntime {
         }
     }
 
+    fun registerStudioFcm(
+        context: Context,
+        config: NotificationFcmManager.FcmConfig,
+        topics: List<String>,
+        onTokenReady: (String) -> Unit
+    ) {
+        val resolved = NotificationFcmManager.resolveConfig(config)
+        try {
+            initializeFirebase(context, resolved)
+            val messaging = FirebaseMessaging.getInstance()
+            topics.forEach { topic ->
+                if (topic.isNotBlank()) {
+                    messaging.subscribeToTopic(topic)
+                }
+            }
+            messaging.token
+                .addOnSuccessListener { token ->
+                    if (!token.isNullOrBlank()) {
+                        onTokenReady(token)
+                    }
+                }
+                .addOnFailureListener { e ->
+                    AppLogger.w(TAG, "Studio FCM token unavailable: ${e.message}")
+                }
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "Studio FCM init skipped: ${e.message}")
+        }
+    }
+
     private fun initializeFirebase(context: Context, config: NotificationFcmManager.FcmConfig) {
         val resolved = NotificationFcmManager.resolveConfig(config)
         val options = FirebaseOptions.Builder()

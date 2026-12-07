@@ -44,6 +44,8 @@ import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -316,6 +318,7 @@ fun AppNavigation() {
     var showFeatureGuideHub by remember { mutableStateOf(false) }
     var featureGuideInitialArticle by remember { mutableIntStateOf(0) }
     val authState by authViewModel.authState.collectAsStateWithLifecycle()
+    val unreadNotifications by communityViewModel.unreadCount.collectAsStateWithLifecycle()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val isHindi = Strings.lang == AppLanguage.HINDI
@@ -392,6 +395,7 @@ fun AppNavigation() {
                 StudioFloatingDock(
                     currentRoute = currentRoute,
                     isHindi = isHindi,
+                    unreadNotifications = unreadNotifications,
                     accountLabel = when {
                         authState is AuthState.LoggedIn -> if (isHindi) "प्रोफ़ाइल" else "Account"
                         else -> if (isHindi) "लॉगिन" else "Account"
@@ -1354,6 +1358,13 @@ fun AppNavigation() {
     }
     }
 
+    com.webtoapp.ui.components.StartupCloudSync(
+        cloudViewModel = cloudViewModel,
+        communityViewModel = communityViewModel,
+        cloudApiClient = cloudApiClient,
+        authState = authState,
+    )
+
     if (showFeatureGuideHub) {
         FeatureGuideHubDialog(
             initialArticleIndex = featureGuideInitialArticle,
@@ -1376,6 +1387,7 @@ private data class StudioDockItem(
 private fun StudioFloatingDock(
     currentRoute: String?,
     isHindi: Boolean,
+    unreadNotifications: Int,
     accountLabel: String,
     onNavigate: (String) -> Unit
 ) {
@@ -1449,17 +1461,30 @@ private fun StudioFloatingDock(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Icon(
-                                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                contentDescription = item.label,
-                                tint = contentColor,
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
+                            BadgedBox(
+                                badge = {
+                                    if (item.route == Routes.COMMUNITY && unreadNotifications > 0) {
+                                        Badge(containerColor = MaterialTheme.colorScheme.error) {
+                                            Text(
+                                                text = if (unreadNotifications > 99) "99+" else "$unreadNotifications",
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
                                     }
-                            )
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                    contentDescription = item.label,
+                                    tint = contentColor,
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .graphicsLayer {
+                                            scaleX = iconScale
+                                            scaleY = iconScale
+                                        }
+                                )
+                            }
                             Text(
                                 text = item.label,
                                 style = MaterialTheme.typography.labelSmall.copy(

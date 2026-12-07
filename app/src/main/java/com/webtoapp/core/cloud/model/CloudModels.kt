@@ -50,11 +50,13 @@ data class AnnouncementData(
     val id: Int,
     val title: String,
     val content: String,
+    val contentEn: String? = null,
     val type: String,
     val actionUrl: String?,
     val actionText: String?,
     val priority: Int,
     val imageUrl: String?,
+    val dismissible: Boolean = true,
 )
 
 data class AppUpdateInfo(

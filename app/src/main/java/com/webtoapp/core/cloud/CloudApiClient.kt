@@ -78,11 +78,13 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
                             id = obj.get("id")?.asInt ?: 0,
                             title = obj.get("title")?.asString ?: "",
                             content = obj.get("content")?.asString ?: "",
+                            contentEn = obj.get("content_en")?.takeIf { !it.isJsonNull }?.asString,
                             type = obj.get("display_type")?.asString ?: obj.get("type")?.asString ?: "popup",
-                            actionUrl = obj.get("action_url")?.asString,
-                            actionText = obj.get("action_text")?.asString,
+                            actionUrl = obj.get("action_url")?.takeIf { !it.isJsonNull }?.asString,
+                            actionText = obj.get("action_text")?.takeIf { !it.isJsonNull }?.asString,
                             priority = obj.get("priority")?.asInt ?: 0,
-                            imageUrl = obj.get("image_url")?.asString
+                            imageUrl = obj.get("image_url")?.takeIf { !it.isJsonNull }?.asString,
+                            dismissible = obj.get("dismissible")?.takeIf { !it.isJsonNull }?.asBoolean ?: true,
                         )
                     }
                     AuthResult.Success(list)
@@ -539,6 +541,24 @@ class CloudApiClient(private val tokenManager: TokenManager, context: android.co
 
         if (response.isSuccessful) {
             AuthResult.Success(" Token RegisterSuccess")
+        } else {
+            AuthResult.Error(parseError(responseBody, response.code))
+        }
+    }
+
+    suspend fun registerUserFcmToken(fcmToken: String): AuthResult<Unit> = authRequest { token ->
+        val body = JsonObject().apply {
+            addProperty("fcm_token", fcmToken)
+        }
+        val request = Request.Builder()
+            .url("$BASE_URL/api/v1/user/fcm-token")
+            .header("Authorization", "Bearer $token")
+            .post(body.toString().toRequestBody(jsonMediaType))
+            .build()
+        val response = client.newCall(request).execute()
+        val responseBody = response.body?.string() ?: ""
+        if (response.isSuccessful) {
+            AuthResult.Success(Unit)
         } else {
             AuthResult.Error(parseError(responseBody, response.code))
         }

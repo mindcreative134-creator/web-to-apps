@@ -148,6 +148,20 @@ object NotificationFcmManager {
         start(context, config)
     }
 
+    fun registerStudioFcm(
+        context: Context,
+        config: FcmConfig,
+        topics: List<String> = listOf("all_users"),
+        onTokenReady: (String) -> Unit
+    ) {
+        val resolved = resolveConfig(config)
+        if (!isConfigured(resolved)) return
+        FcmRuntime.registerStudioFcm(context, resolved, topics) { token ->
+            saveToken(context, token)
+            onTokenReady(token)
+        }
+    }
+
     fun getClickUrl(context: Context): String {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_CLICK_URL, "")

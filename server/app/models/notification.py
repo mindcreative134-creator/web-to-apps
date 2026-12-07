@@ -18,8 +18,12 @@ class Notification(Base):
 class PushHistory(Base):
     __tablename__ = "push_history"
     id = Column(Integer, primary_key=True, autoincrement=True)
-    target_id = Column(Integer, ForeignKey("users.id"))
+    target_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     title = Column(String(200))
     body = Column(Text)
+    push_type = Column(String(50), default="info")
+    target_group = Column(String(50), default="all")
+    delivered_count = Column(Integer, default=0)
+    fcm_message_id = Column(String(200), nullable=True)
     status = Column(String(50)) # sent, failed
     created_at = Column(DateTime, default=func.now())

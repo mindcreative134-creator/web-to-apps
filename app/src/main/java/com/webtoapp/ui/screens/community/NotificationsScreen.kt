@@ -196,14 +196,18 @@ private fun NotificationRow(notification: NotificationItem, onClick: () -> Unit)
         "comment" -> Icons.Outlined.ChatBubbleOutline
         "vote" -> Icons.Outlined.ThumbUp
         "follow" -> Icons.Outlined.PersonAdd
-        "system" -> Icons.Outlined.Campaign
+        "system", "announcement" -> Icons.Outlined.Campaign
+        "update" -> Icons.Outlined.SystemUpdate
+        "promotion" -> Icons.Outlined.LocalOffer
         else -> Icons.Outlined.Notifications
     }
     val iconColor = when (notification.type) {
         "comment" -> MaterialTheme.colorScheme.primary
         "vote" -> Color(0xFF4CAF50)
         "follow" -> Color(0xFF1D9BF0)
-        "system" -> Color(0xFFFFA726)
+        "system", "announcement" -> Color(0xFFFFA726)
+        "update" -> Color(0xFF26A69A)
+        "promotion" -> Color(0xFFAB47BC)
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 

@@ -5,6 +5,16 @@
       <p class="page-desc">{{ $t('push.subtitle') }}</p>
     </div>
 
+    <div class="fcm-banner" :class="fcmConfigured ? 'fcm-on' : 'fcm-sync'">
+      <span>
+        {{
+          fcmConfigured
+            ? '✅ Firebase FCM Active — Background push + In-App Sync दोनों चालू हैं।'
+            : '⚡ In-App Sync Mode Active — App खोलने/sync पर notification व Android alert दिखेगा। Closed-app background FCM के लिए Railway पर FIREBASE_SERVICE_ACCOUNT_JSON सेट करें।'
+        }}
+      </span>
+    </div>
+
     <!-- Send Form -->
     <div class="card send-card">
       <h2 class="card-title">{{ $t('push.btn_send') }}</h2>
@@ -80,6 +90,7 @@ const { t, locale } = useI18n()
 const showToast = inject('showToast')
 const sending = ref(false)
 const history = ref([])
+const fcmConfigured = ref(false)
 
 const form = reactive({
   title: '',
@@ -92,8 +103,11 @@ async function sendPush() {
   if (!form.title || !form.content) { showToast(t('push.form.title') + ' & ' + t('push.form.body') + '?', 'error'); return }
   sending.value = true
   try {
-    await pushApi.send({ ...form })
-    showToast(t('common.active'))
+    const res = await pushApi.send({ ...form })
+    showToast(res?.message || t('common.active'))
+    if (typeof res?.data?.fcm_configured === 'boolean') {
+      fcmConfigured.value = res.data.fcm_configured
+    }
     form.title = ''; form.content = ''
     loadHistory()
   } catch {
@@ -107,6 +121,9 @@ async function loadHistory() {
   try {
     const res = await pushApi.history({ page: 1, size: 50 })
     history.value = res?.data?.items || res?.data || []
+    if (typeof res?.meta?.fcm_configured === 'boolean') {
+      fcmConfigured.value = res.meta.fcm_configured
+    }
   } catch {
     history.value = []
   }
@@ -159,6 +176,12 @@ onMounted(loadHistory)
   font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; font-weight: 600;
   background: var(--accent-subtle); color: var(--accent);
 }
+.fcm-banner {
+  padding: 12px 16px; border-radius: var(--r-xs); margin-bottom: 18px;
+  font-size: 0.84rem; font-weight: 500; border: 1px solid var(--border);
+}
+.fcm-on { background: rgba(16, 185, 129, 0.12); color: #34d399; border-color: rgba(16, 185, 129, 0.3); }
+.fcm-sync { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3); }
 .type-badge.announcement { background: var(--yellow-subtle, rgba(251,191,36,0.1)); color: var(--yellow, #fbbf24); }
 .type-badge.update { background: var(--green-subtle, rgba(34,197,94,0.1)); color: var(--green, #22c55e); }
 .type-badge.promotion { background: var(--purple-subtle, rgba(168,85,247,0.1)); color: var(--purple, #a855f7); }

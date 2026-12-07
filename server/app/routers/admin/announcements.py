@@ -57,9 +57,23 @@ def get_announcements(
     announcements = query.offset((page - 1) * page_size).limit(page_size).all()
     return ApiResponse(data=announcements)
 
+from datetime import datetime, timezone
+
+
+def _to_naive_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if dt.tzinfo is not None:
+        return dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
+
+
 @router.post("", response_model=ApiResponse[Announcement])
 def create_announcement(announcement: AnnouncementCreate, db: Session = Depends(get_db), admin = Depends(get_current_admin)):
-    db_announcement = DbAnnouncement(**announcement.dict())
+    payload = announcement.dict()
+    payload["start_at"] = _to_naive_utc(payload.get("start_at"))
+    payload["end_at"] = _to_naive_utc(payload.get("end_at"))
+    db_announcement = DbAnnouncement(**payload)
     db.add(db_announcement)
     db.commit()
     db.refresh(db_announcement)
@@ -72,6 +86,10 @@ def update_announcement(announcement_id: int, announcement: AnnouncementUpdate, 
         raise HTTPException(status_code=404, detail="Announcement not found")
     
     update_data = announcement.dict(exclude_unset=True)
+    if "start_at" in update_data:
+        update_data["start_at"] = _to_naive_utc(update_data.get("start_at"))
+    if "end_at" in update_data:
+        update_data["end_at"] = _to_naive_utc(update_data.get("end_at"))
     for key, value in update_data.items():
         setattr(db_announcement, key, value)
     

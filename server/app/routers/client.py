@@ -10,7 +10,7 @@ from app.models.announcement import Announcement
 from app.models.app_version import AppVersion
 from app.models.remote_config import RemoteConfig
 from app.models.activation_code import ActivationCode, ProTransaction
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, get_optional_current_user
 from app.schemas.common import ApiResponse
 
 router = APIRouter(tags=["Client Cloud API"])
@@ -18,20 +18,45 @@ router = APIRouter(tags=["Client Cloud API"])
 
 # ─── Announcements ───
 
+def _user_matches_audience(audience: Optional[str], current_user: Optional[User]) -> bool:
+    aud = (audience or "all").strip().lower()
+    if aud in ("", "all"):
+        return True
+    if current_user is None:
+        return aud == "free"
+    plan = (current_user.pro_plan or "").lower()
+    is_ultra = bool(current_user.is_pro) and plan in ("ultra_monthly", "ultra_yearly", "ultra_lifetime")
+    if aud == "ultra":
+        return is_ultra
+    if aud == "pro":
+        return bool(current_user.is_pro)
+    if aud == "free":
+        return not bool(current_user.is_pro)
+    return True
+
+
 @router.get("/announcements", response_model=ApiResponse)
 def get_public_announcements(
     app_version: Optional[str] = None,
+    current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db)
 ):
     """
     Get active system announcements for mobile app.
     """
+    now = datetime.utcnow()
     items = db.query(Announcement).filter(
         Announcement.is_active == True
     ).order_by(Announcement.created_at.desc()).limit(20).all()
 
     result = []
     for item in items:
+        if item.start_at and item.start_at > now:
+            continue
+        if item.end_at and item.end_at < now:
+            continue
+        if not _user_matches_audience(item.target_audience, current_user):
+            continue
         result.append({
             "id": item.id,
             "title": item.title,
@@ -39,10 +64,15 @@ def get_public_announcements(
             "content_en": item.content_en,
             "display_type": item.display_type or "popup",
             "type": item.display_type or "popup",
+            "target_audience": item.target_audience or "all",
+            "dismissible": bool(item.dismissible if item.dismissible is not None else True),
             "action_url": item.action_url,
-            "action_text": "View Details" if item.action_url else None,
+            "action_text": "Open Link" if item.action_url else None,
             "priority": 1,
-            "image_url": None
+            "image_url": None,
+            "start_at": item.start_at.isoformat() if item.start_at else None,
+            "end_at": item.end_at.isoformat() if item.end_at else None,
+            "created_at": item.created_at.isoformat() if item.created_at else None,
         })
 
     return ApiResponse(data=result)

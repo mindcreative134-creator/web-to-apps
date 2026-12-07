@@ -137,9 +137,17 @@ const isEdit = ref(false)
 const editId = ref(null)
 const saving = ref(false)
 
+function toLocalInputValue(iso) {
+  if (!iso) return ''
+  const d = new Date(iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z')
+  if (Number.isNaN(d.getTime())) return String(iso).slice(0, 16)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 const defaultForm = () => ({
   title: '', content: '', content_en: '', display_type: 'popup',
-  target_audience: 'all', start_at: new Date().toISOString().slice(0,16),
+  target_audience: 'all', start_at: '',
   end_at: '', action_url: '', is_active: true, dismissible: true,
 })
 const form = ref(defaultForm())
@@ -147,7 +155,7 @@ const form = ref(defaultForm())
 function openCreate() { isEdit.value = false; form.value = defaultForm(); showModal.value = true }
 function openEdit(a) {
   isEdit.value = true; editId.value = a.id
-  form.value = { ...a, start_at: a.start_at?.slice(0,16) || '', end_at: a.end_at?.slice(0,16) || '' }
+  form.value = { ...a, start_at: toLocalInputValue(a.start_at), end_at: toLocalInputValue(a.end_at) }
   showModal.value = true
 }
 
@@ -167,7 +175,10 @@ async function saveItem() {
   saving.value = true
   try {
     const payload = { ...form.value }
+    if (!payload.start_at) delete payload.start_at
+    else payload.start_at = new Date(payload.start_at).toISOString()
     if (!payload.end_at) delete payload.end_at
+    else payload.end_at = new Date(payload.end_at).toISOString()
     if (isEdit.value) await announcementApi.update(editId.value, payload)
     else await announcementApi.create(payload)
     showToast(t('common.active'))

@@ -42,6 +42,10 @@ class ApplyReferralRequest(BaseModel):
     code: str
 
 
+class FcmTokenRequest(BaseModel):
+    fcm_token: str
+
+
 # ─── User Profile Endpoints ───
 
 @router.get("/profile", response_model=ApiResponse)
@@ -202,6 +206,21 @@ def record_heartbeat(
     db.commit()
 
     return ApiResponse(message="Heartbeat recorded")
+
+
+@router.post("/fcm-token", response_model=ApiResponse)
+def register_user_fcm_token(
+    payload: FcmTokenRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Register or update the user's Firebase Cloud Messaging token."""
+    token_val = (payload.fcm_token or "").strip()
+    if not token_val:
+        raise HTTPException(status_code=400, detail="fcm_token is required")
+    current_user.fcm_token = token_val
+    db.commit()
+    return ApiResponse(message="FCM token registered")
 
 
 @router.post("/bind-email", response_model=ApiResponse)

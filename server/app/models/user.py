@@ -33,6 +33,7 @@ class User(Base):
 
     # Device binding
     max_devices = Column(Integer, default=3)
+    fcm_token = Column(String(500), nullable=True)
 
     # Token/Status
     token_version = Column(Integer, default=0, nullable=False)
